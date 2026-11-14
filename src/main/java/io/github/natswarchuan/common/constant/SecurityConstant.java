@@ -1,0 +1,182 @@
+package io.github.natswarchuan.common.constant;
+
+/**
+ * Constants defining Spring Security 6 configurations, OWASP HTTP headers,
+ * CORS policies, rate limiting and Row-Level Security rules.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-06
+ */
+public final class SecurityConstant {
+
+  private SecurityConstant() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /** Base path pattern matching all API version 1 endpoints. */
+  public static final String PATH_API_V1_ALL = "/api/v1/**";
+
+  /** Path pattern matching all actuator monitoring endpoints. */
+  public static final String PATH_ACTUATOR_ALL = "/actuator/**";
+
+  /** Path pattern matching Swagger UI assets. */
+  public static final String PATH_SWAGGER_UI = "/swagger-ui/**";
+
+  /** Direct path to Swagger UI HTML index page. */
+  public static final String PATH_SWAGGER_HTML = "/swagger-ui.html";
+
+  /** Path pattern matching OpenAPI v3 documentation endpoints. */
+  public static final String PATH_API_DOCS = "/v3/api-docs/**";
+
+  /** Standard container error dispatch path. */
+  public static final String PATH_ERROR = "/error";
+
+  /** Path pattern matching Developer Live Studio and system UI endpoints. */
+  public static final String PATH_SYSTEM_ALL = "/system/**";
+
+  /** Path pattern matching WebSocket and STOMP real-time endpoints. */
+  public static final String PATH_WS_ALL = "/ws/**";
+
+  /** Content-Security-Policy (CSP) header value preventing XSS and frame injection. */
+  public static final String CSP_POLICY =
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+          + "img-src 'self' data: https:; connect-src 'self' ws: wss:; "
+          + "frame-ancestors 'none'; object-src 'none'; base-uri 'self';";
+
+  /** Permissions-Policy header value restricting sensitive browser APIs. */
+  public static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
+
+  /** HTTP header indicating retry interval when rate limited. */
+  public static final String HEADER_RETRY_AFTER = "Retry-After";
+
+  /** Default retry wait duration string in seconds. */
+  public static final String DEFAULT_RETRY_AFTER_SECONDS = "1";
+
+  /** Browser CORS configuration cache time-to-live in seconds (1 hour). */
+  public static final long CORS_MAX_AGE_SECONDS = 3600L;
+
+  /** Maximum allowed dynamic query filter parameters per request to prevent DoS. */
+  public static final int MAX_DYNAMIC_FILTERS = 30;
+
+  /** Regular expression ensuring field paths only contain alphanumeric characters, dots and underscores. */
+  public static final String REGEX_SAFE_FIELD_PATH = "^[a-zA-Z0-9_.]+$";
+
+  /** Regular expression identifying potentially malicious SQL injection patterns in query values. */
+  public static final String REGEX_MALICIOUS_SQL_PATTERN =
+      "(?i).*(--|/\\*|;\\s*(drop|alter|delete|update|insert|create|exec)|union\\s+select).*";
+
+  /** Regular expression identifying script or HTML tags in input values. */
+  public static final String REGEX_XSS_PATTERN = "(?i).*(<script.*?>|javascript:|onload\\s*=|<iframe).*";
+
+  /** Error code emitted when rate limit is exceeded (HTTP 429). */
+  public static final String ERR_TOO_MANY_REQUESTS = "error.security.rate.limited";
+
+  /** Message returned when rate limit is exceeded. */
+  public static final String MSG_TOO_MANY_REQUESTS =
+      "Too many requests. Please slow down and try again.";
+
+  /** Error code emitted when filter parameter count exceeds allowed threshold. */
+  public static final String ERR_MAX_FILTERS_EXCEEDED = "error.parameter.max.filters.exceeded";
+
+  /** Message returned when filter parameter count exceeds allowed threshold. */
+  public static final String MSG_MAX_FILTERS_EXCEEDED =
+      "Maximum allowed filter parameters exceeded";
+
+  /** Default allowed requests per second per client IP address. */
+  public static final int DEFAULT_RATE_LIMIT_PER_SECOND = 1000;
+
+  /** Path pattern matching public authentication endpoints. */
+  public static final String PATH_AUTH_ALL = "/api/v1/auth/**";
+
+  /** Token prefix in Authorization header for Bearer authentication. */
+  public static final String TOKEN_PREFIX_BEARER = "Bearer ";
+
+  /** JWT claim attribute name storing assigned user roles. */
+  public static final String CLAIM_ROLES = "roles";
+
+  /** JWT claim attribute name storing UUIDv7 user identifier. */
+  public static final String CLAIM_USER_ID = "userId";
+
+  /** Default issuer identifier embedded in generated JWT tokens. */
+  public static final String DEFAULT_JWT_ISSUER = "enterprise-api";
+
+  /** Default JWT token validity period in seconds (10 years). */
+  public static final long DEFAULT_JWT_EXPIRATION_SECONDS = 315360000L;
+
+  /** Default secret key for HMAC-SHA512 token signing (at least 256 bits). */
+  public static final String DEFAULT_JWT_SECRET =
+      "EnterpriseDynamicProxyFrameworkSecretKeyMustBeAtLeast256BitsLongForHmacSha256Security";
+
+  /** Error code for unauthenticated requests requiring valid credentials (HTTP 401). */
+  public static final String ERR_UNAUTHORIZED = "error.security.unauthorized";
+
+  /** Message returned for unauthenticated requests. */
+  public static final String MSG_UNAUTHORIZED =
+      "Full authentication is required to access this resource";
+
+  /** Error code when an authenticated user lacks required permissions (HTTP 403). */
+  public static final String ERR_FORBIDDEN = "error.security.forbidden";
+
+  /** Message returned when an authenticated user lacks required permissions. */
+  public static final String MSG_FORBIDDEN =
+      "Access is denied due to insufficient permissions";
+
+  /** Error code emitted when a provided JWT token has expired. */
+  public static final String ERR_JWT_EXPIRED = "error.security.jwt.expired";
+
+  /** Message returned when a provided JWT token has expired. */
+  public static final String MSG_JWT_EXPIRED = "Security token has expired";
+
+  /** Error code emitted when JWT token signature or structure is invalid. */
+  public static final String ERR_JWT_INVALID = "error.security.jwt.invalid";
+
+  /** Message returned when JWT token signature or structure is invalid. */
+  public static final String MSG_JWT_INVALID = "Invalid security token signature or structure";
+
+  /** Constant representing unauthenticated or anonymous user subject. */
+  public static final String ANONYMOUS_USER = "anonymousUser";
+
+  /** Error code emitted when a user attempts to access a record owned by another principal. */
+  public static final String ERR_ROW_LEVEL_ACCESS_DENIED = "error.security.row.access.denied";
+
+  /** Message returned when a user attempts to access a record owned by another principal. */
+  public static final String MSG_ROW_LEVEL_ACCESS_DENIED =
+      "Access denied: You do not have ownership privileges on this specific record";
+
+  /** Cache region name storing entity security metadata descriptor. */
+  public static final String CACHE_SECURITY_METADATA = "securityMetadataCache";
+
+  /** Maximum size for the rate limit client cache preventing memory leaks from IP spoofing. */
+  public static final long RATE_LIMIT_CACHE_MAX_SIZE = 10000L;
+
+  /** Cache expiry duration for rate limit counters in seconds. */
+  public static final long RATE_LIMIT_CACHE_EXPIRE_SECONDS = 5L;
+
+  /** Stricter rate limit per second applied to authentication endpoints. */
+  public static final int RATE_LIMIT_AUTH_PER_SECOND = 20;
+
+  /** HTTP Cache-Control header directive for secure non-cached responses. */
+  public static final String HEADER_CACHE_CONTROL = "Cache-Control";
+
+  /** Header value disabling browser and proxy caching of sensitive resources. */
+  public static final String HEADER_VALUE_NO_STORE = "no-cache, no-store, max-age=0, must-revalidate";
+
+  /** HTTP Pragma header name. */
+  public static final String HEADER_PRAGMA = "Pragma";
+
+  /** HTTP Pragma header value for legacy HTTP/1.0 clients. */
+  public static final String HEADER_VALUE_NO_CACHE = "no-cache";
+
+  /** HTTP Expires header name. */
+  public static final String HEADER_EXPIRES = "Expires";
+
+  /** HTTP Expires header value indicating immediate expiration. */
+  public static final String HEADER_VALUE_ZERO = "0";
+
+  /** Log operation name for field masking evaluation. */
+  public static final String OP_FIELD_MASKING = "applyFieldLevelMasking";
+
+  /** Log operation name for row level security evaluation. */
+  public static final String OP_ROW_SECURITY = "applyRowLevelSecurity";
+}

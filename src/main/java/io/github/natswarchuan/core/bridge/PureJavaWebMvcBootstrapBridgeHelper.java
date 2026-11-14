@@ -1,0 +1,240 @@
+package io.github.natswarchuan.core.bridge;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.PureJavaClasspathScannerHelper;
+import io.github.natswarchuan.config.resolver.AutoBodyMethodArgumentResolver;
+import io.github.natswarchuan.config.resolver.AutoParamMethodArgumentResolver;
+import io.github.natswarchuan.config.resolver.AutoResponseBodyMethodReturnValueHandler;
+import io.github.natswarchuan.config.resolver.AutoVariableMethodArgumentResolver;
+import io.github.natswarchuan.core.annotation.AutoRestController;
+import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
+import java.beans.Introspector;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Pure Java reflection helper wiring WebMVC argument resolvers, return value handlers,
+ * exception handler composites, and concrete controller endpoints without compile-time Spring imports.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-08
+ */
+@Slf4j
+public final class PureJavaWebMvcBootstrapBridgeHelper {
+
+  private PureJavaWebMvcBootstrapBridgeHelper() {
+    // Utility bridge helper - prevent instantiation
+  }
+
+  /**
+   * Pre-pends pure Java argument resolvers and return value handlers into RequestMappingHandlerAdapter
+   * so framework controllers take precedence over default view name handlers.
+   *
+   * @param applicationContext host ApplicationContext
+   */
+  public static void wireWebMvcAdapterResolversAndHandlers(final Object applicationContext) {
+    try {
+      final Class<?> adapterClass = Class.forName(BridgeConstant.CLASS_REQUEST_MAPPING_HANDLER_ADAPTER);
+      final Object adapter = SpringRuntimeBridge.getBean(applicationContext, adapterClass);
+      if (Objects.isNull(adapter)) {
+        return;
+      }
+      final ObjectMapper objectMapper = resolveObjectMapper(applicationContext);
+      final Object validator = resolveHostValidator(applicationContext);
+      prependAdapterArgumentResolvers(adapterClass, adapter, objectMapper, validator);
+      prependAdapterReturnValueHandlers(adapterClass, adapter, objectMapper);
+    } catch (final Exception ex) {
+      log.debug("RequestMappingHandlerAdapter wiring skipped: {}", ex.getMessage());
+    }
+  }
+
+  /**
+   * Prepends framework argument resolvers to RequestMappingHandlerAdapter.
+   *
+   * @param adapterClass RequestMappingHandlerAdapter class
+   * @param adapter adapter instance
+   * @param objectMapper Jackson ObjectMapper
+   * @param validator host Validator instance
+   * @throws Exception if reflective invocation fails
+   */
+  @SuppressWarnings("unchecked")
+  public static void prependAdapterArgumentResolvers(
+      final Class<?> adapterClass,
+      final Object adapter,
+      final ObjectMapper objectMapper,
+      final Object validator) throws Exception {
+    final List<Object> existing = (List<Object>) adapterClass
+        .getMethod("getArgumentResolvers")
+        .invoke(adapter);
+    final List<Object> merged = new ArrayList<>();
+    merged.add(DynamicWebMvcBridge.createArgumentResolverProxy(
+        new AutoBodyMethodArgumentResolver(objectMapper, validator)
+    ));
+    merged.add(DynamicWebMvcBridge.createArgumentResolverProxy(
+        new AutoParamMethodArgumentResolver()
+    ));
+    merged.add(DynamicWebMvcBridge.createArgumentResolverProxy(
+        new AutoVariableMethodArgumentResolver()
+    ));
+    if (Objects.nonNull(existing)) {
+      merged.addAll(existing);
+    }
+    adapterClass.getMethod("setArgumentResolvers", List.class).invoke(adapter, merged);
+  }
+
+  /**
+   * Prepends framework return value handlers to RequestMappingHandlerAdapter.
+   *
+   * @param adapterClass RequestMappingHandlerAdapter class
+   * @param adapter adapter instance
+   * @param objectMapper Jackson ObjectMapper
+   * @throws Exception if reflective invocation fails
+   */
+  @SuppressWarnings("unchecked")
+  public static void prependAdapterReturnValueHandlers(
+      final Class<?> adapterClass,
+      final Object adapter,
+      final ObjectMapper objectMapper) throws Exception {
+    final List<Object> existing = (List<Object>) adapterClass
+        .getMethod("getReturnValueHandlers")
+        .invoke(adapter);
+    final List<Object> merged = new ArrayList<>();
+    merged.add(DynamicWebMvcBridge.createReturnValueHandlerProxy(
+        new AutoResponseBodyMethodReturnValueHandler(objectMapper)
+    ));
+    if (Objects.nonNull(existing)) {
+      merged.addAll(existing);
+    }
+    adapterClass.getMethod("setReturnValueHandlers", List.class).invoke(adapter, merged);
+  }
+
+  /**
+   * Wires GlobalExceptionHandler into the host HandlerExceptionResolverComposite.
+   *
+   * @param applicationContext host ApplicationContext
+   */
+  @SuppressWarnings("unchecked")
+  public static void wireGlobalExceptionHandlerResolver(final Object applicationContext) {
+    try {
+      final GlobalExceptionHandler exceptionHandler = SpringRuntimeBridge.getBean(
+          applicationContext,
+          GlobalExceptionHandler.class
+      );
+      if (Objects.isNull(exceptionHandler)) {
+        return;
+      }
+      final ObjectMapper objectMapper = resolveObjectMapper(applicationContext);
+      final Object resolverProxy = DynamicWebMvcBridge.createHandlerExceptionResolverProxy(
+          exceptionHandler,
+          objectMapper
+      );
+      final Object composite = PureJavaSecurityFilterBridgeHelper.unwrapAopProxyTarget(
+          SpringRuntimeBridge.getBean(applicationContext, BridgeConstant.BEAN_HANDLER_EXCEPTION_RESOLVER)
+      );
+      if (Objects.isNull(composite)) {
+        return;
+      }
+      final Field resolversField = PureJavaBeanRegistrarBridgeHelper.findFieldInHierarchy(
+          composite.getClass(),
+          "resolvers"
+      );
+      if (Objects.isNull(resolversField)) {
+        return;
+      }
+      resolversField.setAccessible(true);
+      final List<Object> current = (List<Object>) resolversField.get(composite);
+      final List<Object> updated = new ArrayList<>();
+      updated.add(resolverProxy);
+      if (Objects.nonNull(current)) {
+        updated.addAll(current);
+      }
+      resolversField.set(composite, updated);
+    } catch (final Exception ex) {
+      log.debug("GlobalExceptionHandler composite wiring skipped: {}", ex.getMessage());
+    }
+  }
+
+  /**
+   * Discovers and binds all concrete {@link AutoRestController} beans into RequestMappingHandlerMapping.
+   *
+   * @param applicationContext host ApplicationContext
+   */
+  public static void registerAllConcreteFrameworkControllers(final Object applicationContext) {
+    final Object mappingHandler = resolveRequestMappingHandlerMapping(applicationContext);
+    if (Objects.isNull(mappingHandler)) {
+      return;
+    }
+    final List<Class<?>> controllerClasses = PureJavaClasspathScannerHelper.scanPackageForAnnotatedClasses(
+        CommonConstant.BASE_SCAN_PACKAGE,
+        AutoRestController.class
+    );
+    for (final Class<?> controllerClass : controllerClasses) {
+      final String beanName = Introspector.decapitalize(controllerClass.getSimpleName());
+      Object bean = SpringRuntimeBridge.getBean(applicationContext, beanName);
+      if (Objects.isNull(bean)) {
+        bean = SpringRuntimeBridge.getBean(applicationContext, controllerClass);
+      }
+      if (Objects.nonNull(bean)) {
+        SpringMvcEndpointBridgeHelper.registerConcreteControllerEndpoints(mappingHandler, bean);
+      }
+    }
+  }
+
+  /**
+   * Resolves RequestMappingHandlerMapping from the host ApplicationContext.
+   *
+   * @param applicationContext host ApplicationContext
+   * @return RequestMappingHandlerMapping instance or null
+   */
+  public static Object resolveRequestMappingHandlerMapping(final Object applicationContext) {
+    final Object byName = SpringRuntimeBridge.getBean(
+        applicationContext,
+        BridgeConstant.BEAN_REQUEST_MAPPING_HANDLER_MAPPING
+    );
+    if (Objects.nonNull(byName)) {
+      return byName;
+    }
+    try {
+      final Class<?> mappingClass = Class.forName(BridgeConstant.CLASS_REQUEST_MAPPING_HANDLER_MAPPING);
+      return SpringRuntimeBridge.getBean(applicationContext, mappingClass);
+    } catch (final Exception ex) {
+      return null;
+    }
+  }
+
+  /**
+   * Resolves the active ObjectMapper bean or creates a fallback instance.
+   *
+   * @param applicationContext host ApplicationContext
+   * @return ObjectMapper instance
+   */
+  public static ObjectMapper resolveObjectMapper(final Object applicationContext) {
+    final ObjectMapper bean = SpringRuntimeBridge.getBean(applicationContext, ObjectMapper.class);
+    if (Objects.nonNull(bean)) {
+      return bean;
+    }
+    return new ObjectMapper();
+  }
+
+  /**
+   * Resolves the host Validator bean from the ApplicationContext if present.
+   *
+   * @param applicationContext host ApplicationContext
+   * @return Validator instance or null
+   */
+  public static Object resolveHostValidator(final Object applicationContext) {
+    try {
+      final Class<?> validatorClass = Class.forName(BridgeConstant.CLASS_SPRING_VALIDATOR);
+      return SpringRuntimeBridge.getBean(applicationContext, validatorClass);
+    } catch (final Exception ex) {
+      return null;
+    }
+  }
+}
+

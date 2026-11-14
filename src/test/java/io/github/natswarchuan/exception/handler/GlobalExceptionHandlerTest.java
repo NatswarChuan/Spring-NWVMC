@@ -1,0 +1,196 @@
+package io.github.natswarchuan.exception.handler;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import io.github.natswarchuan.common.constant.ErrorConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.helper.MessageHelper;
+import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.exception.custom.AccessDeniedBusinessException;
+import io.github.natswarchuan.exception.custom.BusinessRuleViolationException;
+import io.github.natswarchuan.exception.custom.ConflictBusinessException;
+import io.github.natswarchuan.exception.custom.InvalidParameterException;
+import io.github.natswarchuan.exception.custom.ResourceNotFoundException;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpInputMessage;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+
+/**
+ * Unit tests for {@link GlobalExceptionHandler}.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-07
+ */
+@SuppressWarnings("unchecked")
+public class GlobalExceptionHandlerTest {
+
+  private GlobalExceptionHandler exceptionHandler;
+  private MessageHelper messageHelper;
+
+  @BeforeEach
+  public void setUp() {
+    messageHelper = mock(MessageHelper.class);
+    when(messageHelper.getMessage(anyString(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+    exceptionHandler = new GlobalExceptionHandler(messageHelper);
+  }
+
+  @Test
+  @DisplayName("handleBusinessException: ResourceNotFoundException maps to HTTP 404")
+  public void handleBusinessException_ResourceNotFound_Returns404() {
+    final ResourceNotFoundException ex = new ResourceNotFoundException("Product", "PROD-999");
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleBusinessException(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(ErrorConstant.ERR_RESOURCE_NOT_FOUND);
+  }
+
+  @Test
+  @DisplayName("handleBusinessException: AccessDeniedBusinessException maps to HTTP 403")
+  public void handleBusinessException_AccessDeniedBusiness_Returns403() {
+    final AccessDeniedBusinessException ex = new AccessDeniedBusinessException("Product", "DELETE");
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleBusinessException(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(SecurityConstant.ERR_FORBIDDEN);
+  }
+
+  @Test
+  @DisplayName("handleBusinessException: ConflictBusinessException maps to HTTP 409")
+  public void handleBusinessException_Conflict_Returns409() {
+    final ConflictBusinessException ex = new ConflictBusinessException("SKU", "SKU-001");
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleBusinessException(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(ErrorConstant.ERR_CONFLICT);
+  }
+
+  @Test
+  @DisplayName("handleBusinessException: InvalidParameterException maps to HTTP 400")
+  public void handleBusinessException_InvalidParameter_Returns400() {
+    final InvalidParameterException ex = new InvalidParameterException("pageNumber", "must be positive");
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleBusinessException(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(ErrorConstant.ERR_INVALID_PARAMETER);
+  }
+
+  @Test
+  @DisplayName("handleBusinessException: BusinessRuleViolationException maps to HTTP 422")
+  public void handleBusinessException_BusinessRuleViolation_Returns422() {
+    final BusinessRuleViolationException ex = new BusinessRuleViolationException("status", "Invalid state transition");
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleBusinessException(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(ErrorConstant.ERR_BUSINESS_RULE_VIOLATION);
+  }
+
+  @Test
+  @DisplayName("handleAccessDeniedException: Spring Security AccessDeniedException maps to HTTP 403")
+  public void handleAccessDeniedException_SpringSecurity_Returns403() {
+    final AccessDeniedException ex = new AccessDeniedException("Access is denied");
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleAccessDeniedException(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(SecurityConstant.ERR_FORBIDDEN);
+  }
+
+  @Test
+  @DisplayName("handleAuthenticationException: Spring Security AuthenticationException maps to HTTP 401")
+  public void handleAuthenticationException_SpringSecurity_Returns401() {
+    final BadCredentialsException ex = new BadCredentialsException("Bad credentials");
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleAuthenticationException(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(SecurityConstant.ERR_UNAUTHORIZED);
+  }
+
+  @Test
+  @DisplayName("handleHttpRequestMethodNotSupported: Maps to HTTP 405 Method Not Allowed")
+  public void handleHttpRequestMethodNotSupported_UnsupportedMethod_Returns405() {
+    final HttpRequestMethodNotSupportedException ex = new HttpRequestMethodNotSupportedException(
+        HttpMethod.PATCH.name(),
+        List.of(HttpMethod.GET.name(), HttpMethod.POST.name())
+    );
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleHttpRequestMethodNotSupported(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(ErrorConstant.ERR_METHOD_NOT_ALLOWED);
+  }
+
+  @Test
+  @DisplayName("handleHttpMediaTypeNotSupported: Maps to HTTP 415 Unsupported Media Type")
+  public void handleHttpMediaTypeNotSupported_UnsupportedType_Returns415() {
+    final HttpMediaTypeNotSupportedException ex = new HttpMediaTypeNotSupportedException(
+        MediaType.APPLICATION_XML_VALUE
+    );
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleHttpMediaTypeNotSupported(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE);
+  }
+
+  @Test
+  @DisplayName("handleHttpMessageNotReadable: Maps to HTTP 400 Bad Request")
+  public void handleHttpMessageNotReadable_MalformedJson_Returns400() {
+    final HttpInputMessage dummyInput = mock(HttpInputMessage.class);
+    when(dummyInput.getHeaders()).thenReturn(new HttpHeaders());
+    final HttpMessageNotReadableException ex = new HttpMessageNotReadableException("JSON parse error", dummyInput);
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleHttpMessageNotReadable(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(ErrorConstant.ERR_MALFORMED_JSON);
+  }
+
+  @Test
+  @DisplayName("handleConcurrencyFailure: Maps to HTTP 409 Conflict with Retry-After header")
+  public void handleConcurrencyFailure_LockConflict_Returns409WithRetryAfterHeader() {
+    final ConcurrencyFailureException ex = new ConcurrencyFailureException("Pessimistic lock conflict");
+
+    final ResponseEntity<ApiResponse<Void>> response = (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleConcurrencyFailure(ex);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(response.getHeaders().getFirst(SecurityConstant.HEADER_RETRY_AFTER))
+        .isEqualTo(SecurityConstant.DEFAULT_RETRY_AFTER_SECONDS);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getCode()).isEqualTo(ErrorConstant.ERR_CONCURRENCY_CONFLICT);
+  }
+}
+

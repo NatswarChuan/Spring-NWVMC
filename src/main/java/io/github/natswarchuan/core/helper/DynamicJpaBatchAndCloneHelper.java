@@ -1,0 +1,255 @@
+package io.github.natswarchuan.core.helper;
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
+import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.entity.BaseAuditEntity;
+import io.github.natswarchuan.common.util.UuidUtil;
+import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
+import io.github.natswarchuan.exception.custom.ProxyInvocationException;
+import io.github.natswarchuan.exception.custom.ResourceNotFoundException;
+import io.github.natswarchuan.core.annotation.AutoCode;
+import io.github.natswarchuan.core.annotation.StateMachine;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.common.util.PureJavaBeanAccessorHelper;
+
+/**
+ * Helper executing batch update operations, entity cloning, singular upsert, and bulk upsert.
+ *
+ * <p>Handles {@code PATCH /batch-update}, {@code POST /{id}/clone},
+ * {@code POST /upsert}, and {@code POST /upsert-batch} endpoints.
+ *
+ * @author NatswarChuan
+ */
+@Slf4j
+@AutoComponent
+@RequiredArgsConstructor
+public final class DynamicJpaBatchAndCloneHelper {
+
+  private final EntityManager entityManager;
+  private final DynamicJpaExecutionHelper jpaExecutionHelper;
+  private final EntityBusinessRuleEngineHelper businessRuleEngineHelper;
+
+  /**
+   * Performs a batch partial update on all entity records matching dynamic filter criteria.
+   *
+   * @param <E> the entity type
+   * @param entityClass the entity class
+   * @param queryRequest the dynamic query request specification
+   * @param patchPayload the partial field update payload
+   * @return the list of updated entity records
+   */
+  public <E> List<E> executeBatchUpdateByFilter(
+      final Class<E> entityClass,
+      final DynamicQueryRequestDto queryRequest,
+      final E patchPayload) {
+    final List<E> targets = jpaExecutionHelper.fetchMatchingRecords(
+        entityClass,
+        queryRequest,
+        false
+    );
+    final List<E> updatedList = new ArrayList<>();
+    for (final E entityItem : targets) {
+      businessRuleEngineHelper.prepareAndValidateBeforeUpdate(
+          entityClass,
+          entityItem,
+          patchPayload
+      );
+      updatedList.add(entityManager.merge(entityItem));
+    }
+    entityManager.flush();
+    return updatedList;
+  }
+
+  /**
+   * Executes a singular upsert operation creating or updating the entity based on unique business keys.
+   *
+   * @param <E> the entity type
+   * @param entityClass the entity class
+   * @param payload the incoming entity payload
+   * @return the persisted entity instance
+   */
+  public <E> E executeUpsert(final Class<E> entityClass, final E payload) {
+    final Optional<E> existingOpt = businessRuleEngineHelper.findExistingByUniqueFields(
+        entityClass,
+        payload
+    );
+    if (existingOpt.isPresent()) {
+      final E existing = existingOpt.get();
+      businessRuleEngineHelper.prepareAndValidateBeforeUpdate(entityClass, existing, payload);
+      final E saved = entityManager.merge(existing);
+      entityManager.flush();
+      return saved;
+    }
+    businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, payload);
+    final E created = entityManager.merge(payload);
+    entityManager.flush();
+    return created;
+  }
+
+  /**
+   * Executes a bulk upsert operation for a list of entities within a single transaction.
+   *
+   * @param <E> the entity type
+   * @param entityClass the entity class
+   * @param payloads the list of entities to upsert
+   * @return the list of persisted entity instances
+   */
+  public <E> List<E> executeUpsertBatch(final Class<E> entityClass, final List<E> payloads) {
+    final List<E> results = new ArrayList<>();
+    for (final E payload : payloads) {
+      results.add(executeUpsert(entityClass, payload));
+    }
+    return results;
+  }
+
+  /**
+   * Clones an existing entity with a newly generated UUIDv7, fresh auto-generated code, and reset initial state.
+   *
+   * @param <E> the entity type
+   * @param entityClass the entity class
+   * @param sourceId the identifier of the source entity
+   * @return the newly cloned and persisted entity
+   * @throws ResourceNotFoundException if the source entity is not found
+   */
+  public <E> E executeCloneEntity(final Class<E> entityClass, final UUID sourceId) {
+    final E source = jpaExecutionHelper.findByIdWithEagerRelations(entityClass, sourceId)
+        .orElseThrow(
+            () -> new ResourceNotFoundException(entityClass.getSimpleName(), sourceId.toString())
+        );
+    final E clone = instantiateEmptyEntity(entityClass);
+    copyCloneableFields(entityClass, source, clone);
+    if (clone instanceof BaseAuditEntity auditClone) {
+      auditClone.setId(UuidUtil.generateUuidV7());
+      auditClone.setCreatedAt(LocalDateTime.now());
+      auditClone.setDeleted(Boolean.FALSE);
+    }
+    businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, clone);
+    final E saved = entityManager.merge(clone);
+    entityManager.flush();
+    return saved;
+  }
+
+  /**
+   * Instantiates a new empty instance of the entity class for cloning.
+   *
+   * @param <E> the entity type
+   * @param entityClass the entity class
+   * @return the newly instantiated empty entity
+   * @throws ProxyInvocationException if instantiation fails
+   */
+  public <E> E instantiateEmptyEntity(final Class<E> entityClass) {
+    try {
+      return entityClass.getDeclaredConstructor().newInstance();
+    } catch (final ReflectiveOperationException ex) {
+      log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
+      throw new ProxyInvocationException(
+          entityClass.getSimpleName(),
+          CommonConstant.METHOD_CLONE_ENTITY
+      );
+    }
+  }
+
+  /**
+   * Copies cloneable scalar attributes from the source entity to the clone instance.
+   *
+   * @param <E> the entity type
+   * @param entityClass the entity class
+   * @param source the source entity
+   * @param clone the target clone entity
+   */
+  public <E> void copyCloneableFields(
+      final Class<E> entityClass,
+      final E source,
+      final E clone) {
+    final String shortSuffix = UuidUtil.generateUuidV7().toString()
+        .substring(CommonConstant.ZERO, CommonConstant.FOUR)
+        .toLowerCase(Locale.ROOT);
+    for (final Field field : entityClass.getDeclaredFields()) {
+      copySingleFieldForClone(field, source, clone);
+      adjustClonedFieldForUniquenessAndState(field, clone, shortSuffix);
+    }
+  }
+
+  /**
+   * Copies an individual property value from source to clone if readable and writable.
+   *
+   * @param <E> the entity type
+   * @param field the field to copy
+   * @param source the source entity
+   * @param clone the target clone entity
+   */
+  public <E> void copySingleFieldForClone(
+      final Field field,
+      final E source,
+      final E clone) {
+    if (Modifier.isStatic(field.getModifiers())) {
+      return;
+    }
+    if (field.isAnnotationPresent(OneToMany.class)) {
+      return;
+    }
+    if (field.isAnnotationPresent(ManyToMany.class)) {
+      return;
+    }
+    final String propName = field.getName();
+    if (!PureJavaBeanAccessorHelper.isReadableProperty(source, propName)) {
+      return;
+    }
+    if (PureJavaBeanAccessorHelper.isWritableProperty(clone, propName)) {
+      PureJavaBeanAccessorHelper.setPropertyValue(
+          clone,
+          propName,
+          PureJavaBeanAccessorHelper.getPropertyValue(source, propName)
+      );
+    }
+  }
+
+  /**
+   * Resets auto-code, state machine, and unique key attributes on the cloned entity.
+   *
+   * @param <E> the entity type
+   * @param field the entity field
+   * @param clone the target clone entity
+   * @param shortSuffix the short unique suffix
+   */
+  public <E> void adjustClonedFieldForUniquenessAndState(
+      final Field field,
+      final E clone,
+      final String shortSuffix) {
+    if (field.isAnnotationPresent(AutoCode.class)) {
+      businessRuleEngineHelper.writeFieldValue(field, clone, null);
+      return;
+    }
+    final StateMachine stateMachine = field.getAnnotation(StateMachine.class);
+    if (Objects.nonNull(stateMachine)) {
+      businessRuleEngineHelper.writeFieldValue(field, clone, stateMachine.initial());
+      return;
+    }
+    if (!businessRuleEngineHelper.isUniqueBusinessField(field)) {
+      return;
+    }
+    final String currentVal = businessRuleEngineHelper.readFieldAsString(field, clone);
+    if (businessRuleEngineHelper.isNotBlankString(currentVal)) {
+      businessRuleEngineHelper.writeFieldValue(
+          field,
+          clone,
+          currentVal + EnterpriseOperationConstant.CLONE_SUFFIX + shortSuffix
+      );
+    }
+  }
+}

@@ -1,0 +1,39 @@
+package io.github.natswarchuan.module.lock.constant;
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+
+/**
+ * Constants defining default timeouts, error codes, and log formats for Distributed Locks.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-07
+ */
+public final class DistributedLockConstant {
+
+  private DistributedLockConstant() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /** Default time in milliseconds to wait attempting to acquire a lock before giving up. */
+  public static final long DEFAULT_WAIT_TIME_MS = 3000L;
+
+  /** Default maximum time in milliseconds to hold a lock before automatic expiration. */
+  public static final long DEFAULT_LEASE_TIME_MS = 5000L;
+
+  /** Error code thrown when lock acquisition times out or is rejected. */
+  public static final String ERR_LOCK_ACQUISITION_FAILED = "error.distributed_lock.acquired_failed";
+
+  /** Standard message explaining lock contention. */
+  public static final String MSG_LOCK_TIMEOUT = "Resource is currently locked by another concurrent process. Please retry shortly.";
+
+  /** Log message starting lock acquisition. */
+  public static final String LOG_ACQUIRING_LOCK = "Attempting to acquire distributed lock: key={}, waitMs={}, leaseMs={}";
+
+  /** Log message confirming lock acquisition. */
+  public static final String LOG_LOCK_ACQUIRED = "Successfully acquired distributed lock: key={}";
+
+  /** Log message starting lock release. */
+  public static final String LOG_RELEASING_LOCK = "Releasing distributed lock: key={}";
+}
+

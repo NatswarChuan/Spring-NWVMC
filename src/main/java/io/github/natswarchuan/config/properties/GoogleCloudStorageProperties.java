@@ -1,0 +1,30 @@
+package io.github.natswarchuan.config.properties;
+
+import io.github.natswarchuan.module.storage.constant.StorageConstant;
+import lombok.Getter;
+import lombok.Setter;
+
+/**
+ * Configuration properties for Google Cloud Storage (GCS).
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-08
+ */
+@Getter
+@Setter
+public class GoogleCloudStorageProperties {
+
+  /** Target Google Cloud Storage bucket name. */
+  private String bucketName = StorageConstant.DEFAULT_BUCKET_NAME;
+
+  /** Google Cloud Project ID. */
+  private String projectId;
+
+  /** Path or classpath location to service account credentials JSON. */
+  private String credentialsPath;
+
+  /** Default time-to-live for generated presigned access URLs in seconds. */
+  private long presignedUrlTtlSeconds = StorageConstant.DEFAULT_PRESIGNED_TTL_SECONDS;
+}
+

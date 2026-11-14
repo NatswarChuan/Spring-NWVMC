@@ -1,0 +1,54 @@
+package io.github.natswarchuan.common.constant;
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+
+/**
+ * Constants defining keys and parameters for the Rate Limiting subsystem.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-07
+ */
+public final class RateLimitConstant {
+
+  private RateLimitConstant() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /** Default requests per window when not specified. */
+  public static final int DEFAULT_REQUESTS_PER_WINDOW = 60;
+
+  /** Default time window duration in seconds. */
+  public static final int DEFAULT_WINDOW_SECONDS = 60;
+
+  /** Error code for HTTP 429 Too Many Requests. */
+  public static final String ERR_RATE_LIMIT_EXCEEDED = "error.rate_limit.exceeded";
+
+  /** Standard message for rate limit exhaustion. */
+  public static final String MSG_RATE_LIMIT_EXCEEDED = "API rate limit exceeded. Please retry after the cooling window.";
+
+  /** HTTP Header for remaining rate limit tokens. */
+  public static final String HEADER_RATE_LIMIT_REMAINING = "X-RateLimit-Remaining";
+
+  /** HTTP Header for rate limit window reset timestamp in seconds. */
+  public static final String HEADER_RATE_LIMIT_RESET = "X-RateLimit-Reset";
+
+  /** Log message on rate limit rejection. */
+  public static final String LOG_RATE_LIMIT_EXCEEDED = "Rate limit rejected for clientKey={}, remaining=0, windowSeconds={}";
+
+  /** Default partition fallback key. */
+  public static final String DEFAULT_PARTITION_KEY = "anonymous-client";
+
+  /** Partition key identifier for client IP. */
+  public static final String PARTITION_CLIENT_IP = "clientIp";
+
+  /** Partition key identifier for tenant. */
+  public static final String PARTITION_TENANT = "tenant";
+
+  /** Header key for forwarded IP address. */
+  public static final String HEADER_X_FORWARDED_FOR = "X-Forwarded-For";
+
+  /** Comma delimiter. */
+  public static final String DELIMITER_COMMA = ",";
+}
+

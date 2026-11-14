@@ -1,0 +1,221 @@
+package io.github.natswarchuan.core.helper;
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.dto.EntityDiffReportDto;
+import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.service.DynamicEntityCrudService;
+import io.github.natswarchuan.exception.custom.ResourceNotFoundException;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Enterprise state comparison helper providing reflective attribute diffing, difference
+ * classification (MODIFIED, ADDED, REMOVED), and state change diagnostics, accelerated by {@link
+ * ReflectionMetadataCacheUtil}.
+ *
+ * <p>Strictly conforms to Zero Hard-Code, Zero Private Method, and Flat Guard Clause rules.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-07
+ */
+@Slf4j
+@AutoComponent
+@RequiredArgsConstructor
+public final class EntityDiffComparisonHelper {
+
+  private final DynamicEntityCrudService crudService;
+
+  /**
+   * Evaluates differences between source entity and target entity by their UUIDv7 identifiers.
+   *
+   * @param <E> entity type
+   * @param entityClass target entity class
+   * @param sourceId source entity identifier
+   * @param targetId target entity identifier to compare against
+   * @return {@link EntityDiffReportDto} encapsulating all differing fields
+   */
+  public <E> EntityDiffReportDto compareEntityDiff(
+      final Class<E> entityClass, final UUID sourceId, final UUID targetId) {
+    Objects.requireNonNull(entityClass);
+    Objects.requireNonNull(sourceId);
+    Objects.requireNonNull(targetId);
+    log.info(
+        LogConstant.START_ENTITY_OPERATION,
+        LogConstant.OP_COMPARE_ENTITY_DIFF,
+        entityClass.getSimpleName(),
+        sourceId);
+
+    final E sourceEntity = crudService.findById(entityClass, sourceId);
+    validateSourceEntityPresent(entityClass.getSimpleName(), sourceEntity, sourceId);
+
+    final E targetEntity = crudService.findById(entityClass, targetId);
+    validateTargetEntityPresent(entityClass.getSimpleName(), targetEntity, targetId);
+
+    final List<EntityFieldDiffDto> diffs =
+        computeEntityFieldDiffs(entityClass, sourceEntity, targetEntity);
+
+    final EntityDiffReportDto report =
+        EntityDiffReportDto.builder()
+            .sourceId(sourceId)
+            .targetId(targetId)
+            .entityName(entityClass.getSimpleName())
+            .totalDifferences(diffs.size())
+            .differences(diffs)
+            .evaluatedAt(Instant.now())
+            .build();
+
+    log.info(
+        LogConstant.FINISH_ENTITY_OPERATION,
+        LogConstant.OP_COMPARE_ENTITY_DIFF,
+        entityClass.getSimpleName());
+    return report;
+  }
+
+  /**
+   * Validates that the source entity instance is present in database.
+   *
+   * @param entityName entity class name
+   * @param entity entity instance
+   * @param id identifier
+   */
+  public void validateSourceEntityPresent(
+      final String entityName, final Object entity, final UUID id) {
+    if (Objects.isNull(entity)) {
+      throw new ResourceNotFoundException(entityName, String.valueOf(id));
+    }
+  }
+
+  /**
+   * Validates that the target entity instance is present in database.
+   *
+   * @param entityName entity class name
+   * @param entity entity instance
+   * @param id identifier
+   */
+  public void validateTargetEntityPresent(
+      final String entityName, final Object entity, final UUID id) {
+    if (Objects.isNull(entity)) {
+      throw new ResourceNotFoundException(entityName, String.valueOf(id));
+    }
+  }
+
+  /**
+   * Iterates through entity declared fields using O(1) cached hierarchy metadata and detects scalar
+   * value discrepancies.
+   *
+   * @param <E> entity type
+   * @param entityClass entity class
+   * @param source source entity instance
+   * @param target target entity instance
+   * @return list of {@link EntityFieldDiffDto}
+   */
+  public <E> List<EntityFieldDiffDto> computeEntityFieldDiffs(
+      final Class<E> entityClass, final E source, final E target) {
+    final List<EntityFieldDiffDto> diffs = new ArrayList<>();
+    for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass)) {
+      evaluateSingleFieldDiff(field, source, target, diffs);
+    }
+    return diffs;
+  }
+
+  /**
+   * Evaluates a single reflective field for equality between source and target instances.
+   *
+   * @param field reflection field
+   * @param source source instance
+   * @param target target instance
+   * @param diffs destination difference list
+   */
+  public void evaluateSingleFieldDiff(
+      final Field field,
+      final Object source,
+      final Object target,
+      final List<EntityFieldDiffDto> diffs) {
+    if (!isComparableScalarField(field)) {
+      return;
+    }
+    field.trySetAccessible();
+    final Object sourceVal = readFieldValueSafely(field, source);
+    final Object targetVal = readFieldValueSafely(field, target);
+
+    if (Objects.equals(sourceVal, targetVal)) {
+      return;
+    }
+
+    final String changeType = resolveChangeType(sourceVal, targetVal);
+    final EntityFieldDiffDto diff =
+        EntityFieldDiffDto.builder()
+            .fieldName(field.getName())
+            .oldValue(Objects.toString(sourceVal, CommonConstant.EMPTY_STRING))
+            .newValue(Objects.toString(targetVal, CommonConstant.EMPTY_STRING))
+            .changeType(changeType)
+            .build();
+    diffs.add(diff);
+  }
+
+  /**
+   * Resolves difference change type based on presence of source and target values.
+   *
+   * @param sourceVal source value
+   * @param targetVal target value
+   * @return MODIFIED, ADDED, or REMOVED
+   */
+  public String resolveChangeType(final Object sourceVal, final Object targetVal) {
+    if (Objects.isNull(sourceVal)) {
+      return CommonConstant.DIFF_TYPE_ADDED;
+    }
+    if (Objects.isNull(targetVal)) {
+      return CommonConstant.DIFF_TYPE_REMOVED;
+    }
+    return CommonConstant.DIFF_TYPE_MODIFIED;
+  }
+
+  /**
+   * Checks whether field is a comparable scalar attribute (excluding static, one-to-many,
+   * many-to-many).
+   *
+   * @param field reflection field
+   * @return {@code true} if field is safe for comparison
+   */
+  public boolean isComparableScalarField(final Field field) {
+    if (Modifier.isStatic(field.getModifiers())) {
+      return false;
+    }
+    if (field.isAnnotationPresent(OneToMany.class)) {
+      return false;
+    }
+    return !field.isAnnotationPresent(ManyToMany.class);
+  }
+
+  /**
+   * Safely reads reflective field value handling IllegalAccessException.
+   *
+   * @param field target field
+   * @param targetInstance instance
+   * @return field value or null
+   */
+  public Object readFieldValueSafely(final Field field, final Object targetInstance) {
+    try {
+      return field.get(targetInstance);
+    } catch (final IllegalAccessException ex) {
+      log.warn(
+          "Cannot access field {} during entity diff evaluation: {}",
+          field.getName(),
+          ex.getMessage());
+      return null;
+    }
+  }
+}

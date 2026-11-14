@@ -1,0 +1,140 @@
+package io.github.natswarchuan.core.helper;
+
+import io.github.natswarchuan.core.annotation.EntityRetry;
+import io.github.natswarchuan.common.constant.RetryConstant;
+import io.github.natswarchuan.exception.custom.RetryExhaustedException;
+import io.github.resilience4j.core.IntervalFunction;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
+import io.github.resilience4j.retry.RetryRegistry;
+import java.lang.reflect.Method;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+
+/**
+ * High-performance Retry Helper integrating Resilience4j into Dynamic Controller Proxy invocations.
+ *
+ * <p>Enforces exponential backoff and transparent recovery on Java 21 Virtual Threads.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-07
+ */
+@Slf4j
+@AutoComponent
+@RequiredArgsConstructor
+public final class DeclarativeRetryHelper {
+
+  private final ConcurrentHashMap<String, Retry> retryRegistryMap = new ConcurrentHashMap<>();
+
+  /**
+   * Executes a supplier under the configured Retry policy if active, or directly if unannotated.
+   *
+   * @param <T> result type
+   * @param retry active Resilience4j Retry instance (can be null)
+   * @param operation target execution supplier
+   * @return execution result
+   * @throws Throwable when attempts exhaust or non-retryable error occurs
+   */
+  public <T> T executeWithRetry(final Retry retry, final Supplier<T> operation) throws Throwable {
+    if (Objects.isNull(retry)) {
+      return operation.get();
+    }
+
+    try {
+      return Retry.decorateSupplier(retry, operation).get();
+    } catch (final Throwable ex) {
+      log.error(RetryConstant.LOG_RETRY_EXHAUSTED, retry.getRetryConfig().getMaxAttempts(), retry.getName());
+      throw new RetryExhaustedException(RetryConstant.MSG_RETRY_EXHAUSTED, ex);
+    }
+  }
+
+  /**
+   * Resolves or dynamically registers a Retry instance for target entity or method annotation.
+   *
+   * @param controllerInterface controller interface class
+   * @param method invoked method descriptor
+   * @param entityClass entity type
+   * @return active Retry or null if unannotated
+   */
+  public Retry resolveRetry(
+      final Class<?> controllerInterface,
+      final Method method,
+      final Class<?> entityClass
+  ) {
+    final EntityRetry annotation = resolveAnnotation(controllerInterface, method);
+    if (Objects.isNull(annotation)) {
+      return null;
+    }
+
+    final String retryName = resolveRetryName(annotation, entityClass, method);
+    return retryRegistryMap.computeIfAbsent(retryName, k -> createRetryInstance(k, annotation));
+  }
+
+  /**
+   * Resolves effective EntityRetry annotation with method-level precedence.
+   *
+   * @param controllerInterface controller interface class
+   * @param method invoked method
+   * @return annotation or null
+   */
+  public EntityRetry resolveAnnotation(final Class<?> controllerInterface, final Method method) {
+    if (method.isAnnotationPresent(EntityRetry.class)) {
+      return method.getAnnotation(EntityRetry.class);
+    }
+    if (controllerInterface.isAnnotationPresent(EntityRetry.class)) {
+      return controllerInterface.getAnnotation(EntityRetry.class);
+    }
+    return null;
+  }
+
+  /**
+   * Resolves logical retry configuration name.
+   *
+   * @param annotation annotation definition
+   * @param entityClass target entity class
+   * @param method invoked method
+   * @return resolved unique string name
+   */
+  public String resolveRetryName(
+      final EntityRetry annotation,
+      final Class<?> entityClass,
+      final Method method
+  ) {
+    final String customName = annotation.name();
+    if (Objects.nonNull(customName)) {
+      final String trimmed = customName.trim();
+      if (!trimmed.isEmpty()) {
+        return trimmed;
+      }
+    }
+    return entityClass.getSimpleName() + "_" + method.getName();
+  }
+
+  /**
+   * Creates a Resilience4j Retry instance with configured exponential backoff.
+   *
+   * @param name retry name
+   * @param annotation annotation containing parameters
+   * @return configured Retry instance
+   */
+  public Retry createRetryInstance(final String name, final EntityRetry annotation) {
+    final IntervalFunction intervalFunction = IntervalFunction.ofExponentialBackoff(
+        annotation.waitDurationMs(),
+        annotation.backoffMultiplier()
+    );
+
+    final RetryConfig config = RetryConfig.custom()
+        .maxAttempts(annotation.maxAttempts())
+        .intervalFunction(intervalFunction)
+        .build();
+
+    final RetryRegistry registry = RetryRegistry.of(config);
+    return registry.retry(name);
+  }
+}
+
