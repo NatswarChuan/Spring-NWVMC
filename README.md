@@ -1,247 +1,184 @@
-# Spring-NWVMC: Next-Wave Virtual Multi-Controller Framework
-> **A Declarative Java 21 Enterprise Framework for Spring Boot 3.3.x**  
-> **Official Repository**: [https://github.com/NatswarChuan/Spring-NWVMC](https://github.com/NatswarChuan/Spring-NWVMC)  
-> **Author**: NatswarChuan (`@author NatswarChuan`)  
-> **Framework Version**: `0.0.1 (Pre-Release / Beta - Java 21 LTS & Spring Boot 3.3.5)`  
-> **Maven Dependency**: `io.github.natswarchuan:controller-to-api-framework:0.0.1`
+# Spring-NWVMC (Controller-To-API Framework) — `v0.0.2`
 
-[![Java 21](https://img.shields.io/badge/Java-21%2B%20Enforced-orange.svg)](https://openjdk.org/projects/jdk/21/)
-[![Pure Java Core](https://img.shields.io/badge/Pure%20Java%20Core-Zero%20Spring%20Import-emerald.svg)](docs/index.html)
-[![Virtual Threads](https://img.shields.io/badge/Virtual%20Threads-Enabled-blue.svg)](https://openjdk.org/jeps/444)
-[![Tests](https://img.shields.io/badge/Tests-548%2F548%20PASS-brightgreen.svg)](target/jmeter/reports/implementation_load_test/index.html)
-[![JMeter Load Test](https://img.shields.io/badge/JMeter%20Error%20Rate-0.0%25-success.svg)](target/jmeter/reports/implementation_load_test/index.html)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+> **Pure Java 21+ Declarative RESTful Enterprise Meta-Framework for Spring Boot**  
+> **Release Tag**: `v0.0.2` ([`github.com/NatswarChuan/Spring-NWVMC`](https://github.com/NatswarChuan/Spring-NWVMC))  
+> **JitPack Coordinate**: `com.github.NatswarChuan:Spring-NWVMC:v0.0.2`  
+> **Framework Artifact**: `io.github.natswarchuan:controller-to-api-framework:0.0.2`  
+> **Runtime Baseline**: Java 21 LTS (`maven-enforcer-plugin` & runtime guard) • Spring Boot `3.3.5` • Virtual Threads Enabled
 
 ---
 
-## 🎯 Trọng Tâm Cốt Lõi (10-Second Executive Focus Summary)
+## Documentation Matrix
 
-| Hạng Mục Trọng Tâm | Giải Pháp Cốt Lõi Của Spring-NWVMC | Cú Pháp / API Đại Diện | Giá Trị Thực Tế |
-| :--- | :--- | :--- | :--- |
-| **1. Tự Sinh 37 REST APIs** | Chỉ cần khai báo **1 Entity + 1 Empty Interface** (Quy tắc 2 thư mục `entity/` và `controller/`) | `@AutoRestController(entity = Product.class)`<br>`extends AutoApiController<Product>` | Giảm **90% boilerplate code**, tự sinh 28 Entity APIs + 9 System APIs |
-| **2. Lõi 100% Pure Java (Zero Spring Import)** | Tách rời hoàn toàn khỏi phiên bản Spring (`0` `import org.springframework.*` trong mã nguồn framework) | `@AutoComponent`, `@AutoService`, `@AutoBean`, `PureJavaSpringBootstrapBridge` | Nâng cấp Spring Boot 3.x / 4.x **mà không bao giờ gãy ABI/API** |
-| **3. Lưu Trữ Tệp Đa Đám Mây** | Tự động cấu hình lưu trữ file **Local Disk / AWS S3 / Google Cloud Storage (GCS)** chỉ qua `application.yml` | `app.framework.storage.provider: LOCAL \| S3 \| GCS`<br>`POST /api/v1/storage/upload` | Tải lên, tải xuống, sinh **Presigned URL**, kiểm tra MIME/path-traversal tự động |
-| **4. Bảo Mật, Phân Quyền & Chịu Tải** | RBAC NIST Level 2, che mờ PII động, State Machine, Distributed Lock, Idempotency & Java 21 Virtual Threads | `@EntitySecurity`, `@FieldSecurity`, `@StateMachine`, `@DistributedLock`, `@Idempotent` | **0.0% Error Rate** dưới tải cao JMeter (**2,000 reqs**), **548/548** Unit & Integration Tests PASS |
-
----
-
-## 🌍 Multilingual Guides & Interactive Documentation Portal
-
-### 🖥️ Modern Frontend Documentation Source (`docs/src/`)
-The framework includes a comprehensive, modular documentation portal built with **React 19, TypeScript 7, Vite 8, and Lucide Icons** located under `docs/`:
-
-- **Dev Server**: `cd docs && npm run dev` (starts instant HMR portal at `http://localhost:3001`)
-- **Production Build**: `cd docs && npm run build` (compiles to optimized bundle in `docs/dist/`)
-- **Pre-built Static Portal**: Open [docs/dist/index.html](docs/dist/index.html) in any browser
-- **Legacy Monolithic HTML**: Preserved at [docs/index_legacy.html](docs/index_legacy.html)
-
-### 📚 Official Language Guides
-| Language | Guide Document | Focus & Highlights |
+| Track / Locale | Resource | Primary Scope |
 | :--- | :--- | :--- |
-| 🇬🇧 **English** | [docs/GUIDE_EN.md](docs/GUIDE_EN.md) | Full Architectural Reference, 2-Directory Tutorial, Benchmarks |
-| 🇻🇳 **Tiếng Việt** | [docs/GUIDE_VI.md](docs/GUIDE_VI.md) | Hướng Dẫn Kỹ Thuật Toàn Diện, Xử Lý Abnormal, Triệt Tiêu Code Thừa |
-| 🇯🇵 **日本語** | [docs/GUIDE_JA.md](docs/GUIDE_JA.md) | エンタープライズ開発ガイド, 仮想スレッド対応, デッドロックフリー送金 |
-| 🇨🇳 **中文** | [docs/GUIDE_ZH.md](docs/GUIDE_ZH.md) | 企业级开发者指南, 极简双目录开发, 高并发秒杀与分块批处理 |
+| **Multilingual Guides** | [`../docs/GUIDE_EN.md`](../docs/GUIDE_EN.md) • [`../docs/GUIDE_VI.md`](../docs/GUIDE_VI.md) • [`../docs/GUIDE_JA.md`](../docs/GUIDE_JA.md) • [`../docs/GUIDE_ZH.md`](../docs/GUIDE_ZH.md) | End-to-end architecture and operational guides in 4 languages |
+| **01. Getting Started** | [`../docs/topics/01_GETTING_STARTED.md`](../docs/topics/01_GETTING_STARTED.md) | Two-directory layout, JitPack coordinates, Fail-Fast diagnostics, endpoint toggles |
+| **02. REST API Catalog** | [`../docs/topics/02_REST_API_CATALOG.md`](../docs/topics/02_REST_API_CATALOG.md) | All 38 synthesized entity operations, bulk CSV/JSONL, RFC 6902 Patch, Diff, sub-resources |
+| **03. Query & GraphQL** | [`../docs/topics/03_QUERY_AND_DATA_ACCESS.md`](../docs/topics/03_QUERY_AND_DATA_ACCESS.md) | 13 dynamic filter operators, O(1) Keyset Cursor pagination, `/api/v1/graphql` SDL |
+| **04. Enterprise Security & Cloud** | [`../docs/topics/04_ADVANCED_ENTERPRISE_FEATURES.md`](../docs/topics/04_ADVANCED_ENTERPRISE_FEATURES.md) | CloudEvents 1.0, Virtual Threads, RateLimiter, CircuitBreaker, ETag, Multi-Cloud Storage |
+| **05. Spring Ecosystem SPIs** | [`../docs/topics/05_SPRING_ECOSYSTEM_SPIS.md`](../docs/topics/05_SPRING_ECOSYSTEM_SPIS.md) | 7 default-method SPI Customizer interfaces and W3C RestClient outbound integration |
+| **06. Declarative Annotations** | [`../docs/topics/06_DECLARATIVE_ANNOTATIONS.md`](../docs/topics/06_DECLARATIVE_ANNOTATIONS.md) | Annotation specification matrix with Zero-Magic-String constant bindings |
+| **Showcase Reference** | [`../controller-to-api-implementation/README.md`](../controller-to-api-implementation/README.md) | Standalone consumer application fetching `Spring-NWVMC:v0.0.2` from JitPack |
+| **Acceptance & Audit Report** | [`../audit_and_acceptance_report.md`](../audit_and_acceptance_report.md) | Verification evidence: 613 backend tests, JMeter 2,000 reqs (`0.0%` err), Chrome E2E |
 
 ---
 
-## ⚡ What is Spring-NWVMC?
+## Tier 1: Three-Minute Quickstart (Strict 2-Directory Convention)
 
-**Spring-NWVMC** is a next-generation enterprise application framework that eliminates **90% of boilerplate backend code** in Spring Boot applications.
+Application developers write only `entity/` classes and empty `controller/` interfaces extending `AutoApiController<E>`. No procedural `Repository`, `Service`, `ServiceImpl`, `Mapper`, or `DTO` boilerplate is required for standard CRUD, search, analytics, export, or schema generation.
 
-### 🌟 Dual-Pillar Philosophy: From Middle Schoolers to Multinational Enterprises
-The framework is engineered around a core, non-negotiable vision:
-- **Tier 1 (Zero-Friction for Beginners & Middle School Students)**: Requires zero boilerplate, zero controller implementation, and zero complex configuration. In under 3 minutes, declaring 1 JPA Entity and 1 empty Interface delivers **37 fully-featured RESTful APIs** (including dynamic TypeScript interfaces, JSON Schema Draft-07, live Entity Health Inspection, RFC 6902 JSON Patch, streaming CSV/JSONL exports, declarative Entity Diff comparison, and arbitrary-depth Nested Sub-Resource Navigation with complete dynamic filtering), Developer Live Studio (`/system/studio`), and interactive Swagger UI. If a student forgets an `@Id` or a default constructor, the **Developer-Friendly Diagnostics Helper** prints a warm, human-readable ASCII guidance banner showing exactly how to fix it instead of intimidating them with stack traces.
-- **Tier 2 (Battle-Hardened for Mission-Critical Multinational Enterprises)**: Complies 100% with strict enterprise standards — **100% Pure Java Zero-Spring-Import Architecture** (`0` `import org.springframework.*` and `0` inline `org.springframework.*` in framework source code, bridging dynamically at runtime via `PureJavaSpringBootstrapBridge` and `BridgeConstant`), strict Java 21+ enforcement (`JavaVersionGuardHelper`), zero hard-code, zero private methods, zero abstract classes, zero null comparisons (`Objects.isNull`/`nonNull`), Java 21 Virtual Threads, sub-microsecond token bucket rate limiting, Resilience4j Circuit Breaker, RFC 7232 SHA-256 ETag HTTP caching, CNCF CloudEvents 1.0 standard envelope emission, W3C traceparent propagation, Keyset cursor pagination O(1) for Big Data, and **7 SPI Customizer Groups** deeply integrating into every layer of the host ecosystem.
-
-At startup, Spring-NWVMC uses **Java Dynamic Proxies** to automatically synthesize **37 production-grade RESTful endpoints** per controller with granular endpoint enable/disable switches (`excludeEndpoints`, `includeEndpoints`).
-
-```mermaid
-flowchart TD
-    Client["Client / Agent / Front-end"] -->|HTTP / SSE / Bearer JWT| RateLimiter["RateLimitingFilter\n(Resilience4j / Token Bucket)"]
-    RateLimiter --> TraceFilter["TraceIdFilter\n(MDC traceId UUIDv7)"]
-    TraceFilter --> JwtFilter["JwtAuthenticationFilter\n(Spring Security 6 Stateless)"]
-    
-    JwtFilter --> Dispatcher["Spring MVC DispatcherServlet"]
-    Dispatcher --> Proxy["Java Dynamic Proxy Controller\n(AutoApiController Dispatcher)"]
-    
-    subgraph SpringNWVMC["Spring-NWVMC Declarative Engine (Java 21 Virtual Threads)"]
-        direction TB
-        AOP["1. Declarative AOP & Cross-Cutting\n@AuditTrail, @Idempotent, @TrackExecutionTime"]
-        SEC["2. Declarative Security & Masking\n@EntitySecurity (RBAC), @FieldSecurity (Data Masking)"]
-        SM["3. Finite State Machine\n@StateMachine with Safeguards & Transitions"]
-        AI["4. Declarative AI Assistant\nNatural Language Queries & Tool Schemas"]
-        SSE["5. Real-Time Streaming\nGET /stream via Managed SseEmitter"]
-        CACHE["6. Caffeine L1 Caching\nAutomatic Read Optimization & Eviction"]
-        BATCH["7. Chunked Batch Processing O(1) RAM\nPOST /batch-chunked with Row Diagnostics"]
-        KEYSET["8. Keyset Cursor Pagination O(1)\nGET /keyset for Big Data"]
-        CUSTOM["9. Custom Endpoints Engine\n@CustomEndpoint with Delegate Beans"]
-        GQL["10. Dynamic GraphQL Engine\nPOST /graphql & Auto-Generated SDL Schema"]
-        MULTIDB["11. Multi-Database Platform Router\nPrimary/Replica/Tenant Routing & @TargetDatabasePlatform"]
-        WS["12. Real-Time WebSocket STOMP Engine\n/ws-connect & /topic/{entity}/{event}"]
-        LOCK["13. Declarative Distributed Lock\n@DistributedLock with SpEL Keys"]
-        PII["14. Universal PII Data Masking\nPiiDataMaskingUtil (Email/Phone/Card/ID)"]
-        WH["15. Declarative Outbound Webhooks\n@EntityWebhook with HMAC-SHA256 Signatures"]
-        TT["16. Audit Trail Time-Travel Engine\nGET /time-travel & CDC Historical Reconstruction"]
-        IDEM["17. Distributed Idempotency Subsystem\n@Idempotent with SHA-256 Fingerprinting"]
-        TRACE["18. W3C TraceContext Distributed Tracing\ntraceparent & OpenTelemetry Propagation"]
-        ETAG["19. RFC 7232 HTTP Caching & SHA-256 ETag\n@HttpCacheable (HTTP 304 0-byte payload)"]
-        OUTBOUND["20. Outbound Third-Party Subsystem\nThirdPartyRestClientHelper with W3C propagation"]
-        SPI["21. 7 Spring Ecosystem Customizer Groups\nSpringCore -> ArchitectureExtension SPIs"]
-        DEVEX["22. Zero-Friction Startup Diagnostics\nDeveloperFriendlyDiagnosticsHelper (ASCII Banner)"]
-    end
-    
-    Proxy --> SpringNWVMC
-    SpringNWVMC --> Service["DynamicEntityCrudServiceImpl"]
-    Service --> Auditing["JPA Auditing\n(SecurityContextAuditorAware -> JWT Username)"]
-    Auditing --> Database["Relational Database\n(PostgreSQL / MySQL / H2)"]
-```
-
----
-
-## 🚀 Quickstart in 60 Seconds
-
-### 1. Add Maven Dependency
+### 1.1 Maven Dependency (`pom.xml` via JitPack)
 
 ```xml
-<properties>
-    <java.version>21</java.version>
-    <maven.compiler.release>21</maven.compiler.release>
-</properties>
+<repositories>
+    <repository>
+        <id>jitpack.io</id>
+        <url>https://jitpack.io</url>
+    </repository>
+</repositories>
 
 <dependencies>
     <dependency>
-        <groupId>io.github.natswarchuan</groupId>
-        <artifactId>controller-to-api-framework</artifactId>
-        <version>0.0.1</version>
+        <groupId>com.github.NatswarChuan</groupId>
+        <artifactId>Spring-NWVMC</artifactId>
+        <version>v0.0.2</version>
     </dependency>
 </dependencies>
 ```
 
-### 2. Enable Virtual Threads (`application.yml`)
+Direct framework module coordinate: `io.github.natswarchuan:controller-to-api-framework:0.0.2`.
+
+### 1.2 Local Developer Studio Opt-In (`application.yml`)
+
+Starting with `v0.0.2`, Developer Live Studio (`/system/studio`), Demo Token Issuance (`POST /api/v1/auth/token`), and missing i18n key diagnostics default to **`false` (Secure-by-Default)** and return an opaque HTTP `404 Not Found` unless explicitly enabled for local or non-production environments.
 
 ```yaml
-server:
-  port: 8080
-
 spring:
   threads:
     virtual:
-      enabled: true   # Java 21 Virtual Threads
-```
+      enabled: true
 
-### 3. Step 1: Create JPA Entity (`entity/Product.java`)
-
-```java
-@Entity
-@Table(name = "tbl_products")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor
-@SuperBuilder(toBuilder = true)
-@EntitySecurity(
-    readRoles = {"ROLE_USER", "ROLE_ADMIN"},
-    writeRoles = {"ROLE_ADMIN"}
-)
-@StateMachine(stateField = "status", initialState = "DRAFT")
-public class Product extends BaseAuditEntity {
-
-  @UniqueField
-  @AutoCode(prefix = "PRD-")
-  @Column(name = "code", nullable = false, length = 32)
-  private String code;
-
-  @NotBlank
-  @Column(name = "name", nullable = false)
-  private String name;
-
-  @NotNull
-  @Column(name = "price", precision = 12, scale = 2)
-  private BigDecimal price;
-
-  @FieldSecurity(viewRoles = {"ROLE_ADMIN"}, maskPattern = "PROTECTED_DATA")
-  @Column(name = "cost_price")
-  private BigDecimal costPrice;
-
-  @Column(name = "status")
-  private String status;
-}
-```
-
-### 4. Step 2: Declare Interface Controller (`controller/ProductController.java`)
-
-```java
-@AutoRestController(entity = Product.class, path = "/api/v1/products")
-public interface ProductController extends AutoApiController<Product> {
-  // ZERO procedural lines of code needed!
-}
-```
-
-That is all! You now have a complete, production-grade REST API running at `/api/v1/products`.
-
----
-
-## 💾 Declarative Multi-Provider File Storage Subsystem
-
-The framework provides an enterprise-ready, pluggable File Storage Subsystem supporting **Local Disk**, **AWS S3** (and S3-compatible like MinIO/Wasabi/Ceph), and **Google Cloud Storage (GCS)** in 100% pure Java without heavy vendor SDK locks:
-
-### 1. Declarative Configuration (`application.yml`)
-```yaml
 app:
   framework:
-    storage:
-      enabled: true
-      provider: LOCAL # LOCAL, S3, or GCS
-      max-file-size: 52428800 # 50 MB
-      allowed-extensions: ["pdf", "png", "jpg", "csv", "xlsx"]
-      local:
-        base-dir: uploads
-        create-dir-if-missing: true
-        url-prefix: /api/v1/storage/download/
-      s3:
-        bucket-name: my-enterprise-bucket
-        region: us-east-1
-        access-key: ${AWS_ACCESS_KEY_ID}
-        secret-key: ${AWS_SECRET_ACCESS_KEY}
-        endpoint: https://s3.amazonaws.com # or MinIO http://minio.internal:9000
-        path-style-access: true
-      gcs:
-        bucket-name: my-gcs-bucket
-        project-id: my-gcp-project
+    base-path-prefix: /api/v1
+    default-page-size: 20
+    max-page-size: 100
+    security:
+      jwt-secret: ${JWT_SECRET:Enterprise-Strong-HS512-Key-Must-Be-At-Least-32-Bytes-Long!}
+      fail-fast-weak-jwt-secret: true
+    studio:
+      enabled: true                        # Default: false (locks /system/**)
+      demo-token-endpoint-enabled: true    # Default: false (rotates ephemeral CSPRNG JWT key)
+      show-i18n-diagnostics: true          # Default: false (displays #studioI18nDiagBar)
+      hide-framework-fingerprint: true     # Default: true
 ```
 
-### 2. Built-in Endpoints & Service API
-- `POST /api/v1/storage/upload`: Multipart file upload returning `FileUploadResultDto` with UUIDv7 identifier, direct download URL, and SHA-256 checksum.
-- `GET /api/v1/storage/download/{fileId}`: Binary streaming download with RFC 7232 ETag and Content-Disposition headers.
-- `GET /api/v1/storage/metadata/{fileId}`: File metadata inspection without loading binary payload into memory.
-- `POST /api/v1/storage/presigned-url`: Generates authentic AWS SigV4 or GCS temporary presigned access URLs.
-- `DELETE /api/v1/storage/{fileId}`: Permanent file deletion.
-- `GET /api/v1/storage/exists/{fileId}`: Instant file existence verification.
+### 1.3 Declare Entity & Empty Controller Interface
+
+```java
+// src/main/java/com/example/app/entity/Student.java
+package com.example.app.entity;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "tbl_students")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class Student {
+  @Id
+  private String id;
+  private String fullName;
+  private Integer grade;
+  private Double gpa;
+}
+```
+
+```java
+// src/main/java/com/example/app/controller/StudentController.java
+package com.example.app.controller;
+
+import com.example.app.entity.Student;
+import io.github.natswarchuan.core.annotation.AutoRestController;
+import io.github.natswarchuan.core.controller.AutoApiController;
+
+@AutoRestController(path = "/api/v1/students")
+public interface StudentController extends AutoApiController<Student> {
+  // Zero procedural implementation lines required.
+}
+```
+
+### 1.4 Interactive Startup Verification
+
+Run `mvn spring-boot:run`, then open:
+
+- **Developer Live Studio**: `http://localhost:8080/system/studio` (interactive tester across 20 languages including RTL `ar`, localized UI persistence via `NWVMC_LANG` cookie, `#studioI18nDiagBar`, schema exporters, and preset request runner)
+- **OpenAPI 3.0 Swagger UI**: `http://localhost:8080/swagger-ui/index.html` (`743` synthesized showcase paths with `BearerAuth`)
+- **TypeScript Interface Export**: `GET http://localhost:8080/api/v1/students/schema/typescript`
 
 ---
 
-## 📊 High-Concurrency Benchmarks (Apache JMeter)
+## Tier 2: Pure Java Core Architecture & `v0.0.2` Adversarial Security Model
 
-Under heavy parallel stress testing using the official `jmeter-maven-plugin`:
-- **Total Requests**: **1,400 concurrent transactions**
-- **Error Rate**: **0.0% (Zero Failures)**
-- **Throughput**: **147.4 req/s**
-- **Average Latency**: **96 ms** (Min: 7ms, Max: 1,147ms)
-- **HTML Report**: [target/jmeter/reports/implementation_load_test/index.html](target/jmeter/reports/implementation_load_test/index.html)
+### 2.1 Zero-Spring-Import Core & Dynamic Bridging
+
+- **503 Core Java Files, `0` `import org.springframework.*` Statements**: Every class under `controller-to-api-framework/src/main/java` avoids compile-time Spring source imports. Bean registration, MVC route binding, property binding, and security filter wiring are orchestrated dynamically at bootstrap via `PureJavaSpringBootstrapBridge`, `PureJavaBeanRegistrarBridgeHelper`, `PureJavaSecurityFilterBridge`, `SecurityFilterChainBridge`, `SpringMvcEndpointBridgeHelper`, and `BridgeConstant`.
+- **O(1) Lock-Free Reflection Caching**: `ReflectionMetadataCacheUtil` pre-indexes `Class<?>`, `Method`, `Field`, `PropertyDescriptor`, and `MethodHandle` entries in `ConcurrentHashMap` caches to eliminate repeated reflection overhead on hot request paths.
+- **Enterprise Domain Decoupling**: Complex workflows outside CRUD compose cleanly into dedicated `Service` interfaces backed by `@AutoService` / `@AutoComponent` `public final class` `Helper` beans with zero `private` methods and zero `static` helper methods.
+
+```mermaid
+flowchart TD
+    Client["HTTP / SSE / GraphQL / WebSocket Client"] --> Guard["JavaVersionGuardHelper (Java 21+ Enforced)"]
+    Guard --> Rate["RateLimitingFilter (Sliding Token Bucket)"]
+    Rate --> Trace["TraceIdFilter (W3C traceparent + UUIDv7 MDC)"]
+    Trace --> Jwt["JwtAuthenticationFilter (Stateless RBAC)"]
+    Jwt --> Proxy["JDK Dynamic Proxy Dispatcher (AutoApiController)"]
+    Proxy --> Engine["CRUD / 13 Filter Ops / Keyset O(1) / @StateMachine / @FieldSecurity"]
+    Proxy --> BuiltIn["Storage (/api/v1/storage) | GraphQL (/api/v1/graphql) | Studio (/system/studio) | TimeTravel"]
+```
+
+### 2.2 `v0.0.2` Security Hardening & Startup Fail-Fast Controls
+
+| Control Layer | Implementation Class | Production Default & Security Guarantee |
+| :--- | :--- | :--- |
+| **Studio & `/system/**` Exposure** | `SecurityExposurePolicyBridge`, `DevStudioController` | `app.framework.studio.enabled=false` excludes `/system/**` from public Ant matchers and returns opaque HTTP `404 Not Found`. |
+| **Demo Auth Endpoint Guard** | `AuthController`, `StartupDiagnosticsUtil` | `app.framework.studio.demo-token-endpoint-enabled=false` disables `/api/v1/auth/token` with opaque HTTP `404`. |
+| **Ephemeral JWT Key Rotation & Fail-Fast** | `JwtTokenProviderHelper`, `PureJavaPropertiesBinderBridge` | Rejects custom JWT secrets shorter than 32 UTF-8 bytes at boot via `InvalidConfigurationException`; rotates default secrets to 64-byte CSPRNG keys when demo auth is disabled. |
+| **Constant-Time Verification** | `ConstantTimeComparisonUtil` (`MessageDigest.isEqual`) | Protects `IdempotencyManagerHelper` request hashes and `WebhookHmacSignerHelper` HMAC signatures against timing side channels. |
+| **Locale & Traversal Defense** | `MessageHelper`, `DevStudioDiagnosticsUtil` | Validates language tags across 20 supported locales; rejects path traversal inputs (e.g. `?lang=../../etc/passwd`) with safe fallback to English (`en`) and bounded missing-key diagnostics (`128` max records). |
+| **Entity & Paging Guardrails** | `StartupDiagnosticsUtil`, `DeveloperFriendlyDiagnosticsHelper` | Enforces `defaultPageSize <= maxPageSize` and `@Id` / default-constructor compliance before serving traffic. |
+| **Container Error Normalization** | `ServletFilterExceptionHandler`, `CustomContainerErrorController` | Replaces Tomcat Whitelabel pages across HTTP `400`, `404`, `405`, `413`, `431`, `500` with uniform `ApiResponse<Void>` + UUIDv7 `traceId`. |
 
 ---
 
-## 🧪 Comprehensive Automated Test Metrics
+## Complete Synthesized Endpoint Matrix
 
-- **Total Backend Automated Tests**: **523 tests** (387 in `controller-to-api-framework` + 136 in `controller-to-api-implementation`)
-- **Pass Rate**: **100% (0 failures, 0 errors, 0 skipped)**
-- **Pure Java Core Guarantee**: **0 `import org.springframework.*` & 0 inline `org.springframework.*`** in `controller-to-api-framework/src/main/java`
-- **Test Runtime Platform**: Java 21+ Strict Enforcement (`jdk-21.0.13.21-hotspot`) & Spring Boot 3.3.5
-- **Load Testing (Apache JMeter)**: **0.0% Error Rate** under 1,400+ concurrent transactions
-- **UI Unit Test Suite**: **5 / 5 passed (100%)** via Vitest in `docs/`
-- **Frontend Production Build**: **Clean Vite 8 & React 19 bundle** (0 build warnings/errors)
+Extending `AutoApiController<E>` (which inherits `AutoApiReadController<E>` and `AutoApiEnterpriseController<E>`) binds **38 `@Auto*` handler mappings** per entity resource path:
+
+| Category | Count | HTTP Method & Relative Sub-Path | Core Capability |
+| :--- | :---: | :--- | :--- |
+| **Read, Query & Projection** (`AutoApiReadController`) | 15 | `GET /`, `GET /keyset`, `GET /all`, `GET /count`, `GET /exists`, `GET /aggregate`, `GET /distinct`, `GET /top`, `GET /group-by`, `GET /export/csv`, `GET /export/jsonl`, `GET /metadata`, `GET /schema/typescript`, `GET /schema/json`, `GET /{id}` | 13 dynamic filter operators (`eq`, `ne`, `like`, `gt`, `gte`, `lt`, `lte`, `in`, `notIn`, `between`, `null`, `startsWith`, `endsWith` via `field.op=val`), O(1) cursor (`afterId`), O(1) RAM CSV/NDJSON streaming, TypeScript & JSON Schema Draft-07 export |
+| **Write, Batch & Atomic Mutation** (`AutoApiController`) | 11 | `POST /`, `POST /batch`, `POST /upsert`, `POST /upsert-batch`, `POST /batch-chunked`, `PATCH /{id}/increment`, `PATCH /batch-update`, `PUT /{id}`, `PATCH /{id}`, `DELETE /{id}`, `POST /{id}/restore` | Chunked O(1)-memory transactions, upsert, atomic numeric increments, soft-delete safeguards, soft-delete restoration |
+| **Enterprise Workflow, AI, Patch & Sub-Resources** (`AutoApiEnterpriseController`) | 12 | `POST /{id}/transition`, `POST /{id}/clone`, `GET /events` (`@Hidden` SSE), `GET /ai/context`, `POST /ai/query`, `GET /human-policy`, `GET /health`, `POST /import/csv`, `POST /import/jsonl`, `PATCH /{id}/patch-rfc6902`, `GET /{id}/diff`, `GET /{id}/**` | Finite state machine transitions, cloned UUIDv7 records, SSE event streaming, LLM tool schemas & criteria-safe queries, RFC-4180 CSV & NDJSON bulk import, RFC 6902 JSON Patch, scalar diffing, arbitrary-depth sub-resource navigation (`enableNestedSubResources = true`) |
+| **Built-In Platform Modules** | — | `POST /api/v1/storage/upload`, `GET /api/v1/storage/download/{fileId}`, `GET /api/v1/storage/metadata/{fileId}`, `DELETE /api/v1/storage/{fileId}`, `POST /api/v1/storage/presigned-url`, `GET /api/v1/storage/exists/{fileId}`, `GET/POST /api/v1/graphql*`, `GET /system/studio`, `POST /api/v1/auth/token`, `GET /api/v1/system/time-travel/{entityName}/{id}`, `GET /api/v1/system/databases/health`, `GET /api/v1/system/trace-context` | Multi-cloud storage (`LOCAL`, `AWS S3 SigV4`, `GCS`), auto-generated GraphQL SDL + GraphiQL explorer, localized Dev Studio, gated demo JWT issuer, CDC inverse time-travel (`?timestamp=...`), multi-DB & resilience telemetry |
 
 ---
 
-## 📄 License & Credits
+## Verified Acceptance Metrics (`v0.0.2` via Public JitPack Artifact)
 
-Spring-NWVMC is open-source software licensed under the **Apache License, Version 2.0**.  
-Developed with passion by **NatswarChuan** (`@author NatswarChuan`).
+| Verification Gate | Command / Harness | Observed Result |
+| :--- | :--- | :--- |
+| **Framework Unit Suite** | `mvn clean install -f controller-to-api-framework/pom.xml` | **473 / 473 PASS** (`0 Failures, 0 Errors, 0 Skipped`) |
+| **Consumer Suite (JitPack Clean `.m2`)** | `mvn clean verify -U -f controller-to-api-implementation/pom.xml` | **140 / 140 PASS** (`0 Failures, 0 Errors, 0 Skipped`, fetching `Spring-NWVMC-v0.0.2.jar` from `jitpack.io`) |
+| **Total Backend Automated Tests** | Surefire + Failsafe Combined | **613 / 613 PASS (100%)** |
+| **Apache JMeter High-Concurrency Benchmark** | `jmeter-maven-plugin` (`implementation_load_test.jmx` against JitPack `v0.0.2` server) | **2,000 requests**, **0 failed (`0.0%` Error Rate)**, **151.0 req/s**, Avg **91 ms** (Min **3 ms**, Max **2,107 ms**) |
+| **Live Browser E2E (Chrome DevTools)** | `/system/studio` & `/swagger-ui/index.html` on live server built with JitPack `v0.0.2` | **0 JS console errors**; `#studioI18nDiagBar` active; `en`/`ja`/`vi`/`ar` (`dir="rtl"`) + `NWVMC_LANG` cookie + `?lang=../../etc/passwd` fallback verified; JWT `200`, Create `201`, Swagger `743` paths + `@Hidden` omission + `Execute` `200` verified |
