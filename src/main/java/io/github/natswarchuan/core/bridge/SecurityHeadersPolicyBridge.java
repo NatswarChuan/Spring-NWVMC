@@ -195,22 +195,34 @@ public final class SecurityHeadersPolicyBridge {
    * @param customizerClass Customizer interface class
    * @throws Exception if reflective configuration fails
    */
+  /**
+   * Configures public permit-all routes and requires JWT authentication on all remaining endpoints.
+   *
+   * @param http HttpSecurity instance
+   * @param customizerClass Customizer interface class
+   * @throws Exception if reflective configuration fails
+   */
   public static void configureAuthorizedRequestsReflectively(
       final Object http, final Class<?> customizerClass) throws Exception {
+    configureAuthorizedRequestsReflectively(
+        http, customizerClass, SecurityExposurePolicyBridge.resolveStudioEnabled(http));
+  }
+
+  /**
+   * Configures public permit-all routes with explicit Developer Studio route exposure policy.
+   *
+   * @param http HttpSecurity instance
+   * @param customizerClass Customizer interface class
+   * @param studioEnabled {@code true} to allow unauthenticated GET access to {@code /system/**}
+   * @throws Exception if reflective configuration fails
+   */
+  public static void configureAuthorizedRequestsReflectively(
+      final Object http, final Class<?> customizerClass, final boolean studioEnabled)
+      throws Exception {
+    final String[] publicPaths = SecurityExposurePolicyBridge.resolvePublicPaths(studioEnabled);
     final Object authCustomizer = SecurityFilterChainBridge.createCustomizerProxy(
         customizerClass,
         auth -> {
-          final String[] publicPaths = new String[] {
-            SecurityConstant.PATH_API_V1_ALL,
-            SecurityConstant.PATH_SYSTEM_ALL,
-            SecurityConstant.PATH_WS_ALL,
-            SecurityConstant.PATH_ACTUATOR_ALL,
-            SecurityConstant.PATH_SWAGGER_UI,
-            SecurityConstant.PATH_SWAGGER_HTML,
-            SecurityConstant.PATH_API_DOCS,
-            SecurityConstant.PATH_ERROR,
-            SecurityConstant.PATH_FAVICON
-          };
           final Object matcherUrl = SecurityFilterChainBridge.invokeAccessibleMethod(
               auth,
               CommonConstant.STR_REQUEST_MATCHERS,

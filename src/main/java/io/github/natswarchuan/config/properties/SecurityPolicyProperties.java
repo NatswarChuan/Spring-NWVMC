@@ -39,5 +39,11 @@ public class SecurityPolicyProperties {
    * Default validity lifespan of issued JWT tokens in seconds.
    */
   private long jwtExpirationSeconds = SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS;
+
+  /**
+   * Enforces Fail-Fast startup termination when an explicitly configured JWT secret is shorter than
+   * 32 UTF-8 bytes (256 bits). Enabled by default.
+   */
+  private boolean failFastWeakJwtSecret = true;
 }
 

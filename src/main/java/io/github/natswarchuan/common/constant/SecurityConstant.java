@@ -237,4 +237,29 @@ public final class SecurityConstant {
   /** Set of controller method names classified as delete operations. */
   public static final Set<String> DELETE_OPERATIONS =
       Set.of(CommonConstant.METHOD_DELETE_BY_ID, CommonConstant.METHOD_DELETE_BATCH);
+
+  /** Error code emitted when startup security or framework configuration fails validation. */
+  public static final String ERR_INVALID_CONFIGURATION = "error.configuration.invalid";
+
+  /** Actionable Fail-Fast guidance when configured JWT HMAC secret lacks 256-bit entropy. */
+  public static final String MSG_WEAK_JWT_SECRET =
+      "Fail-Fast Configuration Error: Property 'app.framework.security.jwt-secret' must be at least 32 UTF-8 bytes (256 bits) for HMAC-SHA signing. Configure a strong secret via environment variable before starting.";
+
+  /** Actionable Fail-Fast guidance when default page size exceeds configured max page size. */
+  public static final String MSG_INVALID_PAGE_SIZE =
+      "Fail-Fast Configuration Error: Property 'app.framework.default-page-size' cannot exceed 'app.framework.max-page-size'. Adjust paging limits in application.yml.";
+
+  /** Ephemeral CSPRNG byte length generated for JWT signing when default secret is active in production. */
+  public static final int EPHEMERAL_SECRET_BYTE_LENGTH = 64;
+
+  /** Secure CSPRNG instance source constant check log when hardening default secret in production. */
+  public static final String LOG_EPHEMERAL_JWT_SECRET =
+      "Security Hardening: No custom 'app.framework.security.jwt-secret' configured in non-demo mode; activated ephemeral 512-bit CSPRNG signing key. Set an explicit environment secret for stateless multi-instance deployments.";
+
+  /** Warning logged when demo JWT token endpoint is explicitly enabled for development/testing. */
+  public static final String LOG_DEMO_JWT_ENDPOINT_ACTIVE =
+      "Developer Mode: /system/studio or demo token minting endpoint is explicitly enabled via 'app.framework.studio.*'. Ensure both flags remain false in Production.";
+
+  /** Method name on Spring Security AbstractConfiguredSecurityBuilder retrieving shared objects. */
+  public static final String METHOD_GET_SHARED_OBJECT = "getSharedObject";
 }

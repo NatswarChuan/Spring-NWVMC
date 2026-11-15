@@ -1,0 +1,189 @@
+package io.github.natswarchuan.common.util;
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ErrorConstant;
+import io.github.natswarchuan.common.constant.I18nContextConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.config.properties.DevStudioProperties;
+import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
+import io.github.natswarchuan.exception.BaseBusinessException;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
+import io.github.natswarchuan.module.devex.constant.DevExConstant;
+import io.github.natswarchuan.module.devex.dto.EntityValidationDiagnosticDto;
+import io.github.natswarchuan.module.devex.helper.DeveloperFriendlyDiagnosticsHelper;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Pure Java startup utility enforcing Fail-Fast validation of framework configuration properties
+ * and automatic ephemeral CSPRNG JWT secret hardening when deployed with production defaults.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-15
+ */
+@Slf4j
+public final class StartupDiagnosticsUtil {
+
+  private StartupDiagnosticsUtil() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /**
+   * Validates bound framework properties at startup and hardens default security secrets in non-demo
+   * mode.
+   *
+   * @param properties bound {@link ControllerToApiProperties} instance
+   */
+  public static void validateAndHardenProperties(final ControllerToApiProperties properties) {
+    if (Objects.isNull(properties)) {
+      return;
+    }
+    if (properties.getDefaultPageSize() > properties.getMaxPageSize()) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
+    }
+    validateAndHardenSecurity(properties.getSecurity(), properties.getStudio());
+  }
+
+  /**
+   * Enforces minimum JWT HMAC secret strength and replaces public default secrets with a CSPRNG
+   * ephemeral key when demo token minting is disabled.
+   *
+   * @param security security policy properties
+   * @param studio studio properties determining demo mode
+   */
+  public static void validateAndHardenSecurity(
+      final SecurityPolicyProperties security, final DevStudioProperties studio) {
+    if (Objects.isNull(security)) {
+      return;
+    }
+    assertJwtSecretEntropy(security);
+    if (!Objects.equals(security.getJwtSecret(), SecurityConstant.DEFAULT_JWT_SECRET)) {
+      return;
+    }
+    if (isDemoModeActive(studio)) {
+      log.warn(SecurityConstant.LOG_DEMO_JWT_ENDPOINT_ACTIVE);
+      return;
+    }
+    final byte[] randomBytes = new byte[SecurityConstant.EPHEMERAL_SECRET_BYTE_LENGTH];
+    new SecureRandom().nextBytes(randomBytes);
+    final String ephemeralSecret = Base64.getEncoder().encodeToString(randomBytes);
+    security.setJwtSecret(ephemeralSecret);
+    log.warn(SecurityConstant.LOG_EPHEMERAL_JWT_SECRET);
+  }
+
+  /**
+   * Verifies configured JWT HMAC secret satisfies RFC 7518 256-bit minimum byte length.
+   *
+   * @param security security policy properties
+   */
+  public static void assertJwtSecretEntropy(final SecurityPolicyProperties security) {
+    if (!security.isFailFastWeakJwtSecret()) {
+      return;
+    }
+    final String secret = security.getJwtSecret();
+    if (Objects.isNull(secret)) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_WEAK_JWT_SECRET);
+    }
+    final int byteLength = secret.getBytes(StandardCharsets.UTF_8).length;
+    if (byteLength < SecurityConstant.MIN_JWT_SECRET_BYTES) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_WEAK_JWT_SECRET);
+    }
+  }
+
+  /**
+   * Returns whether developer demo token issuance or Studio is explicitly enabled.
+   *
+   * @param studio studio properties instance
+   * @return {@code true} when demo token issuance is enabled
+   */
+  public static boolean isDemoModeActive(final DevStudioProperties studio) {
+    if (Objects.isNull(studio)) {
+      return false;
+    }
+    return studio.isDemoTokenEndpointEnabled();
+  }
+
+  /**
+   * Performs Fail-Fast structural verification on a JPA entity class during controller proxy
+   * bootstrap.
+   *
+   * @param entityClass target entity class
+   * @param diagnosticsHelper developer diagnostics helper
+   */
+  public static void assertEntityCompliant(
+      final Class<?> entityClass, final DeveloperFriendlyDiagnosticsHelper diagnosticsHelper) {
+    if (Objects.isNull(diagnosticsHelper)) {
+      return;
+    }
+    final EntityValidationDiagnosticDto diagnostic =
+        diagnosticsHelper.validateEntityClass(entityClass);
+    if (diagnostic.isFullyCompliant()) {
+      return;
+    }
+    final String message =
+        String.format(
+            DevExConstant.MSG_FAIL_FAST_ENTITY,
+            diagnostic.getEntityName(),
+            diagnostic.getRecommendedFix());
+    throw new InvalidConfigurationException(DevExConstant.ERR_ENTITY_CONFIGURATION, message);
+  }
+
+  /**
+   * Enforces Secure-by-Default surface gating for Developer Live Studio ({@code /system/studio}).
+   *
+   * @param properties bound framework properties, or {@code null} in isolated controller mocks
+   */
+  public static void assertStudioEnabled(final ControllerToApiProperties properties) {
+    if (Objects.isNull(properties)) {
+      return;
+    }
+    final DevStudioProperties studio = properties.getStudio();
+    if (Objects.isNull(studio)) {
+      throw new BaseBusinessException(
+          StandardHttpStatus.NOT_FOUND,
+          I18nContextConstant.KEY_ERR_CONTAINER_404,
+          ErrorConstant.MSG_RESOURCE_NOT_FOUND);
+    }
+    if (!studio.isEnabled()) {
+      throw new BaseBusinessException(
+          StandardHttpStatus.NOT_FOUND,
+          I18nContextConstant.KEY_ERR_CONTAINER_404,
+          ErrorConstant.MSG_RESOURCE_NOT_FOUND);
+    }
+  }
+
+  /**
+   * Enforces Secure-by-Default gating on the unauthenticated demo token endpoint ({@code POST
+   * /api/v1/auth/token}).
+   *
+   * @param properties bound framework properties, or {@code null} in isolated controller mocks
+   */
+  public static void assertDemoTokenEndpointEnabled(
+      final ControllerToApiProperties properties) {
+    if (Objects.isNull(properties)) {
+      return;
+    }
+    final DevStudioProperties studio = properties.getStudio();
+    if (Objects.isNull(studio)) {
+      throw new BaseBusinessException(
+          StandardHttpStatus.NOT_FOUND,
+          I18nContextConstant.KEY_ERR_CONTAINER_404,
+          ErrorConstant.MSG_RESOURCE_NOT_FOUND);
+    }
+    if (!studio.isDemoTokenEndpointEnabled()) {
+      throw new BaseBusinessException(
+          StandardHttpStatus.NOT_FOUND,
+          I18nContextConstant.KEY_ERR_CONTAINER_404,
+          ErrorConstant.MSG_RESOURCE_NOT_FOUND);
+    }
+  }
+}

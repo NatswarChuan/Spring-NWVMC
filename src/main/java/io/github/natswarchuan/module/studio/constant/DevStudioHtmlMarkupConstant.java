@@ -221,5 +221,38 @@ public final class DevStudioHtmlMarkupConstant {
 
   /** JavaScript escaped newline. */
   public static final String ESC_NEWLINE = "\\n";
+
+  /** Opening HTML markup for Developer Studio i18n telemetry diagnostics strip. */
+  public static final String DIAG_BAR_OPEN =
+      "<div id=\"studioI18nDiagBar\" style=\"margin-bottom:0.85rem;padding:0.55rem 0.9rem;border-radius:8px;border:1px solid #334155;background:#0f172a;font-size:0.82rem;color:#94a3b8;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;\">";
+
+  /** Active locale badge prefix inside Studio i18n diagnostics strip. */
+  public static final String DIAG_BAR_LOCALE_PREFIX = "<span>i18n DX &middot; Locale: <strong style=\"color:#38bdf8;\">";
+
+  /** Direction badge mid markup inside Studio i18n diagnostics strip. */
+  public static final String DIAG_BAR_DIR_PREFIX = "</strong></span><span>Dir: <strong style=\"color:#a78bfa;\">";
+
+  /** Supported locales badge suffix inside Studio i18n diagnostics strip. */
+  public static final String DIAG_BAR_LOCALES_COUNT = "</strong></span><span>Bundles: <strong style=\"color:#4ade80;\">20</strong></span>";
+
+  /** Zero missing keys indicator markup inside Studio i18n diagnostics strip. */
+  public static final String DIAG_BAR_MISSING_ZERO =
+      "<span style=\"color:#4ade80;\">Missing keys: <strong>0</strong></span>";
+
+  /** Missing translation keys warning prefix inside Studio i18n diagnostics strip. */
+  public static final String DIAG_BAR_MISSING_WARN_PREFIX =
+      "<span style=\"color:#fbbf24;\">Missing keys (";
+
+  /** Missing translation keys warning separator inside Studio i18n diagnostics strip. */
+  public static final String DIAG_BAR_MISSING_WARN_MID = "): <code>";
+
+  /** Missing translation keys warning closing tag inside Studio i18n diagnostics strip. */
+  public static final String DIAG_BAR_MISSING_WARN_CLOSE = "</code></span>";
+
+  /** Separator used between missing i18n keys rendered in diagnostics strip. */
+  public static final String DIAG_BAR_COMMA_SPACE = ", ";
+
+  /** Closing HTML div for Developer Studio i18n telemetry diagnostics strip. */
+  public static final String DIAG_BAR_CLOSE = "</div>";
 }
 

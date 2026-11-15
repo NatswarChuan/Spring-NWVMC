@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.studio.controller;
 
+import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoRestController;
@@ -8,7 +10,6 @@ import io.github.natswarchuan.module.studio.helper.DevStudioHtmlBuilderHelper;
 import io.github.natswarchuan.module.studio.helper.DevStudioRegistryHelper;
 import io.swagger.v3.oas.annotations.Hidden;
 import java.util.Map;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Controller serving the zero-dependency Developer Live Studio dashboard at {@code /system/studio}.
@@ -25,19 +26,49 @@ import lombok.RequiredArgsConstructor;
 @Hidden
 @AutoComponent
 @AutoRestController
-@RequiredArgsConstructor
 public class DevStudioController {
 
   private final DevStudioHtmlBuilderHelper htmlBuilderHelper;
   private final DevStudioRegistryHelper registryHelper;
+  private final ControllerToApiProperties frameworkProperties;
 
   /**
-   * Renders the Developer Live Studio HTML interface.
+   * Initializes controller for isolated unit tests without runtime properties binding.
+   *
+   * @param htmlBuilderHelper Studio HTML builder helper
+   * @param registryHelper Studio endpoint registry helper
+   */
+  public DevStudioController(
+      final DevStudioHtmlBuilderHelper htmlBuilderHelper,
+      final DevStudioRegistryHelper registryHelper) {
+    this(htmlBuilderHelper, registryHelper, null);
+  }
+
+  /**
+   * Initializes controller with container-bound framework properties enforcing Secure-by-Default
+   * Studio surface gating.
+   *
+   * @param htmlBuilderHelper Studio HTML builder helper
+   * @param registryHelper Studio endpoint registry helper
+   * @param frameworkProperties bound framework configuration properties
+   */
+  public DevStudioController(
+      final DevStudioHtmlBuilderHelper htmlBuilderHelper,
+      final DevStudioRegistryHelper registryHelper,
+      final ControllerToApiProperties frameworkProperties) {
+    this.htmlBuilderHelper = htmlBuilderHelper;
+    this.registryHelper = registryHelper;
+    this.frameworkProperties = frameworkProperties;
+  }
+
+  /**
+   * Renders the Developer Live Studio HTML interface when enabled in configuration.
    *
    * @return HTML markup string
    */
   @AutoGet(DevStudioConstant.PATH_STUDIO)
   public String renderDevStudio() {
+    StartupDiagnosticsUtil.assertStudioEnabled(this.frameworkProperties);
     final Map<String, String> controllers = registryHelper.getRegisteredControllers();
     return htmlBuilderHelper.buildStudioHtml(controllers);
   }

@@ -1,5 +1,7 @@
 package io.github.natswarchuan.core.proxy.helper;
 
+import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
+
 
 import io.github.natswarchuan.core.proxy.handler.ControllerProxyInvocationHandler;
 import io.github.natswarchuan.common.constant.BridgeConstant;
@@ -50,9 +52,8 @@ public final class DynamicControllerProxyRegistrarHelper {
   public <C> C createAndRegisterControllerProxy(final Class<C> controllerInterface) {
     Objects.requireNonNull(controllerInterface);
     final Class<?> entityClass = resolveTargetEntityClass(controllerInterface);
-    if (Objects.nonNull(dependenciesHelper.getDiagnosticsHelper())) {
-      dependenciesHelper.getDiagnosticsHelper().validateEntityClass(entityClass);
-    }
+    StartupDiagnosticsUtil.assertEntityCompliant(
+        entityClass, dependenciesHelper.getDiagnosticsHelper());
     final String basePath = resolveControllerBasePath(controllerInterface, entityClass);
 
     final ControllerProxyInvocationHandler<?> invocationHandler =

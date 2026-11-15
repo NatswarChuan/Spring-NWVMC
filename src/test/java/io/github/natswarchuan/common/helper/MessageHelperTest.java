@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.I18nContextConstant;
 import io.github.natswarchuan.common.util.LocaleContextUtil;
 import io.github.natswarchuan.module.studio.constant.DevStudioI18nConstant;
+import io.github.natswarchuan.module.studio.util.DevStudioDiagnosticsUtil;
 import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +25,7 @@ class MessageHelperTest {
 
   @AfterEach
   void tearDown() {
+    DevStudioDiagnosticsUtil.clearMissingI18nKeys();
     LocaleContextUtil.clearLocale();
   }
 
@@ -81,6 +83,20 @@ class MessageHelperTest {
     assertThat(helper.getMessageOrDefault("../secrets.yml", null, "Safe Fallback"))
         .isEqualTo("Safe Fallback");
     assertThat(helper.getMessageForLocale("${user.dir}", null, Locale.ENGLISH)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("Should record unresolved safe bundle keys into DevStudioDiagnosticsUtil registry")
+  void shouldRecordMissingSafeKeysForStudioDiagnostics() {
+    DevStudioDiagnosticsUtil.clearMissingI18nKeys();
+    final MessageHelper helper = new MessageHelper();
+
+    final String result =
+        helper.getMessageForLocale("studio.dx.missing.telemetry.key", null, Locale.ENGLISH);
+
+    assertThat(result).isEqualTo("studio.dx.missing.telemetry.key");
+    assertThat(DevStudioDiagnosticsUtil.snapshotMissingI18nKeys())
+        .contains("studio.dx.missing.telemetry.key");
   }
 }
 

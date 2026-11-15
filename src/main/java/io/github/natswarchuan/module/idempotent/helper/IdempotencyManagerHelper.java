@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
+import io.github.natswarchuan.common.util.ConstantTimeComparisonUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.idempotent.constant.IdempotencyCacheConstant;
 import io.github.natswarchuan.module.idempotent.constant.IdempotentConstant;
@@ -115,7 +116,7 @@ public final class IdempotencyManagerHelper {
           IdempotentConstant.ERR_CONCURRENT_PROCESSING,
           CommonConstant.STR_A_REQUEST_WITH_THIS_IDEMPOTENCY_KEY);
     }
-    if (!existing.getPayloadHash().equals(payloadHash)) {
+    if (!ConstantTimeComparisonUtil.constantTimeEquals(existing.getPayloadHash(), payloadHash)) {
       throw new IdempotencyException(
           StandardHttpStatus.UNPROCESSABLE_ENTITY,
           IdempotentConstant.ERR_PAYLOAD_MISMATCH,

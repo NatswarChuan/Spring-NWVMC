@@ -21,7 +21,7 @@ public final class DevExConstant {
 
   /** Welcome title for Spring-NWVMC framework startup. */
   public static final String BANNER_TITLE =
-      "🚀 Spring-NWVMC Framework v0.0.1 (Beta) — Ready for Next-Wave Virtual APIs!";
+      "🚀 Spring-NWVMC Framework v0.0.2 (Enterprise) — Ready for Next-Wave Virtual APIs!";
 
   /** Documentation and Swagger UI URL template. */
   public static final String BANNER_DOCS =
@@ -63,5 +63,12 @@ public final class DevExConstant {
 
   /** Spring Boot servlet context path configuration property. */
   public static final String PROP_CONTEXT_PATH = "server.servlet.context-path";
+
+  /** Error code emitted during Fail-Fast startup entity compliance validation. */
+  public static final String ERR_ENTITY_CONFIGURATION = "error.configuration.entity";
+
+  /** Actionable Fail-Fast startup exception message prefix pointing to entity fix guidance. */
+  public static final String MSG_FAIL_FAST_ENTITY =
+      "Fail-Fast Entity Startup Diagnostic Failure on [%s]: %s";
 }
 

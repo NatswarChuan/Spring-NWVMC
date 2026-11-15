@@ -94,4 +94,10 @@ public class ControllerToApiProperties {
    * Enterprise multi-provider file storage subsystem configuration properties (Local Disk, AWS S3, Google Cloud).
    */
   private FileStorageProperties storage = new FileStorageProperties();
+
+  /**
+   * Security and Developer Experience settings for {@code /system/studio}, demo auth endpoints,
+   * localization diagnostics, and version banner suppression (Secure-by-Default).
+   */
+  private DevStudioProperties studio = new DevStudioProperties();
 }

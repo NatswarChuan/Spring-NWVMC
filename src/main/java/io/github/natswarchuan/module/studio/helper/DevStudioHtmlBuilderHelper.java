@@ -2,10 +2,12 @@ package io.github.natswarchuan.module.studio.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.helper.MessageHelper;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.studio.constant.DevStudioConstant;
 import io.github.natswarchuan.module.studio.constant.DevStudioHtmlMarkupConstant;
 import io.github.natswarchuan.module.studio.constant.DevStudioI18nConstant;
+import io.github.natswarchuan.module.studio.util.DevStudioDiagnosticsUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioHeadUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioTemplateUtil;
 import java.util.List;
@@ -24,10 +26,22 @@ import java.util.Objects;
 public final class DevStudioHtmlBuilderHelper {
 
   private final MessageHelper messageHelper;
+  private final ControllerToApiProperties frameworkProperties;
 
-  /** Initializes Studio HTML builder helper backed by thread-local i18n message resolution. */
+  /** Initializes Studio HTML builder helper with default configuration. */
   public DevStudioHtmlBuilderHelper() {
+    this(new ControllerToApiProperties());
+  }
+
+  /**
+   * Initializes Studio HTML builder helper backed by thread-local i18n and runtime configuration.
+   *
+   * @param frameworkProperties bound framework configuration properties
+   */
+  public DevStudioHtmlBuilderHelper(final ControllerToApiProperties frameworkProperties) {
     this.messageHelper = new MessageHelper();
+    this.frameworkProperties =
+        Objects.requireNonNullElseGet(frameworkProperties, ControllerToApiProperties::new);
   }
 
   /**
@@ -39,14 +53,14 @@ public final class DevStudioHtmlBuilderHelper {
   public String buildStudioHtml(final Map<String, String> controllers) {
     final StringBuilder sb = new StringBuilder();
     appendHtmlHeader(sb);
-    appendBodyStart(sb);
+    sb.append(CommonConstant.STR_BODY_2);
     appendNavbar(sb);
     appendMainContainerStart(sb);
     appendControllerCards(sb, controllers);
     appendInteractiveTesterSection(sb);
-    appendMainContainerEnd(sb);
+    sb.append(CommonConstant.STR_DIV_2);
     appendScriptSection(sb);
-    appendHtmlFooter(sb);
+    sb.append(CommonConstant.STR_BODY_HTML);
     return sb.toString();
   }
 
@@ -61,15 +75,6 @@ public final class DevStudioHtmlBuilderHelper {
         DevStudioTemplateUtil.msg(
             this.messageHelper, DevStudioI18nConstant.KEY_TITLE, DevStudioConstant.STUDIO_TITLE);
     DevStudioHeadUtil.appendDocumentHead(sb, activeLang, title);
-  }
-
-  /**
-   * Appends opening body tag.
-   *
-   * @param sb destination buffer
-   */
-  public void appendBodyStart(final StringBuilder sb) {
-    sb.append(CommonConstant.STR_BODY_2);
   }
 
   /**
@@ -175,6 +180,8 @@ public final class DevStudioHtmlBuilderHelper {
     sb.append(CommonConstant.STR_DIV_2);
     sb.append(CommonConstant.STR_DIV_CLASS_TESTER_BOX);
     appendTesterHeaderAndAuthBar(sb);
+    DevStudioDiagnosticsUtil.appendI18nDiagnosticsBanner(
+        sb, this.messageHelper, this.frameworkProperties);
     sb.append(CommonConstant.STR_DIV_STYLE_DISPLAY_FLEX_FLEX_WRAP_WRA_2);
     DevStudioTemplateUtil.appendAllPresetButtons(sb, this.messageHelper);
     sb.append(CommonConstant.STR_DIV_2);
@@ -248,15 +255,6 @@ public final class DevStudioHtmlBuilderHelper {
   }
 
   /**
-   * Appends closing container div.
-   *
-   * @param sb destination buffer
-   */
-  public void appendMainContainerEnd(final StringBuilder sb) {
-    sb.append(CommonConstant.STR_DIV_2);
-  }
-
-  /**
    * Appends localized browser JavaScript globals and interactive request/language switcher code.
    *
    * @param sb destination buffer
@@ -265,15 +263,6 @@ public final class DevStudioHtmlBuilderHelper {
     final String activeLang = DevStudioTemplateUtil.resolveActiveLanguageTag(this.messageHelper);
     final List<String> jsMsgs = DevStudioTemplateUtil.buildJsMessages(this.messageHelper);
     DevStudioTemplateUtil.appendScriptGlobalsAndHandlers(sb, activeLang, jsMsgs);
-  }
-
-  /**
-   * Appends closing body and html tags.
-   *
-   * @param sb destination buffer
-   */
-  public void appendHtmlFooter(final StringBuilder sb) {
-    sb.append(CommonConstant.STR_BODY_HTML);
   }
 
   /**

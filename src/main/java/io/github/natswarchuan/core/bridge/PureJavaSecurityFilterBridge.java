@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.SecurityConfig;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
 import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
 import io.github.natswarchuan.module.security.handler.CustomAuthenticationEntryPoint;
@@ -123,10 +124,31 @@ public final class PureJavaSecurityFilterBridge {
         PureJavaWebMvcBootstrapBridge.resolveObjectMapper(applicationContext);
     final MessageHelper messageHelper =
         SpringRuntimeBridge.getBean(applicationContext, MessageHelper.class);
+    final JwtTokenProviderHelper jwtTokenProviderHelper =
+        resolveJwtTokenProviderHelper(applicationContext);
     return securityConfig.securityFilterChain(
-        new JwtAuthenticationFilter(new JwtTokenProviderHelper()),
+        new JwtAuthenticationFilter(jwtTokenProviderHelper),
         new CustomAuthenticationEntryPoint(mapper, messageHelper),
         new CustomAccessDeniedHandler(mapper, messageHelper));
+  }
+
+  /**
+   * Resolves the container-managed {@link JwtTokenProviderHelper} bean or constructs an instance
+   * bound to registered framework properties.
+   *
+   * @param applicationContext host ApplicationContext
+   * @return configured {@link JwtTokenProviderHelper} instance
+   */
+  public static JwtTokenProviderHelper resolveJwtTokenProviderHelper(
+      final Object applicationContext) {
+    final JwtTokenProviderHelper existingBean =
+        SpringRuntimeBridge.getBean(applicationContext, JwtTokenProviderHelper.class);
+    if (Objects.nonNull(existingBean)) {
+      return existingBean;
+    }
+    final ControllerToApiProperties properties =
+        SpringRuntimeBridge.getBean(applicationContext, ControllerToApiProperties.class);
+    return new JwtTokenProviderHelper(properties);
   }
 
   /**

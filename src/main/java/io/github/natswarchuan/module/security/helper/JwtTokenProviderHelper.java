@@ -4,6 +4,8 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.RoleConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
 import io.github.natswarchuan.module.security.model.EnterpriseUserPrincipal;
 import io.github.natswarchuan.module.security.model.SecurityGrantedAuthority;
 import io.jsonwebtoken.Claims;
@@ -31,17 +33,85 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 @AutoComponent
 public final class JwtTokenProviderHelper {
 
-  private final SecretKey cachedSigningKey = Keys.hmacShaKeyFor(
-      SecurityConstant.DEFAULT_JWT_SECRET.getBytes(StandardCharsets.UTF_8)
-  );
+  private final ControllerToApiProperties frameworkProperties;
+  private volatile String cachedSecret;
+  private volatile SecretKey cachedSigningKey;
+
+  /** Initializes helper with default framework security properties. */
+  public JwtTokenProviderHelper() {
+    this(new ControllerToApiProperties());
+  }
 
   /**
-   * initialize key ky security HMAC-SHA256 standard.
+   * Initializes helper with bound framework security properties for runtime secret and TTL lookup.
    *
-   * @return {@link SecretKey} da tao from string key bi mat
+   * @param frameworkProperties bound framework properties
+   */
+  public JwtTokenProviderHelper(final ControllerToApiProperties frameworkProperties) {
+    if (Objects.isNull(frameworkProperties)) {
+      this.frameworkProperties = new ControllerToApiProperties();
+    } else {
+      this.frameworkProperties = frameworkProperties;
+    }
+  }
+
+  /**
+   * Resolves the active HMAC signing secret from bound security properties or framework fallback.
+   *
+   * @return non-blank JWT HMAC secret string
+   */
+  public String resolveActiveJwtSecret() {
+    final SecurityPolicyProperties security = this.frameworkProperties.getSecurity();
+    if (Objects.isNull(security)) {
+      return SecurityConstant.DEFAULT_JWT_SECRET;
+    }
+    final String configuredSecret = security.getJwtSecret();
+    if (Objects.isNull(configuredSecret)) {
+      return SecurityConstant.DEFAULT_JWT_SECRET;
+    }
+    if (configuredSecret.isBlank()) {
+      return SecurityConstant.DEFAULT_JWT_SECRET;
+    }
+    return configuredSecret;
+  }
+
+  /**
+   * Resolves configured JWT expiration lifespan in milliseconds.
+   *
+   * @return positive expiration duration in milliseconds
+   */
+  public long resolveExpirationMillis() {
+    final SecurityPolicyProperties security = this.frameworkProperties.getSecurity();
+    if (Objects.isNull(security)) {
+      return SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS * SecurityConstant.MILLIS_PER_SECOND;
+    }
+    final long configuredSeconds = security.getJwtExpirationSeconds();
+    if (configuredSeconds <= CommonConstant.ZERO) {
+      return SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS * SecurityConstant.MILLIS_PER_SECOND;
+    }
+    return configuredSeconds * SecurityConstant.MILLIS_PER_SECOND;
+  }
+
+  /**
+   * Initializes and caches HMAC signing key derived from active security secret.
+   *
+   * @return {@link SecretKey} derived from configured or ephemeral CSPRNG secret
    */
   public SecretKey getSigningKey() {
-    return cachedSigningKey;
+    final String activeSecret = resolveActiveJwtSecret();
+    if (Objects.isNull(this.cachedSigningKey)) {
+      final SecretKey newKey = Keys.hmacShaKeyFor(activeSecret.getBytes(StandardCharsets.UTF_8));
+      this.cachedSecret = activeSecret;
+      this.cachedSigningKey = newKey;
+      return newKey;
+    }
+    if (!Objects.equals(this.cachedSecret, activeSecret)) {
+      final SecretKey rotatedKey = Keys.hmacShaKeyFor(activeSecret.getBytes(StandardCharsets.UTF_8));
+      this.cachedSecret = activeSecret;
+      this.cachedSigningKey = rotatedKey;
+      return rotatedKey;
+    }
+    return this.cachedSigningKey;
   }
 
   /**
@@ -59,10 +129,7 @@ public final class JwtTokenProviderHelper {
     log.info(LogConstant.START_METHOD_WITH_PARAM, LogConstant.OP_GENERATE_JWT, username);
     final long currentTimeMillis = System.currentTimeMillis();
     final Date issuedAt = new Date(currentTimeMillis);
-    final Date expiration = new Date(
-        currentTimeMillis
-            + (SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS * SecurityConstant.MILLIS_PER_SECOND)
-    );
+    final Date expiration = new Date(currentTimeMillis + resolveExpirationMillis());
 
     final List<String> roleList = new ArrayList<>();
     if (Objects.nonNull(roles)) {

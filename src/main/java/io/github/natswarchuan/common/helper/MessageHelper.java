@@ -8,6 +8,7 @@ import io.github.natswarchuan.common.util.LocaleContextUtil;
 import io.github.natswarchuan.common.util.LocaleResolutionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.module.studio.util.DevStudioDiagnosticsUtil;
 import java.lang.reflect.Method;
 import java.text.MessageFormat;
 import java.util.Locale;
@@ -209,6 +210,7 @@ public final class MessageHelper {
       final ResourceBundle bundle =
           ResourceBundle.getBundle(I18nContextConstant.RESOURCE_BUNDLE_NAME, locale, noFallback);
       if (!bundle.containsKey(code)) {
+        DevStudioDiagnosticsUtil.recordMissingI18nKey(code);
         storeInBoundedCache(I18nContextConstant.BUNDLE_TRANSLATION_CACHE, cacheKey, code);
         return code;
       }

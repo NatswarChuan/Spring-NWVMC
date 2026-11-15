@@ -151,5 +151,12 @@ public final class I18nContextConstant {
   /** Thread-safe bounded in-memory translation cache shared across ResourceBundle lookups. */
   public static final ConcurrentHashMap<String, String> BUNDLE_TRANSLATION_CACHE =
       new ConcurrentHashMap<>();
+
+  /** Upper bound for tracked missing translation keys to guarantee bounded memory under fuzzing. */
+  public static final int MAX_MISSING_KEY_RECORDS = 128;
+
+  /** Thread-safe bounded registry recording missing bundle keys surfaced to Studio Dev Diagnostics. */
+  public static final java.util.Set<String> RECORDED_MISSING_I18N_KEYS =
+      ConcurrentHashMap.newKeySet();
 }
 

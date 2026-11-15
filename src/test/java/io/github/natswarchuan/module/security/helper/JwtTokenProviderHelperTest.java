@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.natswarchuan.common.constant.RoleConstant;
 import io.github.natswarchuan.common.util.UuidUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.module.security.model.EnterpriseUserPrincipal;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +55,24 @@ public class JwtTokenProviderHelperTest {
   @DisplayName("extractAuthorities: handles safe when list role la null")
   public void extractAuthorities_NullRoles_ReturnsEmptyList() {
     assertThat(jwtTokenProviderHelper.extractAuthorities(null)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("generateToken: honors configured runtime secret and isolates from default key")
+  public void generateToken_CustomSecretAndExpiration_IsolatesSignatureKey() {
+    final ControllerToApiProperties props = new ControllerToApiProperties();
+    props
+        .getSecurity()
+        .setJwtSecret("Custom-Enterprise-Secret-Key-With-Minimum-32-UTF8-Bytes-Length");
+    props.getSecurity().setJwtExpirationSeconds(120L);
+
+    final JwtTokenProviderHelper customHelper = new JwtTokenProviderHelper(props);
+    final String token =
+        customHelper.generateToken("auditor", UuidUtil.generateUuidV7().toString(), Set.of("ADMIN"));
+
+    assertThat(customHelper.validateToken(token)).isTrue();
+    assertThat(customHelper.resolveExpirationMillis()).isEqualTo(120_000L);
+    assertThat(jwtTokenProviderHelper.validateToken(token)).isFalse();
   }
 }
 

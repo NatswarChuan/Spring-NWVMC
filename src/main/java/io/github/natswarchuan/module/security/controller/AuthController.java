@@ -6,7 +6,9 @@ import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.common.constant.RoleConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoParam;
 import io.github.natswarchuan.core.annotation.AutoPost;
@@ -19,7 +21,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -35,11 +36,34 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AutoComponent
 @AutoRestController(path = "/api/v1/auth")
-@RequiredArgsConstructor
 @Tag(name = OpenApiConstant.TAG_AUTH, description = OpenApiConstant.TAG_AUTH_DESC)
 public class AuthController {
 
   private final JwtTokenService jwtTokenService;
+  private final ControllerToApiProperties frameworkProperties;
+
+  /**
+   * Initializes controller for isolated unit tests without runtime properties binding.
+   *
+   * @param jwtTokenService JWT token issuance service
+   */
+  public AuthController(final JwtTokenService jwtTokenService) {
+    this(jwtTokenService, null);
+  }
+
+  /**
+   * Initializes controller with container-bound framework properties enforcing Secure-by-Default
+   * demo token endpoint gating.
+   *
+   * @param jwtTokenService JWT token issuance service
+   * @param frameworkProperties bound framework configuration properties
+   */
+  public AuthController(
+      final JwtTokenService jwtTokenService,
+      final ControllerToApiProperties frameworkProperties) {
+    this.jwtTokenService = jwtTokenService;
+    this.frameworkProperties = frameworkProperties;
+  }
 
   /**
    * Generates and returns a signed JWT bearer token for the specified user and role.
@@ -70,6 +94,7 @@ public class AuthController {
       @Parameter(description = OpenApiConstant.PARAM_AUTH_ROLE_DESC)
           @AutoParam(name = "role", defaultValue = RoleConstant.ROLE_ADMIN)
           final String role) {
+    StartupDiagnosticsUtil.assertDemoTokenEndpointEnabled(this.frameworkProperties);
     log.info(LogConstant.START_METHOD_WITH_PARAM, CommonConstant.STR_GENERATE_AUTH_TOKEN, username);
 
     final String userId = UuidUtil.generateUuidV7().toString();

@@ -1,5 +1,7 @@
 package io.github.natswarchuan.core.bridge;
 
+import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
+
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.helper.MessageHelper;
@@ -44,6 +46,7 @@ public final class PureJavaPropertiesBinderBridge {
         applicationContext,
         CommonConstant.CONFIG_PREFIX_FRAMEWORK,
         ControllerToApiProperties.class);
+    StartupDiagnosticsUtil.validateAndHardenProperties(mainProps);
     PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
         beanFactory, CommonConstant.STR_CONTROLLER_TO_API_PROPERTIES, mainProps);
 

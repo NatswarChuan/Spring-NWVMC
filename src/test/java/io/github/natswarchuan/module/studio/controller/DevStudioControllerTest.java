@@ -1,20 +1,23 @@
 package io.github.natswarchuan.module.studio.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.natswarchuan.common.constant.I18nContextConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.studio.helper.DevStudioHtmlBuilderHelper;
 import io.github.natswarchuan.module.studio.helper.DevStudioRegistryHelper;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 
 /**
  * Unit tests verifying DevStudioController functionality.
@@ -46,6 +49,37 @@ class DevStudioControllerTest {
 
     assertThat(response).isEqualTo("<html>Studio Content</html>");
     verify(registryHelper).getRegisteredControllers();
+  }
+
+  @Test
+  @DisplayName("Should throw opaque 404 when Studio is disabled by default properties")
+  void shouldRejectDisabledStudioWithOpaque404() {
+    final ControllerToApiProperties defaultProps = new ControllerToApiProperties();
+    final DevStudioController securedController =
+        new DevStudioController(htmlBuilderHelper, registryHelper, defaultProps);
+
+    assertThatThrownBy(securedController::renderDevStudio)
+        .isInstanceOf(BaseBusinessException.class)
+        .satisfies(
+            ex -> {
+              final BaseBusinessException biz = (BaseBusinessException) ex;
+              assertThat(biz.getHttpStatus()).isEqualTo(StandardHttpStatus.NOT_FOUND);
+              assertThat(biz.getErrorCode()).isEqualTo(I18nContextConstant.KEY_ERR_CONTAINER_404);
+            });
+    verifyNoInteractions(htmlBuilderHelper);
+  }
+
+  @Test
+  @DisplayName("Should render Studio HTML when app.framework.studio.enabled is true")
+  void shouldRenderWhenExplicitlyEnabled() {
+    final ControllerToApiProperties enabledProps = new ControllerToApiProperties();
+    enabledProps.getStudio().setEnabled(true);
+    when(registryHelper.getRegisteredControllers()).thenReturn(Map.of("/api/v1/orders", "Order"));
+    when(htmlBuilderHelper.buildStudioHtml(anyMap())).thenReturn("<html>Enabled Studio</html>");
+
+    final DevStudioController enabledController =
+        new DevStudioController(htmlBuilderHelper, registryHelper, enabledProps);
+    assertThat(enabledController.renderDevStudio()).isEqualTo("<html>Enabled Studio</html>");
   }
 }
 

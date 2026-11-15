@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.webhook.helper;
 
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ConstantTimeComparisonUtil;
 import io.github.natswarchuan.module.webhook.constant.WebhookConstant;
 import io.github.natswarchuan.module.webhook.exception.WebhookDeliveryException;
 import java.nio.charset.StandardCharsets;
@@ -112,29 +113,7 @@ public final class WebhookHmacSignerHelper {
    * @return true if equal in constant time
    */
   public boolean constantTimeEquals(final String a, final String b) {
-    if (Objects.isNull(a)) {
-      return false;
-    }
-    if (Objects.isNull(b)) {
-      return false;
-    }
-
-    byte[] bytesA = a.getBytes(StandardCharsets.UTF_8);
-    byte[] bytesB = b.getBytes(StandardCharsets.UTF_8);
-
-    if (bytesA.length != bytesB.length) {
-      return false;
-    }
-
-    int result = 0;
-    for (int i = 0; i < bytesA.length; i++) {
-      result = result | (bytesA[i] ^ bytesB[i]);
-    }
-
-    if (result == 0) {
-      return true;
-    }
-    return false;
+    return ConstantTimeComparisonUtil.constantTimeEquals(a, b);
   }
 }
 
