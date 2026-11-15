@@ -1,6 +1,6 @@
 package io.github.natswarchuan.module.idempotent.exception;
 
-import io.github.natswarchuan.exception.base.BaseBusinessException;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.idempotent.constant.IdempotentConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
 

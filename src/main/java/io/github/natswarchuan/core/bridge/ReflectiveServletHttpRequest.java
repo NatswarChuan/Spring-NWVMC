@@ -1,5 +1,7 @@
 package io.github.natswarchuan.core.bridge;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import java.lang.reflect.Method;
@@ -27,7 +29,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
    * @param nativeRequest jakarta or javax HttpServletRequest
    */
   public ReflectiveServletHttpRequest(final Object nativeRequest) {
-    this.nativeRequest = Objects.requireNonNull(nativeRequest, "Native request cannot be null");
+    this.nativeRequest = Objects.requireNonNull(nativeRequest, CommonConstant.STR_NATIVE_REQUEST_CANNOT_BE_NULL);
   }
 
   @Override
@@ -38,7 +40,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeRequest.getClass(), "getHeader", String.class);
+              this.nativeRequest.getClass(), CommonConstant.STR_GET_HEADER, String.class);
       if (Objects.isNull(method)) {
         return null;
       }
@@ -47,7 +49,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getHeader failed for {}: {}", name, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADER_FAILED_FOR, name, ex.getMessage());
     }
     return null;
   }
@@ -61,7 +63,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeRequest.getClass(), "getHeaders", String.class);
+              this.nativeRequest.getClass(), CommonConstant.STR_GET_HEADERS, String.class);
       if (Objects.isNull(method)) {
         return Collections.emptyEnumeration();
       }
@@ -70,7 +72,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return (Enumeration<String>) enumResult;
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getHeaders failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADERS_FAILED, ex.getMessage());
     }
     return Collections.emptyEnumeration();
   }
@@ -80,7 +82,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
   public Enumeration<String> getHeaderNames() {
     try {
       final Method method =
-          ReflectionMetadataCacheUtil.resolveMethod(this.nativeRequest.getClass(), "getHeaderNames");
+          ReflectionMetadataCacheUtil.resolveMethod(this.nativeRequest.getClass(), CommonConstant.STR_GET_HEADER_NAMES);
       if (Objects.isNull(method)) {
         return Collections.emptyEnumeration();
       }
@@ -89,7 +91,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return (Enumeration<String>) enumResult;
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getHeaderNames failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADER_NAMES_FAILED, ex.getMessage());
     }
     return Collections.emptyEnumeration();
   }
@@ -98,36 +100,36 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
   public String getMethod() {
     try {
       final Method method =
-          ReflectionMetadataCacheUtil.resolveMethod(this.nativeRequest.getClass(), "getMethod");
+          ReflectionMetadataCacheUtil.resolveMethod(this.nativeRequest.getClass(), CommonConstant.STR_GET_METHOD);
       if (Objects.isNull(method)) {
-        return "GET";
+        return CommonConstant.HTTP_METHOD_GET;
       }
       final Object result = method.invoke(this.nativeRequest);
       if (Objects.nonNull(result)) {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getMethod failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_METHOD_FAILED, ex.getMessage());
     }
-    return "GET";
+    return CommonConstant.HTTP_METHOD_GET;
   }
 
   @Override
   public String getRequestURI() {
     try {
       final Method method =
-          ReflectionMetadataCacheUtil.resolveMethod(this.nativeRequest.getClass(), "getRequestURI");
+          ReflectionMetadataCacheUtil.resolveMethod(this.nativeRequest.getClass(), CommonConstant.STR_GET_REQUEST_URI);
       if (Objects.isNull(method)) {
-        return "/";
+        return CommonConstant.SLASH_SEPARATOR;
       }
       final Object result = method.invoke(this.nativeRequest);
       if (Objects.nonNull(result)) {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getRequestURI failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_REQUEST_URI_FAILED, ex.getMessage());
     }
-    return "/";
+    return CommonConstant.SLASH_SEPARATOR;
   }
 
   @Override
@@ -135,7 +137,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeRequest.getClass(), "getQueryString");
+              this.nativeRequest.getClass(), CommonConstant.STR_GET_QUERY_STRING);
       if (Objects.isNull(method)) {
         return null;
       }
@@ -144,7 +146,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getQueryString failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_QUERY_STRING_FAILED, ex.getMessage());
     }
     return null;
   }
@@ -153,18 +155,18 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
   public String getRemoteAddr() {
     try {
       final Method method =
-          ReflectionMetadataCacheUtil.resolveMethod(this.nativeRequest.getClass(), "getRemoteAddr");
+          ReflectionMetadataCacheUtil.resolveMethod(this.nativeRequest.getClass(), CommonConstant.STR_GET_REMOTE_ADDR);
       if (Objects.isNull(method)) {
-        return "127.0.0.1";
+        return CommonConstant.STR_127_0_0_1;
       }
       final Object result = method.invoke(this.nativeRequest);
       if (Objects.nonNull(result)) {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getRemoteAddr failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_REMOTE_ADDR_FAILED, ex.getMessage());
     }
-    return "127.0.0.1";
+    return CommonConstant.STR_127_0_0_1;
   }
 
   @Override
@@ -175,7 +177,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeRequest.getClass(), "getParameter", String.class);
+              this.nativeRequest.getClass(), CommonConstant.STR_GET_PARAMETER, String.class);
       if (Objects.isNull(method)) {
         return null;
       }
@@ -184,7 +186,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getParameter failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_PARAMETER_FAILED, ex.getMessage());
     }
     return null;
   }

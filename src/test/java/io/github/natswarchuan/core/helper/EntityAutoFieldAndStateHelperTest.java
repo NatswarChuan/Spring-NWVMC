@@ -3,7 +3,7 @@ package io.github.natswarchuan.core.helper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.natswarchuan.exception.custom.BusinessRuleViolationException;
+import io.github.natswarchuan.exception.BusinessRuleViolationException;
 import io.github.natswarchuan.core.annotation.AutoCode;
 import io.github.natswarchuan.core.annotation.AutoSlug;
 import io.github.natswarchuan.core.annotation.ComputedField;
@@ -30,33 +30,6 @@ public class EntityAutoFieldAndStateHelperTest {
 
   private EntityAutoFieldAndStateHelper autoFieldAndStateHelper;
 
-  @Getter
-  @Setter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class SampleEntityWithAutoAnnotations {
-    @AutoCode(prefix = "ORD-")
-    public String orderCode;
-
-    public String productName;
-
-    @AutoSlug(sourceField = "productName")
-    public String slug;
-
-    public String unitPrice;
-    public String quantity;
-
-    @ComputedField(operation = "MULTIPLY", sourceFields = {"unitPrice", "quantity"})
-    public BigDecimal subTotal;
-
-    @StateMachine(
-        initial = "DRAFT",
-        transitions = {"DRAFT:SUBMITTED,CANCELLED", "SUBMITTED:APPROVED,REJECTED"},
-        deletableStates = {"DRAFT", "CANCELLED"}
-    )
-    public String status;
-  }
 
   @BeforeEach
   public void setUp() {

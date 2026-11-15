@@ -1,25 +1,21 @@
 package io.github.natswarchuan.module.security.handler;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.StandardHttpStatus;
-import io.github.natswarchuan.common.constant.StandardMediaType;
-import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
-import io.github.natswarchuan.common.context.DynamicHttpResponse;
+import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.response.ApiResponse;
-import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.nio.charset.StandardCharsets;
-import java.util.Objects;
+import io.github.natswarchuan.module.security.util.SecurityErrorResponseUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 
 /**
- * Pure Java authentication entrypoint formatting HTTP 401 Unauthorized into standardized {@link ApiResponse}.
+ * Pure Java authentication entrypoint formatting HTTP 401 Unauthorized into standardized
+ * localized {@link ApiResponse} envelopes.
  *
  * @author NatswarChuan
  * @version 0.0.1
@@ -31,16 +27,19 @@ import org.slf4j.MDC;
 public class CustomAuthenticationEntryPoint {
 
   private final ObjectMapper objectMapper;
+  private final MessageHelper messageHelper;
 
   /**
-   * Default public constructor.
+   * Initializes authentication entrypoint with explicit Jackson serializer and fallback messaging.
+   *
+   * @param objectMapper host Jackson serializer
    */
-  public CustomAuthenticationEntryPoint() {
-    this.objectMapper = new ObjectMapper();
+  public CustomAuthenticationEntryPoint(final ObjectMapper objectMapper) {
+    this(objectMapper, null);
   }
 
   /**
-   * Formats and writes standardized 401 Unauthorized response.
+   * Formats and writes standardized localized 401 Unauthorized response.
    *
    * @param request HTTP request
    * @param response HTTP response
@@ -48,32 +47,21 @@ public class CustomAuthenticationEntryPoint {
    * @throws Exception on write error
    */
   public void commence(
-      final Object request,
-      final Object response,
-      final Exception authException) throws Exception {
+      final Object request, final Object response, final Exception authException)
+      throws Exception {
     final DynamicHttpRequest req = DynamicServletFilterBridge.wrapRequest(request);
-    final DynamicHttpResponse resp = DynamicServletFilterBridge.wrapResponse(response);
-
     log.warn(
-        "Unauthorized access attempt on URI={}: {}",
+        CommonConstant.STR_UNAUTHORIZED_ACCESS_ATTEMPT_ON_URI,
         req.getRequestURI(),
-        authException.getMessage()
-    );
+        authException.getMessage());
 
-    final String traceId = resolveTraceId();
-    resp.setStatus(StandardHttpStatus.UNAUTHORIZED.value());
-    resp.setContentType(StandardMediaType.APPLICATION_JSON_VALUE);
-    resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
-    resp.setHeader(HttpHeaderConstant.HEADER_TRACE_ID, traceId);
-
-    final ApiResponse<Void> errorResponse = ApiResponse.<Void>builder()
-        .code(SecurityConstant.ERR_UNAUTHORIZED)
-        .message(SecurityConstant.MSG_UNAUTHORIZED)
-        .traceId(traceId)
-        .build();
-
-    final String jsonBody = objectMapper.writeValueAsString(errorResponse);
-    resp.getWriter().write(jsonBody);
+    final ApiResponse<Void> seedEnvelope =
+        ApiResponse.error(SecurityConstant.ERR_UNAUTHORIZED, SecurityConstant.MSG_UNAUTHORIZED);
+    final String jsonBody =
+        SecurityErrorResponseUtil.serializeLocalizedError(
+            this.objectMapper, this.messageHelper, seedEnvelope);
+    SecurityErrorResponseUtil.writeSerializedErrorResponse(
+        response, StandardHttpStatus.UNAUTHORIZED.value(), jsonBody);
   }
 
   /**
@@ -82,10 +70,6 @@ public class CustomAuthenticationEntryPoint {
    * @return trace ID string
    */
   public String resolveTraceId() {
-    final String existingTraceId = MDC.get(CommonConstant.KEY_TRACE_ID);
-    if (Objects.nonNull(existingTraceId)) {
-      return existingTraceId;
-    }
-    return UuidUtil.generateUuidV7String();
+    return SecurityErrorResponseUtil.resolveTraceId();
   }
 }

@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.core.annotation.CustomEndpoint;
-import io.github.natswarchuan.exception.custom.CustomEndpointInvocationException;
+import io.github.natswarchuan.exception.CustomEndpointInvocationException;
 import java.lang.reflect.Method;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -99,20 +99,6 @@ public class CustomEndpointInvokerHelperTest {
     assertThat(apiResponse.isSuccess()).isTrue();
   }
 
-  public interface SampleCustomControllerInterface {
-    @CustomEndpoint(
-        path = "/refund",
-        httpMethod = io.github.natswarchuan.common.constant.StandardHttpMethod.POST,
-        delegateBean = "sampleDelegateService",
-        delegateMethod = "processRefund"
-    )
-    ApiResponse<String> executeCustomRefund(String orderCode);
-  }
 
-  public static class SampleCustomEndpointDelegateService {
-    public ApiResponse<String> processRefund(final String orderCode) {
-      return ApiResponse.success("REFUNDED_" + orderCode);
-    }
-  }
 }
 

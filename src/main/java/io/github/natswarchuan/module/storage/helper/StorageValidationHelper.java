@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.storage.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.config.properties.FileStorageProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.storage.dto.FileUploadRequestDto;
@@ -30,7 +32,7 @@ public final class StorageValidationHelper {
    */
   public void validateUploadRequest(final FileUploadRequestDto requestDto) {
     if (Objects.isNull(requestDto)) {
-      throw new StorageConfigurationException("requestDto", "Upload request descriptor must not be null");
+      throw new StorageConfigurationException(CommonConstant.STR_REQUEST_DTO, CommonConstant.STR_UPLOAD_REQUEST_DESCRIPTOR_MUST_NOT_B);
     }
     final long maxAllowed = properties.getMaxFileSize();
     final long size = requestDto.getSizeBytes();
@@ -72,7 +74,7 @@ public final class StorageValidationHelper {
     final String ext = pathSanitizerHelper.extractExtension(originalFileName);
     final boolean matches = allowedExtensions.stream().anyMatch(e -> e.equalsIgnoreCase(ext));
     if (!matches) {
-      throw new StorageConfigurationException("allowedExtensions", "File extension '" + ext + "' is not permitted");
+      throw new StorageConfigurationException(CommonConstant.STR_ALLOWED_EXTENSIONS, CommonConstant.STR_FILE_EXTENSION + ext + CommonConstant.STR_IS_NOT_PERMITTED);
     }
   }
 }

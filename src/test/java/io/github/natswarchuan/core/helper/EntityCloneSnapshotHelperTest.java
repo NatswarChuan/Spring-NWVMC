@@ -22,17 +22,6 @@ public class EntityCloneSnapshotHelperTest {
 
   private EntityCloneSnapshotHelper cloneHelper;
 
-  @Getter
-  @Setter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class SampleCloneableEntity {
-    public String id;
-    public String title;
-    public Integer counter;
-    public Boolean active;
-  }
 
   @BeforeEach
   public void setUp() {

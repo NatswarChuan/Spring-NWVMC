@@ -3,7 +3,7 @@ package io.github.natswarchuan.core.helper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.JsonPatchOperationDto;
-import io.github.natswarchuan.exception.base.BaseBusinessException;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import java.math.BigDecimal;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -28,17 +28,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class JsonPatchEvaluatorHelperTest {
 
-  @Getter
-  @Setter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class SamplePatchEntity {
-    private String name;
-    private String code;
-    private BigDecimal price;
-    private Integer quantity;
-  }
 
   private JsonPatchEvaluatorHelper helper;
 

@@ -30,17 +30,6 @@ public class DynamicSchemaProjectionHelperTest {
   private DynamicSchemaProjectionHelper projectionHelper;
   private ObjectMapper objectMapper;
 
-  @Getter
-  @Setter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class SampleProjectedEntity {
-    public String id;
-    public String title;
-    public String description;
-    public String internalNotes;
-  }
 
   @BeforeEach
   public void setUp() {

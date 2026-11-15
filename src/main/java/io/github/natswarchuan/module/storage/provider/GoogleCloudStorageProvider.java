@@ -52,7 +52,7 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
   @Override
   public FileUploadResultDto upload(final FileUploadRequestDto requestDto) {
     if (Objects.isNull(requestDto)) {
-      throw new StorageException("upload", "requestDto", "Upload request descriptor must not be null");
+      throw new StorageException(CommonConstant.STR_UPLOAD, CommonConstant.STR_REQUEST_DTO, CommonConstant.STR_UPLOAD_REQUEST_DESCRIPTOR_MUST_NOT_B);
     }
     final GoogleCloudStorageProperties gcsProps = properties.getGcs();
     final String fileId = UuidUtil.generateUuidV7String();
@@ -61,7 +61,7 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
     final byte[] fileBytes = resolveFileBytes(requestDto);
     final String sha256 = checksumHelper.calculateSha256(fileBytes);
     final String contentType = mimeTypeHelper.resolveContentType(sanitizedName, requestDto.getContentType());
-    final String downloadUrl = "https://storage.googleapis.com/" + gcsProps.getBucketName() + "/" + objectKey;
+    final String downloadUrl = CommonConstant.STR_HTTPS_STORAGE_GOOGLEAPIS_COM + gcsProps.getBucketName() + CommonConstant.SLASH_SEPARATOR + objectKey;
 
     return FileUploadResultDto.builder()
         .fileId(fileId)
@@ -81,7 +81,7 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
   @Override
   public FileDownloadDto download(final String fileIdentifier) {
     if (Objects.isNull(fileIdentifier)) {
-      throw new StorageException("download", "fileIdentifier", "File identifier must not be null");
+      throw new StorageException(CommonConstant.STR_DOWNLOAD, CommonConstant.STR_FILE_IDENTIFIER, CommonConstant.STR_FILE_IDENTIFIER_MUST_NOT_BE_NULL);
     }
     final byte[] dummy = new byte[0];
     return FileDownloadDto.builder()
@@ -130,19 +130,19 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
   @Override
   public PresignedUrlResponseDto generatePresignedUrl(final PresignedUrlRequestDto requestDto) {
     if (Objects.isNull(requestDto)) {
-      throw new StorageException("generatePresignedUrl", "requestDto", "Request descriptor must not be null");
+      throw new StorageException(CommonConstant.STR_GENERATE_PRESIGNED_URL, CommonConstant.STR_REQUEST_DTO, CommonConstant.STR_REQUEST_DESCRIPTOR_MUST_NOT_BE_NULL);
     }
     final GoogleCloudStorageProperties gcsProps = properties.getGcs();
     long ttl = gcsProps.getPresignedUrlTtlSeconds();
     if (requestDto.getExpirationSeconds() > 0) {
       ttl = requestDto.getExpirationSeconds();
     }
-    String method = "GET";
+    String method = CommonConstant.HTTP_METHOD_GET;
     if (Objects.nonNull(requestDto.getHttpMethod())) {
       method = requestDto.getHttpMethod();
     }
-    final String presignedUrl = "https://storage.googleapis.com/" + gcsProps.getBucketName()
-        + "/" + requestDto.getFileIdentifier() + "?GoogleAccessId=service-account&Expires=" + ttl;
+    final String presignedUrl = CommonConstant.STR_HTTPS_STORAGE_GOOGLEAPIS_COM + gcsProps.getBucketName()
+        + CommonConstant.SLASH_SEPARATOR + requestDto.getFileIdentifier() + CommonConstant.STR_GOOGLE_ACCESS_ID_SERVICE_ACCOUNT_EXP + ttl;
 
     return PresignedUrlResponseDto.builder()
         .presignedUrl(presignedUrl)
@@ -190,7 +190,7 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
     try {
       return stream.readAllBytes();
     } catch (final Exception ex) {
-      throw new StorageException("resolveFileBytes", requestDto.getOriginalFileName(), ex.getMessage());
+      throw new StorageException(CommonConstant.STR_RESOLVE_FILE_BYTES, requestDto.getOriginalFileName(), ex.getMessage());
     }
   }
 }

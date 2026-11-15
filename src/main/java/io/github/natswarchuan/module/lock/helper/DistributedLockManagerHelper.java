@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.lock.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.module.lock.constant.DistributedLockConstant;
 import io.github.natswarchuan.module.lock.exception.DistributedLockAcquisitionException;
 import java.util.Map;
@@ -42,7 +44,7 @@ public final class DistributedLockManagerHelper {
     final ReentrantLock mutex = resolveLockByKey(lockKey);
     final boolean acquired = tryLockWithTimeout(mutex, waitMs);
     if (!acquired) {
-      log.warn("Failed to acquire lock for key={} within {}ms", lockKey, waitMs);
+      log.warn(CommonConstant.STR_FAILED_TO_ACQUIRE_LOCK_FOR_KEY_WITHI, lockKey, waitMs);
       throw new DistributedLockAcquisitionException(DistributedLockConstant.MSG_LOCK_TIMEOUT);
     }
     log.info(DistributedLockConstant.LOG_LOCK_ACQUIRED, lockKey);

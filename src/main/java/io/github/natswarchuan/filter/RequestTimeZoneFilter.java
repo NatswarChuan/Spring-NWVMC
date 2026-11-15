@@ -10,7 +10,7 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.OrderPriority;
 import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
-import io.github.natswarchuan.core.bridge.HttpFilterHandler;
+import io.github.natswarchuan.core.bridge.handler.HttpFilterHandler;
 import java.time.ZoneId;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -84,24 +84,35 @@ public class RequestTimeZoneFilter implements HttpFilterHandler {
     if (Objects.isNull(request)) {
       return resolveConfiguredDefaultZone();
     }
-
-    final String xTimezone = request.getHeader(HttpHeaderConstant.HEADER_TIMEZONE);
+    final ZoneId xTimezone = resolveZoneIdFromHeader(request, HttpHeaderConstant.HEADER_TIMEZONE);
     if (Objects.nonNull(xTimezone)) {
-      final String trimmed = xTimezone.trim();
-      if (!trimmed.isEmpty()) {
-        return TimeZoneContextHolder.parseZoneIdSafe(trimmed);
-      }
+      return xTimezone;
     }
-
-    final String stdTimeZone = request.getHeader(HttpHeaderConstant.HEADER_TIME_ZONE);
+    final ZoneId stdTimeZone = resolveZoneIdFromHeader(request, HttpHeaderConstant.HEADER_TIME_ZONE);
     if (Objects.nonNull(stdTimeZone)) {
-      final String trimmed = stdTimeZone.trim();
-      if (!trimmed.isEmpty()) {
-        return TimeZoneContextHolder.parseZoneIdSafe(trimmed);
-      }
+      return stdTimeZone;
     }
-
     return resolveConfiguredDefaultZone();
+  }
+
+  /**
+   * Parses a {@link ZoneId} from a specific HTTP request header when present and non-blank.
+   *
+   * @param request framework HTTP request
+   * @param headerName target header name
+   * @return parsed {@link ZoneId} or {@code null}
+   */
+  public ZoneId resolveZoneIdFromHeader(
+      final DynamicHttpRequest request, final String headerName) {
+    final String rawValue = request.getHeader(headerName);
+    if (Objects.isNull(rawValue)) {
+      return null;
+    }
+    final String trimmed = rawValue.trim();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    return TimeZoneContextHolder.parseZoneIdSafe(trimmed);
   }
 
   /**

@@ -14,13 +14,13 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.support.GenericApplicationContext;
 
 /**
- * Unit tests for {@link PureJavaBeanRegistrarBridgeHelper}.
+ * Unit tests for {@link PureJavaBeanRegistrarBridge}.
  *
  * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-08
  */
-@DisplayName("PureJavaBeanRegistrarBridgeHelper Unit Tests")
+@DisplayName("PureJavaBeanRegistrarBridge Unit Tests")
 public class PureJavaBeanRegistrarBridgeHelperTest {
 
   /**
@@ -30,8 +30,8 @@ public class PureJavaBeanRegistrarBridgeHelperTest {
   @DisplayName("Should register entity scan packages safely")
   public void shouldRegisterEntityScanPackagesSafely() {
     final DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
-    PureJavaBeanRegistrarBridgeHelper.registerEntityScanPackages(beanFactory);
-    PureJavaBeanRegistrarBridgeHelper.registerEntityScanPackages(new Object());
+    PureJavaBeanRegistrarBridge.registerEntityScanPackages(beanFactory);
+    PureJavaBeanRegistrarBridge.registerEntityScanPackages(new Object());
     assertThat(beanFactory).isNotNull();
   }
 
@@ -45,7 +45,7 @@ public class PureJavaBeanRegistrarBridgeHelperTest {
     context.refresh();
     final DefaultListableBeanFactory beanFactory = context.getDefaultListableBeanFactory();
 
-    PureJavaBeanRegistrarBridgeHelper.bindAndRegisterProperties(context, beanFactory);
+    PureJavaBeanRegistrarBridge.bindAndRegisterProperties(context, beanFactory);
 
     assertThat(beanFactory.containsSingleton("controllerToApiProperties")).isTrue();
     assertThat(beanFactory.containsSingleton("fileStorageProperties")).isTrue();
@@ -58,7 +58,7 @@ public class PureJavaBeanRegistrarBridgeHelperTest {
   @Test
   @DisplayName("Should fallback to default constructor when Binder context is invalid")
   public void shouldFallbackToDefaultConstructorWhenBinderFails() {
-    final ControllerToApiProperties bound = PureJavaBeanRegistrarBridgeHelper.bindPropertiesOrDefault(
+    final ControllerToApiProperties bound = PureJavaBeanRegistrarBridge.bindPropertiesOrDefault(
         new Object(),
         "app.framework",
         ControllerToApiProperties.class
@@ -76,7 +76,7 @@ public class PureJavaBeanRegistrarBridgeHelperTest {
     context.refresh();
     final DefaultListableBeanFactory beanFactory = context.getDefaultListableBeanFactory();
 
-    PureJavaBeanRegistrarBridgeHelper.registerCoreRuntimeSingletons(context, beanFactory);
+    PureJavaBeanRegistrarBridge.registerCoreRuntimeSingletons(context, beanFactory);
 
     assertThat(beanFactory.containsSingleton("frameworkContext")).isTrue();
     assertThat(beanFactory.containsSingleton("messageHelper")).isTrue();
@@ -95,14 +95,14 @@ public class PureJavaBeanRegistrarBridgeHelperTest {
   public void shouldRegisterConfigurationClassAndAutoBeans() throws Exception {
     final DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
 
-    PureJavaBeanRegistrarBridgeHelper.registerSingleFrameworkClass(beanFactory, JacksonConfig.class);
+    PureJavaBeanRegistrarBridge.registerSingleFrameworkClass(beanFactory, JacksonConfig.class);
 
     assertThat(beanFactory.containsBeanDefinition("jacksonConfig")).isTrue();
     assertThat(beanFactory.containsBeanDefinition("objectMapper")).isTrue();
 
     final Method method = JacksonConfig.class.getMethod("objectMapper");
     final AutoBean autoBean = method.getAnnotation(AutoBean.class);
-    final Class<?> resolved = PureJavaBeanRegistrarBridgeHelper.resolveAutoBeanTargetClass(method, autoBean);
+    final Class<?> resolved = PureJavaBeanRegistrarBridge.resolveAutoBeanTargetClass(method, autoBean);
     assertThat(resolved).isNotNull();
   }
 
@@ -113,23 +113,23 @@ public class PureJavaBeanRegistrarBridgeHelperTest {
   @DisplayName("Should remove bean definition and find fields in hierarchy")
   public void shouldRemoveBeanDefinitionAndFindFieldInHierarchy() {
     final DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
-    PureJavaBeanRegistrarBridgeHelper.registerClassBeanDefinition(
+    PureJavaBeanRegistrarBridge.registerClassBeanDefinition(
         beanFactory,
         "sampleBean",
         TraceIdFilter.class
     );
-    assertThat(PureJavaBeanRegistrarBridgeHelper.isBeanAlreadyPresent(beanFactory, "sampleBean")).isTrue();
+    assertThat(PureJavaBeanRegistrarBridge.isBeanAlreadyPresent(beanFactory, "sampleBean")).isTrue();
 
-    PureJavaBeanRegistrarBridgeHelper.clearExistingPrimaryBeansForType(beanFactory, TraceIdFilter.class);
-    PureJavaBeanRegistrarBridgeHelper.removeBeanDefinitionIfPresent(beanFactory, "sampleBean");
-    assertThat(PureJavaBeanRegistrarBridgeHelper.isBeanAlreadyPresent(beanFactory, "sampleBean")).isFalse();
+    PureJavaBeanRegistrarBridge.clearExistingPrimaryBeansForType(beanFactory, TraceIdFilter.class);
+    PureJavaBeanRegistrarBridge.removeBeanDefinitionIfPresent(beanFactory, "sampleBean");
+    assertThat(PureJavaBeanRegistrarBridge.isBeanAlreadyPresent(beanFactory, "sampleBean")).isFalse();
 
-    final Field found = PureJavaBeanRegistrarBridgeHelper.findFieldInHierarchy(
+    final Field found = PureJavaBeanRegistrarBridge.findFieldInHierarchy(
         DefaultListableBeanFactory.class,
         "allowBeanDefinitionOverriding"
     );
     assertThat(found).isNotNull();
-    final Field missing = PureJavaBeanRegistrarBridgeHelper.findFieldInHierarchy(
+    final Field missing = PureJavaBeanRegistrarBridge.findFieldInHierarchy(
         DefaultListableBeanFactory.class,
         "nonExistentFieldXYZ"
     );

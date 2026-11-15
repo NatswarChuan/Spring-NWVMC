@@ -1,5 +1,7 @@
 package io.github.natswarchuan.exception.custom;
 
+
+import io.github.natswarchuan.exception.RateLimitExceededException;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.natswarchuan.common.constant.RateLimitConstant;

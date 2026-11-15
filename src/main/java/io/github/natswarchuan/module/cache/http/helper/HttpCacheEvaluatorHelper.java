@@ -1,20 +1,16 @@
 package io.github.natswarchuan.module.cache.http.helper;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.core.annotation.AutoComponent;
-import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.github.natswarchuan.module.cache.http.annotation.HttpCacheable;
 import io.github.natswarchuan.module.cache.http.constant.HttpCacheConstant;
 import io.github.natswarchuan.module.cache.http.dto.HttpCacheEvaluationResultDto;
+import io.github.natswarchuan.module.cache.http.util.HttpCacheResponseReflectionUtil;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
-import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,18 +39,18 @@ public final class HttpCacheEvaluatorHelper {
    */
   public String computePayloadHash(final Object payload) {
     if (Objects.isNull(payload)) {
-      return HttpCacheConstant.PREFIX_WEAK_ETAG + "null" + HttpCacheConstant.SUFFIX_ETAG;
+      return HttpCacheConstant.PREFIX_WEAK_ETAG + CommonConstant.STR_NULL + HttpCacheConstant.SUFFIX_ETAG;
     }
     try {
       final byte[] serializedBytes = serializePayload(payload);
       final MessageDigest digest = MessageDigest.getInstance(HttpCacheConstant.HASH_ALGORITHM);
       final byte[] hashBytes = digest.digest(serializedBytes);
-      final String hex = HexFormat.of().formatHex(hashBytes);
+      final String hex = HttpCacheConstant.HEX_FORMATTER.formatHex(hashBytes);
       final String eTag = HttpCacheConstant.PREFIX_WEAK_ETAG + hex + HttpCacheConstant.SUFFIX_ETAG;
       log.debug(HttpCacheConstant.LOG_HASH_COMPUTED, eTag, payload.getClass().getSimpleName());
       return eTag;
     } catch (final NoSuchAlgorithmException ex) {
-      log.error("Failed to compute ETag hash", ex);
+      log.error(CommonConstant.STR_FAILED_TO_COMPUTE_ETAG_HASH, ex);
       return HttpCacheConstant.PREFIX_WEAK_ETAG + payload.hashCode() + HttpCacheConstant.SUFFIX_ETAG;
     }
   }
@@ -111,7 +107,7 @@ public final class HttpCacheEvaluatorHelper {
       return false;
     }
     final String trimmedIncoming = incomingHeader.trim();
-    if (Objects.equals(trimmedIncoming, "*")) {
+    if (Objects.equals(trimmedIncoming, CommonConstant.STR_SYMBOL_15)) {
       return true;
     }
     if (Objects.equals(trimmedIncoming, computedETag)) {
@@ -130,13 +126,13 @@ public final class HttpCacheEvaluatorHelper {
    */
   public String stripWeakPrefix(final String rawTag) {
     String tag = rawTag;
-    if (tag.startsWith("W/\"")) {
+    if (tag.startsWith(CommonConstant.STR_W)) {
       tag = tag.substring(CommonConstant.THREE);
     }
-    if (tag.startsWith("\"")) {
+    if (tag.startsWith(CommonConstant.STR_SYMBOL_8)) {
       tag = tag.substring(CommonConstant.ONE);
     }
-    if (tag.endsWith("\"")) {
+    if (tag.endsWith(CommonConstant.STR_SYMBOL_8)) {
       tag = tag.substring(CommonConstant.ZERO, tag.length() - CommonConstant.ONE);
     }
     return tag;
@@ -187,11 +183,11 @@ public final class HttpCacheEvaluatorHelper {
     final HttpCacheEvaluationResultDto result = evaluateCache(cacheable, ifNoneMatch, body);
 
     if (result.isNotModified()) {
-      log.info(HttpCacheConstant.LOG_CACHE_HIT, result.getETag(), resolveRequestUri());
+      log.debug(HttpCacheConstant.LOG_CACHE_HIT, result.getETag(), resolveRequestUri());
       return (T) buildNotModifiedResponse(result.getETag(), result.getCacheControl());
     }
 
-    log.info(HttpCacheConstant.LOG_CACHE_ATTACHED, result.getETag(), result.getCacheControl(), resolveRequestUri());
+    log.debug(HttpCacheConstant.LOG_CACHE_ATTACHED, result.getETag(), result.getCacheControl(), resolveRequestUri());
     return (T) buildEnrichedResponse(originalResponse, result.getETag(), result.getCacheControl());
   }
 
@@ -210,7 +206,7 @@ public final class HttpCacheEvaluatorHelper {
     if (Objects.isNull(result)) {
       return null;
     }
-    if (!result.getClass().getName().contains("ResponseEntity")) {
+    if (!result.getClass().getName().contains(CommonConstant.STR_RESPONSE_ENTITY)) {
       return result;
     }
     final HttpCacheable cacheable = resolveEffectiveHttpCacheable(controllerInterface, method);
@@ -221,67 +217,31 @@ public final class HttpCacheEvaluatorHelper {
   }
 
   /**
-   * Extracts response body payload from response object reflectively.
+   * Extracts response body payload from response object using cached reflection lookup.
    *
    * @param response response instance
    * @return extracted payload body
    */
   public Object extractPayloadFromBody(final Object response) {
-    if (Objects.isNull(response)) {
-      return null;
-    }
-    try {
-      final Method getBody = response.getClass().getMethod("getBody");
-      return getBody.invoke(response);
-    } catch (final Exception ex) {
-      return response;
-    }
+    return HttpCacheResponseReflectionUtil.extractPayloadFromBody(response);
   }
 
   /**
-   * Resolves incoming If-None-Match header value via reflection.
+   * Resolves incoming If-None-Match header value via cached reflection lookup.
    *
    * @return header value or null
    */
   public String resolveIfNoneMatchHeader() {
-    final Object attrs = SpringRuntimeBridge.getCurrentRequestAttributes();
-    if (Objects.isNull(attrs)) {
-      return null;
-    }
-    try {
-      final Method getReq = attrs.getClass().getMethod("getRequest");
-      final Object req = getReq.invoke(attrs);
-      if (Objects.nonNull(req)) {
-        final Method getHeader = req.getClass().getMethod("getHeader", String.class);
-        return (String) getHeader.invoke(req, HttpCacheConstant.HEADER_IF_NONE_MATCH);
-      }
-    } catch (final Exception ex) {
-      log.debug("Failed to resolve If-None-Match header: {}", ex.getMessage());
-    }
-    return null;
+    return HttpCacheResponseReflectionUtil.resolveIfNoneMatchHeader();
   }
 
   /**
-   * Resolves current request URI path via reflection.
+   * Resolves current request URI path via cached reflection lookup.
    *
    * @return URI path or empty
    */
   public String resolveRequestUri() {
-    final Object attrs = SpringRuntimeBridge.getCurrentRequestAttributes();
-    if (Objects.isNull(attrs)) {
-      return "";
-    }
-    try {
-      final Method getReq = attrs.getClass().getMethod("getRequest");
-      final Object req = getReq.invoke(attrs);
-      if (Objects.nonNull(req)) {
-        final Method getUri = req.getClass().getMethod("getRequestURI");
-        return (String) getUri.invoke(req);
-      }
-    } catch (final Exception ex) {
-      return "";
-    }
-    return "";
+    return HttpCacheResponseReflectionUtil.resolveRequestUri();
   }
 
   /**
@@ -292,13 +252,7 @@ public final class HttpCacheEvaluatorHelper {
    * @return ResponseEntity instance
    */
   public Object buildNotModifiedResponse(final String eTag, final String cacheControl) {
-    final java.util.Map<String, String> headers = new java.util.HashMap<>();
-    headers.put(HttpCacheConstant.HEADER_ETAG, eTag);
-    headers.put(HttpCacheConstant.HEADER_CACHE_CONTROL, cacheControl);
-    return SpringRuntimeBridge.createResponseEntityWithHeaders(
-        StandardHttpStatus.NOT_MODIFIED.getCode(),
-        headers,
-        null);
+    return HttpCacheResponseReflectionUtil.buildNotModifiedResponse(eTag, cacheControl);
   }
 
   /**
@@ -309,36 +263,10 @@ public final class HttpCacheEvaluatorHelper {
    * @param cacheControl Cache-Control header
    * @return enriched response object
    */
-  public Object buildEnrichedResponse(final Object originalResponse, final String eTag, final String cacheControl) {
-    try {
-      final Method getBody = originalResponse.getClass().getMethod("getBody");
-      final Object body = getBody.invoke(originalResponse);
-
-      final Method getStatus = originalResponse.getClass().getMethod("getStatusCode");
-      final Object status = getStatus.invoke(originalResponse);
-
-      final Method getHeaders = originalResponse.getClass().getMethod("getHeaders");
-      final Object originalHeaders = getHeaders.invoke(originalResponse);
-
-      final Class<?> headersClass = Class.forName(BridgeConstant.CLASS_HTTP_HEADERS);
-      final Object headers = headersClass.getConstructor().newInstance();
-      final Method putAll = headersClass.getMethod("putAll", Map.class);
-      putAll.invoke(headers, originalHeaders);
-
-      final Method setMethod = headersClass.getMethod("set", String.class, String.class);
-      setMethod.invoke(headers, HttpCacheConstant.HEADER_ETAG, eTag);
-      setMethod.invoke(headers, HttpCacheConstant.HEADER_CACHE_CONTROL, cacheControl);
-
-      final Class<?> entityClass = Class.forName(BridgeConstant.CLASS_RESPONSE_ENTITY);
-      final Class<?> multiValuedMapClass = Class.forName(BridgeConstant.CLASS_MULTI_VALUE_MAP);
-      final Class<?> httpStatusCodeClass = Class.forName(BridgeConstant.CLASS_HTTP_STATUS_CODE);
-
-      return entityClass.getConstructor(Object.class, multiValuedMapClass, httpStatusCodeClass)
-          .newInstance(body, headers, status);
-    } catch (final Exception ex) {
-      log.debug("ResponseEntity cache headers attachment failed: {}", ex.getMessage());
-      return originalResponse;
-    }
+  public Object buildEnrichedResponse(
+      final Object originalResponse, final String eTag, final String cacheControl) {
+    return HttpCacheResponseReflectionUtil.buildEnrichedResponse(
+        originalResponse, eTag, cacheControl);
   }
 
   /**

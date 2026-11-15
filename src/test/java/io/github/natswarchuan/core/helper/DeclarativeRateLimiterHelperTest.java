@@ -3,7 +3,7 @@ package io.github.natswarchuan.core.helper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.natswarchuan.exception.custom.RateLimitExceededException;
+import io.github.natswarchuan.exception.RateLimitExceededException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

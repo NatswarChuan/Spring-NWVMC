@@ -6,7 +6,7 @@ import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import java.util.List;
 
 /**
- * Ensures all core framework entity classes, including {@link io.github.natswarchuan.module.event.outbox.OutboxEvent},
+ * Ensures all core framework entity classes, including {@link io.github.natswarchuan.module.event.OutboxEvent},
  * are scanned and recognized by Hibernate across all consuming host applications.
  *
  * @author NatswarChuan

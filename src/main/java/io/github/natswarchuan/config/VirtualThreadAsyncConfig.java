@@ -1,6 +1,11 @@
 package io.github.natswarchuan.config;
 
+
+
 import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.helper.VirtualThreadTaskDecoratorHelper;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import java.lang.reflect.InvocationHandler;
@@ -14,7 +19,7 @@ import lombok.extern.slf4j.Slf4j;
  * Enterprise Java 21 Virtual Thread configuration establishing high-throughput asynchronous execution.
  *
  * <p>Equips background pipelines with lightweight virtual threads coupled with
- * {@link VirtualThreadContextPropagatingTaskDecorator} to ensure trace IDs, security credentials,
+ * {@link VirtualThreadTaskDecoratorHelper} to ensure trace IDs, security credentials,
  * and tenant identifiers are seamlessly preserved with zero compile-time Spring imports.
  *
  * @author NatswarChuan
@@ -26,7 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class VirtualThreadAsyncConfig {
 
-  private final VirtualThreadContextPropagatingTaskDecorator taskDecorator;
+  private final VirtualThreadTaskDecoratorHelper taskDecorator;
 
   /**
    * Primary asynchronous task executor backed by Java 21 Virtual Threads.
@@ -43,30 +48,47 @@ public class VirtualThreadAsyncConfig {
   )
   public Object applicationTaskExecutor() {
     try {
-      final Class<?> executorClass = Class.forName(BridgeConstant.CLASS_SIMPLE_ASYNC_TASK_EXECUTOR);
-      final Object executor = executorClass.getConstructor(String.class)
-          .newInstance(BridgeConstant.VIRTUAL_THREAD_PREFIX);
-      executorClass.getMethod("setVirtualThreads", boolean.class).invoke(executor, true);
+      final Class<?> executorClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SIMPLE_ASYNC_TASK_EXECUTOR);
+      final Object executor =
+          ReflectionMetadataCacheUtil.resolveConstructor(executorClass, String.class)
+              .newInstance(BridgeConstant.VIRTUAL_THREAD_PREFIX);
+      ReflectionMetadataCacheUtil.resolveMethod(
+              executorClass, CommonConstant.STR_SET_VIRTUAL_THREADS, boolean.class)
+          .invoke(executor, true);
 
-      final Class<?> decoratorInterface = Class.forName(BridgeConstant.CLASS_TASK_DECORATOR);
+      final Class<?> decoratorInterface =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_TASK_DECORATOR);
       final Object decoratorProxy = Proxy.newProxyInstance(
           decoratorInterface.getClassLoader(),
           new Class<?>[]{decoratorInterface},
-          new InvocationHandler() {
-            @Override
-            public Object invoke(final Object proxy, final Method method, final Object[] args) throws Throwable {
-              if (Objects.equals(method.getName(), "decorate")) {
-                return taskDecorator.decorate((Runnable) args[0]);
-              }
-              return null;
-            }
-          }
+          this::invokeTaskDecoratorProxy
       );
-      executorClass.getMethod("setTaskDecorator", decoratorInterface).invoke(executor, decoratorProxy);
+      ReflectionMetadataCacheUtil.resolveMethod(
+              executorClass, CommonConstant.STR_SET_TASK_DECORATOR, decoratorInterface)
+          .invoke(executor, decoratorProxy);
       return executor;
     } catch (final Exception ex) {
-      log.debug("Reflective SimpleAsyncTaskExecutor fallback: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SIMPLE_ASYNC_TASK_EXECUTO, ex.getMessage());
       return new Object();
     }
+  }
+
+  /**
+   * Handles method invocations on the dynamic TaskDecorator proxy.
+   *
+   * @param proxy dynamic proxy instance
+   * @param method invoked method
+   * @param args invocation arguments
+   * @return decorated Runnable or null
+   */
+  public Object invokeTaskDecoratorProxy(
+      final Object proxy,
+      final Method method,
+      final Object[] args) {
+    if (Objects.equals(method.getName(), CommonConstant.STR_DECORATE)) {
+      return taskDecorator.decorate((Runnable) args[0]);
+    }
+    return null;
   }
 }

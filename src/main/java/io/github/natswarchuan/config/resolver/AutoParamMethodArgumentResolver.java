@@ -1,12 +1,16 @@
 package io.github.natswarchuan.config.resolver;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ResolverConstant;
-import io.github.natswarchuan.common.util.AnnotationReflectionHelper;
+import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
+import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
+import io.github.natswarchuan.common.util.MultipartFileReflectionUtil;
+import io.github.natswarchuan.common.util.ScalarTypeConversionUtil;
+import io.github.natswarchuan.common.util.WebRequestParameterUtil;
 import io.github.natswarchuan.core.annotation.AutoParam;
+import io.github.natswarchuan.core.bridge.DynamicMethodArgumentResolver;
 import java.lang.annotation.Annotation;
-import java.lang.reflect.Method;
-import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -25,7 +29,13 @@ import lombok.extern.slf4j.Slf4j;
  * @since 2026-11-08
  */
 @Slf4j
-public class AutoParamMethodArgumentResolver {
+public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentResolver {
+
+  /** {@inheritDoc} */
+  @Override
+  public Object resolveArgument(final Object parameter, final Object webRequest) throws Exception {
+    return resolveArgument(parameter, null, webRequest, null);
+  }
 
   /**
    * Checks if parameter is annotated with @AutoParam.
@@ -76,21 +86,29 @@ public class AutoParamMethodArgumentResolver {
       return multipartFile;
     }
     final String rawValue = extractQueryParameter(webRequest, paramName);
-
-    if (Objects.nonNull(rawValue)) {
-      if (!rawValue.trim().isEmpty()) {
-        return convertScalarValue(rawValue, paramType);
-      }
+    final Object resolvedRaw = resolveNonBlankScalar(rawValue, paramType);
+    if (Objects.nonNull(resolvedRaw)) {
+      return resolvedRaw;
     }
-
     final String defaultValue = resolveDefaultValue(autoParam);
-    if (Objects.nonNull(defaultValue)) {
-      if (!defaultValue.isEmpty()) {
-        return convertScalarValue(defaultValue, paramType);
-      }
-    }
+    return resolveNonBlankScalar(defaultValue, paramType);
+  }
 
-    return null;
+  /**
+   * Converts a non-null, non-blank raw or default value into target scalar parameter type.
+   *
+   * @param candidate candidate string value
+   * @param paramType target parameter Class
+   * @return converted scalar value or {@code null}
+   */
+  public Object resolveNonBlankScalar(final String candidate, final Class<?> paramType) {
+    if (Objects.isNull(candidate)) {
+      return null;
+    }
+    if (candidate.trim().isEmpty()) {
+      return null;
+    }
+    return convertScalarValue(candidate, paramType);
   }
 
   /**
@@ -99,26 +117,8 @@ public class AutoParamMethodArgumentResolver {
    * @param webRequest native web request
    * @return parameter key-value map
    */
-  @SuppressWarnings("unchecked")
   public Map<String, String> resolveQueryParameterMap(final Object webRequest) {
-    final Map<String, String> result = new HashMap<>();
-    if (Objects.isNull(webRequest)) {
-      return result;
-    }
-    try {
-      final Method method = webRequest.getClass().getMethod("getParameterNames");
-      final Iterator<String> paramNames = (Iterator<String>) method.invoke(webRequest);
-      while (paramNames.hasNext()) {
-        final String name = paramNames.next();
-        final String value = extractQueryParameter(webRequest, name);
-        if (Objects.nonNull(value)) {
-          result.put(name, value);
-        }
-      }
-    } catch (final Exception ex) {
-      log.debug("Failed to extract query parameter names: {}", ex.getMessage());
-    }
-    return result;
+    return WebRequestParameterUtil.resolveQueryParameterMap(webRequest);
   }
 
   /**
@@ -129,58 +129,7 @@ public class AutoParamMethodArgumentResolver {
    * @return MultipartFile instance or null
    */
   public Object extractMultipartFileIfPresent(final Object webRequest, final String paramName) {
-    if (Objects.isNull(webRequest)) {
-      return null;
-    }
-    try {
-      final Method getNativeReq = webRequest.getClass().getMethod("getNativeRequest");
-      Object currentReq = getNativeReq.invoke(webRequest);
-      while (Objects.nonNull(currentReq)) {
-        final Object file = tryExtractFileFromRequest(currentReq, paramName);
-        if (Objects.nonNull(file)) {
-          return file;
-        }
-        currentReq = unwrapServletRequestIfPresent(currentReq);
-      }
-    } catch (final Exception ignored) {
-      return null;
-    }
-    return null;
-  }
-
-  /**
-   * Attempts to invoke getFile(String) on a candidate request object.
-   *
-   * @param requestCandidate candidate request or wrapper
-   * @param paramName multipart parameter name
-   * @return resolved MultipartFile or null
-   */
-  public Object tryExtractFileFromRequest(final Object requestCandidate, final String paramName) {
-    try {
-      final Method getFileMethod = requestCandidate.getClass().getMethod("getFile", String.class);
-      return getFileMethod.invoke(requestCandidate, paramName);
-    } catch (final Exception ignored) {
-      return null;
-    }
-  }
-
-  /**
-   * Unwraps a ServletRequestWrapper to its underlying ServletRequest if applicable.
-   *
-   * @param requestCandidate candidate request wrapper
-   * @return inner ServletRequest or null
-   */
-  public Object unwrapServletRequestIfPresent(final Object requestCandidate) {
-    try {
-      final Method getRequestMethod = requestCandidate.getClass().getMethod("getRequest");
-      final Object inner = getRequestMethod.invoke(requestCandidate);
-      if (Objects.equals(inner, requestCandidate)) {
-        return null;
-      }
-      return inner;
-    } catch (final Exception ignored) {
-      return null;
-    }
+    return MultipartFileReflectionUtil.extractMultipartFile(webRequest, paramName);
   }
 
   /**
@@ -191,15 +140,7 @@ public class AutoParamMethodArgumentResolver {
    * @return parameter value string or null
    */
   public String extractQueryParameter(final Object webRequest, final String paramName) {
-    if (Objects.isNull(webRequest)) {
-      return null;
-    }
-    try {
-      final Method method = webRequest.getClass().getMethod("getParameter", String.class);
-      return (String) method.invoke(webRequest, paramName);
-    } catch (final Exception ex) {
-      return null;
-    }
+    return WebRequestParameterUtil.extractQueryParameter(webRequest, paramName);
   }
 
   /**
@@ -230,15 +171,18 @@ public class AutoParamMethodArgumentResolver {
    * @return parameter name string
    */
   public String resolveParameterName(final Object parameter, final Annotation autoParam) {
-    if (Objects.nonNull(autoParam)) {
-      final String nameAttr = AnnotationReflectionHelper.getStringAttribute(autoParam, "name", ResolverConstant.EMPTY_STRING);
-      if (!nameAttr.isEmpty()) {
-        return nameAttr;
-      }
-      final String valueAttr = AnnotationReflectionHelper.getStringAttribute(autoParam, "value", ResolverConstant.EMPTY_STRING);
-      if (!valueAttr.isEmpty()) {
-        return valueAttr;
-      }
+    if (Objects.isNull(autoParam)) {
+      return extractParameterName(parameter);
+    }
+    final String nameAttr = AnnotationReflectionUtil.getStringAttribute(
+        autoParam, CommonConstant.STR_NAME, ResolverConstant.EMPTY_STRING);
+    if (!nameAttr.isEmpty()) {
+      return nameAttr;
+    }
+    final String valueAttr = AnnotationReflectionUtil.getStringAttribute(
+        autoParam, CommonConstant.STR_VALUE, ResolverConstant.EMPTY_STRING);
+    if (!valueAttr.isEmpty()) {
+      return valueAttr;
     }
     return extractParameterName(parameter);
   }
@@ -253,11 +197,11 @@ public class AutoParamMethodArgumentResolver {
     if (Objects.isNull(autoParam)) {
       return null;
     }
-    final String defaultValue = AnnotationReflectionHelper.getStringAttribute(autoParam, "defaultValue", ResolverConstant.EMPTY_STRING);
+    final String defaultValue = AnnotationReflectionUtil.getStringAttribute(autoParam, CommonConstant.STR_DEFAULT_VALUE, ResolverConstant.EMPTY_STRING);
     if (defaultValue.isEmpty()) {
       return null;
     }
-    if (Objects.equals(defaultValue, "\n\t\t\n\t\t\n\uE000\uE001\uE002\n\t\t\t\t\n")) {
+    if (Objects.equals(defaultValue, CommonConstant.STR_N_T_T_N_T_T_N_U_E000_U_E001_U_E002_N)) {
       return null;
     }
     return defaultValue;
@@ -271,88 +215,43 @@ public class AutoParamMethodArgumentResolver {
    * @return converted typed instance
    */
   public Object convertScalarValue(final String rawValue, final Class<?> targetType) {
-    if (String.class.isAssignableFrom(targetType)) {
-      return rawValue;
+    if (Objects.isNull(rawValue)) {
+      return null;
     }
-    if (Integer.TYPE.equals(targetType)) {
-      return Integer.parseInt(rawValue.trim());
-    }
-    if (Integer.class.isAssignableFrom(targetType)) {
-      return Integer.valueOf(rawValue.trim());
-    }
-    if (Long.TYPE.equals(targetType)) {
-      return Long.parseLong(rawValue.trim());
-    }
-    if (Long.class.isAssignableFrom(targetType)) {
-      return Long.valueOf(rawValue.trim());
-    }
-    if (Boolean.TYPE.equals(targetType)) {
-      return Boolean.parseBoolean(rawValue.trim());
-    }
-    if (Boolean.class.isAssignableFrom(targetType)) {
-      return Boolean.valueOf(rawValue.trim());
-    }
-    if (UUID.class.isAssignableFrom(targetType)) {
-      return UUID.fromString(rawValue.trim());
-    }
-    return rawValue;
+    return ScalarTypeConversionUtil.convertValue(
+        rawValue.trim(), targetType, CommonConstant.STR_AUTO_PARAM);
   }
 
   /**
-   * Reflectively extracts parameter annotations.
+   * Extracts parameter annotations via cached reflection.
    *
    * @param parameter parameter metadata
    * @return array of annotations
    */
   public Annotation[] extractParameterAnnotations(final Object parameter) {
-    if (Objects.isNull(parameter)) {
-      return new Annotation[0];
-    }
-    try {
-      final Method method = parameter.getClass().getMethod("getParameterAnnotations");
-      return (Annotation[]) method.invoke(parameter);
-    } catch (final Exception ex) {
-      return new Annotation[0];
-    }
+    return MethodParameterReflectionUtil.resolveParameterAnnotations(parameter);
   }
 
   /**
-   * Reflectively extracts parameter type class.
+   * Extracts parameter type class via cached reflection.
    *
    * @param parameter parameter metadata
    * @return parameter type
    */
   public Class<?> extractParameterType(final Object parameter) {
-    if (Objects.isNull(parameter)) {
-      return Object.class;
-    }
-    try {
-      final Method method = parameter.getClass().getMethod("getParameterType");
-      return (Class<?>) method.invoke(parameter);
-    } catch (final Exception ex) {
-      return Object.class;
-    }
+    return Objects.requireNonNullElse(
+        MethodParameterReflectionUtil.resolveParameterType(parameter), Object.class);
   }
 
   /**
-   * Reflectively extracts parameter name.
+   * Extracts parameter name via cached reflection.
    *
    * @param parameter parameter metadata
    * @return parameter name string
    */
   public String extractParameterName(final Object parameter) {
-    if (Objects.isNull(parameter)) {
-      return ResolverConstant.EMPTY_STRING;
-    }
-    try {
-      final Method method = parameter.getClass().getMethod("getParameterName");
-      final Object name = method.invoke(parameter);
-      if (Objects.nonNull(name)) {
-        return name.toString();
-      }
-    } catch (final Exception ex) {
-      // Ignored
-    }
-    return ResolverConstant.EMPTY_STRING;
+    return Objects.requireNonNullElse(
+        MethodParameterReflectionUtil.resolveParameterName(parameter),
+        ResolverConstant.EMPTY_STRING);
   }
 }

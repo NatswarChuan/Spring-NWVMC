@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.storage.helper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.natswarchuan.module.storage.dto.PresignedUrlSigningRequestDto;
 import io.github.natswarchuan.module.storage.exception.StorageException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -21,15 +22,17 @@ class StorageAwsSigV4HelperTest {
   @Test
   @DisplayName("buildPresignedUrl should generate valid AWS SigV4 query string url")
   void testBuildPresignedUrl() {
-    final String url = sigV4Helper.buildPresignedUrl(
-        "mybucket.s3.us-east-1.amazonaws.com",
-        "/documents/report.pdf",
-        "AKIAIOSFODNN7EXAMPLE",
-        "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-        "us-east-1",
-        "GET",
-        900L
-    );
+    final String url =
+        sigV4Helper.buildPresignedUrl(
+            PresignedUrlSigningRequestDto.builder()
+                .host("mybucket.s3.us-east-1.amazonaws.com")
+                .resourcePath("/documents/report.pdf")
+                .accessKey("AKIAIOSFODNN7EXAMPLE")
+                .secretKey("wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+                .region("us-east-1")
+                .httpMethod("GET")
+                .expirationSeconds(900L)
+                .build());
 
     assertThat(url).isNotNull();
     assertThat(url).contains("https://mybucket.s3.us-east-1.amazonaws.com/documents/report.pdf");

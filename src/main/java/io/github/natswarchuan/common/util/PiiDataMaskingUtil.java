@@ -32,11 +32,11 @@ public final class PiiDataMaskingUtil {
     final String clean = email.trim();
     final int atIndex = clean.indexOf('@');
     if (atIndex <= 1) {
-      return "***@***";
+      return CommonConstant.STR_SYMBOL;
     }
     final String prefix = clean.substring(0, 1);
     final String domain = clean.substring(atIndex);
-    return prefix + "***" + domain;
+    return prefix + CommonConstant.STR_SYMBOL_2 + domain;
   }
 
   /**
@@ -51,10 +51,10 @@ public final class PiiDataMaskingUtil {
     }
     final String clean = phone.trim();
     if (clean.length() < 6) {
-      return "******";
+      return CommonConstant.STR_SYMBOL_3;
     }
     final String suffix = clean.substring(clean.length() - 3);
-    return "***-***-" + suffix;
+    return CommonConstant.STR_SYMBOL_4 + suffix;
   }
 
   /**
@@ -67,12 +67,12 @@ public final class PiiDataMaskingUtil {
     if (Objects.isNull(cardNumber)) {
       return CommonConstant.EMPTY_STRING;
     }
-    final String clean = cardNumber.replaceAll("[^0-9]", "");
+    final String clean = cardNumber.replaceAll(CommonConstant.STR_0_9, CommonConstant.EMPTY_STRING);
     if (clean.length() < 4) {
-      return "****-****-****-****";
+      return CommonConstant.STR_SYMBOL_5;
     }
     final String lastFour = clean.substring(clean.length() - 4);
-    return "****-****-****-" + lastFour;
+    return CommonConstant.STR_SYMBOL_6 + lastFour;
   }
 
   /**
@@ -85,7 +85,7 @@ public final class PiiDataMaskingUtil {
     if (Objects.isNull(idNumber)) {
       return CommonConstant.EMPTY_STRING;
     }
-    return "************";
+    return CommonConstant.STR_SYMBOL_7;
   }
 }
 

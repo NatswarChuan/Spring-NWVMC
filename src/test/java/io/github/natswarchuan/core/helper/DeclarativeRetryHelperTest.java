@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.natswarchuan.core.annotation.EntityRetry;
-import io.github.natswarchuan.exception.custom.RetryExhaustedException;
+import io.github.natswarchuan.exception.RetryExhaustedException;
 import io.github.resilience4j.retry.Retry;
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,19 +23,8 @@ class DeclarativeRetryHelperTest {
 
   private DeclarativeRetryHelper retryHelper;
 
-  @EntityRetry(name = "InterfaceRetryPolicy", maxAttempts = 3, waitDurationMs = 20L, backoffMultiplier = 1.0d)
-  interface SampleRetryInterface {
-    void defaultMethod();
 
-    @EntityRetry(name = "CustomMethodRetryPolicy", maxAttempts = 2, waitDurationMs = 10L, backoffMultiplier = 1.0d)
-    void customMethod();
-  }
 
-  interface SampleUnannotatedInterface {
-    void plainMethod();
-  }
-
-  static class DummyEntity {}
 
   @BeforeEach
   void setUp() {

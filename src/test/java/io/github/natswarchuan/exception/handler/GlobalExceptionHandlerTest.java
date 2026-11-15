@@ -10,11 +10,11 @@ import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.response.ApiResponse;
-import io.github.natswarchuan.exception.custom.AccessDeniedBusinessException;
-import io.github.natswarchuan.exception.custom.BusinessRuleViolationException;
-import io.github.natswarchuan.exception.custom.ConflictBusinessException;
-import io.github.natswarchuan.exception.custom.InvalidParameterException;
-import io.github.natswarchuan.exception.custom.ResourceNotFoundException;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
+import io.github.natswarchuan.exception.BusinessRuleViolationException;
+import io.github.natswarchuan.exception.ConflictBusinessException;
+import io.github.natswarchuan.exception.InvalidParameterException;
+import io.github.natswarchuan.exception.ResourceNotFoundException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -191,6 +191,26 @@ public class GlobalExceptionHandlerTest {
         .isEqualTo(SecurityConstant.DEFAULT_RETRY_AFTER_SECONDS);
     assertThat(response.getBody()).isNotNull();
     assertThat(response.getBody().getCode()).isEqualTo(ErrorConstant.ERR_CONCURRENCY_CONFLICT);
+  }
+
+  @Test
+  @DisplayName("Security: Handler parameter mismatch & 404 responses hide internal class names")
+  public void handleMalformedParameterAndNotFound_DoesNotLeakInternalDetails() {
+    final Exception mismatch =
+        new IllegalArgumentException("Failed to convert value of type 'java.lang.String' to 'java.util.UUID'");
+    final ResponseEntity<ApiResponse<Void>> badRes =
+        (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleMethodArgumentTypeMismatch(mismatch);
+    assertThat(badRes.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(badRes.getBody().getMessage()).doesNotContain("java.util.UUID");
+
+    final Exception notFound = new IllegalStateException("No static resource internal/secret/path");
+    final ResponseEntity<ApiResponse<Void>> notFoundRes =
+        (ResponseEntity<ApiResponse<Void>>) exceptionHandler.handleNoResourceFound(notFound);
+    assertThat(notFoundRes.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(notFoundRes.getBody().getMessage())
+        .doesNotContain("internal/secret/path")
+        .doesNotContain("{0}")
+        .doesNotContain("{1}");
   }
 }
 

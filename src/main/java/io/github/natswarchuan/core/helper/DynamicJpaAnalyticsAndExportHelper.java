@@ -2,13 +2,13 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.GroupByAnalyticsDto;
-import io.github.natswarchuan.exception.custom.InvalidParameterException;
+import io.github.natswarchuan.common.util.CriteriaTupleMappingUtil;
+import io.github.natswarchuan.common.util.CsvExportFormattingUtil;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.ManyToMany;
-import jakarta.persistence.OneToMany;
 import jakarta.persistence.Tuple;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -17,16 +17,13 @@ import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
  * Helper executing multi-dimensional aggregation analytics, distinct queries, Top-N ranking, and CSV exports.
@@ -225,10 +222,7 @@ public final class DynamicJpaAnalyticsAndExportHelper {
    * @return the formatted {@link BigDecimal} value
    */
   public BigDecimal formatDoubleAverage(final Double avgVal) {
-    if (Objects.isNull(avgVal)) {
-      return BigDecimal.ZERO;
-    }
-    return BigDecimal.valueOf(avgVal).setScale(CommonConstant.TWO, RoundingMode.HALF_UP);
+    return CriteriaTupleMappingUtil.convertDoubleToBigDecimal(avgVal);
   }
 
   /**
@@ -240,67 +234,17 @@ public final class DynamicJpaAnalyticsAndExportHelper {
    * @return the CSV file content string
    */
   public <E> String executeCsvExport(
-      final Class<E> entityClass,
-      final DynamicQueryRequestDto queryRequest) {
-    final List<E> records = jpaExecutionHelper.fetchMatchingRecords(
-        entityClass,
-        queryRequest,
-        true
-    );
-    final List<Field> exportFields = collectExportableFields(entityClass);
+      final Class<E> entityClass, final DynamicQueryRequestDto queryRequest) {
+    final List<E> records =
+        jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, true);
+    final List<Field> exportFields = CsvExportFormattingUtil.collectExportableFields(entityClass);
     final StringBuilder csvBuilder = new StringBuilder();
 
-    appendCsvHeaderRow(csvBuilder, exportFields);
+    CsvExportFormattingUtil.appendCsvHeaderRow(csvBuilder, exportFields);
     for (final E entityItem : records) {
       appendCsvDataRow(csvBuilder, exportFields, entityItem);
     }
     return csvBuilder.toString();
-  }
-
-  /**
-   * Collects exportable scalar fields from the target entity class.
-   *
-   * @param entityClass the entity class
-   * @return the list of exportable {@link Field} instances
-   */
-  public List<Field> collectExportableFields(final Class<?> entityClass) {
-    final List<Field> fields = new ArrayList<>();
-    for (final Field field : entityClass.getDeclaredFields()) {
-      if (isExportableScalarField(field)) {
-        fields.add(field);
-      }
-    }
-    return fields;
-  }
-
-  /**
-   * Checks whether a field represents an exportable scalar attribute (non-static and non-collection).
-   *
-   * @param field the field to inspect
-   * @return {@code true} if the field is exportable
-   */
-  public boolean isExportableScalarField(final Field field) {
-    if (Modifier.isStatic(field.getModifiers())) {
-      return false;
-    }
-    if (field.isAnnotationPresent(OneToMany.class)) {
-      return false;
-    }
-    return !field.isAnnotationPresent(ManyToMany.class);
-  }
-
-  /**
-   * Appends the CSV column header row to the string buffer.
-   *
-   * @param csvBuilder the CSV string buffer
-   * @param fields the list of fields to export
-   */
-  public void appendCsvHeaderRow(final StringBuilder csvBuilder, final List<Field> fields) {
-    csvBuilder.append(CommonConstant.FIELD_ID);
-    for (final Field field : fields) {
-      csvBuilder.append(CommonConstant.COMMA_SEPARATOR).append(field.getName());
-    }
-    csvBuilder.append(EnterpriseOperationConstant.CSV_NEWLINE);
   }
 
   /**
@@ -312,16 +256,13 @@ public final class DynamicJpaAnalyticsAndExportHelper {
    * @param entityItem the entity record
    */
   public <E> void appendCsvDataRow(
-      final StringBuilder csvBuilder,
-      final List<Field> fields,
-      final E entityItem) {
+      final StringBuilder csvBuilder, final List<Field> fields, final E entityItem) {
     final UUID id = businessRuleEngineHelper.extractEntityId(entityItem);
-    csvBuilder.append(escapeCsvCell(String.valueOf(id)));
+    final List<String> cellValues = new ArrayList<>();
     for (final Field field : fields) {
-      final String cellVal = businessRuleEngineHelper.readFieldAsString(field, entityItem);
-      csvBuilder.append(CommonConstant.COMMA_SEPARATOR).append(escapeCsvCell(cellVal));
+      cellValues.add(businessRuleEngineHelper.readFieldAsString(field, entityItem));
     }
-    csvBuilder.append(EnterpriseOperationConstant.CSV_NEWLINE);
+    CsvExportFormattingUtil.appendFormattedCsvRow(csvBuilder, String.valueOf(id), cellValues);
   }
 
   /**
@@ -331,13 +272,6 @@ public final class DynamicJpaAnalyticsAndExportHelper {
    * @return the escaped and quoted CSV cell value
    */
   public String escapeCsvCell(final String rawValue) {
-    if (Objects.isNull(rawValue)) {
-      return CommonConstant.EMPTY_STRING;
-    }
-    final String escaped = rawValue.replace(
-        EnterpriseOperationConstant.CSV_QUOTE,
-        EnterpriseOperationConstant.CSV_ESCAPED_QUOTE
-    );
-    return EnterpriseOperationConstant.CSV_QUOTE + escaped + EnterpriseOperationConstant.CSV_QUOTE;
+    return CsvExportFormattingUtil.escapeCsvCell(rawValue);
   }
 }

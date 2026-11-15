@@ -24,10 +24,7 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder
 public class HumanPolicyDefinitionDto implements Serializable {
-
-  private static final long serialVersionUID = 1L;
-
-  private String entityName;
+private String entityName;
 
   private String stateFieldName;
 

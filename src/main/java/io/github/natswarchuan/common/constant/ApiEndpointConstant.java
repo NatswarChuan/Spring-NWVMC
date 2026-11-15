@@ -1,5 +1,7 @@
 package io.github.natswarchuan.common.constant;
 
+import java.util.Set;
+
 /**
  * Constants defining URI paths, query parameters and default values for the RESTful API.
  *
@@ -259,4 +261,20 @@ public final class ApiEndpointConstant {
   /** Attribute key for path within handler mapping in HandlerMapping. */
   public static final String ATTR_PATH_WITHIN_HANDLER_MAPPING =
       BridgeConstant.ATTR_PATH_WITHIN_HANDLER_MAPPING;
+
+  /** Pre-allocated immutable set of reserved dynamic query pagination/projection parameter keys. */
+  public static final Set<String> RESERVED_QUERY_PARAM_KEYS =
+      Set.of(
+          PARAM_PAGE,
+          PARAM_SIZE,
+          PARAM_SORT,
+          PARAM_DIR,
+          PARAM_SEARCH,
+          PARAM_SEARCH_FIELDS,
+          PARAM_AFTER_ID,
+          PARAM_FIELD,
+          PARAM_LIMIT,
+          PARAM_GROUP_FIELD,
+          PARAM_VALUE_FIELD,
+          PARAM_FIELDS);
 }

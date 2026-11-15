@@ -274,6 +274,16 @@ public final class BridgeConstant {
   public static final String CLASS_STANDARD_EVALUATION_CONTEXT =
       "org.springframework.expression.spel.support.StandardEvaluationContext";
 
+  /** Fully qualified class name of host SimpleEvaluationContext for restricted SpEL evaluation. */
+  public static final String CLASS_SIMPLE_EVALUATION_CONTEXT =
+      "org.springframework.expression.spel.support.SimpleEvaluationContext";
+
+  /** Static factory method name creating read-only SimpleEvaluationContext builders. */
+  public static final String METHOD_FOR_READ_ONLY_DATA_BINDING = "forReadOnlyDataBinding";
+
+  /** Builder finalization method name for SimpleEvaluationContext builders. */
+  public static final String METHOD_BUILD = "build";
+
   /** Fully qualified class name of host EvaluationContext. */
   public static final String CLASS_EVALUATION_CONTEXT =
       "org.springframework.expression.EvaluationContext";
@@ -490,7 +500,55 @@ public final class BridgeConstant {
   /** Default anonymous principal identifier. */
   public static final String ANONYMOUS_PRINCIPAL = "anonymousUser";
 
+  /** Method name for resolving active Locale from LocaleContextHolder. */
+  public static final String METHOD_GET_LOCALE = "getLocale";
+
+  /** Fully qualified class name of host PlatformTransactionManager. */
+  public static final String CLASS_PLATFORM_TRANSACTION_MANAGER =
+      "org.springframework.transaction.PlatformTransactionManager";
+
+  /** Fully qualified class name of host TransactionTemplate. */
+  public static final String CLASS_TRANSACTION_TEMPLATE =
+      "org.springframework.transaction.support.TransactionTemplate";
+
+  /** Fully qualified class name of host TransactionCallback. */
+  public static final String CLASS_TRANSACTION_CALLBACK =
+      "org.springframework.transaction.support.TransactionCallback";
+
+  /** Method name for setting transaction propagation behavior on TransactionTemplate. */
+  public static final String METHOD_SET_PROPAGATION_BEHAVIOR = "setPropagationBehavior";
+
+  /** Method name for executing TransactionCallback inside TransactionTemplate. */
+  public static final String METHOD_EXECUTE = "execute";
+
+  /** Method name for Object equals check inside JDK dynamic proxy handlers. */
+  public static final String METHOD_EQUALS = "equals";
+
+  /** Method name for Object hashCode computation inside JDK dynamic proxy handlers. */
+  public static final String METHOD_HASH_CODE = "hashCode";
+
+  /** Method name for Object toString formatting inside JDK dynamic proxy handlers. */
+  public static final String METHOD_TO_STRING = "toString";
+
+  /** Method name for TransactionCallback execution entry point. */
+  public static final String METHOD_DO_IN_TRANSACTION = "doInTransaction";
+
+  /** Method name for Ordered precedence resolution inside Spring proxies. */
+  public static final String METHOD_GET_ORDER = "getOrder";
+
+  /** Spring TransactionDefinition propagation constant value for PROPAGATION_REQUIRES_NEW. */
+  public static final int PROPAGATION_REQUIRES_NEW = 3;
+
+  /** Proxy display identifier for TransactionSynchronization dynamic proxies. */
+  public static final String PROXY_TRANSACTION_SYNCHRONIZATION = "TransactionSynchronizationProxy";
+
+  /** Proxy display identifier for TransactionCallback dynamic proxies. */
+  public static final String PROXY_TRANSACTION_CALLBACK = "TransactionCallbackProxy";
+
+  /** Operation identifier logged when transactional outbox dispatch fails. */
+  public static final String OP_OUTBOX_DISPATCH = "dispatchPendingOutboxEvents";
+
   private BridgeConstant() {
-    // Constant class - prevent instantiation
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 }

@@ -8,9 +8,9 @@ import io.github.natswarchuan.module.datasource.annotation.TargetDatabasePlatfor
 import io.github.natswarchuan.module.datasource.constant.DatabasePlatformConstant;
 import io.github.natswarchuan.module.datasource.controller.MultiDatabaseHealthCheckController;
 import io.github.natswarchuan.module.datasource.dto.DatabaseClusterMetadataDto;
-import io.github.natswarchuan.module.datasource.routing.MultiPlatformDataSourceRegistryHelper;
-import io.github.natswarchuan.module.datasource.routing.TenantDatabaseRoutingResolverHelper;
-import io.github.natswarchuan.module.security.tenant.TenantContextHolder;
+import io.github.natswarchuan.module.datasource.helper.MultiPlatformDataSourceRegistryHelper;
+import io.github.natswarchuan.module.datasource.helper.TenantDatabaseRoutingResolverHelper;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import java.lang.reflect.Method;
 import java.util.List;
 import javax.sql.DataSource;
@@ -115,11 +115,5 @@ public class MultiPlatformDatabaseRoutingTest {
     assertThat(resp.getData().get(0).getClusterKey()).isEqualTo(DatabasePlatformConstant.CLUSTER_PRIMARY);
   }
 
-  @TargetDatabasePlatform(platform = DatabasePlatformConstant.PLATFORM_POSTGRESQL, cluster = DatabasePlatformConstant.CLUSTER_FINANCE)
-  public static class AnnotatedSampleService {
-    @TargetDatabasePlatform(platform = DatabasePlatformConstant.PLATFORM_POSTGRESQL, cluster = DatabasePlatformConstant.CLUSTER_FINANCE)
-    public void financeQuery() {
-    }
-  }
 }
 

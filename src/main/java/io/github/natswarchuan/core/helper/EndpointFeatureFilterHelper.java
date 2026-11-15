@@ -1,5 +1,7 @@
 package io.github.natswarchuan.core.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.core.annotation.EnableNestedSubResource;
@@ -66,7 +68,7 @@ public final class EndpointFeatureFilterHelper {
 
     final String[] disabled = annotation.disabledEndpoints();
     if (isMethodOrGroupMatched(methodName, disabled)) {
-      log.debug("Endpoint method {} is explicitly disabled for {}", methodName, controllerInterface.getSimpleName());
+      log.debug(CommonConstant.STR_ENDPOINT_METHOD_IS_EXPLICITLY_DISABL, methodName, controllerInterface.getSimpleName());
       return false;
     }
 
@@ -88,20 +90,10 @@ public final class EndpointFeatureFilterHelper {
   public boolean isSubResourceEndpointPermitted(
       final Class<?> controllerInterface,
       final AutoRestController annotation) {
-    if (Objects.nonNull(annotation)) {
-      final String[] disabled = annotation.disabledEndpoints();
-      if (isMethodOrGroupMatched(EndpointFeatureConstant.METHOD_NAVIGATE_SUB_RESOURCES, disabled)) {
-        return false;
-      }
-      if (annotation.enableNestedSubResources()) {
-        return true;
-      }
-      final String[] enabled = annotation.enabledEndpoints();
-      if (isMethodOrGroupMatched(EndpointFeatureConstant.METHOD_NAVIGATE_SUB_RESOURCES, enabled)) {
-        return true;
-      }
+    final Boolean explicitDecision = evaluateExplicitSubResourceAnnotation(annotation);
+    if (Objects.nonNull(explicitDecision)) {
+      return explicitDecision;
     }
-
     if (controllerInterface.isAnnotationPresent(EnableNestedSubResource.class)) {
       return true;
     }
@@ -109,18 +101,53 @@ public final class EndpointFeatureFilterHelper {
     final String controllerName = controllerInterface.getSimpleName();
     final List<String> whitelist = frameworkProperties.getSubResource().getEnabledEntities();
     for (final String entityPattern : whitelist) {
-      if (Objects.isNull(entityPattern)) {
-        continue;
-      }
-      if (controllerName.startsWith(entityPattern)) {
-        return true;
-      }
-      if (controllerName.equalsIgnoreCase(entityPattern)) {
+      if (matchesEntityPattern(controllerName, entityPattern)) {
         return true;
       }
     }
 
     return frameworkProperties.getSubResource().isEnabledByDefault();
+  }
+
+  /**
+   * Evaluates explicit enablement or disablement flags on {@link AutoRestController}.
+   *
+   * @param annotation {@link AutoRestController} annotation instance
+   * @return {@link Boolean#TRUE}, {@link Boolean#FALSE}, or {@code null} if not explicitly decided
+   */
+  public Boolean evaluateExplicitSubResourceAnnotation(final AutoRestController annotation) {
+    if (Objects.isNull(annotation)) {
+      return null;
+    }
+    final String[] disabled = annotation.disabledEndpoints();
+    if (isMethodOrGroupMatched(EndpointFeatureConstant.METHOD_NAVIGATE_SUB_RESOURCES, disabled)) {
+      return Boolean.FALSE;
+    }
+    if (annotation.enableNestedSubResources()) {
+      return Boolean.TRUE;
+    }
+    final String[] enabled = annotation.enabledEndpoints();
+    if (isMethodOrGroupMatched(EndpointFeatureConstant.METHOD_NAVIGATE_SUB_RESOURCES, enabled)) {
+      return Boolean.TRUE;
+    }
+    return null;
+  }
+
+  /**
+   * Checks whether a controller simple name matches a whitelist pattern entry.
+   *
+   * @param controllerName controller simple class name
+   * @param entityPattern configured pattern entry
+   * @return {@code true} if matched
+   */
+  public boolean matchesEntityPattern(final String controllerName, final String entityPattern) {
+    if (Objects.isNull(entityPattern)) {
+      return false;
+    }
+    if (controllerName.startsWith(entityPattern)) {
+      return true;
+    }
+    return controllerName.equalsIgnoreCase(entityPattern);
   }
 
   /**

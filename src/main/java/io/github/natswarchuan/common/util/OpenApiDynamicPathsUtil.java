@@ -1,0 +1,235 @@
+package io.github.natswarchuan.common.util;
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.OpenApiConstant;
+import io.github.natswarchuan.common.constant.StandardHttpMethodConstant;
+import io.github.natswarchuan.core.bridge.SpringMvcEndpointBridge;
+import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.Paths;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.parameters.RequestBody;
+import io.swagger.v3.oas.models.responses.ApiResponses;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Pure Java OpenAPI 3.0 synthesis utility populating Swagger UI with all dynamically registered
+ * {@code @AutoRestController} proxy endpoints, concrete framework endpoints, and JWT Bearer
+ * security schemes.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-08
+ */
+public final class OpenApiDynamicPathsUtil {
+
+  private OpenApiDynamicPathsUtil() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /**
+   * Records a dynamically registered controller endpoint into the global OpenAPI path registry.
+   *
+   * @param proxyInstance controller proxy or concrete controller bean
+   * @param fullPath normalized endpoint URI path
+   * @param method target controller method
+   */
+  public static void recordDynamicEndpoint(
+      final Object proxyInstance, final String fullPath, final Method method) {
+    if (Objects.isNull(proxyInstance)) {
+      return;
+    }
+    if (Objects.isNull(fullPath)) {
+      return;
+    }
+    if (Objects.isNull(method)) {
+      return;
+    }
+    if (OpenApiAnnotationExtractorUtil.isEndpointHidden(proxyInstance, method)) {
+      return;
+    }
+    final String tag = resolveControllerTag(proxyInstance, method);
+    final List<String> httpMethods = SpringMvcEndpointBridge.resolveAllHttpMethods(method);
+    final PathItem pathItem =
+        OpenApiConstant.DYNAMIC_OPENAPI_PATHS.computeIfAbsent(fullPath, k -> new PathItem());
+    for (final String verb : httpMethods) {
+      final Operation operation = buildOperation(tag, fullPath, method);
+      configureOperationForVerb(pathItem, verb, operation);
+    }
+  }
+
+  /**
+   * Resolves a descriptive controller tag name for grouping endpoints in Swagger UI, honoring
+   * explicit {@code @Tag} annotations when declared.
+   *
+   * @param proxyInstance controller instance
+   * @param method controller method
+   * @return tag name string
+   */
+  public static String resolveControllerTag(final Object proxyInstance, final Method method) {
+    return OpenApiAnnotationExtractorUtil.resolveControllerTag(proxyInstance, method);
+  }
+
+  /**
+   * Builds an OpenAPI {@link Operation} descriptor honoring Swagger annotations as well as dynamic
+   * path and query parameters.
+   *
+   * @param tag controller group tag
+   * @param fullPath full URI path
+   * @param method controller method
+   * @return configured Operation instance
+   */
+  public static Operation buildOperation(
+      final String tag, final String fullPath, final Method method) {
+    final Operation operation = new Operation();
+    operation.setTags(List.of(tag));
+    operation.setSummary(
+        method.getName()
+            + OpenApiConstant.SUMMARY_OPEN_PAREN
+            + fullPath
+            + OpenApiConstant.SUMMARY_CLOSE_PAREN);
+    operation.setOperationId(
+        tag.replace(OpenApiConstant.SPACE_TOKEN, OpenApiConstant.UNDERSCORE_TOKEN)
+            + OpenApiConstant.UNDERSCORE_TOKEN
+            + method.getName()
+            + OpenApiConstant.UNDERSCORE_TOKEN
+            + Math.abs(fullPath.hashCode()));
+    OpenApiAnnotationExtractorUtil.applyOperationAnnotation(operation, method, fullPath);
+    OpenApiParameterSchemaUtil.appendPathParameters(operation, fullPath);
+    OpenApiParameterSchemaUtil.appendQueryParameters(operation, method);
+    final ApiResponses responses = OpenApiAnnotationExtractorUtil.extractApiResponses(method);
+    operation.setResponses(responses);
+    return operation;
+  }
+
+  /**
+   * Attaches the operation to the PathItem under the given HTTP verb and adds a request body when
+   * appropriate.
+   *
+   * @param pathItem target OpenAPI PathItem
+   * @param httpVerb HTTP method string
+   * @param operation OpenAPI Operation
+   */
+  public static void configureOperationForVerb(
+      final PathItem pathItem, final String httpVerb, final Operation operation) {
+    if (Objects.equals(httpVerb, StandardHttpMethodConstant.GET)) {
+      pathItem.setGet(operation);
+      return;
+    }
+    if (Objects.equals(httpVerb, StandardHttpMethodConstant.DELETE)) {
+      pathItem.setDelete(operation);
+      return;
+    }
+    attachJsonRequestBody(operation);
+    if (Objects.equals(httpVerb, StandardHttpMethodConstant.POST)) {
+      pathItem.setPost(operation);
+      return;
+    }
+    if (Objects.equals(httpVerb, StandardHttpMethodConstant.PUT)) {
+      pathItem.setPut(operation);
+      return;
+    }
+    if (Objects.equals(httpVerb, StandardHttpMethodConstant.PATCH)) {
+      pathItem.setPatch(operation);
+    }
+  }
+
+  /**
+   * Attaches a default JSON object request body schema for write operations.
+   *
+   * @param operation target OpenAPI Operation
+   */
+  public static void attachJsonRequestBody(final Operation operation) {
+    final MediaType mediaType = new MediaType().schema(new ObjectSchema());
+    final Content content = new Content().addMediaType(OpenApiConstant.MEDIA_TYPE_JSON, mediaType);
+    operation.setRequestBody(new RequestBody().required(false).content(content));
+  }
+
+  /**
+   * Extracts `{variable}` placeholders from a URI path and adds them as required path parameters.
+   *
+   * @param operation target OpenAPI Operation
+   * @param fullPath endpoint URI path
+   */
+  public static List<String> extractBracedVariables(final String fullPath) {
+    return OpenApiParameterSchemaUtil.extractBracedVariables(fullPath);
+  }
+
+  /**
+   * Configures JWT Bearer security and merges all dynamically registered paths into the given
+   * {@link OpenAPI} specification.
+   *
+   * @param openApi target OpenAPI bean
+   */
+  public static void enrichOpenApiSpecification(final OpenAPI openApi) {
+    if (Objects.isNull(openApi)) {
+      return;
+    }
+    if (Objects.isNull(openApi.getInfo())) {
+      openApi.setInfo(
+          new Info()
+              .title(OpenApiConstant.API_TITLE)
+              .version(OpenApiConstant.API_VERSION)
+              .description(OpenApiConstant.API_DESCRIPTION));
+    }
+    final SecurityScheme bearerScheme =
+        new SecurityScheme()
+            .type(SecurityScheme.Type.HTTP)
+            .scheme(OpenApiConstant.SECURITY_SCHEME_TYPE_BEARER)
+            .bearerFormat(OpenApiConstant.SECURITY_SCHEME_FORMAT_JWT);
+    Components components = openApi.getComponents();
+    if (Objects.isNull(components)) {
+      components = new Components();
+      openApi.setComponents(components);
+    }
+    components.addSecuritySchemes(OpenApiConstant.SECURITY_SCHEME_BEARER, bearerScheme);
+    openApi.addSecurityItem(
+        new SecurityRequirement().addList(OpenApiConstant.SECURITY_SCHEME_BEARER));
+
+    Paths paths = openApi.getPaths();
+    if (Objects.isNull(paths)) {
+      paths = new Paths();
+      openApi.setPaths(paths);
+    }
+    for (final Map.Entry<String, PathItem> entry : OpenApiConstant.DYNAMIC_OPENAPI_PATHS.entrySet()) {
+      paths.addPathItem(entry.getKey(), entry.getValue());
+    }
+  }
+
+  /**
+   * Synchronizes the active {@link OpenAPI} bean in the host ApplicationContext after all dynamic
+   * proxy controllers have been registered.
+   *
+   * @param applicationContext host ApplicationContext
+   */
+  public static void synchronizeOpenApiBeanInContext(final Object applicationContext) {
+    if (Objects.isNull(applicationContext)) {
+      return;
+    }
+    final OpenAPI openApi = SpringRuntimeBridge.getBean(applicationContext, OpenAPI.class);
+    if (Objects.nonNull(openApi)) {
+      enrichOpenApiSpecification(openApi);
+    }
+    try {
+      final Map<String, OpenAPI> allBeans =
+          SpringRuntimeBridge.createFrameworkContextAdapter(applicationContext)
+              .getBeansOfType(OpenAPI.class);
+      for (final OpenAPI bean : allBeans.values()) {
+        enrichOpenApiSpecification(bean);
+      }
+    } catch (final Exception ignored) {
+      // Safe fallback when context does not support getBeansOfType
+    }
+  }
+}

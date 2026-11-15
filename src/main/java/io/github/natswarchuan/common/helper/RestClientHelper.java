@@ -1,5 +1,10 @@
 package io.github.natswarchuan.common.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ReflectionBridgeConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
+import io.github.natswarchuan.common.util.ObjectMapperFactoryUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import java.net.URI;
@@ -28,31 +33,16 @@ public final class RestClientHelper {
   private final ObjectMapper objectMapper;
 
   /**
-   * Initializes pure Java HTTP client with default connection timeout.
-   */
-  public RestClientHelper() {
-    this.httpClient = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(10))
-        .followRedirects(HttpClient.Redirect.NORMAL)
-        .build();
-    this.objectMapper = new ObjectMapper();
-  }
-
-  /**
-   * Initializes pure Java HTTP client with injected ObjectMapper.
+   * Initializes pure Java HTTP client with injected ObjectMapper or cached ISO-8601 fallback.
    *
    * @param objectMapper Jackson serializer
    */
   public RestClientHelper(final ObjectMapper objectMapper) {
     this.httpClient = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(10))
+        .connectTimeout(Duration.ofSeconds(ReflectionBridgeConstant.DEFAULT_CONNECT_TIMEOUT_SECONDS))
         .followRedirects(HttpClient.Redirect.NORMAL)
         .build();
-    if (Objects.nonNull(objectMapper)) {
-      this.objectMapper = objectMapper;
-    } else {
-      this.objectMapper = new ObjectMapper();
-    }
+    this.objectMapper = ObjectMapperFactoryUtil.resolveOrDefault(objectMapper);
   }
 
   /**
@@ -70,7 +60,7 @@ public final class RestClientHelper {
     try {
       final HttpRequest request = HttpRequest.newBuilder()
           .uri(URI.create(uri))
-          .header("Accept", "application/json")
+          .header(CommonConstant.STR_ACCEPT, CommonConstant.STR_APPLICATION_JSON)
           .GET()
           .build();
       final HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -78,7 +68,7 @@ public final class RestClientHelper {
         return deserializeResponseBody(response.body(), responseType);
       }
     } catch (final Exception ex) {
-      log.warn("HTTP GET failed for {}: {}", uri, ex.getMessage());
+      log.warn(CommonConstant.STR_HTTP_GET_FAILED_FOR, uri, ex.getMessage());
     }
     return null;
   }
@@ -101,8 +91,8 @@ public final class RestClientHelper {
       final String jsonBody = objectMapper.writeValueAsString(body);
       final HttpRequest request = HttpRequest.newBuilder()
           .uri(URI.create(uri))
-          .header("Content-Type", "application/json")
-          .header("Accept", "application/json")
+          .header(CommonConstant.STR_CONTENT_TYPE, CommonConstant.STR_APPLICATION_JSON)
+          .header(CommonConstant.STR_ACCEPT, CommonConstant.STR_APPLICATION_JSON)
           .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
           .build();
       final HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -110,7 +100,7 @@ public final class RestClientHelper {
         return deserializeResponseBody(response.body(), responseType);
       }
     } catch (final Exception ex) {
-      log.warn("HTTP POST failed for {}: {}", uri, ex.getMessage());
+      log.warn(CommonConstant.STR_HTTP_POST_FAILED_FOR, uri, ex.getMessage());
     }
     return null;
   }
@@ -122,10 +112,10 @@ public final class RestClientHelper {
    * @return true if 200 <= statusCode < 300
    */
   public boolean isSuccessStatusCode(final int statusCode) {
-    if (statusCode < 200) {
+    if (statusCode < StandardHttpStatus.OK.value()) {
       return false;
     }
-    return statusCode < 300;
+    return statusCode < ReflectionBridgeConstant.HTTP_STATUS_REDIRECT_START;
   }
 
   /**
@@ -153,7 +143,7 @@ public final class RestClientHelper {
    */
   public int delete(final String uri) {
     if (Objects.isNull(uri)) {
-      return 400;
+      return StandardHttpStatus.BAD_REQUEST.value();
     }
     try {
       final HttpRequest request = HttpRequest.newBuilder()
@@ -163,8 +153,8 @@ public final class RestClientHelper {
       final HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
       return response.statusCode();
     } catch (final Exception ex) {
-      log.warn("HTTP DELETE failed for {}: {}", uri, ex.getMessage());
-      return 500;
+      log.warn(CommonConstant.STR_HTTP_DELETE_FAILED_FOR, uri, ex.getMessage());
+      return StandardHttpStatus.INTERNAL_SERVER_ERROR.value();
     }
   }
 }

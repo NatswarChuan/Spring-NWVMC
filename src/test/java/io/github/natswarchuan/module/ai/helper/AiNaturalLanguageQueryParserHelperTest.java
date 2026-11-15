@@ -32,12 +32,6 @@ public class AiNaturalLanguageQueryParserHelperTest {
   private EntityMetadataIntrospectorHelper metadataHelper;
   private AiNaturalLanguageQueryParserHelper parserHelper;
 
-  public static class SamplePostEntity {
-    public Long id;
-    public String title;
-    public Long viewCount;
-    public String status;
-  }
 
   @BeforeEach
   public void setUp() {

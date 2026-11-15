@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.cache.http.constant;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import java.util.HexFormat;
 
 /**
  * Constants defining HTTP cache headers, directives, algorithms, and diagnostic logs.
@@ -53,5 +54,8 @@ public final class HttpCacheConstant {
 
   /** Log template when entity tag computation finishes. */
   public static final String LOG_HASH_COMPUTED = "Computed ETag hash: {} for payload of type: {}";
+
+  /** Pre-allocated immutable hex formatter avoiding per-response allocations during ETag hashing. */
+  public static final HexFormat HEX_FORMATTER = HexFormat.of();
 }
 

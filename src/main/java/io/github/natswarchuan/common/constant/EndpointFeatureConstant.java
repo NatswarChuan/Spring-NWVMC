@@ -45,8 +45,8 @@ public final class EndpointFeatureConstant {
   public static final String METHOD_AI_QUERY = "aiQuery";
   public static final String METHOD_GET_POLICY_SUMMARY = "getPolicySummary";
   public static final String METHOD_GET_METADATA = "getMetadata";
-  public static final String METHOD_GET_SCHEMA_TYPESCRIPT = "getTypeScriptDefinition";
-  public static final String METHOD_GET_SCHEMA_JSON = "getEntityJsonSchema";
+  public static final String METHOD_GET_SCHEMA_TYPESCRIPT = "generateTypeScript";
+  public static final String METHOD_GET_SCHEMA_JSON = "getJsonSchema";
   public static final String METHOD_NAVIGATE_SUB_RESOURCES = "navigateSubResources";
 
   // Category tags:

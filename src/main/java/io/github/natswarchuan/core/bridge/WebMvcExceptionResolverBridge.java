@@ -1,0 +1,228 @@
+package io.github.natswarchuan.core.bridge;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.OutputStream;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Dynamic reflection bridge adapting {@link GlobalExceptionHandler} into Spring WebMVC's
+ * {@code HandlerExceptionResolver} using cached metadata lookups.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-15
+ */
+@Slf4j
+public final class WebMvcExceptionResolverBridge {
+
+  private WebMvcExceptionResolverBridge() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /**
+   * Creates a dynamic proxy implementing host HandlerExceptionResolver that delegates all
+   * controller exceptions to {@link GlobalExceptionHandler}.
+   *
+   * @param exceptionHandler pure Java GlobalExceptionHandler bean
+   * @param objectMapper Jackson ObjectMapper
+   * @return HandlerExceptionResolver proxy instance
+   */
+  public static Object createHandlerExceptionResolverProxy(
+      final GlobalExceptionHandler exceptionHandler, final ObjectMapper objectMapper) {
+    try {
+      final Class<?> resolverInterface =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_HANDLER_EXCEPTION_RESOLVER);
+      final Class<?> orderedInterface =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_ORDERED);
+      final Class<?> mavClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_MODEL_AND_VIEW);
+      return Proxy.newProxyInstance(
+          resolverInterface.getClassLoader(),
+          new Class<?>[] {resolverInterface, orderedInterface},
+          (proxy, method, args) ->
+              invokeHandlerExceptionResolverProxy(
+                  exceptionHandler, objectMapper, mavClass, proxy, method, args));
+    } catch (final Exception ex) {
+      log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_EXCEPTION_R, ex.getMessage());
+      return new Object();
+    }
+  }
+
+  /**
+   * Dispatches method invocations on the dynamic HandlerExceptionResolver proxy.
+   *
+   * @param exceptionHandler GlobalExceptionHandler instance
+   * @param objectMapper Jackson ObjectMapper
+   * @param mavClass ModelAndView class
+   * @param proxy dynamic proxy instance
+   * @param method invoked method
+   * @param args invocation arguments
+   * @return invocation result
+   */
+  public static Object invokeHandlerExceptionResolverProxy(
+      final GlobalExceptionHandler exceptionHandler,
+      final ObjectMapper objectMapper,
+      final Class<?> mavClass,
+      final Object proxy,
+      final Method method,
+      final Object[] args) {
+    final String methodName = method.getName();
+    if (Objects.equals(methodName, CommonConstant.STR_GET_ORDER)) {
+      return BridgeConstant.HIGHEST_PRECEDENCE;
+    }
+    if (Objects.equals(methodName, CommonConstant.STR_RESOLVE_EXCEPTION)) {
+      final HttpServletResponse response = (HttpServletResponse) args[CommonConstant.ONE];
+      final Throwable ex = (Throwable) args[CommonConstant.THREE];
+      return handleAndWriteExceptionResponse(exceptionHandler, objectMapper, response, ex, mavClass);
+    }
+    if (Objects.equals(methodName, CommonConstant.METHOD_HASH_CODE)) {
+      return System.identityHashCode(proxy);
+    }
+    if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
+      return Objects.equals(
+          System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
+    }
+    if (Objects.equals(methodName, CommonConstant.METHOD_TO_STRING)) {
+      return CommonConstant.STR_DYNAMIC_GLOBAL_HANDLER_EXCEPTION_RES;
+    }
+    return null;
+  }
+
+  /**
+   * Invokes GlobalExceptionHandler, writes status, headers, and JSON body into HttpServletResponse,
+   * and returns an empty ModelAndView to signal exception resolution completion.
+   *
+   * @param exceptionHandler GlobalExceptionHandler instance
+   * @param objectMapper Jackson ObjectMapper
+   * @param response HttpServletResponse
+   * @param ex thrown exception
+   * @param mavClass ModelAndView class
+   * @return empty ModelAndView instance
+   */
+  public static Object handleAndWriteExceptionResponse(
+      final GlobalExceptionHandler exceptionHandler,
+      final ObjectMapper objectMapper,
+      final HttpServletResponse response,
+      final Throwable ex,
+      final Class<?> mavClass) {
+    try {
+      final Throwable targetEx = unwrapExceptionCauseIfPresent(ex);
+      final Object responseEntity = exceptionHandler.handleAnyException(targetEx);
+      writeResponseEntityIfPresent(responseEntity, response, objectMapper);
+      final Constructor<?> mavCtor = ReflectionMetadataCacheUtil.resolveConstructor(mavClass);
+      if (Objects.nonNull(mavCtor)) {
+        return mavCtor.newInstance();
+      }
+      return null;
+    } catch (final Exception writeEx) {
+      log.warn(CommonConstant.STR_EXCEPTION_RESPONSE_SERIALIZATION_FAI, writeEx.getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Unwraps wrapper exceptions to their underlying cause.
+   *
+   * @param ex thrown exception
+   * @return unwrapped cause or original exception
+   */
+  public static Throwable unwrapExceptionCauseIfPresent(final Throwable ex) {
+    if (Objects.isNull(ex.getCause())) {
+      return ex;
+    }
+    final String exClassName = ex.getClass().getSimpleName();
+    if (Objects.equals(exClassName, CommonConstant.STR_UNDECLARED_THROWABLE_EXCEPTION)) {
+      return ex.getCause();
+    }
+    if (Objects.equals(exClassName, CommonConstant.STR_INVOCATION_TARGET_EXCEPTION)) {
+      return ex.getCause();
+    }
+    if (Objects.equals(exClassName, CommonConstant.STR_SERVLET_EXCEPTION)) {
+      return ex.getCause();
+    }
+    return ex;
+  }
+
+  /**
+   * Writes status, headers, and JSON body from a ResponseEntity into HttpServletResponse using
+   * cached reflection lookups.
+   *
+   * @param responseEntity ResponseEntity instance
+   * @param response HttpServletResponse instance
+   * @param objectMapper Jackson ObjectMapper
+   * @throws Exception if reflective access or stream writing fails
+   */
+  public static void writeResponseEntityIfPresent(
+      final Object responseEntity,
+      final HttpServletResponse response,
+      final ObjectMapper objectMapper)
+      throws Exception {
+    if (Objects.isNull(responseEntity)) {
+      return;
+    }
+    if (Objects.isNull(response)) {
+      return;
+    }
+    final Method getStatusMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        responseEntity.getClass(), CommonConstant.STR_GET_STATUS_CODE);
+    final Object statusObj = getStatusMethod.invoke(responseEntity);
+    final Method valueMethod =
+        ReflectionMetadataCacheUtil.resolveMethod(statusObj.getClass(), CommonConstant.STR_VALUE);
+    response.setStatus((int) valueMethod.invoke(statusObj));
+
+    final Method getHeadersMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        responseEntity.getClass(), CommonConstant.STR_GET_HEADERS);
+    final Object headersObj = getHeadersMethod.invoke(responseEntity);
+    if (headersObj instanceof Map<?, ?> headerMap) {
+      for (final Map.Entry<?, ?> entry : headerMap.entrySet()) {
+        writeSingleHeaderEntry(response, entry);
+      }
+    }
+
+    final Method getBodyMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        responseEntity.getClass(), CommonConstant.STR_GET_BODY);
+    final Object body = getBodyMethod.invoke(responseEntity);
+    response.setContentType(CommonConstant.STR_APPLICATION_JSON_CHARSET_UTF_8);
+    response.setCharacterEncoding(CommonConstant.STR_UTF_8);
+    if (Objects.isNull(body)) {
+      return;
+    }
+    if (Objects.isNull(objectMapper)) {
+      return;
+    }
+    final OutputStream out = response.getOutputStream();
+    objectMapper.writeValue(out, body);
+    out.flush();
+  }
+
+  /**
+   * Writes a single multi-value header entry into HttpServletResponse.
+   *
+   * @param response HttpServletResponse instance
+   * @param entry header map entry
+   */
+  public static void writeSingleHeaderEntry(
+      final HttpServletResponse response, final Map.Entry<?, ?> entry) {
+    final String key = String.valueOf(entry.getKey());
+    final Object valList = entry.getValue();
+    if (!(valList instanceof List<?> list)) {
+      return;
+    }
+    if (list.isEmpty()) {
+      return;
+    }
+    response.setHeader(key, String.valueOf(list.get(CommonConstant.ZERO)));
+  }
+}
+

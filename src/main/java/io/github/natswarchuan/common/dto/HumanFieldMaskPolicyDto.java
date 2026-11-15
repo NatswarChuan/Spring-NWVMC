@@ -23,10 +23,7 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder
 public class HumanFieldMaskPolicyDto implements Serializable {
-
-  private static final long serialVersionUID = 1L;
-
-  private String fieldName;
+private String fieldName;
 
   @Builder.Default
   private Set<String> viewRoles = Collections.emptySet();

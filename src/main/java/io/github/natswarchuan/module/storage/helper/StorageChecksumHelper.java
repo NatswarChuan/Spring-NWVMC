@@ -33,7 +33,7 @@ public final class StorageChecksumHelper {
       final byte[] hash = digest.digest(data);
       return encodeHex(hash);
     } catch (final NoSuchAlgorithmException ex) {
-      throw new StorageException("calculateSha256", "payload", ex.getMessage());
+      throw new StorageException(CommonConstant.STR_CALCULATE_SHA256, CommonConstant.FIELD_PAYLOAD, ex.getMessage());
     }
   }
 

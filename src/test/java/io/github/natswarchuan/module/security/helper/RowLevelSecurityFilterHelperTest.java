@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
-import io.github.natswarchuan.exception.custom.AccessDeniedBusinessException;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.core.annotation.EntitySecurity;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,11 +28,6 @@ public class RowLevelSecurityFilterHelperTest {
 
   private RowLevelSecurityFilterHelper rlsHelper;
 
-  @EntitySecurity(ownerField = "createdBy", bypassOwnerRoles = {"ROLE_ADMIN"})
-  public static class SampleSecuredEntity {
-    public String createdBy = "john_doe";
-    public String title = "Test Record";
-  }
 
   @BeforeEach
   public void setUp() {

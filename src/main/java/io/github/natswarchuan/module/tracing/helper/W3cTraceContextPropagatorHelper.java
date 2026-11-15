@@ -19,9 +19,6 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 @Slf4j
 public final class W3cTraceContextPropagatorHelper {
 
-  private static final String ALL_ZEROS_32 = "00000000000000000000000000000000";
-  private static final String ALL_ZEROS_16 = "0000000000000000";
-
   /**
    * Parses an incoming W3C traceparent header or synthesizes a fresh compliant context.
    *
@@ -85,7 +82,7 @@ public final class W3cTraceContextPropagatorHelper {
     return W3cTraceContextDto.builder()
         .version(CommonConstant.DEFAULT_W3C_VERSION)
         .traceId(traceId)
-        .parentSpanId(ALL_ZEROS_16)
+        .parentSpanId(CommonConstant.ALL_ZEROS_16)
         .spanId(spanId)
         .traceFlags(CommonConstant.DEFAULT_W3C_FLAGS)
         .rawTraceparent(CommonConstant.EMPTY_STRING)
@@ -118,7 +115,7 @@ public final class W3cTraceContextPropagatorHelper {
       return false;
     }
 
-    if (ALL_ZEROS_32.equals(parts[1])) {
+    if (CommonConstant.ALL_ZEROS_32.equals(parts[1])) {
       return false;
     }
 
@@ -126,7 +123,7 @@ public final class W3cTraceContextPropagatorHelper {
       return false;
     }
 
-    if (ALL_ZEROS_16.equals(parts[2])) {
+    if (CommonConstant.ALL_ZEROS_16.equals(parts[2])) {
       return false;
     }
 
@@ -163,11 +160,13 @@ public final class W3cTraceContextPropagatorHelper {
    * @return 32-hex trace ID string
    */
   public String resolveTraceId(final String incomingRequestId) {
-    if (Objects.nonNull(incomingRequestId)) {
-      final String sanitized = incomingRequestId.trim().replace(CommonConstant.HYPHEN_SEPARATOR, CommonConstant.EMPTY_STRING);
-      if (sanitized.length() == 32) {
-        return sanitized.toLowerCase();
-      }
+    if (Objects.isNull(incomingRequestId)) {
+      return generate32HexTraceId();
+    }
+    final String sanitized =
+        incomingRequestId.trim().replace(CommonConstant.HYPHEN_SEPARATOR, CommonConstant.EMPTY_STRING);
+    if (sanitized.length() == 32) {
+      return sanitized.toLowerCase();
     }
     return generate32HexTraceId();
   }

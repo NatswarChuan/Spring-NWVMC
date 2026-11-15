@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.graphql.constant;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import java.util.regex.Pattern;
 
 /**
  * Constants defining endpoints, query keywords, scalar types, and messages for Dynamic GraphQL.
@@ -74,5 +75,28 @@ public final class GraphQLConstant {
 
   /** Log message finishing GraphQL query execution. */
   public static final String LOG_FINISH_QUERY_EXECUTION = "Finished GraphQL query execution successfully";
+
+  /** Pre-compiled regex pattern matching GraphQL query operations. */
+  public static final Pattern QUERY_OPERATION_PATTERN =
+      Pattern.compile("(\\w+)\\s*(?:\\(([^)]*)\\))?\\s*\\{([^}]*)\\}");
+
+  /** Pre-compiled regex pattern extracting UUID id arguments from GraphQL queries. */
+  public static final Pattern ARG_ID_PATTERN =
+      Pattern.compile("id\\s*:\\s*[\"']?([0-9a-fA-F-]+)[\"']?");
+
+  /** Regex pattern splitting requested GraphQL field names by whitespace or comma. */
+  public static final String REGEX_SPLIT_FIELDS = "[\\s,]+";
+
+  /** Error message when GraphQL request DTO is null. */
+  public static final String MSG_ERR_NULL_REQUEST = "GraphQL request cannot be null";
+
+  /** Error message when GraphQL query string is null. */
+  public static final String MSG_ERR_NULL_QUERY = "GraphQL query string cannot be null";
+
+  /** Error message when GraphQL query string is empty. */
+  public static final String MSG_ERR_EMPTY_QUERY = "GraphQL query cannot be empty";
+
+  /** Log message when GraphQL execution throws an exception. */
+  public static final String LOG_ERR_GRAPHQL_EXECUTION = "GraphQL execution failed: {}";
 }
 

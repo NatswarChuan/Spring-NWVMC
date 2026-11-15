@@ -1,5 +1,7 @@
 package io.github.natswarchuan.core.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.response.PageResponse;
@@ -56,7 +58,7 @@ public final class DynamicSchemaProjectionHelper {
     }
 
     final Set<String> allowedFields = new HashSet<>(requestedFields);
-    allowedFields.add("id");
+    allowedFields.add(CommonConstant.FIELD_ID);
 
     if (data instanceof PageResponse<?> pageResponse) {
       projectPageResponse(pageResponse, allowedFields);
@@ -112,7 +114,7 @@ public final class DynamicSchemaProjectionHelper {
       field.trySetAccessible();
       field.set(target, null);
     } catch (final Exception ex) {
-      log.debug("Unable to nullify projected field: {}", field.getName());
+      log.debug(CommonConstant.STR_UNABLE_TO_NULLIFY_PROJECTED_FIELD, field.getName());
     }
   }
 }

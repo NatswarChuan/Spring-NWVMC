@@ -3,7 +3,7 @@ package io.github.natswarchuan.core.helper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.natswarchuan.exception.custom.InvalidParameterException;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

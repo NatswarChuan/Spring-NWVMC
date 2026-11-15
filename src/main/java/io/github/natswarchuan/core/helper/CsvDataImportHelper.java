@@ -1,33 +1,26 @@
 package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.BatchExecutionResultDto;
 import io.github.natswarchuan.common.dto.BatchRowErrorDto;
+import io.github.natswarchuan.common.util.CsvCellTypeCoercionUtil;
+import io.github.natswarchuan.common.util.CsvParsingAndCoercionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
-import io.github.natswarchuan.core.proxy.ProxyInvocationDependenciesHelper;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
- * Enterprise bulk data ingestion helper providing high-performance RFC-4180 CSV parsing,
- * column-to-field matching, type coercion, and chunked database persistence.
- *
- * <p>Strictly conforms to Zero Hard-Code, Zero Private Method, and Flat Guard Clause rules.
+ * Enterprise bulk data ingestion helper orchestrating CSV parsing, header-to-field matching,
+ * cached entity instantiation, and chunked database persistence.
  *
  * @author NatswarChuan
  * @version 0.0.1
@@ -70,7 +63,11 @@ public final class CsvDataImportHelper {
       final int chunkSize,
       final ProxyInvocationDependenciesHelper deps) {
     Objects.requireNonNull(entityClass);
-    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_IMPORT_CSV, entityClass.getSimpleName(), chunkSize);
+    log.info(
+        LogConstant.START_ENTITY_OPERATION,
+        LogConstant.OP_IMPORT_CSV,
+        entityClass.getSimpleName(),
+        chunkSize);
 
     if (Objects.isNull(csvContent)) {
       return buildEmptyBatchResult();
@@ -80,26 +77,28 @@ public final class CsvDataImportHelper {
       return buildEmptyBatchResult();
     }
 
-    final String headerLine = lines.get(CommonConstant.ZERO);
-    final List<String> headerTokens = parseCsvRowTokens(headerLine);
+    final List<String> headerTokens = parseCsvRowTokens(lines.get(CommonConstant.ZERO));
     final List<Field> targetFields = resolveFieldsForHeaders(entityClass, headerTokens);
-
     final List<E> validEntities = new ArrayList<>();
     final List<BatchRowErrorDto> parseErrors = new ArrayList<>();
 
     for (int i = CommonConstant.ONE; i < lines.size(); i = i + CommonConstant.ONE) {
-      final String dataLine = lines.get(i);
-      final int rowNumber = i + CommonConstant.ONE;
-      processSingleDataRow(entityClass, dataLine, targetFields, rowNumber, validEntities, parseErrors);
+      processSingleDataRow(
+          entityClass, lines.get(i), targetFields, i + CommonConstant.ONE, validEntities, parseErrors);
     }
 
     BatchExecutionResultDto executionResult = null;
     if (!validEntities.isEmpty()) {
-      executionResult = deps.getBatchProcessingService().executeChunkedBatch(entityClass, validEntities, chunkSize);
+      executionResult =
+          deps.getBatchProcessingService().executeChunkedBatch(entityClass, validEntities, chunkSize);
     }
 
-    final BatchExecutionResultDto finalResult = mergeResults(lines.size() - CommonConstant.ONE, parseErrors, executionResult);
-    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_IMPORT_CSV, entityClass.getSimpleName());
+    final BatchExecutionResultDto finalResult =
+        mergeResults(lines.size() - CommonConstant.ONE, parseErrors, executionResult);
+    log.info(
+        LogConstant.FINISH_ENTITY_OPERATION,
+        LogConstant.OP_IMPORT_CSV,
+        entityClass.getSimpleName());
     return finalResult;
   }
 
@@ -114,6 +113,7 @@ public final class CsvDataImportHelper {
    * @param validEntities accumulation list for valid records
    * @param parseErrors accumulation list for parsing errors
    */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <E> void processSingleDataRow(
       final Class<E> entityClass,
       final String dataLine,
@@ -128,21 +128,22 @@ public final class CsvDataImportHelper {
     if (trimmed.isEmpty()) {
       return;
     }
-
     final List<String> tokens = parseCsvRowTokens(trimmed);
     try {
-      final E instance = entityClass.getDeclaredConstructor().newInstance();
+      final Constructor<?> ctor = ReflectionMetadataCacheUtil.resolveConstructor(entityClass);
+      final E instance = (E) ctor.newInstance();
       for (int c = CommonConstant.ZERO; c < targetFields.size(); c = c + CommonConstant.ONE) {
         populateSingleField(instance, targetFields, tokens, c);
       }
       validEntities.add(instance);
-    } catch (Exception ex) {
-      final BatchRowErrorDto rowError = BatchRowErrorDto.builder()
-          .rowIndex(rowNumber)
-          .fieldName(CommonConstant.FIELD_PAYLOAD)
-          .errorCode(ErrorConstant.ERR_VALIDATION_FAILED)
-          .errorMessage(ex.getMessage())
-          .build();
+    } catch (final Exception ex) {
+      final BatchRowErrorDto rowError =
+          BatchRowErrorDto.builder()
+              .rowIndex(rowNumber)
+              .fieldName(CommonConstant.FIELD_PAYLOAD)
+              .errorCode(ErrorConstant.ERR_VALIDATION_FAILED)
+              .errorMessage(ex.getMessage())
+              .build();
       parseErrors.add(rowError);
     }
   }
@@ -219,156 +220,14 @@ public final class CsvDataImportHelper {
         .build();
   }
 
-  /**
-   * Splits raw CSV content into individual lines.
-   *
-   * @param csvContent raw CSV content
-   * @return list of lines
-   */
+  /** Splits raw CSV content into non-empty trimmed lines. */
   public List<String> parseCsvLines(final String csvContent) {
-    final List<String> lines = new ArrayList<>();
-    if (Objects.isNull(csvContent)) {
-      return lines;
-    }
-    final String[] rawSplits = csvContent.split(EnterpriseOperationConstant.CSV_NEWLINE);
-    for (final String line : rawSplits) {
-      final String trimmed = line.replace("\r", CommonConstant.EMPTY_STRING).trim();
-      if (!trimmed.isEmpty()) {
-        lines.add(trimmed);
-      }
-    }
-    return lines;
+    return CsvParsingAndCoercionUtil.parseCsvLines(csvContent);
   }
 
-  /**
-   * Parses a single CSV line into cell tokens adhering to RFC-4180 quote escaping rules.
-   *
-   * @param line CSV line
-   * @return list of unescaped cell tokens
-   */
+  /** Parses a single CSV line into unescaped RFC-4180 cell tokens. */
   public List<String> parseCsvRowTokens(final String line) {
-    final List<String> tokens = new ArrayList<>();
-    if (Objects.isNull(line)) {
-      return tokens;
-    }
-
-    final StringBuilder cellBuilder = new StringBuilder();
-    boolean inQuotes = false;
-
-    for (int i = CommonConstant.ZERO; i < line.length(); i = i + CommonConstant.ONE) {
-      final char ch = line.charAt(i);
-      final boolean isQuote = (ch == '"');
-      if (isQuote) {
-        final int updatedIndex = processQuoteCharacter(line, i, cellBuilder, inQuotes);
-        inQuotes = resolveNewQuoteState(inQuotes, updatedIndex, i);
-        i = updatedIndex;
-        continue;
-      }
-      final boolean splitComma = shouldSplitAtComma(ch, inQuotes);
-      if (splitComma) {
-        tokens.add(unescapeCell(cellBuilder.toString()));
-        cellBuilder.setLength(CommonConstant.ZERO);
-        continue;
-      }
-      cellBuilder.append(ch);
-    }
-    tokens.add(unescapeCell(cellBuilder.toString()));
-    return tokens;
-  }
-
-  /**
-   * Determines whether character is an unquoted cell delimiter.
-   *
-   * @param ch character
-   * @param inQuotes current quote state
-   * @return {@code true} if delimiter
-   */
-  public boolean shouldSplitAtComma(final char ch, final boolean inQuotes) {
-    if (ch != ',') {
-      return false;
-    }
-    return !inQuotes;
-  }
-
-  /**
-   * Checks whether next character is an escaped quote RFC-4180.
-   *
-   * @param line raw line
-   * @param currentIndex index
-   * @return {@code true} if escaped
-   */
-  public boolean isEscapedQuote(final String line, final int currentIndex) {
-    final int nextIdx = currentIndex + CommonConstant.ONE;
-    if (nextIdx >= line.length()) {
-      return false;
-    }
-    return line.charAt(nextIdx) == '"';
-  }
-
-  /**
-   * Processes quote character and appends escaped quote if applicable.
-   *
-   * @param line line text
-   * @param index current index
-   * @param cellBuilder destination buffer
-   * @param inQuotes current quote state
-   * @return updated loop index
-   */
-  public int processQuoteCharacter(
-      final String line,
-      final int index,
-      final StringBuilder cellBuilder,
-      final boolean inQuotes) {
-    if (!inQuotes) {
-      return index;
-    }
-    final boolean escaped = isEscapedQuote(line, index);
-    if (escaped) {
-      cellBuilder.append('"');
-      return index + CommonConstant.ONE;
-    }
-    return index;
-  }
-
-  /**
-   * Resolves new inQuotes state after quote processing.
-   *
-   * @param currentInQuotes current state
-   * @param updatedIndex new index
-   * @param originalIndex starting index
-   * @return new inQuotes state
-   */
-  public boolean resolveNewQuoteState(
-      final boolean currentInQuotes,
-      final int updatedIndex,
-      final int originalIndex) {
-    if (updatedIndex > originalIndex) {
-      return currentInQuotes;
-    }
-    return !currentInQuotes;
-  }
-
-  /**
-   * Strips outer quotes and unescapes internal double quotes.
-   *
-   * @param rawToken raw cell text
-   * @return unescaped cell value
-   */
-  public String unescapeCell(final String rawToken) {
-    if (Objects.isNull(rawToken)) {
-      return CommonConstant.EMPTY_STRING;
-    }
-    String result = rawToken.trim();
-    if (result.startsWith(EnterpriseOperationConstant.CSV_QUOTE)) {
-      result = result.substring(CommonConstant.ONE);
-    }
-    if (result.endsWith(EnterpriseOperationConstant.CSV_QUOTE)) {
-      result = result.substring(CommonConstant.ZERO, result.length() - CommonConstant.ONE);
-    }
-    return result.replace(
-        EnterpriseOperationConstant.CSV_ESCAPED_QUOTE,
-        EnterpriseOperationConstant.CSV_QUOTE
-    ).trim();
+    return CsvParsingAndCoercionUtil.parseCsvRowTokens(line);
   }
 
   /**
@@ -379,29 +238,14 @@ public final class CsvDataImportHelper {
    * @param headers list of header names
    * @return list of matching fields
    */
-  public <E> List<Field> resolveFieldsForHeaders(final Class<E> entityClass, final List<String> headers) {
+  public <E> List<Field> resolveFieldsForHeaders(
+      final Class<E> entityClass, final List<String> headers) {
     final List<Field> fields = new ArrayList<>();
     for (final String header : headers) {
-      final String normalized = normalizeHeaderName(header);
-      final Field field = findMatchingField(entityClass, normalized);
-      fields.add(field);
+      final String normalized = CsvParsingAndCoercionUtil.normalizeHeaderName(header);
+      fields.add(findMatchingField(entityClass, normalized));
     }
     return fields;
-  }
-
-  /**
-   * Normalizes header name by stripping BOM characters and quotes.
-   *
-   * @param rawHeader raw column header
-   * @return cleaned header name
-   */
-  public String normalizeHeaderName(final String rawHeader) {
-    if (Objects.isNull(rawHeader)) {
-      return CommonConstant.EMPTY_STRING;
-    }
-    return rawHeader.replace("\uFEFF", CommonConstant.EMPTY_STRING)
-        .replace(EnterpriseOperationConstant.CSV_QUOTE, CommonConstant.EMPTY_STRING)
-        .trim();
   }
 
   /**
@@ -413,127 +257,12 @@ public final class CsvDataImportHelper {
    * @return matched {@link Field} or {@code null}
    */
   public <E> Field findMatchingField(final Class<E> entityClass, final String normalizedHeader) {
-    if (normalizedHeader.isEmpty()) {
-      return null;
-    }
-    final String camelCaseCandidate = toCamelCaseFromSnakeCase(normalizedHeader);
-
-    for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass)) {
-      if (isEligibleField(field, normalizedHeader, camelCaseCandidate)) {
-        return field;
-      }
-    }
-    return null;
+    return CsvCellTypeCoercionUtil.findMatchingField(entityClass, normalizedHeader);
   }
 
-  /**
-   * Checks whether field matches column candidate.
-   *
-   * @param field reflection field
-   * @param rawCandidate normalized raw candidate
-   * @param camelCandidate camelCase converted candidate
-   * @return {@code true} if matching
-   */
-  public boolean isEligibleField(final Field field, final String rawCandidate, final String camelCandidate) {
-    if (Modifier.isStatic(field.getModifiers())) {
-      return false;
-    }
-    final String name = field.getName();
-    if (Objects.equals(name, rawCandidate)) {
-      return true;
-    }
-    if (name.equalsIgnoreCase(rawCandidate)) {
-      return true;
-    }
-    return name.equalsIgnoreCase(camelCandidate);
-  }
-
-  /**
-   * Converts snake_case text to camelCase.
-   *
-   * @param snakeCase snake_case string
-   * @return camelCase string
-   */
-  public String toCamelCaseFromSnakeCase(final String snakeCase) {
-    if (Objects.isNull(snakeCase)) {
-      return CommonConstant.EMPTY_STRING;
-    }
-    final String[] parts = snakeCase.split(EnterpriseOperationConstant.UNDERSCORE_SEPARATOR);
-    if (parts.length <= CommonConstant.ONE) {
-      return snakeCase;
-    }
-
-    final StringBuilder sb = new StringBuilder(parts[CommonConstant.ZERO].toLowerCase(Locale.ROOT));
-    for (int i = CommonConstant.ONE; i < parts.length; i = i + CommonConstant.ONE) {
-      final String part = parts[i];
-      if (!part.isEmpty()) {
-        sb.append(Character.toUpperCase(part.charAt(CommonConstant.ZERO)));
-        if (part.length() > CommonConstant.ONE) {
-          sb.append(part.substring(CommonConstant.ONE).toLowerCase(Locale.ROOT));
-        }
-      }
-    }
-    return sb.toString();
-  }
-
-  /**
-   * Converts cell string into target attribute type.
-   *
-   * @param cellValue raw cell value
-   * @param targetType destination type
-   * @return coerced value
-   */
+  /** Converts cell string into target attribute type. */
   public Object convertValueToFieldType(final String cellValue, final Class<?> targetType) {
-    if (Objects.isNull(cellValue)) {
-      return null;
-    }
-    final String trimmed = cellValue.trim();
-    if (trimmed.isEmpty()) {
-      return null;
-    }
-    if (Objects.equals(targetType, String.class)) {
-      return trimmed;
-    }
-    if (Objects.equals(targetType, UUID.class)) {
-      return UUID.fromString(trimmed);
-    }
-    if (Objects.equals(targetType, BigDecimal.class)) {
-      return new BigDecimal(trimmed);
-    }
-    if (Objects.equals(targetType, Integer.class)) {
-      return Integer.valueOf(trimmed);
-    }
-    if (Objects.equals(targetType, int.class)) {
-      return Integer.valueOf(trimmed);
-    }
-    if (Objects.equals(targetType, Long.class)) {
-      return Long.valueOf(trimmed);
-    }
-    if (Objects.equals(targetType, long.class)) {
-      return Long.valueOf(trimmed);
-    }
-    if (Objects.equals(targetType, Double.class)) {
-      return Double.valueOf(trimmed);
-    }
-    if (Objects.equals(targetType, double.class)) {
-      return Double.valueOf(trimmed);
-    }
-    if (Objects.equals(targetType, Boolean.class)) {
-      return Boolean.valueOf(trimmed);
-    }
-    if (Objects.equals(targetType, boolean.class)) {
-      return Boolean.valueOf(trimmed);
-    }
-    if (Objects.equals(targetType, LocalDate.class)) {
-      return LocalDate.parse(trimmed);
-    }
-    if (Objects.equals(targetType, Instant.class)) {
-      return Instant.parse(trimmed);
-    }
-    if (Objects.equals(targetType, LocalDateTime.class)) {
-      return LocalDateTime.parse(trimmed);
-    }
-    return trimmed;
+    return CsvCellTypeCoercionUtil.convertValueToFieldType(cellValue, targetType);
   }
 
   /**
@@ -545,12 +274,9 @@ public final class CsvDataImportHelper {
    * @param value converted value
    */
   public <E> void setFieldValue(final E entity, final Field field, final Object value) {
-    try {
-      field.setAccessible(true);
-      field.set(entity, value);
-    } catch (Exception ex) {
-      log.warn("Failed to set field value for attribute: {}", field.getName(), ex);
+    final Exception failure = CsvCellTypeCoercionUtil.assignFieldValueSafely(entity, field, value);
+    if (Objects.nonNull(failure)) {
+      log.warn(CommonConstant.STR_FAILED_TO_SET_FIELD_VALUE_FOR_ATTRIB, field.getName(), failure);
     }
   }
 }
-

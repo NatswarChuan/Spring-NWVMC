@@ -6,7 +6,7 @@ import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.RateLimit;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
-import io.github.natswarchuan.module.security.tenant.TenantContextHolder;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import java.lang.reflect.Method;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -75,29 +75,66 @@ public final class ControllerRateLimitEvaluatorHelper {
    */
   public String resolvePartitionKey(final String partitionPolicy) {
     if (Objects.equals(partitionPolicy, RateLimitConstant.PARTITION_TENANT)) {
-      final String tenantId = TenantContextHolder.getTenantId();
-      if (Objects.nonNull(tenantId)) {
-        return tenantId;
-      }
+      return resolveTenantOrFallbackPartitionKey();
     }
+    return resolveClientIpOrDefaultPartitionKey();
+  }
 
-    final DynamicHttpRequest request = SpringRuntimeBridge.getCurrentHttpRequest();
-    if (Objects.nonNull(request)) {
-      final String forwardedFor = request.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR);
-      if (Objects.nonNull(forwardedFor)) {
-        final int commaIndex = forwardedFor.indexOf(RateLimitConstant.DELIMITER_COMMA);
-        if (commaIndex > 0) {
-          return forwardedFor.substring(0, commaIndex).trim();
-        }
-        return forwardedFor.trim();
-      }
-      final String remoteAddr = request.getRemoteAddr();
-      if (Objects.nonNull(remoteAddr)) {
-        return remoteAddr;
-      }
+  /**
+   * Resolves the active tenant identifier or falls back to client IP/default key.
+   *
+   * @return resolved partition key
+   */
+  public String resolveTenantOrFallbackPartitionKey() {
+    final String tenantId = TenantContextHolder.getTenantId();
+    if (Objects.nonNull(tenantId)) {
+      return tenantId;
     }
+    return resolveClientIpOrDefaultPartitionKey();
+  }
 
+  /**
+   * Resolves the HTTP client IP partition key or the framework default partition key.
+   *
+   * @return resolved client IP or default key
+   */
+  public String resolveClientIpOrDefaultPartitionKey() {
+    final String clientIp = resolveClientIpPartitionKey();
+    if (Objects.nonNull(clientIp)) {
+      return clientIp;
+    }
     return RateLimitConstant.DEFAULT_PARTITION_KEY;
+  }
+
+  /**
+   * Resolves the client IP partition key from {@code X-Forwarded-For} or remote address.
+   *
+   * @return resolved client IP or {@code null} if outside HTTP context
+   */
+  public String resolveClientIpPartitionKey() {
+    final DynamicHttpRequest request = SpringRuntimeBridge.getCurrentHttpRequest();
+    if (Objects.isNull(request)) {
+      return null;
+    }
+    final String forwardedFor = request.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR);
+    if (Objects.nonNull(forwardedFor)) {
+      return extractFirstForwardedIp(forwardedFor);
+    }
+    return request.getRemoteAddr();
+  }
+
+  /**
+   * Extracts the leading IP address from a comma-separated {@code X-Forwarded-For} header.
+   *
+   * @param forwardedFor raw header value
+   * @return trimmed first client IP
+   */
+  public String extractFirstForwardedIp(final String forwardedFor) {
+    final int commaIndex = forwardedFor.indexOf(RateLimitConstant.DELIMITER_COMMA);
+    if (commaIndex > 0) {
+      return forwardedFor.substring(0, commaIndex).trim();
+    }
+    return forwardedFor.trim();
   }
 
   /**

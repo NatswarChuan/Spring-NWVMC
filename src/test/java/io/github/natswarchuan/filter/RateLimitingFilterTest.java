@@ -1,5 +1,7 @@
 package io.github.natswarchuan.filter;
 
+
+import io.github.natswarchuan.common.dto.RateLimitCounterDto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.then;
 
@@ -94,12 +96,12 @@ public class RateLimitingFilterTest {
   @Test
   @DisplayName("computeUpdatedCounter: automatically resets counter when stepping into the next epoch second")
   public void computeUpdatedCounter_NewSecond_ResetsCounterToOne() {
-    final RateLimitCounter oldCounter = new RateLimitCounter(
+    final RateLimitCounterDto oldCounter = new RateLimitCounterDto(
         TestConstant.SAMPLE_EPOCH_SECOND_1000,
         new AtomicInteger(TestConstant.SAMPLE_COUNT_150)
     );
 
-    final RateLimitCounter updatedCounter = rateLimitingFilter.computeUpdatedCounter(
+    final RateLimitCounterDto updatedCounter = rateLimitingFilter.computeUpdatedCounter(
         oldCounter,
         TestConstant.SAMPLE_EPOCH_SECOND_1001
     );

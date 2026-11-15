@@ -1,6 +1,6 @@
 package io.github.natswarchuan.module.integration.exception;
 
-import io.github.natswarchuan.exception.base.BaseBusinessException;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.integration.constant.ThirdPartyIntegrationConstant;
 import java.util.Objects;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;

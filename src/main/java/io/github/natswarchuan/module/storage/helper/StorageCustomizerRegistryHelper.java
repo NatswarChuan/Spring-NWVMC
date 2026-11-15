@@ -2,7 +2,7 @@ package io.github.natswarchuan.module.storage.helper;
 
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.customization.dto.StorageCustomizerContextDto;
-import io.github.natswarchuan.customization.storage.StorageCustomizer;
+import io.github.natswarchuan.customization.customizer.StorageCustomizer;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;

@@ -5,7 +5,7 @@ import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.core.annotation.CustomEndpoint;
 import io.github.natswarchuan.common.constant.CustomEndpointConstant;
-import io.github.natswarchuan.exception.custom.CustomEndpointInvocationException;
+import io.github.natswarchuan.exception.CustomEndpointInvocationException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Objects;
@@ -47,7 +47,7 @@ public final class CustomEndpointInvokerHelper {
       throw new CustomEndpointInvocationException(
           StandardHttpStatus.INTERNAL_SERVER_ERROR,
           CustomEndpointConstant.ERR_DELEGATE_INVOCATION_FAILED,
-          "Missing CustomEndpoint annotation"
+          CommonConstant.STR_MISSING_CUSTOM_ENDPOINT_ANNOTATION
       );
     }
 
@@ -80,7 +80,7 @@ public final class CustomEndpointInvokerHelper {
       throw new CustomEndpointInvocationException(
           StandardHttpStatus.INTERNAL_SERVER_ERROR,
           CustomEndpointConstant.ERR_DELEGATE_BEAN_NOT_FOUND,
-          "Delegate bean name cannot be null"
+          CommonConstant.STR_DELEGATE_BEAN_NAME_CANNOT_BE_NULL
       );
     }
     final String trimmedName = beanName.trim();
@@ -88,21 +88,21 @@ public final class CustomEndpointInvokerHelper {
       throw new CustomEndpointInvocationException(
           StandardHttpStatus.INTERNAL_SERVER_ERROR,
           CustomEndpointConstant.ERR_DELEGATE_BEAN_NOT_FOUND,
-          "Delegate bean name is empty"
+          CommonConstant.STR_DELEGATE_BEAN_NAME_IS_EMPTY
       );
     }
     if (Objects.isNull(frameworkContext)) {
       throw new CustomEndpointInvocationException(
           StandardHttpStatus.NOT_FOUND,
           CustomEndpointConstant.ERR_DELEGATE_BEAN_NOT_FOUND,
-          "Target delegate bean not found in ApplicationContext: " + trimmedName
+          CommonConstant.STR_TARGET_DELEGATE_BEAN_NOT_FOUND_IN_AP + trimmedName
       );
     }
     if (!frameworkContext.containsBean(trimmedName)) {
       throw new CustomEndpointInvocationException(
           StandardHttpStatus.NOT_FOUND,
           CustomEndpointConstant.ERR_DELEGATE_BEAN_NOT_FOUND,
-          "Target delegate bean not found in ApplicationContext: " + trimmedName
+          CommonConstant.STR_TARGET_DELEGATE_BEAN_NOT_FOUND_IN_AP + trimmedName
       );
     }
     return frameworkContext.getBean(trimmedName);
@@ -155,7 +155,7 @@ public final class CustomEndpointInvokerHelper {
     throw new CustomEndpointInvocationException(
         StandardHttpStatus.INTERNAL_SERVER_ERROR,
         CustomEndpointConstant.ERR_DELEGATE_METHOD_NOT_FOUND,
-        "No matching method " + methodName + " with " + paramCount + " params found on " + targetBean.getClass().getSimpleName()
+        CommonConstant.STR_NO_MATCHING_METHOD + methodName + CommonConstant.STR_WITH + paramCount + CommonConstant.STR_PARAMS_FOUND_ON + targetBean.getClass().getSimpleName()
     );
   }
 
@@ -196,13 +196,13 @@ public final class CustomEndpointInvokerHelper {
       throw new CustomEndpointInvocationException(
           StandardHttpStatus.INTERNAL_SERVER_ERROR,
           CustomEndpointConstant.ERR_DELEGATE_INVOCATION_FAILED,
-          "Delegate execution failed: " + ex.getMessage()
+          CommonConstant.STR_DELEGATE_EXECUTION_FAILED + ex.getMessage()
       );
     } catch (final IllegalAccessException ex) {
       throw new CustomEndpointInvocationException(
           StandardHttpStatus.INTERNAL_SERVER_ERROR,
           CustomEndpointConstant.ERR_DELEGATE_INVOCATION_FAILED,
-          "Illegal access executing delegate: " + ex.getMessage()
+          CommonConstant.STR_ILLEGAL_ACCESS_EXECUTING_DELEGATE + ex.getMessage()
       );
     }
   }

@@ -2,11 +2,13 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.dto.AggregateResponseDto;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
-import io.github.natswarchuan.exception.custom.InvalidParameterException;
-import io.github.natswarchuan.exception.custom.ResourceNotFoundException;
+import io.github.natswarchuan.common.entity.BaseAuditEntity;
+import io.github.natswarchuan.common.util.CriteriaTupleMappingUtil;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.exception.InvalidParameterException;
+import io.github.natswarchuan.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -16,14 +18,12 @@ import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
  * Helper executing advanced enterprise operations for the framework.
@@ -135,59 +135,7 @@ public final class DynamicJpaEnterpriseOperationsHelper {
    * @return the populated {@link AggregateResponseDto}
    */
   public AggregateResponseDto buildAggregateDtoFromTuple(final String fieldPath, final Tuple tuple) {
-    final Long countVal = tuple.get(CommonConstant.ZERO, Long.class);
-    final BigDecimal sumVal = tuple.get(CommonConstant.ONE, BigDecimal.class);
-    final Double avgVal = tuple.get(CommonConstant.TWO, Double.class);
-    final BigDecimal minVal = tuple.get(CommonConstant.THREE, BigDecimal.class);
-    final BigDecimal maxVal = tuple.get(CommonConstant.FOUR, BigDecimal.class);
-
-    return AggregateResponseDto.builder()
-        .field(fieldPath)
-        .count(normalizeLong(countVal))
-        .sum(normalizeBigDecimal(sumVal))
-        .average(convertDoubleToBigDecimal(avgVal))
-        .min(normalizeBigDecimal(minVal))
-        .max(normalizeBigDecimal(maxVal))
-        .build();
-  }
-
-  /**
-   * Normalizes a {@link Long} value to primitive long, defaulting nulls to zero.
-   *
-   * @param value the Long value
-   * @return the primitive long value
-   */
-  public long normalizeLong(final Long value) {
-    if (Objects.isNull(value)) {
-      return CommonConstant.ZERO;
-    }
-    return value;
-  }
-
-  /**
-   * Normalizes a {@link BigDecimal} value, defaulting nulls to {@link BigDecimal#ZERO}.
-   *
-   * @param value the BigDecimal value
-   * @return the normalized BigDecimal value
-   */
-  public BigDecimal normalizeBigDecimal(final BigDecimal value) {
-    if (Objects.isNull(value)) {
-      return BigDecimal.ZERO;
-    }
-    return value;
-  }
-
-  /**
-   * Converts a {@link Double} average value to {@link BigDecimal} rounded to two decimal places.
-   *
-   * @param value the raw double value
-   * @return the formatted {@link BigDecimal}
-   */
-  public BigDecimal convertDoubleToBigDecimal(final Double value) {
-    if (Objects.isNull(value)) {
-      return BigDecimal.ZERO;
-    }
-    return BigDecimal.valueOf(value).setScale(CommonConstant.TWO, RoundingMode.HALF_UP);
+    return CriteriaTupleMappingUtil.buildAggregateDtoFromTuple(fieldPath, tuple);
   }
 
   /**
@@ -312,5 +260,35 @@ public final class DynamicJpaEnterpriseOperationsHelper {
       final String expression,
       final A argValues) {
     return derivedQueryHelper.buildDerivedQueryDto(entityClass, expression, argValues);
+  }
+
+  /**
+   * Normalizes nullable numeric values into a primitive {@code long}.
+   *
+   * @param value candidate numeric value
+   * @return normalized long value or zero
+   */
+  public long normalizeLong(final Long value) {
+    return CriteriaTupleMappingUtil.normalizeLong(value);
+  }
+
+  /**
+   * Normalizes nullable {@link BigDecimal} values safely to zero.
+   *
+   * @param value candidate decimal value
+   * @return normalized {@link BigDecimal}
+   */
+  public BigDecimal normalizeBigDecimal(final BigDecimal value) {
+    return CriteriaTupleMappingUtil.normalizeBigDecimal(value);
+  }
+
+  /**
+   * Converts a nullable {@link Double} aggregation output into {@link BigDecimal}.
+   *
+   * @param value candidate double value
+   * @return converted {@link BigDecimal} or zero
+   */
+  public BigDecimal convertDoubleToBigDecimal(final Double value) {
+    return CriteriaTupleMappingUtil.convertDoubleToBigDecimal(value);
   }
 }

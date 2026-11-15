@@ -3,11 +3,11 @@ package io.github.natswarchuan.config;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
-import io.github.natswarchuan.common.constant.StandardMediaType;
+import io.github.natswarchuan.common.constant.StandardMediaTypeConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
-import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Objects;
@@ -36,41 +36,63 @@ public class RestClientConfig {
   @AutoBean(value = CommonConstant.BEAN_REST_CLIENT, targetTypeName = BridgeConstant.CLASS_REST_CLIENT)
   public Object restClient() {
     try {
-      final Class<?> restClientClass = Class.forName(BridgeConstant.CLASS_REST_CLIENT);
-      final Object builder = restClientClass.getMethod("builder").invoke(null);
-      final Class<?> builderClass = Class.forName(BridgeConstant.CLASS_REST_CLIENT_BUILDER);
-      final Method defaultHeaderMethod = builderClass.getMethod("defaultHeader", String.class, String[].class);
+      final Class<?> restClientClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REST_CLIENT);
+      final Method builderFactoryMethod =
+          ReflectionMetadataCacheUtil.resolveMethod(restClientClass, CommonConstant.STR_BUILDER);
+      final Object builder = builderFactoryMethod.invoke(null);
+      final Class<?> builderClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REST_CLIENT_BUILDER);
+      final Method defaultHeaderMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          builderClass, CommonConstant.STR_DEFAULT_HEADER, String.class, String[].class);
       defaultHeaderMethod.invoke(
           builder,
           HttpHeaderConstant.HEADER_CONTENT_TYPE,
-          (Object) new String[]{StandardMediaType.APPLICATION_JSON}
+          (Object) new String[]{StandardMediaTypeConstant.APPLICATION_JSON}
       );
       defaultHeaderMethod.invoke(
           builder,
           HttpHeaderConstant.HEADER_ACCEPT,
-          (Object) new String[]{StandardMediaType.APPLICATION_JSON}
+          (Object) new String[]{StandardMediaTypeConstant.APPLICATION_JSON}
       );
 
-      final Class<?> interceptorInterface = Class.forName(BridgeConstant.CLASS_CLIENT_HTTP_REQUEST_INTERCEPTOR);
+      final Class<?> interceptorInterface = ReflectionMetadataCacheUtil.resolveClass(
+          BridgeConstant.CLASS_CLIENT_HTTP_REQUEST_INTERCEPTOR);
       final Object interceptorProxy = Proxy.newProxyInstance(
           interceptorInterface.getClassLoader(),
           new Class<?>[]{interceptorInterface},
-          new InvocationHandler() {
-            @Override
-            public Object invoke(final Object proxy, final Method method, final Object[] args) throws Throwable {
-              if (Objects.equals(method.getName(), "intercept")) {
-                return interceptAndPropagateTraceId(args[0], args[1], args[2]);
-              }
-              return null;
-            }
-          }
+          this::invokeRequestInterceptorProxy
       );
-      builderClass.getMethod("requestInterceptor", interceptorInterface).invoke(builder, interceptorProxy);
-      return builderClass.getMethod("build").invoke(builder);
+      final Method interceptorMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          builderClass, CommonConstant.STR_REQUEST_INTERCEPTOR, interceptorInterface);
+      interceptorMethod.invoke(builder, interceptorProxy);
+      final Method buildMethod =
+          ReflectionMetadataCacheUtil.resolveMethod(builderClass, CommonConstant.STR_BUILD);
+      return buildMethod.invoke(builder);
     } catch (final Exception ex) {
-      log.debug("Reflective RestClient initialization fallback: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_REST_CLIENT_INITIALIZATIO, ex.getMessage());
       return new Object();
     }
+  }
+
+  /**
+   * Handles method invocations on the dynamic ClientHttpRequestInterceptor proxy.
+   *
+   * @param proxy dynamic proxy instance
+   * @param method invoked method
+   * @param args invocation arguments
+   * @return invocation result
+   * @throws Exception if request execution fails
+   */
+  public Object invokeRequestInterceptorProxy(
+      final Object proxy,
+      final Method method,
+      final Object[] args) throws Exception {
+    if (Objects.equals(method.getName(), CommonConstant.STR_INTERCEPT)) {
+      return interceptAndPropagateTraceId(
+          args[CommonConstant.ZERO], args[CommonConstant.ONE], args[CommonConstant.TWO]);
+    }
+    return null;
   }
 
   /**
@@ -93,11 +115,16 @@ public class RestClientConfig {
     } else {
       traceId = UuidUtil.generateUuidV7().toString();
     }
-    final Object headers = request.getClass().getMethod("getHeaders").invoke(request);
-    headers.getClass().getMethod("set", String.class, String.class)
-        .invoke(headers, HttpHeaderConstant.HEADER_TRACE_ID, traceId);
-    return execution.getClass()
-        .getMethod("execute", Class.forName(BridgeConstant.CLASS_HTTP_REQUEST), byte[].class)
-        .invoke(execution, request, body);
+    final Method getHeadersMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        request.getClass(), CommonConstant.STR_GET_HEADERS);
+    final Object headers = getHeadersMethod.invoke(request);
+    final Method setHeaderMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        headers.getClass(), CommonConstant.SETTER_PREFIX, String.class, String.class);
+    setHeaderMethod.invoke(headers, HttpHeaderConstant.HEADER_TRACE_ID, traceId);
+    final Class<?> httpRequestClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_HTTP_REQUEST);
+    final Method executeMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        execution.getClass(), CommonConstant.STR_EXECUTE, httpRequestClass, byte[].class);
+    return executeMethod.invoke(execution, request, body);
   }
 }

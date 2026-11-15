@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.realtime.websocket.listener;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.TransactionRuntimeBridge;
 import io.github.natswarchuan.module.event.EntityCreatedEvent;
@@ -84,7 +86,7 @@ public class EntityEventWebSocketBroadcasterListener {
     }
     final String entityName = event.getEntityClass().getSimpleName();
     TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityName, "state-changed", event.getEntity())
+        broadcasterHelper.broadcastEntityEvent(entityName, CommonConstant.STR_STATE_CHANGED, event.getEntity())
     );
   }
 }

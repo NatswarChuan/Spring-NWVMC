@@ -1,5 +1,7 @@
 package io.github.natswarchuan.common.dto;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ValidationConstant;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
@@ -49,6 +51,6 @@ public class AiQueryRequestDto {
    * Sort direction ("asc" or "desc").
    */
   @Builder.Default
-  private String dir = "asc";
+  private String dir = CommonConstant.SORT_ASC;
 }
 

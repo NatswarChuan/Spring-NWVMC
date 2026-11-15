@@ -1,0 +1,156 @@
+package io.github.natswarchuan.common.util;
+
+import io.github.natswarchuan.common.constant.ApiEndpointConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.core.annotation.StateMachine;
+import io.github.natswarchuan.exception.BusinessRuleViolationException;
+import io.github.natswarchuan.exception.InvalidParameterException;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Pure stateless numeric adjustment validation and state transition rule extraction utility for
+ * entity workflow operations.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-15
+ */
+@Slf4j
+public final class EntityNumericWorkflowUtil {
+
+  private EntityNumericWorkflowUtil() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /**
+   * Extracts transition rule specifications safely handling null annotations.
+   *
+   * @param stateMachine the {@link StateMachine} annotation
+   * @return array of transition rule strings
+   */
+  public static String[] extractTransitionRules(final StateMachine stateMachine) {
+    if (Objects.isNull(stateMachine)) {
+      return new String[CommonConstant.ZERO];
+    }
+    return stateMachine.transitions();
+  }
+
+  /**
+   * Parses raw delta string into a {@link BigDecimal}, defaulting blank strings to one.
+   *
+   * @param deltaRaw raw delta string
+   * @return parsed {@link BigDecimal}
+   * @throws InvalidParameterException if the string is not a valid decimal number
+   */
+  public static BigDecimal parseDeltaBigDecimal(final String deltaRaw) {
+    if (!EntityAutoValueFormulaUtil.isNotBlankString(deltaRaw)) {
+      return BigDecimal.ONE;
+    }
+    try {
+      return new BigDecimal(deltaRaw.trim());
+    } catch (final NumberFormatException ex) {
+      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
+      throw new InvalidParameterException(ApiEndpointConstant.PARAM_DELTA, deltaRaw);
+    }
+  }
+
+  /**
+   * Computes the updated numeric value, verifies non-negative annotations, and writes the field.
+   *
+   * @param <E> entity type
+   * @param field numeric target field
+   * @param entity entity instance
+   * @param delta numeric delta to apply
+   */
+  public static <E> void applyDeltaToNumericField(
+      final Field field, final E entity, final BigDecimal delta) {
+    final String rawCurrent = EntityAutoValueFormulaUtil.readFieldAsString(field, entity);
+    BigDecimal currentVal = BigDecimal.ZERO;
+    if (EntityAutoValueFormulaUtil.isNotBlankString(rawCurrent)) {
+      currentVal = new BigDecimal(rawCurrent);
+    }
+    final BigDecimal updatedVal = currentVal.add(delta);
+    validateNonNegativeConstraint(field, updatedVal);
+    writeConvertedNumericValue(field, entity, updatedVal);
+  }
+
+  /**
+   * Validates whether an updated numeric value violates {@link PositiveOrZero} or {@link Positive}
+   * annotations.
+   *
+   * @param field numeric field
+   * @param updatedVal adjusted numeric value
+   * @throws BusinessRuleViolationException if constraints are violated
+   */
+  public static void validateNonNegativeConstraint(final Field field, final BigDecimal updatedVal) {
+    if (isPositiveOrZeroViolated(field, updatedVal)) {
+      throw new BusinessRuleViolationException(field.getName(), updatedVal.toPlainString());
+    }
+    if (isStrictlyPositiveViolated(field, updatedVal)) {
+      throw new BusinessRuleViolationException(field.getName(), updatedVal.toPlainString());
+    }
+  }
+
+  /**
+   * Checks whether updated value violates {@link PositiveOrZero}.
+   *
+   * @param field numeric field
+   * @param updatedVal new value
+   * @return {@code true} if violated
+   */
+  public static boolean isPositiveOrZeroViolated(final Field field, final BigDecimal updatedVal) {
+    if (!field.isAnnotationPresent(PositiveOrZero.class)) {
+      return false;
+    }
+    return updatedVal.compareTo(BigDecimal.ZERO) < CommonConstant.ZERO;
+  }
+
+  /**
+   * Checks whether updated value violates {@link Positive}.
+   *
+   * @param field numeric field
+   * @param updatedVal new value
+   * @return {@code true} if violated
+   */
+  public static boolean isStrictlyPositiveViolated(final Field field, final BigDecimal updatedVal) {
+    if (!field.isAnnotationPresent(Positive.class)) {
+      return false;
+    }
+    return updatedVal.compareTo(BigDecimal.ZERO) <= CommonConstant.ZERO;
+  }
+
+  /**
+   * Writes the {@link BigDecimal} value to the entity field in its declared wrapper type.
+   *
+   * @param <E> entity type
+   * @param field numeric target field
+   * @param entity target entity instance
+   * @param value numeric value
+   */
+  public static <E> void writeConvertedNumericValue(
+      final Field field, final E entity, final BigDecimal value) {
+    final Class<?> type = field.getType();
+    if (Objects.equals(type, BigDecimal.class)) {
+      EntityAutoValueFormulaUtil.writeFieldValue(field, entity, value);
+      return;
+    }
+    if (Objects.equals(type, Long.class)) {
+      EntityAutoValueFormulaUtil.writeFieldValue(field, entity, value.longValue());
+      return;
+    }
+    if (Objects.equals(type, Integer.class)) {
+      EntityAutoValueFormulaUtil.writeFieldValue(field, entity, value.intValue());
+      return;
+    }
+    if (Objects.equals(type, Double.class)) {
+      EntityAutoValueFormulaUtil.writeFieldValue(field, entity, value.doubleValue());
+    }
+  }
+}
+

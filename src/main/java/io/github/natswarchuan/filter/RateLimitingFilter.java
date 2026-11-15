@@ -1,8 +1,10 @@
 package io.github.natswarchuan.filter;
 
+
+import io.github.natswarchuan.common.dto.RateLimitCounterDto;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
-import io.github.natswarchuan.common.constant.StandardMediaType;
+import io.github.natswarchuan.common.constant.StandardMediaTypeConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
@@ -14,7 +16,7 @@ import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.OrderPriority;
 import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
-import io.github.natswarchuan.core.bridge.HttpFilterHandler;
+import io.github.natswarchuan.core.bridge.handler.HttpFilterHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -42,17 +44,10 @@ import lombok.extern.slf4j.Slf4j;
 public final class RateLimitingFilter implements HttpFilterHandler {
 
   private final ObjectMapper objectMapper;
-  private final Cache<String, RateLimitCounter> requestCounters = Caffeine.newBuilder()
+  private final Cache<String, RateLimitCounterDto> requestCounters = Caffeine.newBuilder()
       .maximumSize(SecurityConstant.RATE_LIMIT_CACHE_MAX_SIZE)
       .expireAfterWrite(SecurityConstant.RATE_LIMIT_CACHE_EXPIRE_SECONDS, TimeUnit.SECONDS)
       .build();
-
-  /**
-   * Default constructor with internal ObjectMapper.
-   */
-  public RateLimitingFilter() {
-    this.objectMapper = new ObjectMapper();
-  }
 
   @Override
   public void doFilterInternal(
@@ -104,10 +99,10 @@ public final class RateLimitingFilter implements HttpFilterHandler {
     if (Objects.isNull(uri)) {
       return false;
     }
-    if (uri.equals("/api/v1/auth")) {
+    if (uri.equals(CommonConstant.STR_API_V1_AUTH)) {
       return true;
     }
-    return uri.startsWith("/api/v1/auth/");
+    return uri.startsWith(CommonConstant.STR_API_V1_AUTH_2);
   }
 
   /**
@@ -141,8 +136,8 @@ public final class RateLimitingFilter implements HttpFilterHandler {
    * @return true if allowed
    */
   public boolean checkRateLimit(final String clientIp, final boolean isAuthEndpoint) {
-    final long currentSecond = System.currentTimeMillis() / 1000L;
-    final RateLimitCounter counter = requestCounters.asMap().compute(
+    final long currentSecond = System.currentTimeMillis() / SecurityConstant.MILLIS_PER_SECOND;
+    final RateLimitCounterDto counter = requestCounters.asMap().compute(
         clientIp,
         (key, existing) -> computeUpdatedCounter(existing, currentSecond)
     );
@@ -163,14 +158,14 @@ public final class RateLimitingFilter implements HttpFilterHandler {
    * @param currentSecond current epoch second
    * @return updated counter
    */
-  public RateLimitCounter computeUpdatedCounter(
-      final RateLimitCounter existing,
+  public RateLimitCounterDto computeUpdatedCounter(
+      final RateLimitCounterDto existing,
       final long currentSecond) {
     if (Objects.isNull(existing)) {
-      return new RateLimitCounter(currentSecond, new AtomicInteger(CommonConstant.ONE));
+      return new RateLimitCounterDto(currentSecond, new AtomicInteger(CommonConstant.ONE));
     }
     if (existing.getEpochSecond() != currentSecond) {
-      return new RateLimitCounter(currentSecond, new AtomicInteger(CommonConstant.ONE));
+      return new RateLimitCounterDto(currentSecond, new AtomicInteger(CommonConstant.ONE));
     }
     existing.getCount().incrementAndGet();
     return existing;
@@ -184,17 +179,18 @@ public final class RateLimitingFilter implements HttpFilterHandler {
    */
   public String extractClientIp(final DynamicHttpRequest request) {
     final String forwarded = request.getHeader(HttpHeaderConstant.HEADER_FORWARDED_FOR);
-    if (Objects.nonNull(forwarded)) {
-      final String trimmed = forwarded.trim();
-      if (!trimmed.isEmpty()) {
-        final int commaIdx = trimmed.indexOf(CommonConstant.COMMA_SEPARATOR);
-        if (commaIdx > CommonConstant.ZERO) {
-          return trimmed.substring(CommonConstant.ZERO, commaIdx).trim();
-        }
-        return trimmed;
-      }
+    if (Objects.isNull(forwarded)) {
+      return request.getRemoteAddr();
     }
-    return request.getRemoteAddr();
+    final String trimmed = forwarded.trim();
+    if (trimmed.isEmpty()) {
+      return request.getRemoteAddr();
+    }
+    final int commaIdx = trimmed.indexOf(CommonConstant.COMMA_SEPARATOR);
+    if (commaIdx > CommonConstant.ZERO) {
+      return trimmed.substring(CommonConstant.ZERO, commaIdx).trim();
+    }
+    return trimmed;
   }
 
   /**
@@ -215,7 +211,7 @@ public final class RateLimitingFilter implements HttpFilterHandler {
    */
   public void writeRateLimitExceededResponse(final DynamicHttpResponse response) throws Exception {
     response.setStatus(StandardHttpStatus.TOO_MANY_REQUESTS.value());
-    response.setContentType(StandardMediaType.APPLICATION_JSON_VALUE);
+    response.setContentType(StandardMediaTypeConstant.APPLICATION_JSON_VALUE);
     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
     response.setHeader(
         SecurityConstant.HEADER_RETRY_AFTER,

@@ -9,7 +9,7 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.FieldSecurity;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
-import io.github.natswarchuan.core.policy.HumanPolicyRegistryHelper;
+import io.github.natswarchuan.core.policy.helper.HumanPolicyRegistryHelper;
 import java.lang.reflect.Field;
 import java.util.Collection;
 import java.util.HashSet;

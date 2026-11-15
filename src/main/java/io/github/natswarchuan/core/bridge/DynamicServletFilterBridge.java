@@ -1,10 +1,16 @@
 package io.github.natswarchuan.core.bridge;
 
+
+
+import io.github.natswarchuan.core.bridge.handler.HttpFilterHandler;
+import io.github.natswarchuan.core.bridge.handler.FilterProxyInvocationHandler;
+import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.context.DynamicFilterChain;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
@@ -22,11 +28,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public final class DynamicServletFilterBridge {
 
-  private static final String JAKARTA_FILTER_CLASS = "jakarta.servlet.Filter";
-  private static final String JAVAX_FILTER_CLASS = "javax.servlet.Filter";
-
   private DynamicServletFilterBridge() {
-    // Utility bridge class - prevent instantiation
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
   /**
@@ -36,10 +39,10 @@ public final class DynamicServletFilterBridge {
    * @return native Filter proxy instance
    */
   public static Object createFilterProxy(final HttpFilterHandler handler) {
-    Objects.requireNonNull(handler, "Filter handler cannot be null");
+    Objects.requireNonNull(handler, CommonConstant.STR_FILTER_HANDLER_CANNOT_BE_NULL);
     final Class<?> filterInterface = resolveFilterInterface();
     if (Objects.isNull(filterInterface)) {
-      log.warn("No servlet Filter interface (jakarta or javax) found on classpath.");
+      log.warn(CommonConstant.STR_NO_SERVLET_FILTER_INTERFACE_JAKARTA);
       return null;
     }
 
@@ -57,16 +60,19 @@ public final class DynamicServletFilterBridge {
    * @return Filter class descriptor or null
    */
   public static Class<?> resolveFilterInterface() {
-    try {
-      return Class.forName(JAKARTA_FILTER_CLASS, false, DynamicServletFilterBridge.class.getClassLoader());
-    } catch (final ClassNotFoundException ex) {
-      log.debug("jakarta.servlet.Filter not present, checking javax.servlet.Filter");
+    final ClassLoader loader = DynamicServletFilterBridge.class.getClassLoader();
+    final Class<?> jakartaFilter = ReflectionMetadataCacheUtil.resolveClassNoInit(
+        BridgeConstant.CLASS_JAKARTA_FILTER, loader);
+    if (Objects.nonNull(jakartaFilter)) {
+      return jakartaFilter;
     }
-    try {
-      return Class.forName(JAVAX_FILTER_CLASS, false, DynamicServletFilterBridge.class.getClassLoader());
-    } catch (final ClassNotFoundException ex) {
-      log.debug("javax.servlet.Filter not present");
+    log.debug(CommonConstant.STR_JAKARTA_SERVLET_FILTER_NOT_PRESENT_C);
+    final Class<?> javaxFilter = ReflectionMetadataCacheUtil.resolveClassNoInit(
+        BridgeConstant.CLASS_JAVAX_FILTER, loader);
+    if (Objects.nonNull(javaxFilter)) {
+      return javaxFilter;
     }
+    log.debug(CommonConstant.STR_JAVAX_SERVLET_FILTER_NOT_PRESENT);
     return null;
   }
 

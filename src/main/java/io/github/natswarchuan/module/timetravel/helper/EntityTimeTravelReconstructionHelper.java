@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.timetravel.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
 import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
 import io.github.natswarchuan.module.timetravel.constant.TimeTravelConstant;
@@ -51,7 +53,7 @@ public final class EntityTimeTravelReconstructionHelper {
       throw new TimeTravelReconstructionException(
           StandardHttpStatus.BAD_REQUEST,
           TimeTravelConstant.ERR_ENTITY_NOT_FOUND,
-          "Entity ID cannot be null"
+          CommonConstant.STR_ENTITY_ID_CANNOT_BE_NULL
       );
     }
 
@@ -59,7 +61,7 @@ public final class EntityTimeTravelReconstructionHelper {
       throw new TimeTravelReconstructionException(
           StandardHttpStatus.BAD_REQUEST,
           TimeTravelConstant.ERR_INVALID_TIMESTAMP_FORMAT,
-          "Target asOf timestamp cannot be null"
+          CommonConstant.STR_TARGET_AS_OF_TIMESTAMP_CANNOT_BE_NUL
       );
     }
 
@@ -68,7 +70,7 @@ public final class EntityTimeTravelReconstructionHelper {
       throw new TimeTravelReconstructionException(
           StandardHttpStatus.BAD_REQUEST,
           TimeTravelConstant.ERR_FUTURE_TIMESTAMP,
-          "Cannot time-travel to a future timestamp"
+          CommonConstant.STR_CANNOT_TIME_TRAVEL_TO_A_FUTURE_TIMES
       );
     }
 
@@ -96,13 +98,13 @@ public final class EntityTimeTravelReconstructionHelper {
       }
 
       // If record is CREATION and occurred after asOf, then entity did not exist yet!
-      if ("CREATE".equalsIgnoreCase(record.getAction())) {
+      if (CommonConstant.STR_CREATE_2.equalsIgnoreCase(record.getAction())) {
         existedAtTimestamp = false;
         reconstructed.clear();
         inverseAppliedCount++;
         break;
       }
-      if ("INSERT".equalsIgnoreCase(record.getAction())) {
+      if (CommonConstant.STR_INSERT.equalsIgnoreCase(record.getAction())) {
         existedAtTimestamp = false;
         reconstructed.clear();
         inverseAppliedCount++;
@@ -110,20 +112,11 @@ public final class EntityTimeTravelReconstructionHelper {
       }
 
       // Rollback modification: restore oldValue for each field diff
-      List<EntityFieldDiffDto> diffs = record.getFieldDiffs();
-      if (Objects.nonNull(diffs)) {
-        for (EntityFieldDiffDto diff : diffs) {
-          String fieldName = diff.getFieldName();
-          String oldValue = diff.getOldValue();
-          if (Objects.nonNull(fieldName)) {
-            reconstructed.put(fieldName, oldValue);
-            inverseAppliedCount++;
-          }
-        }
-      }
+      inverseAppliedCount += applyInverseDiffs(reconstructed, record.getFieldDiffs());
     }
 
-    log.info(TimeTravelConstant.LOG_RECONSTRUCTION_COMPLETE, entityName, entityId, inverseAppliedCount);
+    log.info(
+        TimeTravelConstant.LOG_RECONSTRUCTION_COMPLETE, entityName, entityId, inverseAppliedCount);
 
     return HistoricalEntitySnapshotDto.builder()
         .entityId(entityId)
@@ -133,6 +126,47 @@ public final class EntityTimeTravelReconstructionHelper {
         .appliedInverseDiffCount(inverseAppliedCount)
         .existedAtTimestamp(existedAtTimestamp)
         .build();
+  }
+
+  /**
+   * Restores historical field values from a list of inverse field diffs.
+   *
+   * @param reconstructed target reconstructed field map
+   * @param diffs field diff entries
+   * @return number of field diffs applied
+   */
+  public int applyInverseDiffs(
+      final Map<String, String> reconstructed, final List<EntityFieldDiffDto> diffs) {
+    if (Objects.isNull(diffs)) {
+      return CommonConstant.ZERO;
+    }
+    int count = CommonConstant.ZERO;
+    for (final EntityFieldDiffDto diff : diffs) {
+      final String fieldName = diff.getFieldName();
+      if (Objects.nonNull(fieldName)) {
+        reconstructed.put(fieldName, diff.getOldValue());
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /**
+   * Resolves an optional client timestamp query string to a target {@link Instant}, defaulting to
+   * one second prior to the current instant when blank or omitted.
+   *
+   * @param timestamp optional ISO-8601 timestamp string
+   * @return resolved target {@link Instant}
+   */
+  public Instant resolveTargetInstant(final String timestamp) {
+    if (Objects.isNull(timestamp)) {
+      return Instant.now().minusSeconds(CommonConstant.ONE);
+    }
+    final String trimmed = timestamp.trim();
+    if (trimmed.isEmpty()) {
+      return Instant.now().minusSeconds(CommonConstant.ONE);
+    }
+    return parseInstantSafe(trimmed);
   }
 
   /**

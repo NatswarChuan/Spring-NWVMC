@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.storage.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.config.properties.FileStorageProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.customization.dto.StorageCustomizerContextDto;
@@ -67,23 +69,57 @@ public final class StorageProviderResolverHelper {
    * @return normalized provider type (LOCAL, S3, GCS)
    */
   public String resolveSelectedProviderType(final StorageCustomizerContextDto contextDto) {
-    if (Objects.nonNull(contextDto)) {
-      if (Objects.nonNull(contextDto.getProviderType())) {
-        final String customType = contextDto.getProviderType().trim().toUpperCase();
-        if (!customType.isEmpty()) {
-          return customType;
-        }
-      }
+    final String customType = resolveCustomContextProviderType(contextDto);
+    if (Objects.nonNull(customType)) {
+      return customType;
     }
-    if (Objects.nonNull(properties)) {
-      if (Objects.nonNull(properties.getProvider())) {
-        final String propType = properties.getProvider().trim().toUpperCase();
-        if (!propType.isEmpty()) {
-          return propType;
-        }
-      }
+    final String propType = resolvePropertyProviderType();
+    if (Objects.nonNull(propType)) {
+      return propType;
     }
     return StorageConstant.PROVIDER_LOCAL;
+  }
+
+  /**
+   * Extracts and normalizes the provider type overridden by customizers.
+   *
+   * @param contextDto customization context
+   * @return normalized provider name or {@code null}
+   */
+  public String resolveCustomContextProviderType(final StorageCustomizerContextDto contextDto) {
+    if (Objects.isNull(contextDto)) {
+      return null;
+    }
+    return normalizeProviderName(contextDto.getProviderType());
+  }
+
+  /**
+   * Extracts and normalizes the configured default provider property.
+   *
+   * @return normalized provider name or {@code null}
+   */
+  public String resolvePropertyProviderType() {
+    if (Objects.isNull(properties)) {
+      return null;
+    }
+    return normalizeProviderName(properties.getProvider());
+  }
+
+  /**
+   * Trims and upper-cases a storage provider identifier if present and non-blank.
+   *
+   * @param rawProvider raw provider identifier
+   * @return normalized provider name or {@code null}
+   */
+  public String normalizeProviderName(final String rawProvider) {
+    if (Objects.isNull(rawProvider)) {
+      return null;
+    }
+    final String trimmed = rawProvider.trim().toUpperCase();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    return trimmed;
   }
 
   /**
@@ -93,26 +129,39 @@ public final class StorageProviderResolverHelper {
    * @return matched provider bean
    */
   public FileStorageProvider findProviderByType(final String providerType) {
-    if (Objects.nonNull(availableProviders)) {
-      for (final FileStorageProvider provider : availableProviders) {
-        if (Objects.nonNull(provider)) {
-          if (provider.getProviderType().equalsIgnoreCase(providerType)) {
-            return provider;
-          }
-        }
+    final FileStorageProvider matched = findMatchingProviderByType(providerType);
+    if (Objects.nonNull(matched)) {
+      return matched;
+    }
+    final FileStorageProvider localFallback =
+        findMatchingProviderByType(StorageConstant.PROVIDER_LOCAL);
+    if (Objects.nonNull(localFallback)) {
+      return localFallback;
+    }
+    throw new StorageConfigurationException(
+        CommonConstant.STR_PROVIDER,
+        CommonConstant.STR_NO_MATCHING_FILE_STORAGE_PROVIDER_FO + providerType);
+  }
+
+  /**
+   * Scans registered storage provider beans for a case-insensitive type match.
+   *
+   * @param targetType target storage provider identifier
+   * @return matching {@link FileStorageProvider} or {@code null}
+   */
+  public FileStorageProvider findMatchingProviderByType(final String targetType) {
+    if (Objects.isNull(availableProviders)) {
+      return null;
+    }
+    for (final FileStorageProvider provider : availableProviders) {
+      if (Objects.isNull(provider)) {
+        continue;
+      }
+      if (provider.getProviderType().equalsIgnoreCase(targetType)) {
+        return provider;
       }
     }
-    // Fallback: look for LOCAL provider
-    if (Objects.nonNull(availableProviders)) {
-      for (final FileStorageProvider provider : availableProviders) {
-        if (Objects.nonNull(provider)) {
-          if (provider.getProviderType().equalsIgnoreCase(StorageConstant.PROVIDER_LOCAL)) {
-            return provider;
-          }
-        }
-      }
-    }
-    throw new StorageConfigurationException("provider", "No matching FileStorageProvider found for type: " + providerType);
+    return null;
   }
 }
 

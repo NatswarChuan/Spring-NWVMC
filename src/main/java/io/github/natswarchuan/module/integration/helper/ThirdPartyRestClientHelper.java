@@ -3,13 +3,14 @@ package io.github.natswarchuan.module.integration.helper;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
-import io.github.natswarchuan.common.constant.StandardMediaType;
+import io.github.natswarchuan.common.constant.StandardMediaTypeConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.integration.constant.ThirdPartyIntegrationConstant;
 import io.github.natswarchuan.module.integration.dto.ThirdPartyCallRequestDto;
 import io.github.natswarchuan.module.integration.dto.ThirdPartyCallResponseDto;
 import io.github.natswarchuan.module.integration.exception.ThirdPartyIntegrationException;
-import java.io.InputStream;
+import io.github.natswarchuan.module.integration.handler.RestClientExchangeInvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.net.URI;
@@ -18,7 +19,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
@@ -96,27 +96,35 @@ public final class ThirdPartyRestClientHelper {
     final String serviceName = request.getServiceName();
     final String url = request.getTargetUrl();
     try {
-      final Class<?> httpMethodClass = Class.forName(BridgeConstant.CLASS_HTTP_METHOD);
-      final Method valueOfMethod = httpMethodClass.getMethod("valueOf", String.class);
+      final Class<?> httpMethodClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_HTTP_METHOD);
+      final Method valueOfMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          httpMethodClass, CommonConstant.STR_VALUE_OF, String.class);
       final Object httpMethod = valueOfMethod.invoke(null, request.getHttpMethod().toUpperCase());
-      final Method methodFn = restClient.getClass().getMethod("method", httpMethodClass);
-      methodFn.setAccessible(true);
+      final Method methodFn = ReflectionMetadataCacheUtil.resolveMethod(
+          restClient.getClass(), CommonConstant.FIELD_METHOD, httpMethodClass);
+      methodFn.trySetAccessible();
       Object requestSpec = methodFn.invoke(restClient, httpMethod);
 
-      final Method uriFn = requestSpec.getClass().getMethod("uri", String.class, Object[].class);
-      uriFn.setAccessible(true);
+      final Method uriFn = ReflectionMetadataCacheUtil.resolveMethod(
+          requestSpec.getClass(), CommonConstant.STR_URI, String.class, Object[].class);
+      uriFn.trySetAccessible();
       requestSpec = uriFn.invoke(requestSpec, url, new Object[0]);
 
-      final Class<?> mediaTypeClass = Class.forName(BridgeConstant.CLASS_MEDIA_TYPE);
-      final Method parseMediaType = mediaTypeClass.getMethod("parseMediaType", String.class);
-      final Object jsonMediaType = parseMediaType.invoke(null, StandardMediaType.APPLICATION_JSON);
+      final Class<?> mediaTypeClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_MEDIA_TYPE);
+      final Method parseMediaType = ReflectionMetadataCacheUtil.resolveMethod(
+          mediaTypeClass, CommonConstant.STR_PARSE_MEDIA_TYPE, String.class);
+      final Object jsonMediaType = parseMediaType.invoke(null, StandardMediaTypeConstant.APPLICATION_JSON);
 
-      final Method contentTypeFn = requestSpec.getClass().getMethod("contentType", mediaTypeClass);
-      contentTypeFn.setAccessible(true);
+      final Method contentTypeFn = ReflectionMetadataCacheUtil.resolveMethod(
+          requestSpec.getClass(), CommonConstant.STR_CONTENT_TYPE_2, mediaTypeClass);
+      contentTypeFn.trySetAccessible();
       requestSpec = contentTypeFn.invoke(requestSpec, jsonMediaType);
 
-      final Method headerFn = requestSpec.getClass().getMethod("header", String.class, String[].class);
-      headerFn.setAccessible(true);
+      final Method headerFn = ReflectionMetadataCacheUtil.resolveMethod(
+          requestSpec.getClass(), CommonConstant.STR_HEADER, String.class, String[].class);
+      headerFn.trySetAccessible();
       final String traceId = MDC.get(CommonConstant.KEY_TRACE_ID);
       if (Objects.nonNull(traceId)) {
         headerFn.invoke(requestSpec, HttpHeaderConstant.HEADER_TRACE_ID, (Object) new String[]{traceId});
@@ -129,59 +137,23 @@ public final class ThirdPartyRestClientHelper {
       }
 
       if (Objects.nonNull(request.getPayload())) {
-        final Method bodyFn = requestSpec.getClass().getMethod("body", Object.class);
-        bodyFn.setAccessible(true);
+        final Method bodyFn = ReflectionMetadataCacheUtil.resolveMethod(
+            requestSpec.getClass(), CommonConstant.STR_BODY, Object.class);
+        bodyFn.trySetAccessible();
         requestSpec = bodyFn.invoke(requestSpec, request.getPayload());
       }
 
-      final Class<?> exchangeFnClass = Class.forName(BridgeConstant.CLASS_REST_CLIENT_EXCHANGE_FUNCTION);
+      final Class<?> exchangeFnClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REST_CLIENT_EXCHANGE_FUNCTION);
       final Object exchangeProxy = Proxy.newProxyInstance(
           exchangeFnClass.getClassLoader(),
           new Class<?>[]{exchangeFnClass},
-          (proxy, method, args) -> {
-            if ("exchange".equals(method.getName())) {
-              final Object clientResponse = args[1];
-              final Method getStatus = clientResponse.getClass().getMethod("getStatusCode");
-              getStatus.setAccessible(true);
-              final Object statusObj = getStatus.invoke(clientResponse);
-              final Method getValue = statusObj.getClass().getMethod("value");
-              getValue.setAccessible(true);
-              final int statusCode = (Integer) getValue.invoke(statusObj);
-
-              final Method getBody = clientResponse.getClass().getMethod("getBody");
-              getBody.setAccessible(true);
-              final InputStream bodyStream = (InputStream) getBody.invoke(clientResponse);
-              final String body = new String(bodyStream.readAllBytes());
-
-              final Method getHeaders = clientResponse.getClass().getMethod("getHeaders");
-              getHeaders.setAccessible(true);
-              final Map<String, List<String>> headers = (Map<String, List<String>>) getHeaders.invoke(clientResponse);
-              final Map<String, String> headerMap = new HashMap<>();
-              if (Objects.nonNull(headers)) {
-                headers.forEach((name, values) -> {
-                  if (!values.isEmpty()) {
-                    headerMap.put(name, values.get(0));
-                  }
-                });
-              }
-
-              final long durationMs = System.currentTimeMillis() - startMs;
-              log.info(ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_SUCCESS, serviceName, durationMs);
-
-              return ThirdPartyCallResponseDto.builder()
-                  .serviceName(serviceName)
-                  .statusCode(statusCode)
-                  .responseBody(body)
-                  .responseHeaders(headerMap)
-                  .executionTimeMs(durationMs)
-                  .build();
-            }
-            return null;
-          }
+          new RestClientExchangeInvocationHandler(serviceName, startMs)
       );
 
-      final Method exchangeMethod = requestSpec.getClass().getMethod("exchange", exchangeFnClass);
-      exchangeMethod.setAccessible(true);
+      final Method exchangeMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          requestSpec.getClass(), CommonConstant.STR_EXCHANGE, exchangeFnClass);
+      exchangeMethod.trySetAccessible();
       return (ThirdPartyCallResponseDto) exchangeMethod.invoke(requestSpec, exchangeProxy);
     } catch (final Exception ex) {
       log.error(ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_FAILURE, serviceName, ex.getMessage());
@@ -203,7 +175,7 @@ public final class ThirdPartyRestClientHelper {
       final HttpRequest.Builder builder = HttpRequest.newBuilder()
           .uri(URI.create(url))
           .timeout(Duration.ofSeconds(ThirdPartyIntegrationConstant.DEFAULT_READ_TIMEOUT_SECONDS))
-          .header(HttpHeaderConstant.HEADER_CONTENT_TYPE, StandardMediaType.APPLICATION_JSON);
+          .header(HttpHeaderConstant.HEADER_CONTENT_TYPE, StandardMediaTypeConstant.APPLICATION_JSON);
 
       final String traceId = MDC.get(CommonConstant.KEY_TRACE_ID);
       if (Objects.nonNull(traceId)) {

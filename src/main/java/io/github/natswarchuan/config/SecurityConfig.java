@@ -1,6 +1,9 @@
 package io.github.natswarchuan.config;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
@@ -43,13 +46,14 @@ public class SecurityConfig {
       final CustomAuthenticationEntryPoint authenticationEntryPoint,
       final CustomAccessDeniedHandler accessDeniedHandler) {
     try {
-      final Class<?> httpClass = Class.forName(BridgeConstant.CLASS_HTTP_SECURITY);
+      final Class<?> httpClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_HTTP_SECURITY);
       Object http = frameworkContext.getBean(httpClass);
       if (Objects.isNull(http)) {
         http = frameworkContext.getBean(BridgeConstant.BEAN_HTTP_SECURITY_PROTOTYPE);
       }
       if (Objects.isNull(http)) {
-        log.warn("HttpSecurity prototype bean not available in ApplicationContext");
+        log.warn(CommonConstant.STR_HTTP_SECURITY_PROTOTYPE_BEAN_NOT_AVA);
         return new Object();
       }
       return SecurityRuntimeBridge.buildSecurityFilterChain(
@@ -60,7 +64,7 @@ public class SecurityConfig {
           accessDeniedHandler
       );
     } catch (final Exception ex) {
-      log.warn("Reflective SecurityFilterChain resolution skipped: {}", ex.getMessage(), ex);
+      log.warn(CommonConstant.STR_REFLECTIVE_SECURITY_FILTER_CHAIN_RES, ex.getMessage(), ex);
       return new Object();
     }
   }

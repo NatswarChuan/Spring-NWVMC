@@ -1,6 +1,6 @@
 package io.github.natswarchuan.module.webhook.exception;
 
-import io.github.natswarchuan.exception.base.BaseBusinessException;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.webhook.constant.WebhookConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
 

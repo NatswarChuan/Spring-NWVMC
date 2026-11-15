@@ -6,18 +6,20 @@ import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.util.NamingConventionUtil;
 import io.github.natswarchuan.common.dto.EntityMetadataDto;
 import io.github.natswarchuan.common.dto.RelationshipMetadataDto;
-import io.github.natswarchuan.exception.custom.EntityResolutionException;
+import io.github.natswarchuan.exception.EntityResolutionException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.metamodel.Attribute;
 import jakarta.persistence.metamodel.EntityType;
 import jakarta.persistence.metamodel.Metamodel;
 import jakarta.persistence.metamodel.PluralAttribute;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -37,6 +39,8 @@ public final class EntityMetadataIntrospectorHelper {
 
   private final EntityManager entityManager;
   private final Map<String, EntityMetadataDto> metadataCache = new ConcurrentHashMap<>();
+  private final AtomicReference<Map<String, Class<?>>> registeredEntitiesCache =
+      new AtomicReference<>();
 
   /**
    * Resolves the JPA entity class matching a controller interface name or entity simple name.
@@ -93,11 +97,16 @@ public final class EntityMetadataIntrospectorHelper {
   }
 
   /**
-   * Retrieves all registered JPA entity classes in the persistence context metamodel.
+   * Retrieves all registered JPA entity classes using a lazily initialized unmodifiable snapshot
+   * cache to eliminate per-call metamodel traversal and map allocations.
    *
-   * @return map of entity simple name to class
+   * @return unmodifiable map of entity simple name to class
    */
   public Map<String, Class<?>> getAllRegisteredEntities() {
+    final Map<String, Class<?>> cached = registeredEntitiesCache.get();
+    if (Objects.nonNull(cached)) {
+      return cached;
+    }
     final Map<String, Class<?>> entityMap = new java.util.LinkedHashMap<>();
     final Set<EntityType<?>> entities = entityManager.getMetamodel().getEntities();
     for (final EntityType<?> entityType : entities) {
@@ -106,7 +115,9 @@ public final class EntityMetadataIntrospectorHelper {
         entityMap.put(javaType.getSimpleName(), javaType);
       }
     }
-    return entityMap;
+    final Map<String, Class<?>> immutableMap = Collections.unmodifiableMap(entityMap);
+    registeredEntitiesCache.compareAndSet(null, immutableMap);
+    return immutableMap;
   }
 
   /**

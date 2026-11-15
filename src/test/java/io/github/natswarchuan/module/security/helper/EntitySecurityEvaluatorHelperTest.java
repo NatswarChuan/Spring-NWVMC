@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.RoleConstant;
-import io.github.natswarchuan.exception.custom.AccessDeniedBusinessException;
-import io.github.natswarchuan.exception.custom.UnauthorizedBusinessException;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
+import io.github.natswarchuan.exception.UnauthorizedBusinessException;
 import io.github.natswarchuan.core.annotation.EntitySecurity;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -37,17 +37,8 @@ public class EntitySecurityEvaluatorHelperTest {
     SecurityContextHolder.clearContext();
   }
 
-  static class UnsecuredEntity {}
 
-  @EntitySecurity(permitAll = true)
-  static class PublicEntity {}
 
-  @EntitySecurity(
-      readRoles = {RoleConstant.ROLE_USER, RoleConstant.ROLE_ADMIN},
-      writeRoles = {RoleConstant.ROLE_ADMIN},
-      deleteRoles = {RoleConstant.ROLE_SUPER_ADMIN}
-  )
-  static class SecuredOrderEntity {}
 
   @Test
   @DisplayName("evaluateSecurity: Bo via check when entity not has @EntitySecurity or permitAll = true")

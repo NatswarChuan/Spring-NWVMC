@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.natswarchuan.core.annotation.EntityCircuitBreaker;
-import io.github.natswarchuan.exception.custom.CircuitBreakerOpenException;
+import io.github.natswarchuan.exception.CircuitBreakerOpenException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,19 +22,8 @@ class DeclarativeCircuitBreakerHelperTest {
 
   private DeclarativeCircuitBreakerHelper helper;
 
-  @EntityCircuitBreaker(name = "InterfaceCircuit", failureRateThreshold = 40.0f, slidingWindowSize = 10)
-  interface SampleAnnotatedInterface {
-    void defaultMethod();
 
-    @EntityCircuitBreaker(name = "CustomMethodCircuit", failureRateThreshold = 60.0f, slidingWindowSize = 5)
-    void customMethod();
-  }
 
-  interface SampleUnannotatedInterface {
-    void plainMethod();
-  }
-
-  static class DummyEntity {}
 
   @BeforeEach
   void setUp() {

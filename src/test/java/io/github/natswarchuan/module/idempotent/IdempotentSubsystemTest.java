@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.idempotent;
 
 import io.github.natswarchuan.module.idempotent.constant.IdempotentConstant;
 import io.github.natswarchuan.module.idempotent.dto.IdempotentRecordDto;
+import io.github.natswarchuan.module.idempotent.dto.IdempotentSaveRequestDto;
 import io.github.natswarchuan.module.idempotent.exception.IdempotencyException;
 import io.github.natswarchuan.module.idempotent.helper.IdempotencyManagerHelper;
 import org.junit.jupiter.api.Assertions;
@@ -38,7 +39,14 @@ class IdempotentSubsystemTest {
 
     // Save completed response
     String responseBody = "{\"orderId\":\"ORD-999\",\"status\":\"SUCCESS\"}";
-    idempotencyManagerHelper.saveCompletedResponse(key, payload, responseBody, 201, 300L);
+    idempotencyManagerHelper.saveCompletedResponse(
+        IdempotentSaveRequestDto.builder()
+            .idempotencyKey(key)
+            .rawPayload(payload)
+            .responseBody(responseBody)
+            .httpStatusCode(201)
+            .ttlSeconds(300L)
+            .build());
 
     // Second request with same key and payload: HIT
     IdempotentRecordDto secondEvaluation = idempotencyManagerHelper.evaluateIdempotency(key, payload, 300L);
@@ -56,7 +64,14 @@ class IdempotentSubsystemTest {
     String alteredPayload = "{\"amount\":200.00}";
 
     idempotencyManagerHelper.evaluateIdempotency(key, originalPayload, 300L);
-    idempotencyManagerHelper.saveCompletedResponse(key, originalPayload, "{\"status\":\"OK\"}", 200, 300L);
+    idempotencyManagerHelper.saveCompletedResponse(
+        IdempotentSaveRequestDto.builder()
+            .idempotencyKey(key)
+            .rawPayload(originalPayload)
+            .responseBody("{\"status\":\"OK\"}")
+            .httpStatusCode(200)
+            .ttlSeconds(300L)
+            .build());
 
     Assertions.assertThrows(
         IdempotencyException.class,

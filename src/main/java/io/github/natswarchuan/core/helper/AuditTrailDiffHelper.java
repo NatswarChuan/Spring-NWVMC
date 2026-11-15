@@ -1,5 +1,7 @@
 package io.github.natswarchuan.core.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
 import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
@@ -127,11 +129,11 @@ public final class AuditTrailDiffHelper {
     try {
       final Object val = field.get(target);
       if (Objects.isNull(val)) {
-        return "null";
+        return CommonConstant.STR_NULL;
       }
       return val.toString();
     } catch (final IllegalAccessException ex) {
-      return "inaccessible";
+      return CommonConstant.STR_INACCESSIBLE;
     }
   }
 
@@ -167,6 +169,6 @@ public final class AuditTrailDiffHelper {
     if (Objects.nonNull(entity2)) {
       return entity2.getClass().getSimpleName();
     }
-    return "UnknownEntity";
+    return CommonConstant.STR_UNKNOWN_ENTITY;
   }
 }

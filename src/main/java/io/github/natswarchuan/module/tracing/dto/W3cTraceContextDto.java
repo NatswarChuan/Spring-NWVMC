@@ -25,10 +25,7 @@ import lombok.extern.jackson.Jacksonized;
 @Jacksonized
 @ToString
 public class W3cTraceContextDto implements Serializable {
-
-  private static final long serialVersionUID = 1L;
-
-  @JsonProperty("version")
+@JsonProperty("version")
   private String version;
 
   @JsonProperty("traceId")

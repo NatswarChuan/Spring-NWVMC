@@ -14,10 +14,7 @@ import java.util.Objects;
  * @since 2026-11-07
  */
 public final class StandardHttpStatus implements Serializable {
-
-  private static final long serialVersionUID = 1L;
-
-  public static final StandardHttpStatus OK = new StandardHttpStatus(200, "OK");
+public static final StandardHttpStatus OK = new StandardHttpStatus(200, "OK");
   public static final StandardHttpStatus CREATED = new StandardHttpStatus(201, "Created");
   public static final StandardHttpStatus ACCEPTED = new StandardHttpStatus(202, "Accepted");
   public static final StandardHttpStatus NO_CONTENT = new StandardHttpStatus(204, "No Content");

@@ -87,14 +87,5 @@ public class JsonlDataExportHelperTest {
     Assertions.assertEquals(CommonConstant.EMPTY_STRING, json);
   }
 
-  @lombok.Getter
-  @lombok.Builder
-  @lombok.NoArgsConstructor
-  @lombok.AllArgsConstructor
-  public static class TestRecord {
-    private String id;
-    private String name;
-    private Double price;
-  }
 }
 

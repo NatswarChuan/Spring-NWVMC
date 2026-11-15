@@ -5,7 +5,8 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.JsonPatchOperationDto;
-import io.github.natswarchuan.exception.base.BaseBusinessException;
+import io.github.natswarchuan.common.util.JsonPatchReflectionUtil;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Objects;
@@ -99,7 +100,7 @@ public final class JsonPatchEvaluatorHelper {
       return;
     }
 
-    throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, "Unsupported patch operation: " + opType);
+    throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, CommonConstant.STR_UNSUPPORTED_PATCH_OPERATION + opType);
   }
 
   /**
@@ -111,21 +112,20 @@ public final class JsonPatchEvaluatorHelper {
    */
   public <E> void executeTestOperation(final E entity, final JsonPatchOperationDto op) {
     final String fieldName = extractFieldNameFromPointer(op.getPath());
-    final Field field = findEntityField(entity.getClass(), fieldName);
-    final Object currentValue = getFieldValue(entity, field);
+    final Field field = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fieldName);
+    final Object currentValue = JsonPatchReflectionUtil.getFieldValue(entity, field);
     final Object expectedValue = op.getValue();
 
     if (Objects.isNull(currentValue)) {
-      if (Objects.isNull(expectedValue)) {
-        return;
-      }
-      throw new BaseBusinessException(StandardHttpStatus.PRECONDITION_FAILED, ErrorConstant.ERR_BUSINESS_RULE_VIOLATION, "Precondition test failed on field: " + fieldName + ", expected: " + expectedValue + ", actual: null");
+      assertNullExpectation(fieldName, expectedValue);
+      return;
     }
 
-    final Object coercedExpected = coerceValueToFieldType(expectedValue, field.getType());
+    final Object coercedExpected =
+        JsonPatchReflectionUtil.coerceValueToFieldType(expectedValue, field.getType(), objectMapper);
     final boolean matches = Objects.equals(currentValue, coercedExpected);
     if (!matches) {
-      throw new BaseBusinessException(StandardHttpStatus.PRECONDITION_FAILED, ErrorConstant.ERR_BUSINESS_RULE_VIOLATION, "Precondition test failed on field: " + fieldName + ", expected: " + expectedValue + ", actual: " + currentValue);
+      throw new BaseBusinessException(StandardHttpStatus.PRECONDITION_FAILED, ErrorConstant.ERR_BUSINESS_RULE_VIOLATION, CommonConstant.STR_PRECONDITION_TEST_FAILED_ON_FIELD + fieldName + CommonConstant.STR_EXPECTED + expectedValue + CommonConstant.STR_ACTUAL + currentValue);
     }
   }
 
@@ -138,9 +138,10 @@ public final class JsonPatchEvaluatorHelper {
    */
   public <E> void executeReplaceOperation(final E entity, final JsonPatchOperationDto op) {
     final String fieldName = extractFieldNameFromPointer(op.getPath());
-    final Field field = findEntityField(entity.getClass(), fieldName);
-    final Object coerced = coerceValueToFieldType(op.getValue(), field.getType());
-    setFieldValue(entity, field, coerced);
+    final Field field = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fieldName);
+    final Object coerced =
+        JsonPatchReflectionUtil.coerceValueToFieldType(op.getValue(), field.getType(), objectMapper);
+    JsonPatchReflectionUtil.setFieldValue(entity, field, coerced);
   }
 
   /**
@@ -152,8 +153,8 @@ public final class JsonPatchEvaluatorHelper {
    */
   public <E> void executeRemoveOperation(final E entity, final JsonPatchOperationDto op) {
     final String fieldName = extractFieldNameFromPointer(op.getPath());
-    final Field field = findEntityField(entity.getClass(), fieldName);
-    setFieldValue(entity, field, null);
+    final Field field = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fieldName);
+    JsonPatchReflectionUtil.setFieldValue(entity, field, null);
   }
 
   /**
@@ -166,12 +167,13 @@ public final class JsonPatchEvaluatorHelper {
   public <E> void executeCopyOperation(final E entity, final JsonPatchOperationDto op) {
     final String fromField = extractFieldNameFromPointer(op.getFrom());
     final String toField = extractFieldNameFromPointer(op.getPath());
-    final Field srcField = findEntityField(entity.getClass(), fromField);
-    final Field dstField = findEntityField(entity.getClass(), toField);
+    final Field srcField = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fromField);
+    final Field dstField = JsonPatchReflectionUtil.findEntityField(entity.getClass(), toField);
 
-    final Object val = getFieldValue(entity, srcField);
-    final Object coerced = coerceValueToFieldType(val, dstField.getType());
-    setFieldValue(entity, dstField, coerced);
+    final Object val = JsonPatchReflectionUtil.getFieldValue(entity, srcField);
+    final Object coerced =
+        JsonPatchReflectionUtil.coerceValueToFieldType(val, dstField.getType(), objectMapper);
+    JsonPatchReflectionUtil.setFieldValue(entity, dstField, coerced);
   }
 
   /**
@@ -184,13 +186,14 @@ public final class JsonPatchEvaluatorHelper {
   public <E> void executeMoveOperation(final E entity, final JsonPatchOperationDto op) {
     final String fromField = extractFieldNameFromPointer(op.getFrom());
     final String toField = extractFieldNameFromPointer(op.getPath());
-    final Field srcField = findEntityField(entity.getClass(), fromField);
-    final Field dstField = findEntityField(entity.getClass(), toField);
+    final Field srcField = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fromField);
+    final Field dstField = JsonPatchReflectionUtil.findEntityField(entity.getClass(), toField);
 
-    final Object val = getFieldValue(entity, srcField);
-    final Object coerced = coerceValueToFieldType(val, dstField.getType());
-    setFieldValue(entity, dstField, coerced);
-    setFieldValue(entity, srcField, null);
+    final Object val = JsonPatchReflectionUtil.getFieldValue(entity, srcField);
+    final Object coerced =
+        JsonPatchReflectionUtil.coerceValueToFieldType(val, dstField.getType(), objectMapper);
+    JsonPatchReflectionUtil.setFieldValue(entity, dstField, coerced);
+    JsonPatchReflectionUtil.setFieldValue(entity, srcField, null);
   }
 
   /**
@@ -201,90 +204,35 @@ public final class JsonPatchEvaluatorHelper {
    */
   public String extractFieldNameFromPointer(final String path) {
     if (Objects.isNull(path)) {
-      throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, "JSON Patch path cannot be null");
+      throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, CommonConstant.STR_JSON_PATCH_PATH_CANNOT_BE_NULL);
     }
     String normalized = path.trim();
     if (normalized.startsWith(CommonConstant.SLASH_SEPARATOR)) {
       normalized = normalized.substring(CommonConstant.ONE);
     }
     if (normalized.isEmpty()) {
-      throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, "JSON Patch path target cannot be empty");
+      throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, CommonConstant.STR_JSON_PATCH_PATH_TARGET_CANNOT_BE_EMP);
     }
     return normalized;
   }
 
   /**
-   * Locates entity field by name across class hierarchy.
+   * Asserts that expected value is {@code null} when existing attribute value is {@code null}.
    *
-   * @param clazz entity class
-   * @param fieldName attribute name
-   * @return resolved {@link Field}
+   * @param fieldName target attribute name
+   * @param expectedValue precondition value from patch payload
    */
-  public Field findEntityField(final Class<?> clazz, final String fieldName) {
-    Class<?> current = clazz;
-    while (Objects.nonNull(current)) {
-      if (Objects.equals(current, Object.class)) {
-        break;
-      }
-      try {
-        final Field field = current.getDeclaredField(fieldName);
-        field.setAccessible(true);
-        return field;
-      } catch (NoSuchFieldException e) {
-        current = current.getSuperclass();
-      }
+  public void assertNullExpectation(final String fieldName, final Object expectedValue) {
+    if (Objects.isNull(expectedValue)) {
+      return;
     }
-    throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, "Field not found on entity: " + fieldName);
-  }
-
-  /**
-   * Gets field value via reflection.
-   *
-   * @param <E> entity type
-   * @param entity target entity
-   * @param field target field
-   * @return attribute value
-   */
-  public <E> Object getFieldValue(final E entity, final Field field) {
-    try {
-      field.setAccessible(true);
-      return field.get(entity);
-    } catch (IllegalAccessException e) {
-      throw new BaseBusinessException(StandardHttpStatus.INTERNAL_SERVER_ERROR, ErrorConstant.ERR_BUSINESS_RULE_VIOLATION, "Unable to access field: " + field.getName());
-    }
-  }
-
-  /**
-   * Sets field value via reflection.
-   *
-   * @param <E> entity type
-   * @param entity target entity
-   * @param field target field
-   * @param value new value
-   */
-  public <E> void setFieldValue(final E entity, final Field field, final Object value) {
-    try {
-      field.setAccessible(true);
-      field.set(entity, value);
-    } catch (IllegalAccessException e) {
-      throw new BaseBusinessException(StandardHttpStatus.INTERNAL_SERVER_ERROR, ErrorConstant.ERR_BUSINESS_RULE_VIOLATION, "Unable to update field: " + field.getName());
-    }
-  }
-
-  /**
-   * Coerces raw Object value to target field type using ObjectMapper.
-   *
-   * @param rawValue raw object or primitive
-   * @param targetType target class
-   * @return coerced value
-   */
-  public Object coerceValueToFieldType(final Object rawValue, final Class<?> targetType) {
-    if (Objects.isNull(rawValue)) {
-      return null;
-    }
-    if (targetType.isInstance(rawValue)) {
-      return rawValue;
-    }
-    return objectMapper.convertValue(rawValue, targetType);
+    throw new BaseBusinessException(
+        StandardHttpStatus.PRECONDITION_FAILED,
+        ErrorConstant.ERR_BUSINESS_RULE_VIOLATION,
+        CommonConstant.STR_PRECONDITION_TEST_FAILED_ON_FIELD
+            + fieldName
+            + CommonConstant.STR_EXPECTED
+            + expectedValue
+            + CommonConstant.STR_ACTUAL_NULL);
   }
 }

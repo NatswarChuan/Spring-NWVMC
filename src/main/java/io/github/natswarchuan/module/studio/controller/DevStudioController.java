@@ -6,6 +6,7 @@ import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.module.studio.constant.DevStudioConstant;
 import io.github.natswarchuan.module.studio.helper.DevStudioHtmlBuilderHelper;
 import io.github.natswarchuan.module.studio.helper.DevStudioRegistryHelper;
+import io.swagger.v3.oas.annotations.Hidden;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 
@@ -21,6 +22,7 @@ import lombok.RequiredArgsConstructor;
  * @version 0.0.1
  * @since 2026-11-07
  */
+@Hidden
 @AutoComponent
 @AutoRestController
 @RequiredArgsConstructor

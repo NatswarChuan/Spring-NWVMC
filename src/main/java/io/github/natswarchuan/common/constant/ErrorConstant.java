@@ -63,6 +63,10 @@ public final class ErrorConstant {
 
   /** Error code when packet size exceeds limit (413). */
   public static final String ERR_PAYLOAD_TOO_LARGE = "error.http.payload.too.large";
+
+  /** Default message when request payload exceeds configured size limit (413). */
+  public static final String MSG_PAYLOAD_TOO_LARGE = "Request payload exceeds maximum allowed size";
+
   public static final String ERR_HEADER_TOO_LARGE = "error.http.header.too.large";
 
   /** Error code when concurrency contention or lock conflict occurs (409). */

@@ -1,0 +1,225 @@
+package io.github.natswarchuan.module.studio.constant;
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import java.util.List;
+
+/**
+ * Parameterized HTML, CSS, and JavaScript markup fragments supporting multilingual rendering inside
+ * Developer Live Studio without inline string literals in helpers or utilities.
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-15
+ */
+public final class DevStudioHtmlMarkupConstant {
+
+  private DevStudioHtmlMarkupConstant() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /** Document prologue up to html lang attribute value. */
+  public static final String DOC_HTML_LANG_OPEN = "<!DOCTYPE html><html lang=\"";
+
+  /** Text direction attribute opener. */
+  public static final String DOC_DIR_OPEN = "\" dir=\"";
+
+  /** Closing head opener, UTF-8 charset, and inline SVG favicon avoiding 401 favicon fetches. */
+  public static final String DOC_HEAD_META =
+      "\"><head><meta charset=\"UTF-8\">"
+          + "<link rel=\"icon\" type=\"image/svg+xml\" href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310b981'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='18' font-weight='bold' text-anchor='middle' fill='%23020617'%3EN%3C/text%3E%3C/svg%3E\">";
+
+  /** Language dropdown opener with onchange handler. */
+  public static final String LANG_SELECT_OPEN =
+      "<select id=\"langSelector\" onchange=\"switchLanguage(this.value)\" aria-label=\"";
+
+  /** Language dropdown inline style closer. */
+  public static final String LANG_SELECT_STYLE =
+      "\" style=\"background:#1e293b;color:#f8fafc;border:1px solid #334155;padding:0.45rem 0.75rem;border-radius:6px;font-size:0.85rem;font-weight:600;cursor:pointer;\">";
+
+  /** Option opener prefix. */
+  public static final String OPTION_VALUE_OPEN = "<option value=\"";
+
+  /** Selected option marker. */
+  public static final String OPTION_SELECTED = "\" selected>";
+
+  /** Unselected option marker. */
+  public static final String OPTION_UNSELECTED = "\">";
+
+  /** Option closer tag. */
+  public static final String OPTION_CLOSE = "</option>";
+
+  /** Select closer tag. */
+  public static final String SELECT_CLOSE = "</select>";
+
+  /** Section H2 opener tag. */
+  public static final String H2_SECTION_OPEN =
+      "<h2 style=\"margin-top:0;font-size:1.5rem;font-weight:700;\">";
+
+  /** Section H2 closer tag. */
+  public static final String H2_CLOSE = "</h2>";
+
+  /** Card endpoint badge opener. */
+  public static final String CARD_BADGE_OPEN =
+      "<span style=\"font-size:0.75rem;font-family:monospace;color:#10b981;background:rgba(16,185,129,0.1);padding:0.2rem 0.5rem;border-radius:4px;\">";
+
+  /** Card badge closer tag. */
+  public static final String SPAN_CLOSE = "</span>";
+
+  /** Secondary card action link mid segment routing through authenticated Studio runner. */
+  public static final String LINK_SECONDARY_OPEN =
+      "\" class=\"btn btn-secondary\" onclick=\"return executeStudioLink(event,this.getAttribute('href'));\">";
+
+  /** Primary card action link mid segment routing through authenticated Studio runner. */
+  public static final String LINK_PRIMARY_OPEN =
+      "\" class=\"btn btn-primary\" onclick=\"return executeStudioLink(event,this.getAttribute('href'));\">";
+
+  /** Anchor closer tag. */
+  public static final String LINK_CLOSE = "</a>";
+
+  /** Health URL suffix before class attribute. */
+  public static final String HEALTH_SUFFIX = "/health";
+
+  /** Tester H3 opener tag. */
+  public static final String H3_TESTER_OPEN =
+      "<h3 style=\"margin-top:0;font-size:1.2rem;font-weight:700;\">";
+
+  /** Tester H3 closer tag. */
+  public static final String H3_CLOSE = "</h3>";
+
+  /** Tester paragraph opener tag. */
+  public static final String P_DESC_OPEN = "<p style=\"font-size:0.85rem;color:#94a3b8;margin-bottom:1rem;\">";
+
+  /** Paragraph closer tag. */
+  public static final String P_CLOSE = "</p>";
+
+  /** Generate JWT button opener tag. */
+  public static final String BTN_JWT_OPEN =
+      "<button id=\"btnGenJwt\" onclick=\"generateToken()\" class=\"btn btn-primary\" style=\"border:none;cursor:pointer;\">";
+
+  /** Button closer tag. */
+  public static final String BUTTON_CLOSE = "</button>";
+
+  /** JWT input prefix up to placeholder. */
+  public static final String INPUT_JWT_OPEN = "<input id=\"jwtTokenInput\" type=\"text\" placeholder=\"";
+
+  /** JWT input closing suffix. */
+  public static final String INPUT_JWT_CLOSE = "\" style=\"width:45%;\" />";
+
+  /** Preset button HTML prefix (id + loadPreset call already encoded). */
+  public static final String BTN_PRESET_PREFIX = "<button id=\"";
+
+  /** Middle segment before class attribute. */
+  public static final String BTN_PRESET_CLASS =
+      "\" class=\"btn btn-secondary\" style=\"cursor:pointer;\">";
+
+  /** Presets definition identifiers + onclick fragments. */
+  public static final String PRESET_CUSTOMIZERS_ATTR =
+      "presetCustomizers\" onclick=\"loadPreset('GET','/api/v1/system/customizers','')";
+
+  /** Circuit breaker preset attribute fragment. */
+  public static final String PRESET_CB_ATTR =
+      "presetCircuitBreakers\" onclick=\"loadPreset('GET','/api/v1/system/resilience/circuit-breakers','')";
+
+  /** Multi-DB health preset attribute fragment. */
+  public static final String PRESET_DB_ATTR =
+      "presetDbHealth\" onclick=\"loadPreset('GET','/api/v1/system/databases/health','')";
+
+  /** Trace context preset attribute fragment. */
+  public static final String PRESET_TRACE_ATTR =
+      "presetTrace\" onclick=\"loadPreset('GET','/api/v1/system/trace-context','')";
+
+  /** GraphQL SDL schema preset attribute fragment. */
+  public static final String PRESET_GRAPHQL_ATTR =
+      "presetGraphqlSchema\" onclick=\"loadPreset('GET','/api/v1/graphql/schema','')";
+
+  /** List product catalogs preset attribute fragment. */
+  public static final String PRESET_PRODUCTS_ATTR =
+      "presetProducts\" onclick=\"loadPreset('GET','/api/v1/product-catalogs','')";
+
+  /** Create product catalog preset attribute fragment invoking quote-safe JS helper. */
+  public static final String PRESET_CREATE_ATTR =
+      "presetCreateProduct\" onclick=\"loadCreateProductPreset()";
+
+  /** Policy summary preset attribute fragment. */
+  public static final String PRESET_POLICY_ATTR =
+      "presetPolicy\" onclick=\"loadPreset('GET','/api/v1/subscription-contracts/policy-summary','')";
+
+  /** Ordered preset button attribute fragments matching {@code DevStudioI18nConstant.PRESET_KEYS}. */
+  public static final List<String> PRESET_ATTRS =
+      List.of(
+          PRESET_CUSTOMIZERS_ATTR,
+          PRESET_CB_ATTR,
+          PRESET_DB_ATTR,
+          PRESET_TRACE_ATTR,
+          PRESET_GRAPHQL_ATTR,
+          PRESET_PRODUCTS_ATTR,
+          PRESET_CREATE_ATTR,
+          PRESET_POLICY_ATTR);
+
+  /** URL input prefix up to placeholder. */
+  public static final String INPUT_TEST_OPEN =
+      "<input id=\"testInput\" type=\"text\" value=\"/api/v1/system/customizers\" placeholder=\"";
+
+  /** URL input closing suffix. */
+  public static final String INPUT_TEST_CLOSE = "\" />";
+
+  /** Execute Query button opener. */
+  public static final String BTN_EXECUTE_OPEN =
+      "<button id=\"btnExecuteQuery\" onclick=\"runTest()\" class=\"btn btn-primary\" style=\"border:none;cursor:pointer;\">";
+
+  /** Request body textarea opener up to placeholder. */
+  public static final String TEXTAREA_BODY_OPEN = "<textarea id=\"testBody\" rows=\"3\" placeholder=\"";
+
+  /** Request body textarea closer. */
+  public static final String TEXTAREA_BODY_CLOSE =
+      "\" style=\"width:97%;background:#030712;border:1px solid #334155;color:#e2e8f0;padding:0.6rem;border-radius:6px;font-family:monospace;font-size:0.85rem;\"></textarea>";
+
+  /** Output pre element opener. */
+  public static final String PRE_OUTPUT_OPEN = "<pre id=\"testOutput\">";
+
+  /** Output pre element closer. */
+  public static final String PRE_OUTPUT_CLOSE = "</pre>";
+
+  /** HTML escape sequences for ampersand. */
+  public static final String RAW_AMP = "&";
+
+  /** HTML entity for ampersand. */
+  public static final String ESC_AMP = "&amp;";
+
+  /** HTML raw less-than symbol. */
+  public static final String RAW_LT = "<";
+
+  /** HTML entity for less-than symbol. */
+  public static final String ESC_LT = "&lt;";
+
+  /** HTML raw greater-than symbol. */
+  public static final String RAW_GT = ">";
+
+  /** HTML entity for greater-than symbol. */
+  public static final String ESC_GT = "&gt;";
+
+  /** HTML raw double quote. */
+  public static final String RAW_QUOT = "\"";
+
+  /** HTML entity for double quote. */
+  public static final String ESC_QUOT = "&quot;";
+
+  /** JavaScript single backslash. */
+  public static final String RAW_BACKSLASH = "\\";
+
+  /** Escaped JavaScript double backslash. */
+  public static final String ESC_BACKSLASH = "\\\\";
+
+  /** JavaScript single quote. */
+  public static final String RAW_APOS = "'";
+
+  /** Escaped JavaScript single quote. */
+  public static final String ESC_APOS = "\\'";
+
+  /** JavaScript newline character. */
+  public static final String RAW_NEWLINE = "\n";
+
+  /** JavaScript escaped newline. */
+  public static final String ESC_NEWLINE = "\\n";
+}
+

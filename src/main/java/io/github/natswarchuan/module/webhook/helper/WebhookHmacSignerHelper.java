@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.webhook.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.module.webhook.constant.WebhookConstant;
 import io.github.natswarchuan.module.webhook.exception.WebhookDeliveryException;
 import java.nio.charset.StandardCharsets;
@@ -38,7 +40,7 @@ public final class WebhookHmacSignerHelper {
       throw new WebhookDeliveryException(
           StandardHttpStatus.BAD_REQUEST,
           WebhookConstant.ERR_EMPTY_SECRET_KEY,
-          "Secret key cannot be null"
+          CommonConstant.STR_SECRET_KEY_CANNOT_BE_NULL
       );
     }
 
@@ -46,11 +48,11 @@ public final class WebhookHmacSignerHelper {
       throw new WebhookDeliveryException(
           StandardHttpStatus.BAD_REQUEST,
           WebhookConstant.ERR_EMPTY_SECRET_KEY,
-          "Secret key cannot be blank"
+          CommonConstant.STR_SECRET_KEY_CANNOT_BE_BLANK
       );
     }
 
-    String safePayload = "";
+    String safePayload = CommonConstant.EMPTY_STRING;
     if (Objects.nonNull(payload)) {
       safePayload = payload;
     }
@@ -68,7 +70,7 @@ public final class WebhookHmacSignerHelper {
       log.info(WebhookConstant.LOG_SIGNATURE_FINISH);
       return WebhookConstant.SIGNATURE_PREFIX.concat(hexSignature);
     } catch (NoSuchAlgorithmException | InvalidKeyException ex) {
-      log.error("Failed to compute HMAC-SHA256 signature: {}", ex.getMessage());
+      log.error(CommonConstant.STR_FAILED_TO_COMPUTE_HMAC_SHA256_SIGNAT, ex.getMessage());
       throw new WebhookDeliveryException(
           StandardHttpStatus.INTERNAL_SERVER_ERROR,
           WebhookConstant.ERR_WEBHOOK_DELIVERY_FAILED,

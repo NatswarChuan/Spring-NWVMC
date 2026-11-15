@@ -136,7 +136,7 @@ public final class AiNaturalLanguageQueryParserHelper {
       final String field,
       final List<FilterCriteriaDto> filters) {
     final Pattern pattern = Pattern.compile(
-        lowerField + "\\s+(?:>|greater than|more than|above|lon hon|tren)\\s+([0-9]+(?:\\.[0-9]+)?)"
+        lowerField + CommonConstant.STR_S_GREATER_THAN_MORE_THAN_ABOVE_LON_H
     );
     final Matcher matcher = pattern.matcher(prompt);
     if (matcher.find()) {
@@ -162,7 +162,7 @@ public final class AiNaturalLanguageQueryParserHelper {
       final String field,
       final List<FilterCriteriaDto> filters) {
     final Pattern pattern = Pattern.compile(
-        lowerField + "\\s+(?:<|less than|under|below|nho hon|duoi)\\s+([0-9]+(?:\\.[0-9]+)?)"
+        lowerField + CommonConstant.STR_S_LESS_THAN_UNDER_BELOW_NHO_HON_DUOI
     );
     final Matcher matcher = pattern.matcher(prompt);
     if (matcher.find()) {
@@ -188,7 +188,7 @@ public final class AiNaturalLanguageQueryParserHelper {
       final String field,
       final List<FilterCriteriaDto> filters) {
     final Pattern pattern = Pattern.compile(
-        lowerField + "\\s+(?:=|==|equals|is|bang|la)\\s+['\"]?([a-zA-Z0-9_\\-]+)['\"]?"
+        lowerField + CommonConstant.STR_S_EQUALS_IS_BANG_LA_S_A_Z_A_Z0_9
     );
     final Matcher matcher = pattern.matcher(prompt);
     if (matcher.find()) {
@@ -214,7 +214,7 @@ public final class AiNaturalLanguageQueryParserHelper {
       final String field,
       final List<FilterCriteriaDto> filters) {
     final Pattern pattern = Pattern.compile(
-        lowerField + "\\s+(?:contains|containing|like|chua|co)\\s+['\"]?([a-zA-Z0-9_\\-]+)['\"]?"
+        lowerField + CommonConstant.STR_S_CONTAINS_CONTAINING_LIKE_CHUA_CO_S
     );
     final Matcher matcher = pattern.matcher(prompt);
     if (matcher.find()) {
@@ -280,9 +280,9 @@ public final class AiNaturalLanguageQueryParserHelper {
    */
   public String generateExplanation(final Class<?> entityClass, final DynamicQueryRequestDto queryDto) {
     final StringBuilder sb = new StringBuilder();
-    sb.append("Natural language query translated for entity [");
+    sb.append(CommonConstant.STR_NATURAL_LANGUAGE_QUERY_TRANSLATED_FO);
     sb.append(entityClass.getSimpleName());
-    sb.append("] with filter count: ");
+    sb.append(CommonConstant.STR_WITH_FILTER_COUNT);
     sb.append(queryDto.getFilters().size());
     return sb.toString();
   }

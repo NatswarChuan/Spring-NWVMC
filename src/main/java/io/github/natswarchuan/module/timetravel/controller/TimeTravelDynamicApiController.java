@@ -1,5 +1,6 @@
 package io.github.natswarchuan.module.timetravel.controller;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
@@ -14,7 +15,8 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
-import java.util.Objects;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -69,21 +71,19 @@ public class TimeTravelDynamicApiController {
       @AutoParam(name = "timestamp") final String timestamp) {
 
     log.info(TimeTravelConstant.LOG_RECONSTRUCTION_START, entityName, id, timestamp);
-    Instant targetInstant = Instant.now().minusSeconds(1L);
-    if (Objects.nonNull(timestamp)) {
-      if (!timestamp.trim().isEmpty()) {
-        targetInstant = timeTravelHelper.parseInstantSafe(timestamp.trim());
-      }
-    }
-
+    final Instant targetInstant = timeTravelHelper.resolveTargetInstant(timestamp);
     final HistoricalEntitySnapshotDto snapshot = timeTravelHelper.reconstructStateAtTimestamp(
         id,
         entityName,
-        new java.util.HashMap<>(),
-        new java.util.ArrayList<>(),
+        new HashMap<>(),
+        new ArrayList<>(),
         targetInstant
     );
-    log.info(TimeTravelConstant.LOG_RECONSTRUCTION_COMPLETE, entityName, id, Integer.valueOf(0));
+    log.info(
+        TimeTravelConstant.LOG_RECONSTRUCTION_COMPLETE,
+        entityName,
+        id,
+        Integer.valueOf(CommonConstant.ZERO));
     return ApiResponse.success(snapshot);
   }
 }

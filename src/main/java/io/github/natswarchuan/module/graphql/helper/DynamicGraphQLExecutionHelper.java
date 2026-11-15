@@ -37,9 +37,6 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 @RequiredArgsConstructor
 public final class DynamicGraphQLExecutionHelper {
 
-  private static final Pattern QUERY_OPERATION_PATTERN = Pattern.compile("(\\w+)\\s*(?:\\(([^)]*)\\))?\\s*\\{([^}]*)\\}");
-  private static final Pattern ARG_ID_PATTERN = Pattern.compile("id\\s*:\\s*[\"']?([0-9a-fA-F-]+)[\"']?");
-
   private final EntityMetadataIntrospectorHelper introspectorHelper;
   private final DynamicEntityCrudService crudService;
   private final DynamicSchemaProjectionHelper projectionHelper;
@@ -52,15 +49,15 @@ public final class DynamicGraphQLExecutionHelper {
    */
   public GraphQLResponseDto executeGraphQL(final GraphQLRequestDto request) {
     if (Objects.isNull(request)) {
-      return buildErrorResponse("GraphQL request cannot be null");
+      return buildErrorResponse(GraphQLConstant.MSG_ERR_NULL_REQUEST);
     }
     final String query = request.getQuery();
     if (Objects.isNull(query)) {
-      return buildErrorResponse("GraphQL query string cannot be null");
+      return buildErrorResponse(GraphQLConstant.MSG_ERR_NULL_QUERY);
     }
     final String cleanQuery = query.trim();
     if (cleanQuery.isEmpty()) {
-      return buildErrorResponse("GraphQL query cannot be empty");
+      return buildErrorResponse(GraphQLConstant.MSG_ERR_EMPTY_QUERY);
     }
 
     log.info(GraphQLConstant.LOG_START_GRAPHQL_EXECUTION, request.getOperationName());
@@ -72,7 +69,7 @@ public final class DynamicGraphQLExecutionHelper {
           .errors(Collections.emptyList())
           .build();
     } catch (final Exception ex) {
-      log.error("GraphQL execution failed: {}", ex.getMessage(), ex);
+      log.error(GraphQLConstant.LOG_ERR_GRAPHQL_EXECUTION, ex.getMessage(), ex);
       return buildErrorResponse(ex.getMessage());
     }
   }
@@ -84,7 +81,7 @@ public final class DynamicGraphQLExecutionHelper {
    * @return data map
    */
   public Map<String, Object> dispatchQueryExecution(final String queryText) {
-    final Matcher matcher = QUERY_OPERATION_PATTERN.matcher(queryText);
+    final Matcher matcher = GraphQLConstant.QUERY_OPERATION_PATTERN.matcher(queryText);
     final Map<String, Object> resultMap = new LinkedHashMap<>();
     while (matcher.find()) {
       final String opName = matcher.group(1);
@@ -153,8 +150,8 @@ public final class DynamicGraphQLExecutionHelper {
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public Object executeListOperation(final String opName, final String fieldsString) {
     String entityName = opName.substring(GraphQLConstant.PREFIX_QUERY_LIST.length());
-    if (entityName.endsWith("s")) {
-      entityName = entityName.substring(0, entityName.length() - 1);
+    if (entityName.endsWith(CommonConstant.PLURAL_S_SUFFIX)) {
+      entityName = entityName.substring(CommonConstant.ZERO, entityName.length() - CommonConstant.ONE);
     }
     final Class<Object> entityClass = (Class<Object>) introspectorHelper.resolveEntityClassByName(entityName);
     if (Objects.isNull(entityClass)) {
@@ -173,8 +170,8 @@ public final class DynamicGraphQLExecutionHelper {
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public Object executeCountOperation(final String opName) {
     String entityName = opName.substring(GraphQLConstant.PREFIX_QUERY_COUNT.length());
-    if (entityName.endsWith("s")) {
-      entityName = entityName.substring(0, entityName.length() - 1);
+    if (entityName.endsWith(CommonConstant.PLURAL_S_SUFFIX)) {
+      entityName = entityName.substring(CommonConstant.ZERO, entityName.length() - CommonConstant.ONE);
     }
     final Class<Object> entityClass = (Class<Object>) introspectorHelper.resolveEntityClassByName(entityName);
     if (Objects.isNull(entityClass)) {
@@ -194,9 +191,9 @@ public final class DynamicGraphQLExecutionHelper {
     if (Objects.isNull(argsString)) {
       return null;
     }
-    final Matcher matcher = ARG_ID_PATTERN.matcher(argsString);
+    final Matcher matcher = GraphQLConstant.ARG_ID_PATTERN.matcher(argsString);
     if (matcher.find()) {
-      return UUID.fromString(matcher.group(1));
+      return UUID.fromString(matcher.group(CommonConstant.ONE));
     }
     return null;
   }
@@ -216,8 +213,9 @@ public final class DynamicGraphQLExecutionHelper {
     if (trimmedFields.isEmpty()) {
       return entity;
     }
-    final java.util.Set<String> allowedFields = new java.util.HashSet<>(List.of(trimmedFields.split("[\\s,]+")));
-    allowedFields.add("id");
+    final java.util.Set<String> allowedFields =
+        new java.util.HashSet<>(List.of(trimmedFields.split(GraphQLConstant.REGEX_SPLIT_FIELDS)));
+    allowedFields.add(CommonConstant.FIELD_ID);
     projectionHelper.filterObjectFields(entity, allowedFields);
     return entity;
   }

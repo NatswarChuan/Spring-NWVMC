@@ -1,5 +1,7 @@
 package io.github.natswarchuan.config;
 
+
+import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
@@ -29,7 +31,7 @@ public class OpenApiConfig {
             .version(OpenApiConstant.API_VERSION)
             .description(OpenApiConstant.API_DESCRIPTION);
     final OpenAPI openApi = new OpenAPI().info(apiInfo);
-    OpenApiDynamicPathsHelper.enrichOpenApiSpecification(openApi);
+    OpenApiDynamicPathsUtil.enrichOpenApiSpecification(openApi);
     return openApi;
   }
 }

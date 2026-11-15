@@ -1,8 +1,11 @@
 package io.github.natswarchuan.config;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CacheConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import java.lang.reflect.Method;
@@ -36,18 +39,22 @@ public class CacheConfig {
         .expireAfterWrite(CacheConstant.DEFAULT_EXPIRE_MINUTES, TimeUnit.MINUTES)
         .recordStats();
     try {
-      final Class<?> managerClass = Class.forName(BridgeConstant.CLASS_CAFFEINE_CACHE_MANAGER);
-      final Object cacheManager = managerClass.getConstructor(String[].class).newInstance(
-          (Object) new String[]{
-              CacheConstant.CACHE_ENTITY_METADATA,
-              CacheConstant.CACHE_ENTITY_BY_ID
-          }
-      );
-      final Method setCaffeine = managerClass.getMethod("setCaffeine", Caffeine.class);
+      final Class<?> managerClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CAFFEINE_CACHE_MANAGER);
+      final Object cacheManager =
+          ReflectionMetadataCacheUtil.resolveConstructor(managerClass, String[].class)
+              .newInstance(
+                  (Object)
+                      new String[] {
+                        CacheConstant.CACHE_ENTITY_METADATA, CacheConstant.CACHE_ENTITY_BY_ID
+                      });
+      final Method setCaffeine =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              managerClass, CommonConstant.STR_SET_CAFFEINE, Caffeine.class);
       setCaffeine.invoke(cacheManager, caffeineBuilder);
       return cacheManager;
     } catch (final Exception ex) {
-      log.debug("Reflective CaffeineCacheManager initialization fallback: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_CAFFEINE_CACHE_MANAGER_IN, ex.getMessage());
       return caffeineBuilder;
     }
   }

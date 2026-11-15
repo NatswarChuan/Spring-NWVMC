@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.webhook.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.util.UuidUtil;
@@ -8,13 +10,17 @@ import io.github.natswarchuan.module.webhook.dto.WebhookDeliveryReceiptDto;
 import io.github.natswarchuan.module.webhook.dto.WebhookPayloadDto;
 import io.github.natswarchuan.module.webhook.dto.WebhookSubscriptionDto;
 import io.github.natswarchuan.module.webhook.exception.WebhookDeliveryException;
+import io.github.natswarchuan.module.webhook.util.WebhookAuditDequeUtil;
+import io.github.natswarchuan.module.webhook.util.WebhookSubscriptionMatcherUtil;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ConcurrentMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +41,7 @@ public final class WebhookDispatcherHelper {
   private final ObjectMapper objectMapper;
 
   private final ConcurrentMap<UUID, WebhookSubscriptionDto> subscriptionRegistry = new ConcurrentHashMap<>();
-  private final List<WebhookDeliveryReceiptDto> deliveryAuditHistory = Collections.synchronizedList(new ArrayList<>());
+  private final Deque<WebhookDeliveryReceiptDto> deliveryAuditHistory = new ConcurrentLinkedDeque<>();
 
   /**
    * Registers a new webhook subscription in the thread-safe registry.
@@ -48,7 +54,7 @@ public final class WebhookDispatcherHelper {
       throw new WebhookDeliveryException(
           StandardHttpStatus.BAD_REQUEST,
           WebhookConstant.ERR_INVALID_ENDPOINT_URL,
-          "Subscription cannot be null"
+          CommonConstant.STR_SUBSCRIPTION_CANNOT_BE_NULL
       );
     }
 
@@ -56,7 +62,7 @@ public final class WebhookDispatcherHelper {
       throw new WebhookDeliveryException(
           StandardHttpStatus.BAD_REQUEST,
           WebhookConstant.ERR_INVALID_ENDPOINT_URL,
-          "Endpoint URL cannot be null"
+          CommonConstant.STR_ENDPOINT_URL_CANNOT_BE_NULL
       );
     }
 
@@ -64,7 +70,7 @@ public final class WebhookDispatcherHelper {
       throw new WebhookDeliveryException(
           StandardHttpStatus.BAD_REQUEST,
           WebhookConstant.ERR_INVALID_ENDPOINT_URL,
-          "Endpoint URL cannot be blank"
+          CommonConstant.STR_ENDPOINT_URL_CANNOT_BE_BLANK
       );
     }
 
@@ -80,7 +86,7 @@ public final class WebhookDispatcherHelper {
         .build();
 
     subscriptionRegistry.put(subscriptionId, registered);
-    log.info("Registered webhook subscription: {} for entity: {}", subscriptionId, registered.getTargetEntity());
+    log.info(CommonConstant.STR_REGISTERED_WEBHOOK_SUBSCRIPTION_FOR, subscriptionId, registered.getTargetEntity());
     return registered;
   }
 
@@ -125,16 +131,7 @@ public final class WebhookDispatcherHelper {
    * @return true if matches
    */
   public boolean matchesEntity(final String subscribedEntity, final String targetEntity) {
-    if (Objects.isNull(subscribedEntity)) {
-      return true;
-    }
-    if (subscribedEntity.equals("*")) {
-      return true;
-    }
-    if (subscribedEntity.equalsIgnoreCase(targetEntity)) {
-      return true;
-    }
-    return false;
+    return WebhookSubscriptionMatcherUtil.matchesEntity(subscribedEntity, targetEntity);
   }
 
   /**
@@ -145,18 +142,7 @@ public final class WebhookDispatcherHelper {
    * @return true if matches
    */
   public boolean matchesEvent(final List<String> subscribedEvents, final String eventAction) {
-    if (Objects.isNull(subscribedEvents)) {
-      return true;
-    }
-    if (subscribedEvents.isEmpty()) {
-      return true;
-    }
-    for (String event : subscribedEvents) {
-      if (event.equalsIgnoreCase(eventAction)) {
-        return true;
-      }
-    }
-    return false;
+    return WebhookSubscriptionMatcherUtil.matchesEvent(subscribedEvents, eventAction);
   }
 
   /**
@@ -183,7 +169,7 @@ public final class WebhookDispatcherHelper {
     for (WebhookSubscriptionDto sub : subscribers) {
       WebhookDeliveryReceiptDto receipt = deliverPayloadToSubscriber(payload, sub);
       receipts.add(receipt);
-      deliveryAuditHistory.add(receipt);
+      WebhookAuditDequeUtil.offerBoundedReceipt(deliveryAuditHistory, receipt);
     }
 
     return receipts;
@@ -199,7 +185,7 @@ public final class WebhookDispatcherHelper {
   public WebhookDeliveryReceiptDto deliverPayloadToSubscriber(
       final WebhookPayloadDto<?> payload,
       final WebhookSubscriptionDto subscription) {
-    log.info(WebhookConstant.LOG_DISPATCH_START, payload.getEventAction(), subscription.getEndpointUrl());
+    log.debug(WebhookConstant.LOG_DISPATCH_START, payload.getEventAction(), subscription.getEndpointUrl());
 
     UUID deliveryId = payload.getDeliveryId();
     if (Objects.isNull(deliveryId)) {
@@ -211,7 +197,7 @@ public final class WebhookDispatcherHelper {
     try {
       serializedJson = objectMapper.writeValueAsString(payload);
     } catch (JsonProcessingException ex) {
-      log.error("Failed to serialize webhook payload: {}", ex.getMessage());
+      log.error(CommonConstant.STR_FAILED_TO_SERIALIZE_WEBHOOK_PAYLOAD, ex.getMessage());
       return buildFailedReceipt(deliveryId, subscription.getEndpointUrl(), 1, ex.getMessage(), startTime);
     }
 
@@ -227,7 +213,7 @@ public final class WebhookDispatcherHelper {
         startTime
     );
 
-    log.info(WebhookConstant.LOG_DISPATCH_SUCCESS, receipt.getDeliveryId(), receipt.getStatus());
+    log.debug(WebhookConstant.LOG_DISPATCH_SUCCESS, receipt.getDeliveryId(), receipt.getStatus());
     return receipt;
   }
 
@@ -255,7 +241,7 @@ public final class WebhookDispatcherHelper {
         .deliveryId(deliveryId)
         .endpointUrl(endpointUrl)
         .status(WebhookConstant.DELIVERY_STATUS_SUCCESS)
-        .httpStatusCode(200)
+        .httpStatusCode(StandardHttpStatus.OK.value())
         .latencyMs(latency)
         .attemptCount(1)
         .completedAt(Instant.now())
@@ -284,7 +270,7 @@ public final class WebhookDispatcherHelper {
         .deliveryId(deliveryId)
         .endpointUrl(endpointUrl)
         .status(WebhookConstant.DELIVERY_STATUS_FAILED)
-        .httpStatusCode(500)
+        .httpStatusCode(StandardHttpStatus.INTERNAL_SERVER_ERROR.value())
         .latencyMs(latency)
         .attemptCount(attempt)
         .errorMessage(errorMessage)

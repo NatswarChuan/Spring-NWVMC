@@ -1,5 +1,8 @@
 package io.github.natswarchuan.common.constant;
 
+import java.util.Set;
+import java.util.regex.Pattern;
+
 /**
  * Constants defining Spring Security 6 configurations, OWASP HTTP headers,
  * CORS policies, rate limiting and Row-Level Security rules.
@@ -37,6 +40,9 @@ public final class SecurityConstant {
 
   /** Path pattern matching WebSocket and STOMP real-time endpoints. */
   public static final String PATH_WS_ALL = "/ws/**";
+
+  /** Browser default favicon path permitted publicly to avoid unauthenticated 401 console errors. */
+  public static final String PATH_FAVICON = "/favicon.ico";
 
   /** Content-Security-Policy (CSP) header value preventing XSS and frame injection. */
   public static final String CSP_POLICY =
@@ -153,6 +159,9 @@ public final class SecurityConstant {
   /** Cache expiry duration for rate limit counters in seconds. */
   public static final long RATE_LIMIT_CACHE_EXPIRE_SECONDS = 5L;
 
+  /** Number of milliseconds in one epoch second used for fixed-window rate limit bucketing. */
+  public static final long MILLIS_PER_SECOND = 1000L;
+
   /** Stricter rate limit per second applied to authentication endpoints. */
   public static final int RATE_LIMIT_AUTH_PER_SECOND = 20;
 
@@ -179,4 +188,53 @@ public final class SecurityConstant {
 
   /** Log operation name for row level security evaluation. */
   public static final String OP_ROW_SECURITY = "applyRowLevelSecurity";
+
+  /** Base path for authentication endpoints. */
+  public static final String PATH_AUTH_BASE = "/api/v1/auth";
+
+  /** Prefix path for authentication sub-endpoints. */
+  public static final String PATH_AUTH_PREFIX = "/api/v1/auth/";
+
+  /** Pre-compiled regex pattern validating safe entity attribute paths. */
+  public static final Pattern PATTERN_SAFE_FIELD_PATH = Pattern.compile(REGEX_SAFE_FIELD_PATH);
+
+  /** Pre-compiled regex pattern detecting malicious SQL injection sequences. */
+  public static final Pattern PATTERN_MALICIOUS_SQL = Pattern.compile(REGEX_MALICIOUS_SQL_PATTERN);
+
+  /** Pre-compiled regex pattern detecting XSS payload sequences. */
+  public static final Pattern PATTERN_XSS = Pattern.compile(REGEX_XSS_PATTERN);
+
+  /** Redacted mask written into logs instead of sensitive credentials or JWT tokens. */
+  public static final String REDACTED_TOKEN = "[REDACTED]";
+
+  /** Minimum HMAC secret key byte length required by RFC 7518 for HS256 signing. */
+  public static final int MIN_JWT_SECRET_BYTES = 32;
+
+  /** Maximum allowed dot-separated relation depth for dynamic sorting and filtering paths. */
+  public static final int MAX_SORT_RELATION_DEPTH = 4;
+
+  /** Lowercase URL-encoded parent traversal token rejected during path sanitization. */
+  public static final String PATH_TRAVERSAL_ENCODED = "%2e%2e";
+
+  /** Set of controller method names classified as read-only operations. */
+  public static final Set<String> READ_OPERATIONS =
+      Set.of(
+          CommonConstant.METHOD_GET_BY_ID,
+          CommonConstant.METHOD_GET_PAGE,
+          CommonConstant.METHOD_GET_KEYSET_PAGE,
+          CommonConstant.METHOD_GET_ALL,
+          CommonConstant.METHOD_COUNT,
+          CommonConstant.METHOD_EXISTS,
+          CommonConstant.METHOD_AGGREGATE,
+          CommonConstant.METHOD_GET_DISTINCT,
+          CommonConstant.METHOD_GET_TOP,
+          CommonConstant.METHOD_GET_METADATA,
+          CommonConstant.METHOD_GET_SCHEMA_TYPESCRIPT,
+          CommonConstant.METHOD_GET_SCHEMA_JSON,
+          CommonConstant.METHOD_GROUP_BY_ANALYTICS,
+          CommonConstant.METHOD_EXPORT_CSV);
+
+  /** Set of controller method names classified as delete operations. */
+  public static final Set<String> DELETE_OPERATIONS =
+      Set.of(CommonConstant.METHOD_DELETE_BY_ID, CommonConstant.METHOD_DELETE_BATCH);
 }

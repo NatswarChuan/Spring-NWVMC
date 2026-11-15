@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.security.model;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import java.io.Serializable;
 import java.util.Objects;
 
@@ -11,9 +13,7 @@ import java.util.Objects;
  * @since 2026-11-07
  */
 public class SecurityGrantedAuthority implements Serializable {
-
-  private static final long serialVersionUID = 1L;
-  private final String authority;
+private final String authority;
 
   /**
    * Initializes authority with role string.
@@ -21,7 +21,7 @@ public class SecurityGrantedAuthority implements Serializable {
    * @param authority authority string (e.g. ROLE_USER)
    */
   public SecurityGrantedAuthority(final String authority) {
-    this.authority = Objects.requireNonNull(authority, "Authority cannot be null");
+    this.authority = Objects.requireNonNull(authority, CommonConstant.STR_AUTHORITY_CANNOT_BE_NULL);
   }
 
   /**

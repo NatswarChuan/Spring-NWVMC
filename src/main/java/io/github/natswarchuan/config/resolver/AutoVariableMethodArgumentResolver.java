@@ -3,8 +3,12 @@ package io.github.natswarchuan.config.resolver;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ResolverConstant;
-import io.github.natswarchuan.common.util.AnnotationReflectionHelper;
+import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
+import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.common.util.ScalarTypeConversionUtil;
 import io.github.natswarchuan.core.annotation.AutoVariable;
+import io.github.natswarchuan.core.bridge.DynamicMethodArgumentResolver;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -25,7 +29,13 @@ import lombok.extern.slf4j.Slf4j;
  * @since 2026-11-08
  */
 @Slf4j
-public class AutoVariableMethodArgumentResolver {
+public class AutoVariableMethodArgumentResolver implements DynamicMethodArgumentResolver {
+
+  /** {@inheritDoc} */
+  @Override
+  public Object resolveArgument(final Object parameter, final Object webRequest) throws Exception {
+    return resolveArgument(parameter, null, webRequest, null);
+  }
 
   /**
    * Checks whether parameter is annotated with @AutoVariable.
@@ -96,7 +106,11 @@ public class AutoVariableMethodArgumentResolver {
       return null;
     }
     try {
-      final Method method = webRequest.getClass().getMethod("getAttribute", String.class, int.class);
+      final Method method = ReflectionMetadataCacheUtil.resolveMethod(
+          webRequest.getClass(), CommonConstant.STR_GET_ATTRIBUTE, String.class, int.class);
+      if (Objects.isNull(method)) {
+        return null;
+      }
       return (Map<String, String>) method.invoke(
           webRequest,
           BridgeConstant.ATTR_URI_TEMPLATE_VARIABLES,
@@ -135,15 +149,18 @@ public class AutoVariableMethodArgumentResolver {
    * @return variable identifier string
    */
   public String resolveVariableName(final Object parameter, final Annotation autoVar) {
-    if (Objects.nonNull(autoVar)) {
-      final String nameAttr = AnnotationReflectionHelper.getStringAttribute(autoVar, "name", ResolverConstant.EMPTY_STRING);
-      if (!nameAttr.isEmpty()) {
-        return nameAttr;
-      }
-      final String valueAttr = AnnotationReflectionHelper.getStringAttribute(autoVar, "value", ResolverConstant.EMPTY_STRING);
-      if (!valueAttr.isEmpty()) {
-        return valueAttr;
-      }
+    if (Objects.isNull(autoVar)) {
+      return extractParameterName(parameter);
+    }
+    final String nameAttr = AnnotationReflectionUtil.getStringAttribute(
+        autoVar, CommonConstant.STR_NAME, ResolverConstant.EMPTY_STRING);
+    if (!nameAttr.isEmpty()) {
+      return nameAttr;
+    }
+    final String valueAttr = AnnotationReflectionUtil.getStringAttribute(
+        autoVar, CommonConstant.STR_VALUE, ResolverConstant.EMPTY_STRING);
+    if (!valueAttr.isEmpty()) {
+      return valueAttr;
     }
     return extractParameterName(parameter);
   }
@@ -156,88 +173,43 @@ public class AutoVariableMethodArgumentResolver {
    * @return typed instance
    */
   public Object convertPathValue(final String rawValue, final Class<?> targetType) {
-    if (String.class.isAssignableFrom(targetType)) {
-      return rawValue;
+    if (Objects.isNull(rawValue)) {
+      return null;
     }
-    if (UUID.class.isAssignableFrom(targetType)) {
-      return UUID.fromString(rawValue.trim());
-    }
-    if (Long.TYPE.equals(targetType)) {
-      return Long.parseLong(rawValue.trim());
-    }
-    if (Long.class.isAssignableFrom(targetType)) {
-      return Long.valueOf(rawValue.trim());
-    }
-    if (Integer.TYPE.equals(targetType)) {
-      return Integer.parseInt(rawValue.trim());
-    }
-    if (Integer.class.isAssignableFrom(targetType)) {
-      return Integer.valueOf(rawValue.trim());
-    }
-    if (Boolean.TYPE.equals(targetType)) {
-      return Boolean.parseBoolean(rawValue.trim());
-    }
-    if (Boolean.class.isAssignableFrom(targetType)) {
-      return Boolean.valueOf(rawValue.trim());
-    }
-    return rawValue;
+    return ScalarTypeConversionUtil.convertValue(
+        rawValue.trim(), targetType, CommonConstant.STR_AUTO_VARIABLE);
   }
 
   /**
-   * Reflectively extracts parameter annotations.
+   * Extracts parameter annotations via cached reflection.
    *
    * @param parameter parameter metadata
    * @return array of annotations
    */
   public Annotation[] extractParameterAnnotations(final Object parameter) {
-    if (Objects.isNull(parameter)) {
-      return new Annotation[0];
-    }
-    try {
-      final Method method = parameter.getClass().getMethod("getParameterAnnotations");
-      return (Annotation[]) method.invoke(parameter);
-    } catch (final Exception ex) {
-      return new Annotation[0];
-    }
+    return MethodParameterReflectionUtil.resolveParameterAnnotations(parameter);
   }
 
   /**
-   * Reflectively extracts parameter type class.
+   * Extracts parameter type class via cached reflection.
    *
    * @param parameter parameter metadata
    * @return parameter type
    */
   public Class<?> extractParameterType(final Object parameter) {
-    if (Objects.isNull(parameter)) {
-      return Object.class;
-    }
-    try {
-      final Method method = parameter.getClass().getMethod("getParameterType");
-      return (Class<?>) method.invoke(parameter);
-    } catch (final Exception ex) {
-      return Object.class;
-    }
+    return Objects.requireNonNullElse(
+        MethodParameterReflectionUtil.resolveParameterType(parameter), Object.class);
   }
 
   /**
-   * Reflectively extracts parameter name.
+   * Extracts parameter name via cached reflection.
    *
    * @param parameter parameter metadata
    * @return parameter name string
    */
   public String extractParameterName(final Object parameter) {
-    if (Objects.isNull(parameter)) {
-      return ResolverConstant.EMPTY_STRING;
-    }
-    try {
-      final Method method = parameter.getClass().getMethod("getParameterName");
-      final Object name = method.invoke(parameter);
-      if (Objects.nonNull(name)) {
-        return name.toString();
-      }
-    } catch (final Exception ex) {
-      // Ignored
-    }
-    return ResolverConstant.EMPTY_STRING;
+    return Objects.requireNonNullElse(
+        MethodParameterReflectionUtil.resolveParameterName(parameter),
+        ResolverConstant.EMPTY_STRING);
   }
 }

@@ -2,9 +2,11 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.response.PageResponse;
-import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
+import io.github.natswarchuan.common.util.EntityBeanMergeUtil;
+import io.github.natswarchuan.core.annotation.AutoComponent;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -12,7 +14,6 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
-import java.beans.PropertyDescriptor;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,9 +22,6 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.core.annotation.AutoComponent;
-import io.github.natswarchuan.common.util.PureJavaBeanAccessorHelper;
-import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 
 /**
  * Helper executing dynamic JPA queries and persistence operations via {@link EntityManager}.
@@ -226,94 +224,18 @@ public final class DynamicJpaExecutionHelper {
    * @return the UUID string of the last record, or {@code null} if empty
    */
   public <E> String extractLastRecordCursorId(final List<E> records) {
-    if (Objects.isNull(records)) {
-      return null;
-    }
-    if (records.isEmpty()) {
-      return null;
-    }
-    final E lastElement = records.get(records.size() - CommonConstant.ONE);
-    if (lastElement instanceof BaseAuditEntity auditEntity) {
-      return extractUuidString(auditEntity.getId());
-    }
-    return null;
+    return EntityBeanMergeUtil.extractLastRecordCursorId(records);
   }
 
   /**
-   * Converts a {@link UUID} object to a string safely handling nulls.
-   *
-   * @param uuid the UUID object
-   * @return the UUID string representation, or {@code null}
-   */
-  public String extractUuidString(final UUID uuid) {
-    if (Objects.isNull(uuid)) {
-      return null;
-    }
-    return uuid.toString();
-  }
-
-  /**
-   * Copies non-null properties from a source object into a managed target entity while preserving identity and creation timestamps.
+   * Copies non-null properties from a source object into a managed target entity while preserving
+   * identity and creation timestamps.
    *
    * @param <E> the entity type
    * @param sourceEntity the source entity containing updated fields
    * @param targetEntity the managed target entity
    */
   public <E> void mergeNonNullProperties(final E sourceEntity, final E targetEntity) {
-    if (Objects.isNull(sourceEntity)) {
-      return;
-    }
-    if (Objects.isNull(targetEntity)) {
-      return;
-    }
-    for (final PropertyDescriptor descriptor :
-        ReflectionMetadataCacheUtil.resolveAllPropertyDescriptors(sourceEntity.getClass())) {
-      copySinglePropertyIfEligible(descriptor.getName(), sourceEntity, targetEntity);
-    }
-  }
-
-  /**
-   * Checks and copies a single non-null property from source to target.
-   *
-   * @param propName the JavaBean property name
-   * @param source the source object
-   * @param target the target object
-   */
-  public void copySinglePropertyIfEligible(
-      final String propName,
-      final Object source,
-      final Object target) {
-    if (isImmutableSystemProperty(propName)) {
-      return;
-    }
-    if (!PureJavaBeanAccessorHelper.isReadableProperty(source, propName)) {
-      return;
-    }
-    if (!PureJavaBeanAccessorHelper.isWritableProperty(target, propName)) {
-      return;
-    }
-    final Object val = PureJavaBeanAccessorHelper.getPropertyValue(source, propName);
-    if (Objects.nonNull(val)) {
-      PureJavaBeanAccessorHelper.setPropertyValue(target, propName, val);
-    }
-  }
-
-  /**
-   * Checks whether a property name represents an immutable system attribute.
-   *
-   * @param propertyName the attribute name
-   * @return {@code true} if the property is class, id, deleted, or createdAt
-   */
-  public boolean isImmutableSystemProperty(final String propertyName) {
-    if (Objects.equals(propertyName, CommonConstant.PROPERTY_CLASS)) {
-      return true;
-    }
-    if (Objects.equals(propertyName, CommonConstant.FIELD_ID)) {
-      return true;
-    }
-    if (Objects.equals(propertyName, CommonConstant.FIELD_DELETED)) {
-      return true;
-    }
-    return Objects.equals(propertyName, CommonConstant.FIELD_CREATED_AT);
+    EntityBeanMergeUtil.mergeNonNullProperties(sourceEntity, targetEntity);
   }
 }

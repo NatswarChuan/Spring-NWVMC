@@ -3,16 +3,17 @@ package io.github.natswarchuan.core.helper;
 import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
-import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.entity.EntityBusinessLifecycle;
-import io.github.natswarchuan.exception.custom.BusinessRuleViolationException;
-import io.github.natswarchuan.exception.custom.InvalidParameterException;
-import io.github.natswarchuan.exception.custom.ResourceNotFoundException;
+import io.github.natswarchuan.common.util.EntityNumericWorkflowUtil;
+import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.BusinessAction;
 import io.github.natswarchuan.core.annotation.StateMachine;
+import io.github.natswarchuan.exception.BusinessRuleViolationException;
+import io.github.natswarchuan.exception.InvalidParameterException;
+import io.github.natswarchuan.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -20,10 +21,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.core.annotation.AutoComponent;
-import io.github.natswarchuan.common.util.PureJavaBeanAccessorHelper;
-import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 
 /**
  * Helper executing state transitions, atomic numeric adjustments, and declarative business actions.
@@ -34,7 +31,6 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
  *
  * @author NatswarChuan
  */
-@Slf4j
 @AutoComponent
 @RequiredArgsConstructor
 public final class DynamicJpaWorkflowHelper {
@@ -86,10 +82,7 @@ public final class DynamicJpaWorkflowHelper {
    * @return an array of transition rule strings
    */
   public String[] extractTransitionRules(final StateMachine stateMachine) {
-    if (Objects.isNull(stateMachine)) {
-      return new String[CommonConstant.ZERO];
-    }
-    return stateMachine.transitions();
+    return EntityNumericWorkflowUtil.extractTransitionRules(stateMachine);
   }
 
   /**
@@ -143,7 +136,7 @@ public final class DynamicJpaWorkflowHelper {
         .orElseThrow(
             () -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString())
         );
-    final Field targetField = PureJavaBeanAccessorHelper.findField(entityClass, fieldName.trim());
+    final Field targetField = PureJavaBeanAccessorUtil.findField(entityClass, fieldName.trim());
     if (Objects.isNull(targetField)) {
       throw new InvalidParameterException(ApiEndpointConstant.PARAM_FIELD, fieldName);
     }
@@ -159,15 +152,7 @@ public final class DynamicJpaWorkflowHelper {
    * @throws InvalidParameterException if the delta string is not a valid number
    */
   public BigDecimal parseDeltaBigDecimal(final String deltaRaw) {
-    if (!businessRuleEngineHelper.isNotBlankString(deltaRaw)) {
-      return BigDecimal.ONE;
-    }
-    try {
-      return new BigDecimal(deltaRaw.trim());
-    } catch (final NumberFormatException ex) {
-      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
-      throw new InvalidParameterException(ApiEndpointConstant.PARAM_DELTA, deltaRaw);
-    }
+    return EntityNumericWorkflowUtil.parseDeltaBigDecimal(deltaRaw);
   }
 
   /**
@@ -182,88 +167,7 @@ public final class DynamicJpaWorkflowHelper {
       final Field field,
       final E entity,
       final BigDecimal delta) {
-    final String rawCurrent = businessRuleEngineHelper.readFieldAsString(field, entity);
-    BigDecimal currentVal = BigDecimal.ZERO;
-    if (businessRuleEngineHelper.isNotBlankString(rawCurrent)) {
-      currentVal = new BigDecimal(rawCurrent);
-    }
-    final BigDecimal updatedVal = currentVal.add(delta);
-    validateNonNegativeConstraint(field, updatedVal);
-    writeConvertedNumericValue(field, entity, updatedVal);
-  }
-
-  /**
-   * Validates whether an updated numeric value violates {@link PositiveOrZero} or {@link Positive} annotations.
-   *
-   * @param field the numeric field
-   * @param updatedVal the newly adjusted numeric value
-   * @throws BusinessRuleViolationException if non-negative constraints are violated
-   */
-  public void validateNonNegativeConstraint(final Field field, final BigDecimal updatedVal) {
-    if (isPositiveOrZeroViolated(field, updatedVal)) {
-      throw new BusinessRuleViolationException(field.getName(), updatedVal.toPlainString());
-    }
-    if (isStrictlyPositiveViolated(field, updatedVal)) {
-      throw new BusinessRuleViolationException(field.getName(), updatedVal.toPlainString());
-    }
-  }
-
-  /**
-   * Checks whether the updated value violates {@link PositiveOrZero}.
-   *
-   * @param field the numeric field
-   * @param updatedVal the new value
-   * @return {@code true} if the constraint is violated
-   */
-  public boolean isPositiveOrZeroViolated(final Field field, final BigDecimal updatedVal) {
-    if (!field.isAnnotationPresent(PositiveOrZero.class)) {
-      return false;
-    }
-    return updatedVal.compareTo(BigDecimal.ZERO) < CommonConstant.ZERO;
-  }
-
-  /**
-   * Checks whether the updated value violates {@link Positive}.
-   *
-   * @param field the numeric field
-   * @param updatedVal the new value
-   * @return {@code true} if the constraint is violated
-   */
-  public boolean isStrictlyPositiveViolated(final Field field, final BigDecimal updatedVal) {
-    if (!field.isAnnotationPresent(Positive.class)) {
-      return false;
-    }
-    return updatedVal.compareTo(BigDecimal.ZERO) <= CommonConstant.ZERO;
-  }
-
-  /**
-   * Writes the {@link BigDecimal} value to the entity field in its declared primitive wrapper type.
-   *
-   * @param <E> the entity type
-   * @param field the numeric field
-   * @param entity the entity instance
-   * @param value the {@link BigDecimal} value
-   */
-  public <E> void writeConvertedNumericValue(
-      final Field field,
-      final E entity,
-      final BigDecimal value) {
-    final Class<?> type = field.getType();
-    if (Objects.equals(type, BigDecimal.class)) {
-      businessRuleEngineHelper.writeFieldValue(field, entity, value);
-      return;
-    }
-    if (Objects.equals(type, Long.class)) {
-      businessRuleEngineHelper.writeFieldValue(field, entity, value.longValue());
-      return;
-    }
-    if (Objects.equals(type, Integer.class)) {
-      businessRuleEngineHelper.writeFieldValue(field, entity, value.intValue());
-      return;
-    }
-    if (Objects.equals(type, Double.class)) {
-      businessRuleEngineHelper.writeFieldValue(field, entity, value.doubleValue());
-    }
+    EntityNumericWorkflowUtil.applyDeltaToNumericField(field, entity, delta);
   }
 
   /**
@@ -308,7 +212,7 @@ public final class DynamicJpaWorkflowHelper {
     if (!businessRuleEngineHelper.isNotBlankString(action.adjustNumericField())) {
       return;
     }
-    final Field numField = PureJavaBeanAccessorHelper.findField(
+    final Field numField = PureJavaBeanAccessorUtil.findField(
         existing.getClass(),
         action.adjustNumericField().trim()
     );
@@ -337,7 +241,7 @@ public final class DynamicJpaWorkflowHelper {
     if (!businessRuleEngineHelper.isNotBlankString(action.targetStateField())) {
       return;
     }
-    final Field stateField = PureJavaBeanAccessorHelper.findField(
+    final Field stateField = PureJavaBeanAccessorUtil.findField(
         entityClass,
         action.targetStateField().trim()
     );

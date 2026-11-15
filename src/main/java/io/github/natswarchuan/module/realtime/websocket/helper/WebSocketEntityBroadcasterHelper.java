@@ -1,5 +1,8 @@
 package io.github.natswarchuan.module.realtime.websocket.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.realtime.websocket.constant.WebSocketStompConstant;
 import java.lang.reflect.Method;
@@ -58,16 +61,13 @@ public final class WebSocketEntityBroadcasterHelper {
     if (Objects.isNull(targetClass)) {
       return null;
     }
-    try {
-      return targetClass.getMethod("convertAndSend", String.class, Object.class);
-    } catch (final NoSuchMethodException ignored) {
-      // Fallback to generic Object destination signature
+    final Method primary = ReflectionMetadataCacheUtil.resolveMethod(
+        targetClass, CommonConstant.STR_CONVERT_AND_SEND, String.class, Object.class);
+    if (Objects.nonNull(primary)) {
+      return primary;
     }
-    try {
-      return targetClass.getMethod("convertAndSend", Object.class, Object.class);
-    } catch (final NoSuchMethodException ignored) {
-      return null;
-    }
+    return ReflectionMetadataCacheUtil.resolveMethod(
+        targetClass, CommonConstant.STR_CONVERT_AND_SEND, Object.class, Object.class);
   }
 
   /**
@@ -98,7 +98,7 @@ public final class WebSocketEntityBroadcasterHelper {
         sendMethod.invoke(messagingTemplate, topicDestination, payload);
       }
     } catch (final Exception ex) {
-      log.debug("WebSocket broadcast reflection skipped: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_WEB_SOCKET_BROADCAST_REFLECTION_SKIP, ex.getMessage());
     }
     log.info(WebSocketStompConstant.LOG_FINISH_WS_BROADCAST, topicDestination);
   }
@@ -113,9 +113,9 @@ public final class WebSocketEntityBroadcasterHelper {
   public String buildTopicDestination(final String entityName, final String eventType) {
     final String lowerEntity = entityName.toLowerCase();
     String lowerEvent = eventType.toLowerCase();
-    if (lowerEvent.startsWith("entity_")) {
-      lowerEvent = lowerEvent.substring("entity_".length());
+    if (lowerEvent.startsWith(CommonConstant.STR_ENTITY)) {
+      lowerEvent = lowerEvent.substring(CommonConstant.STR_ENTITY.length());
     }
-    return WebSocketStompConstant.TOPIC_PREFIX + "/" + lowerEntity + "/" + lowerEvent;
+    return WebSocketStompConstant.TOPIC_PREFIX + CommonConstant.SLASH_SEPARATOR + lowerEntity + CommonConstant.SLASH_SEPARATOR + lowerEvent;
   }
 }

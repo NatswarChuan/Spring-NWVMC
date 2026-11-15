@@ -1,5 +1,9 @@
 package io.github.natswarchuan.module.datasource.routing;
 
+
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.module.datasource.context.DataSourceContextHolder;
 import io.github.natswarchuan.common.constant.LogConstant;
 import java.io.PrintWriter;
 import java.sql.Connection;
@@ -35,12 +39,23 @@ public class DynamicRoutingDataSource implements DataSource {
    */
   public void setTargetDataSources(final Map<Object, Object> targetDataSources) {
     this.targetDataSources = new HashMap<>();
-    if (Objects.nonNull(targetDataSources)) {
-      for (final Map.Entry<Object, Object> entry : targetDataSources.entrySet()) {
-        if (entry.getValue() instanceof DataSource ds) {
-          this.targetDataSources.put(entry.getKey(), ds);
-        }
-      }
+    if (Objects.isNull(targetDataSources)) {
+      return;
+    }
+    for (final Map.Entry<Object, Object> entry : targetDataSources.entrySet()) {
+      registerDataSourceEntry(entry.getKey(), entry.getValue());
+    }
+  }
+
+  /**
+   * Registers a single target entry if its value is a {@link DataSource} instance.
+   *
+   * @param key routing lookup key
+   * @param value candidate datasource value
+   */
+  public void registerDataSourceEntry(final Object key, final Object value) {
+    if (value instanceof DataSource ds) {
+      this.targetDataSources.put(key, ds);
     }
   }
 
@@ -62,7 +77,7 @@ public class DynamicRoutingDataSource implements DataSource {
    */
   public Object determineCurrentLookupKey() {
     final String lookupKey = DataSourceContextHolder.getDataSourceKey();
-    log.debug(LogConstant.START_METHOD_WITH_PARAM, "determineCurrentLookupKey", lookupKey);
+    log.debug(LogConstant.START_METHOD_WITH_PARAM, CommonConstant.STR_DETERMINE_CURRENT_LOOKUP_KEY, lookupKey);
     return lookupKey;
   }
 
@@ -82,7 +97,7 @@ public class DynamicRoutingDataSource implements DataSource {
       dataSource = defaultTargetDataSource;
     }
     if (Objects.isNull(dataSource)) {
-      throw new SQLException("Cannot determine target DataSource for lookup key [" + lookupKey + "]");
+      throw new SQLException(CommonConstant.STR_CANNOT_DETERMINE_TARGET_DATA_SOURCE + lookupKey + CommonConstant.STR_SYMBOL_11);
     }
     return dataSource;
   }

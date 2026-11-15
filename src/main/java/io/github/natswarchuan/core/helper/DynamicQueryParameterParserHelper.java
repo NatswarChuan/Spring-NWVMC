@@ -2,22 +2,20 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.ErrorConstant;
-import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
-import io.github.natswarchuan.exception.custom.InvalidParameterException;
+import io.github.natswarchuan.common.util.QueryFilterParameterUtil;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
  * Helper parsing raw URL query parameters into strongly-typed {@link DynamicQueryRequestDto} instances.
@@ -29,10 +27,6 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 @Slf4j
 @AutoComponent
 public final class DynamicQueryParameterParserHelper {
-
-  private static final Pattern PATTERN_SAFE_FIELD_PATH = Pattern.compile(SecurityConstant.REGEX_SAFE_FIELD_PATH);
-  private static final Pattern PATTERN_MALICIOUS_SQL = Pattern.compile(SecurityConstant.REGEX_MALICIOUS_SQL_PATTERN);
-  private static final Pattern PATTERN_XSS = Pattern.compile(SecurityConstant.REGEX_XSS_PATTERN);
 
   /**
    * Parses raw query parameters into a strongly-typed {@link DynamicQueryRequestDto} using the Builder pattern.
@@ -222,38 +216,12 @@ public final class DynamicQueryParameterParserHelper {
   /**
    * Parses a query parameter key into an attribute/association path and comparison operator.
    *
-   * @param rawKey the query parameter key (e.g. {@code price.gte}, {@code category.name.like}, {@code code})
+   * @param rawKey the query parameter key (e.g. {@code price.gte}, {@code category.name.like})
    * @param value the filter value
    * @return the parsed {@link FilterCriteriaDto}
    */
   public FilterCriteriaDto parseSingleFilterCriterion(final String rawKey, final String value) {
-    final int lastDotIndex = rawKey.lastIndexOf(CommonConstant.DOT_SEPARATOR);
-    if (lastDotIndex <= CommonConstant.ZERO) {
-      validateFieldPathSafety(rawKey);
-      return FilterCriteriaDto.builder()
-          .fieldPath(rawKey)
-          .operator(FilterOperatorConstant.OP_EQ)
-          .rawValue(value)
-          .build();
-    }
-
-    final String suffix = rawKey.substring(lastDotIndex + CommonConstant.ONE);
-    if (isRecognizedOperator(suffix)) {
-      final String fieldPath = rawKey.substring(CommonConstant.ZERO, lastDotIndex);
-      validateFieldPathSafety(fieldPath);
-      return FilterCriteriaDto.builder()
-          .fieldPath(fieldPath)
-          .operator(suffix)
-          .rawValue(value)
-          .build();
-    }
-
-    validateFieldPathSafety(rawKey);
-    return FilterCriteriaDto.builder()
-        .fieldPath(rawKey)
-        .operator(FilterOperatorConstant.OP_EQ)
-        .rawValue(value)
-        .build();
+    return QueryFilterParameterUtil.parseSingleFilterCriterion(rawKey, value);
   }
 
   /**
@@ -263,19 +231,7 @@ public final class DynamicQueryParameterParserHelper {
    * @throws InvalidParameterException if path contains illegal characters
    */
   public void validateFieldPathSafety(final String fieldPath) {
-    if (Objects.isNull(fieldPath)) {
-      return;
-    }
-    final String trimmed = fieldPath.trim();
-    if (trimmed.isEmpty()) {
-      return;
-    }
-    if (!PATTERN_SAFE_FIELD_PATH.matcher(trimmed).matches()) {
-      throw new InvalidParameterException(
-          CommonConstant.FIELD_FIELD_PATH,
-          trimmed
-      );
-    }
+    QueryFilterParameterUtil.validateFieldPathSafety(fieldPath);
   }
 
   /**
@@ -286,17 +242,7 @@ public final class DynamicQueryParameterParserHelper {
    * @throws InvalidParameterException if malicious pattern is detected
    */
   public void validateQueryValueSafety(final String key, final String value) {
-    if (Objects.isNull(value)) {
-      return;
-    }
-    if (PATTERN_MALICIOUS_SQL.matcher(value).matches()) {
-      log.warn(LogConstant.LOG_MALICIOUS_QUERY, key, value);
-      throw new InvalidParameterException(key, ErrorConstant.ERR_MALICIOUS_QUERY_DETECTED);
-    }
-    if (PATTERN_XSS.matcher(value).matches()) {
-      log.warn(LogConstant.LOG_MALICIOUS_QUERY, key, value);
-      throw new InvalidParameterException(key, ErrorConstant.ERR_MALICIOUS_QUERY_DETECTED);
-    }
+    QueryFilterParameterUtil.validateQueryValueSafety(key, value);
   }
 
   /**
@@ -306,7 +252,7 @@ public final class DynamicQueryParameterParserHelper {
    * @return {@code true} if operator is supported
    */
   public boolean isRecognizedOperator(final String suffix) {
-    return FilterOperatorConstant.ALL_OPERATORS.contains(suffix);
+    return QueryFilterParameterUtil.isRecognizedOperator(suffix);
   }
 
   /**
@@ -315,19 +261,6 @@ public final class DynamicQueryParameterParserHelper {
    * @return the set of reserved keys
    */
   public Set<String> getReservedParameterKeys() {
-    return Set.of(
-        ApiEndpointConstant.PARAM_PAGE,
-        ApiEndpointConstant.PARAM_SIZE,
-        ApiEndpointConstant.PARAM_SORT,
-        ApiEndpointConstant.PARAM_DIR,
-        ApiEndpointConstant.PARAM_SEARCH,
-        ApiEndpointConstant.PARAM_SEARCH_FIELDS,
-        ApiEndpointConstant.PARAM_AFTER_ID,
-        ApiEndpointConstant.PARAM_FIELD,
-        ApiEndpointConstant.PARAM_LIMIT,
-        ApiEndpointConstant.PARAM_GROUP_FIELD,
-        ApiEndpointConstant.PARAM_VALUE_FIELD,
-        ApiEndpointConstant.PARAM_FIELDS
-    );
+    return ApiEndpointConstant.RESERVED_QUERY_PARAM_KEYS;
   }
 }

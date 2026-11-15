@@ -4,11 +4,11 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.dto.EntitySecurityMetadataDto;
-import io.github.natswarchuan.exception.custom.AccessDeniedBusinessException;
-import io.github.natswarchuan.exception.custom.UnauthorizedBusinessException;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
+import io.github.natswarchuan.exception.UnauthorizedBusinessException;
 import io.github.natswarchuan.core.annotation.EntitySecurity;
 import io.github.natswarchuan.common.dto.HumanPolicyDefinitionDto;
-import io.github.natswarchuan.core.policy.HumanPolicyRegistryHelper;
+import io.github.natswarchuan.core.policy.helper.HumanPolicyRegistryHelper;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
@@ -45,26 +45,6 @@ public final class EntitySecurityEvaluatorHelper {
     this.humanPolicyRegistryHelper = humanPolicyRegistryHelper;
   }
 
-  private static final Set<String> READ_OPERATIONS = Set.of(
-      CommonConstant.METHOD_GET_BY_ID,
-      CommonConstant.METHOD_GET_PAGE,
-      CommonConstant.METHOD_GET_KEYSET_PAGE,
-      CommonConstant.METHOD_GET_ALL,
-      CommonConstant.METHOD_COUNT,
-      CommonConstant.METHOD_EXISTS,
-      CommonConstant.METHOD_AGGREGATE,
-      CommonConstant.METHOD_GET_DISTINCT,
-      CommonConstant.METHOD_GET_TOP,
-      CommonConstant.METHOD_GET_METADATA,
-      CommonConstant.METHOD_GROUP_BY_ANALYTICS,
-      CommonConstant.METHOD_EXPORT_CSV
-  );
-
-  private static final Set<String> DELETE_OPERATIONS = Set.of(
-      CommonConstant.METHOD_DELETE_BY_ID,
-      CommonConstant.METHOD_DELETE_BATCH
-  );
-
   /**
    * Evaluates user access authority against entity and operation permissions using cached metadata.
    *
@@ -85,8 +65,8 @@ public final class EntitySecurityEvaluatorHelper {
       return;
     }
 
-    final boolean isDelete = DELETE_OPERATIONS.contains(methodName);
-    final boolean isRead = READ_OPERATIONS.contains(methodName);
+    final boolean isDelete = SecurityConstant.DELETE_OPERATIONS.contains(methodName);
+    final boolean isRead = SecurityConstant.READ_OPERATIONS.contains(methodName);
     final String[] requiredRoles = metadata.resolveRolesForMethod(methodName, isRead, isDelete);
 
     validateAuthentication(entityClass.getSimpleName(), methodName);
@@ -120,26 +100,59 @@ public final class EntitySecurityEvaluatorHelper {
           .deleteRoles(security.deleteRoles())
           .build();
     }
-    if (Objects.nonNull(humanPolicyRegistryHelper)) {
-      final Optional<HumanPolicyDefinitionDto> opt = humanPolicyRegistryHelper.resolvePolicy(entityClass);
-      if (opt.isPresent()) {
-        final HumanPolicyDefinitionDto def = opt.get();
-        final boolean hasRoles = !def.getReadRoles().isEmpty() || !def.getWriteRoles().isEmpty() || !def.getDeleteRoles().isEmpty();
-        if (hasRoles) {
-          return EntitySecurityMetadataDto.builder()
-              .hasSecurityAnnotation(true)
-              .permitAll(false)
-              .readRoles(def.getReadRoles().toArray(new String[0]))
-              .writeRoles(def.getWriteRoles().toArray(new String[0]))
-              .deleteRoles(def.getDeleteRoles().toArray(new String[0]))
-              .build();
-        }
-      }
+    final EntitySecurityMetadataDto policyMetadata = resolveHumanPolicyMetadata(entityClass);
+    if (Objects.nonNull(policyMetadata)) {
+      return policyMetadata;
     }
     return EntitySecurityMetadataDto.builder()
         .hasSecurityAnnotation(false)
         .permitAll(true)
         .build();
+  }
+
+  /**
+   * Resolves {@link EntitySecurityMetadataDto} from dynamic human-language security policies when
+   * registered.
+   *
+   * @param entityClass target entity class
+   * @return resolved metadata DTO or {@code null}
+   */
+  public EntitySecurityMetadataDto resolveHumanPolicyMetadata(final Class<?> entityClass) {
+    if (Objects.isNull(humanPolicyRegistryHelper)) {
+      return null;
+    }
+    final Optional<HumanPolicyDefinitionDto> opt = humanPolicyRegistryHelper.resolvePolicy(entityClass);
+    if (opt.isEmpty()) {
+      return null;
+    }
+    final HumanPolicyDefinitionDto def = opt.get();
+    if (!hasAnyPolicyRoles(def)) {
+      return null;
+    }
+    return EntitySecurityMetadataDto.builder()
+        .hasSecurityAnnotation(true)
+        .permitAll(false)
+        .readRoles(def.getReadRoles().toArray(new String[0]))
+        .writeRoles(def.getWriteRoles().toArray(new String[0]))
+        .deleteRoles(def.getDeleteRoles().toArray(new String[0]))
+        .build();
+  }
+
+  /**
+   * Checks whether a {@link HumanPolicyDefinitionDto} declares at least one read, write, or delete
+   * role.
+   *
+   * @param def policy definition DTO
+   * @return {@code true} if any role list is non-empty
+   */
+  public boolean hasAnyPolicyRoles(final HumanPolicyDefinitionDto def) {
+    if (!def.getReadRoles().isEmpty()) {
+      return true;
+    }
+    if (!def.getWriteRoles().isEmpty()) {
+      return true;
+    }
+    return !def.getDeleteRoles().isEmpty();
   }
 
   /**
@@ -150,10 +163,10 @@ public final class EntitySecurityEvaluatorHelper {
    * @return the array of required roles
    */
   public String[] resolveRequiredRoles(final EntitySecurity security, final String methodName) {
-    if (DELETE_OPERATIONS.contains(methodName)) {
+    if (SecurityConstant.DELETE_OPERATIONS.contains(methodName)) {
       return security.deleteRoles();
     }
-    if (READ_OPERATIONS.contains(methodName)) {
+    if (SecurityConstant.READ_OPERATIONS.contains(methodName)) {
       return security.readRoles();
     }
     return security.writeRoles();

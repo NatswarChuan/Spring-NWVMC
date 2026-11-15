@@ -1,8 +1,10 @@
 package io.github.natswarchuan.core.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.EntityRetry;
 import io.github.natswarchuan.common.constant.RetryConstant;
-import io.github.natswarchuan.exception.custom.RetryExhaustedException;
+import io.github.natswarchuan.exception.RetryExhaustedException;
 import io.github.resilience4j.core.IntervalFunction;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
@@ -106,13 +108,14 @@ public final class DeclarativeRetryHelper {
       final Method method
   ) {
     final String customName = annotation.name();
-    if (Objects.nonNull(customName)) {
-      final String trimmed = customName.trim();
-      if (!trimmed.isEmpty()) {
-        return trimmed;
-      }
+    if (Objects.isNull(customName)) {
+      return entityClass.getSimpleName() + CommonConstant.UNDERSCORE_SEPARATOR + method.getName();
     }
-    return entityClass.getSimpleName() + "_" + method.getName();
+    final String trimmed = customName.trim();
+    if (trimmed.isEmpty()) {
+      return entityClass.getSimpleName() + CommonConstant.UNDERSCORE_SEPARATOR + method.getName();
+    }
+    return trimmed;
   }
 
   /**

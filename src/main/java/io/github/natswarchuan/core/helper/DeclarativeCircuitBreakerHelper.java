@@ -1,8 +1,10 @@
 package io.github.natswarchuan.core.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.EntityCircuitBreaker;
 import io.github.natswarchuan.common.constant.CircuitBreakerConstant;
-import io.github.natswarchuan.exception.custom.CircuitBreakerOpenException;
+import io.github.natswarchuan.exception.CircuitBreakerOpenException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -129,14 +131,24 @@ public final class DeclarativeCircuitBreakerHelper {
       final Class<?> entityClass,
       final Method method
   ) {
-    final String customName = annotation.name();
-    if (Objects.nonNull(customName)) {
-      final String trimmed = customName.trim();
-      if (!trimmed.isEmpty()) {
-        return trimmed;
-      }
+    final String trimmed = extractTrimmedCircuitName(annotation.name());
+    if (!trimmed.isEmpty()) {
+      return trimmed;
     }
-    return entityClass.getSimpleName() + "_" + method.getName();
+    return entityClass.getSimpleName() + CommonConstant.UNDERSCORE_SEPARATOR + method.getName();
+  }
+
+  /**
+   * Extracts a trimmed non-null circuit breaker name or empty string.
+   *
+   * @param customName raw custom name from annotation
+   * @return trimmed text or empty string
+   */
+  public String extractTrimmedCircuitName(final String customName) {
+    if (Objects.isNull(customName)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    return customName.trim();
   }
 
   /**

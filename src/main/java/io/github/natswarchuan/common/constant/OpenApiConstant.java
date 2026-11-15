@@ -152,4 +152,113 @@ public final class OpenApiConstant {
   /** Concurrent registry of dynamically synthesized OpenAPI PathItem definitions. */
   public static final Map<String, PathItem> DYNAMIC_OPENAPI_PATHS =
       new ConcurrentHashMap<>(DYNAMIC_PATHS_INITIAL_CAPACITY);
+
+  /** HTTP 201 status code key in OpenAPI responses. */
+  public static final String RESPONSE_201_CODE = "201";
+
+  /** HTTP 400 status code key in OpenAPI responses. */
+  public static final String RESPONSE_400_CODE = "400";
+
+  /** HTTP 401 status code key in OpenAPI responses. */
+  public static final String RESPONSE_401_CODE = "401";
+
+  /** HTTP 403 status code key in OpenAPI responses. */
+  public static final String RESPONSE_403_CODE = "403";
+
+  /** HTTP 404 status code key in OpenAPI responses. */
+  public static final String RESPONSE_404_CODE = "404";
+
+  /** HTTP 500 status code key in OpenAPI responses. */
+  public static final String RESPONSE_500_CODE = "500";
+
+  /** Default description for HTTP 400 responses in OpenAPI. */
+  public static final String RESPONSE_400_DESC = "Bad request or invalid parameters";
+
+  /** Default description for HTTP 401 responses in OpenAPI. */
+  public static final String RESPONSE_401_DESC = "Unauthorized or invalid JWT token";
+
+  /** Default description for HTTP 403 responses in OpenAPI. */
+  public static final String RESPONSE_403_DESC = "Forbidden due to insufficient permissions";
+
+  /** Default description for HTTP 404 responses in OpenAPI. */
+  public static final String RESPONSE_404_DESC = "Requested resource not found";
+
+  /** Default description for HTTP 500 responses in OpenAPI. */
+  public static final String RESPONSE_500_DESC = "Unexpected internal server error";
+
+  /** OpenAPI tag name for authentication controller endpoints. */
+  public static final String TAG_AUTH = "Authentication";
+
+  /** OpenAPI tag description for authentication controller endpoints. */
+  public static final String TAG_AUTH_DESC =
+      "Stateless JWT bearer token generation for client applications, Swagger UI, and Live Studio";
+
+  /** OpenAPI summary for JWT token generation endpoint. */
+  public static final String OP_AUTH_TOKEN_SUMMARY = "Generate Stateless JWT Bearer Token";
+
+  /** OpenAPI description for JWT token generation endpoint. */
+  public static final String OP_AUTH_TOKEN_DESC =
+      "Issues a signed HMAC JWT bearer token with specified username and RBAC role";
+
+  /** OpenAPI description for JWT token parameter username. */
+  public static final String PARAM_AUTH_USERNAME_DESC = "Target authenticated username identity";
+
+  /** OpenAPI description for JWT token parameter role. */
+  public static final String PARAM_AUTH_ROLE_DESC = "Target RBAC authority role name";
+
+  /** OpenAPI summary for circuit breaker telemetry endpoint. */
+  public static final String OP_CB_SUMMARY = "Inspect Circuit Breakers Telemetry";
+
+  /** OpenAPI description for circuit breaker telemetry endpoint. */
+  public static final String OP_CB_DESC =
+      "Returns current state (CLOSED, OPEN, HALF_OPEN), failure rates, and counters for entity circuit breakers";
+
+  /** OpenAPI tag name for multi-database health telemetry. */
+  public static final String TAG_DB_CLUSTER = "Database Cluster Telemetry";
+
+  /** OpenAPI tag description for multi-database health telemetry. */
+  public static final String TAG_DB_CLUSTER_DESC =
+      "Endpoints for inspecting multi-platform database cluster connectivity and replication state";
+
+  /** OpenAPI summary for multi-database cluster health endpoint. */
+  public static final String OP_DB_HEALTH_SUMMARY = "Check Multi-Platform Database Cluster Health";
+
+  /** OpenAPI description for multi-database cluster health endpoint. */
+  public static final String OP_DB_HEALTH_DESC =
+      "Pings primary and replica nodes across registered database platforms to verify latency and failover readiness";
+
+  /** OpenAPI tag name for W3C TraceContext system observability. */
+  public static final String TAG_OBSERVABILITY = "System Observability";
+
+  /** OpenAPI tag description for W3C TraceContext system observability. */
+  public static final String TAG_OBSERVABILITY_DESC =
+      "Endpoints for inspecting distributed tracing metadata and telemetry context";
+
+  /** OpenAPI summary for W3C TraceContext endpoint. */
+  public static final String OP_TRACE_CTX_SUMMARY = "Get Active W3C TraceContext";
+
+  /** OpenAPI description for W3C TraceContext endpoint. */
+  public static final String OP_TRACE_CTX_DESC =
+      "Returns active traceId, spanId, and parentSpanId propagated via W3C traceparent";
+
+  /** OpenAPI tag name for GraphQL dynamic engine endpoints. */
+  public static final String TAG_GRAPHQL = "Dynamic GraphQL Engine";
+
+  /** OpenAPI tag description for GraphQL dynamic engine endpoints. */
+  public static final String TAG_GRAPHQL_DESC =
+      "Endpoints for introspection and unified query execution across auto-generated GraphQL schemas";
+
+  /** OpenAPI summary for GraphQL SDL schema endpoint. */
+  public static final String OP_GRAPHQL_SCHEMA_SUMMARY = "Get Auto-Generated GraphQL SDL Schema";
+
+  /** OpenAPI description for GraphQL SDL schema endpoint. */
+  public static final String OP_GRAPHQL_SCHEMA_DESC =
+      "Generates and exports the complete GraphQL Schema Definition Language (SDL) for all discovered entities";
+
+  /** OpenAPI summary for GraphQL execution endpoint. */
+  public static final String OP_GRAPHQL_EXEC_SUMMARY = "Execute Dynamic GraphQL Query";
+
+  /** OpenAPI description for GraphQL execution endpoint. */
+  public static final String OP_GRAPHQL_EXEC_DESC =
+      "Executes structured query or mutation payload against in-memory compiled schema";
 }

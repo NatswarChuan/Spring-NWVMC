@@ -23,55 +23,13 @@ class EndpointFeatureFilterHelperTest {
   private EndpointFeatureFilterHelper filterHelper;
   private ControllerToApiProperties frameworkProperties;
 
-  @AutoRestController
-  interface DefaultAllEnabledController {
-    void getPage();
-    void delete();
-    void navigateSubResources();
-  }
 
-  @AutoRestController(disabledEndpoints = {"delete", "batchDelete"})
-  interface SpecificDisabledController {
-    void getPage();
-    void delete();
-    void batchDelete();
-  }
 
-  @AutoRestController(disabledEndpoints = {"DELETE"})
-  interface GroupDisabledController {
-    void getPage();
-    void delete();
-    void batchDelete();
-  }
 
-  @AutoRestController(enabledEndpoints = {"READ", "create"})
-  interface WhitelistOnlyController {
-    void getPage();
-    void create();
-    void delete();
-  }
 
-  @EnableNestedSubResource
-  @AutoRestController
-  interface SubResourceAnnotatedController {
-    void navigateSubResources();
-  }
 
-  @AutoRestController(enableNestedSubResources = true)
-  interface SubResourceFlagController {
-    void navigateSubResources();
-  }
 
-  @EnableNestedSubResource
-  @AutoRestController(disabledEndpoints = {"navigateSubResources"})
-  interface SubResourceExplicitlyDisabledController {
-    void navigateSubResources();
-  }
 
-  @AutoRestController
-  interface WhitelistedEntityController {
-    void navigateSubResources();
-  }
 
   @BeforeEach
   void setUp() {

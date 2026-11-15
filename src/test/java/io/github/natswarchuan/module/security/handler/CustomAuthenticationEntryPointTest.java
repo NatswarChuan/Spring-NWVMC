@@ -7,6 +7,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.util.ObjectMapperFactoryUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ public class CustomAuthenticationEntryPointTest {
 
   @BeforeEach
   public void setUp() {
-    objectMapper = new ObjectMapper();
+    objectMapper = ObjectMapperFactoryUtil.createDefaultMapper();
     authenticationEntryPoint = new CustomAuthenticationEntryPoint(objectMapper);
     MDC.clear();
   }

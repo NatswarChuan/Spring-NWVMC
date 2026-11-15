@@ -1,5 +1,10 @@
 package io.github.natswarchuan.module.cache.helper;
 
+
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.module.cache.bridge.RedisCacheManagerBridge;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CacheConstant;
@@ -82,26 +87,29 @@ public final class CacheEngineFactoryHelper {
   public Object createCaffeineCacheManager(final CaffeineProperties properties) {
     final CaffeineProperties effectiveProps = resolveEffectiveCaffeineProps(properties);
     try {
-      final Class<?> clazz = Class.forName(BridgeConstant.CLASS_CAFFEINE_CACHE_MANAGER);
-      final Object cacheManager = clazz.getConstructor(String[].class).newInstance(
-          (Object) new String[]{CacheConstant.CACHE_ENTITY_METADATA, CacheConstant.CACHE_ENTITY_BY_ID}
-      );
+      final Class<?> clazz =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CAFFEINE_CACHE_MANAGER);
+      final Object cacheManager = ReflectionMetadataCacheUtil.resolveConstructor(clazz, String[].class)
+          .newInstance(
+              (Object) new String[]{CacheConstant.CACHE_ENTITY_METADATA, CacheConstant.CACHE_ENTITY_BY_ID}
+          );
       final Object caffeine = Caffeine.newBuilder()
           .initialCapacity(effectiveProps.getInitialCapacity())
           .maximumSize(effectiveProps.getMaximumSize())
           .expireAfterWrite(effectiveProps.getExpireAfterWriteMinutes(), TimeUnit.MINUTES)
           .recordStats();
-      final Method setCaffeine = clazz.getMethod("setCaffeine", Caffeine.class);
+      final Method setCaffeine = ReflectionMetadataCacheUtil.resolveMethod(
+          clazz, CommonConstant.STR_SET_CAFFEINE, Caffeine.class);
       setCaffeine.invoke(cacheManager, caffeine);
       log.info(
-          "Configured Caffeine L1 CacheManager: initialCapacity={}, maxSize={}, expireMinutes={}",
+          CommonConstant.STR_CONFIGURED_CAFFEINE_L1_CACHE_MANAGER,
           effectiveProps.getInitialCapacity(),
           effectiveProps.getMaximumSize(),
           effectiveProps.getExpireAfterWriteMinutes()
       );
       return cacheManager;
     } catch (final Exception ex) {
-      log.warn("CaffeineCacheManager instantiation failed: {}", ex.getMessage());
+      log.warn(CommonConstant.STR_CAFFEINE_CACHE_MANAGER_INSTANTIATION, ex.getMessage());
       return null;
     }
   }
@@ -119,12 +127,12 @@ public final class CacheEngineFactoryHelper {
       final Object connectionFactory,
       final CaffeineProperties fallbackCaffeineProps) {
     if (Objects.isNull(connectionFactory)) {
-      log.warn("RedisCacheManager requested but connectionFactory is null. Falling back to Caffeine L1.");
+      log.warn(CommonConstant.STR_REDIS_CACHE_MANAGER_REQUESTED_BUT_CO);
       return createCaffeineCacheManager(fallbackCaffeineProps);
     }
     final Object redisManager = createRedisCacheManager(redisProps, connectionFactory);
     if (Objects.isNull(redisManager)) {
-      log.warn("RedisCacheManager creation failed. Falling back to Caffeine L1.");
+      log.warn(CommonConstant.STR_REDIS_CACHE_MANAGER_CREATION_FAILED);
       return createCaffeineCacheManager(fallbackCaffeineProps);
     }
     return redisManager;
@@ -158,7 +166,7 @@ public final class CacheEngineFactoryHelper {
       final Object connectionFactory) {
     final Object l1Caffeine = createCaffeineCacheManager(caffeineProps);
     if (Objects.isNull(connectionFactory)) {
-      log.warn("Two-Tier Cache requested but connectionFactory is null. Operating in standalone L1 mode.");
+      log.warn(CommonConstant.STR_TWO_TIER_CACHE_REQUESTED_BUT_CONNECT);
       return l1Caffeine;
     }
     final Object l2Redis = createRedisCacheManager(redisProps, connectionFactory);
@@ -166,16 +174,20 @@ public final class CacheEngineFactoryHelper {
       return l1Caffeine;
     }
     try {
-      final Class<?> clazz = Class.forName(BridgeConstant.CLASS_COMPOSITE_CACHE_MANAGER);
-      final Object compositeManager = clazz.getConstructor().newInstance();
-      final Method setManagers = clazz.getMethod("setCacheManagers", java.util.Collection.class);
+      final Class<?> clazz =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_COMPOSITE_CACHE_MANAGER);
+      final Object compositeManager =
+          ReflectionMetadataCacheUtil.resolveConstructor(clazz).newInstance();
+      final Method setManagers = ReflectionMetadataCacheUtil.resolveMethod(
+          clazz, CommonConstant.STR_SET_CACHE_MANAGERS, java.util.Collection.class);
       setManagers.invoke(compositeManager, List.of(l1Caffeine, l2Redis));
-      final Method setFallback = clazz.getMethod("setFallbackToNoOpCache", boolean.class);
+      final Method setFallback = ReflectionMetadataCacheUtil.resolveMethod(
+          clazz, CommonConstant.STR_SET_FALLBACK_TO_NO_OP_CACHE, boolean.class);
       setFallback.invoke(compositeManager, false);
-      log.info("Configured Two-Tier Composite CacheManager (L1 Caffeine + L2 Redis).");
+      log.info(CommonConstant.STR_CONFIGURED_TWO_TIER_COMPOSITE_CACHE);
       return compositeManager;
     } catch (final Exception ex) {
-      log.warn("CompositeCacheManager creation failed: {}", ex.getMessage());
+      log.warn(CommonConstant.STR_COMPOSITE_CACHE_MANAGER_CREATION_FAI, ex.getMessage());
       return l1Caffeine;
     }
   }
@@ -186,12 +198,14 @@ public final class CacheEngineFactoryHelper {
    * @return configured simple cache manager
    */
   public Object createSimpleCacheManager() {
-    log.info("Configured Simple In-Memory ConcurrentMapCacheManager.");
+    log.info(CommonConstant.STR_CONFIGURED_SIMPLE_IN_MEMORY_CONCURRE);
     try {
-      final Class<?> clazz = Class.forName(BridgeConstant.CLASS_CONCURRENT_MAP_CACHE_MANAGER);
-      return clazz.getConstructor(String[].class).newInstance(
-          (Object) new String[]{CacheConstant.CACHE_ENTITY_METADATA, CacheConstant.CACHE_ENTITY_BY_ID}
-      );
+      final Class<?> clazz =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CONCURRENT_MAP_CACHE_MANAGER);
+      return ReflectionMetadataCacheUtil.resolveConstructor(clazz, String[].class)
+          .newInstance(
+              (Object) new String[]{CacheConstant.CACHE_ENTITY_METADATA, CacheConstant.CACHE_ENTITY_BY_ID}
+          );
     } catch (final Exception ex) {
       return null;
     }
@@ -203,10 +217,11 @@ public final class CacheEngineFactoryHelper {
    * @return configured NoOp cache manager
    */
   public Object createNoOpCacheManager() {
-    log.info("Configured NoOpCacheManager (Caching disabled).");
+    log.info(CommonConstant.STR_CONFIGURED_NO_OP_CACHE_MANAGER_CACHI);
     try {
-      final Class<?> clazz = Class.forName(BridgeConstant.CLASS_NO_OP_CACHE_MANAGER);
-      return clazz.getConstructor().newInstance();
+      final Class<?> clazz =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_NO_OP_CACHE_MANAGER);
+      return ReflectionMetadataCacheUtil.resolveConstructor(clazz).newInstance();
     } catch (final Exception ex) {
       return null;
     }

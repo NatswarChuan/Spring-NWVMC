@@ -1,13 +1,17 @@
 package io.github.natswarchuan.common.constant;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.beans.PropertyDescriptor;
 import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Lock-free concurrent L1 caches for Pure Java reflection and JavaBean metadata.
@@ -70,7 +74,27 @@ public final class ReflectionCacheConstant {
   /** Parameter separator for composite method signature keys. */
   public static final String PARAM_KEY_SEPARATOR = ",";
 
+  /** Set tracking identity hash codes of initialized host ApplicationContexts. */
+  public static final Set<Integer> INITIALIZED_CONTEXTS = ConcurrentHashMap.newKeySet();
+
+  /** Cache mapping base package names to discovered classpath class name lists. */
+  public static final Map<String, List<String>> PACKAGE_CLASS_NAMES_CACHE =
+      new ConcurrentHashMap<>(64);
+
+  /** Thread-local storage for active request timezone. */
+  public static final ThreadLocal<ZoneId> CURRENT_ZONE_CONTEXT = new ThreadLocal<>();
+
+  /** Thread-local storage for active datasource routing key. */
+  public static final ThreadLocal<String> DATASOURCE_CONTEXT = new ThreadLocal<>();
+
+  /** Thread-local storage for active tenant identifier. */
+  public static final ThreadLocal<String> CURRENT_TENANT_CONTEXT = new ThreadLocal<>();
+
+  /** Lazily populated singleton fallback ObjectMapper configured with ISO-8601 UTC codecs. */
+  public static final AtomicReference<ObjectMapper> FALLBACK_OBJECT_MAPPER =
+      new AtomicReference<>();
+
   private ReflectionCacheConstant() {
-    // Constant class - prevent instantiation
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 }

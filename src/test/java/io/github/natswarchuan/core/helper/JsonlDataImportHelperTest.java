@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.BatchExecutionResultDto;
 import io.github.natswarchuan.common.dto.BatchRowErrorDto;
-import io.github.natswarchuan.core.proxy.ProxyInvocationDependenciesHelper;
-import io.github.natswarchuan.core.service.batch.ChunkedBatchProcessingService;
+import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
+import io.github.natswarchuan.core.service.ChunkedBatchProcessingService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,16 +37,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class JsonlDataImportHelperTest {
 
-  @Getter
-  @Setter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class SampleJsonlProduct {
-    private String productCode;
-    private String name;
-    private BigDecimal price;
-  }
 
   @Mock
   private ProxyInvocationDependenciesHelper deps;

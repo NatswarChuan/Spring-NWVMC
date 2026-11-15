@@ -1,11 +1,11 @@
 package io.github.natswarchuan.customization.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.customization.architecture.ArchitectureExtensionCustomizer;
-import io.github.natswarchuan.customization.cloud.SpringCloudCustomizer;
+import io.github.natswarchuan.customization.customizer.ArchitectureExtensionCustomizer;
+import io.github.natswarchuan.customization.customizer.SpringCloudCustomizer;
 import io.github.natswarchuan.customization.constant.CustomizerGroupConstant;
-import io.github.natswarchuan.customization.core.SpringCoreCustomizer;
-import io.github.natswarchuan.customization.data.DataAccessCustomizer;
+import io.github.natswarchuan.customization.customizer.SpringCoreCustomizer;
+import io.github.natswarchuan.customization.customizer.DataAccessCustomizer;
 import io.github.natswarchuan.customization.dto.ArchitectureCustomizerContextDto;
 import io.github.natswarchuan.customization.dto.CloudCustomizerContextDto;
 import io.github.natswarchuan.customization.dto.CoreCustomizerContextDto;
@@ -14,9 +14,9 @@ import io.github.natswarchuan.customization.dto.DataCustomizerContextDto;
 import io.github.natswarchuan.customization.dto.MessagingCustomizerContextDto;
 import io.github.natswarchuan.customization.dto.PlatformAiCustomizerContextDto;
 import io.github.natswarchuan.customization.dto.SecurityCustomizerContextDto;
-import io.github.natswarchuan.customization.messaging.MessagingIntegrationCustomizer;
-import io.github.natswarchuan.customization.platform.PlatformAiCustomizer;
-import io.github.natswarchuan.customization.security.SecurityIdentityCustomizer;
+import io.github.natswarchuan.customization.customizer.MessagingIntegrationCustomizer;
+import io.github.natswarchuan.customization.customizer.PlatformAiCustomizer;
+import io.github.natswarchuan.customization.customizer.SecurityIdentityCustomizer;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -88,7 +88,7 @@ public final class SpringEcosystemCustomizerRegistryHelper {
    * @param inputList candidate list
    * @return safe immutable list
    */
-  public static <T> List<T> resolveSafeList(final List<T> inputList) {
+  public <T> List<T> resolveSafeList(final List<T> inputList) {
     if (Objects.isNull(inputList)) {
       return Collections.emptyList();
     }

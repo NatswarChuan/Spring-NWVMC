@@ -1,10 +1,14 @@
 package io.github.natswarchuan.module.event.helper;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.module.event.annotation.PublishCloudEvent;
-import io.github.natswarchuan.module.event.constant.CloudEventConstant;
 import io.github.natswarchuan.module.event.dto.CloudEventEnvelopeDto;
-import java.lang.annotation.Annotation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,10 +18,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.MDC;
 import org.springframework.context.ApplicationEventPublisher;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 /**
  * Unit tests verifying {@link CloudEventPublisherHelper}.
@@ -40,45 +40,24 @@ class CloudEventPublisherHelperTest {
     MDC.clear();
   }
 
-  static class SampleEntity {
-    private String name = "Test";
-    public String getName() {
-      return name;
-    }
-  }
-
-  private PublishCloudEvent createMockAnnotation(
-      final String type, final String source, final boolean onCreate, final boolean onUpdate, final boolean onDelete) {
-    return new PublishCloudEvent() {
-      @Override
-      public Class<? extends Annotation> annotationType() {
-        return PublishCloudEvent.class;
-      }
-      @Override
-      public String eventType() {
-        return type;
-      }
-      @Override
-      public String source() {
-        return source;
-      }
-      @Override
-      public boolean publishOnCreate() {
-        return onCreate;
-      }
-      @Override
-      public boolean publishOnUpdate() {
-        return onUpdate;
-      }
-      @Override
-      public boolean publishOnDelete() {
-        return onDelete;
-      }
-    };
+  public PublishCloudEvent createMockAnnotation(
+      final String type,
+      final String source,
+      final boolean onCreate,
+      final boolean onUpdate,
+      final boolean onDelete) {
+    final PublishCloudEvent annotation = mock(PublishCloudEvent.class);
+    lenient().when(annotation.eventType()).thenReturn(type);
+    lenient().when(annotation.source()).thenReturn(source);
+    lenient().when(annotation.publishOnCreate()).thenReturn(onCreate);
+    lenient().when(annotation.publishOnUpdate()).thenReturn(onUpdate);
+    lenient().when(annotation.publishOnDelete()).thenReturn(onDelete);
+    return annotation;
   }
 
   @Test
   @DisplayName("Should publish CloudEvent on entity created with auto-derived metadata")
+  @SuppressWarnings("unchecked")
   void testPublishEntityCreatedAutoDerived() {
     final SampleEntity entity = new SampleEntity();
     helper.publishEntityCreated(entity, SampleEntity.class, null);
@@ -96,9 +75,11 @@ class CloudEventPublisherHelperTest {
 
   @Test
   @DisplayName("Should publish CloudEvent with custom eventType and source")
+  @SuppressWarnings("unchecked")
   void testPublishWithCustomAnnotation() {
     final SampleEntity entity = new SampleEntity();
-    final PublishCloudEvent annotation = createMockAnnotation("custom.order.created", "/api/v1/orders", true, true, true);
+    final PublishCloudEvent annotation =
+        createMockAnnotation("custom.order.created", "/api/v1/orders", true, true, true);
 
     helper.publishEntityCreated(entity, SampleEntity.class, annotation);
 
@@ -136,6 +117,7 @@ class CloudEventPublisherHelperTest {
 
   @Test
   @DisplayName("Should publish on entity updated and deleted")
+  @SuppressWarnings("unchecked")
   void testPublishUpdateAndDelete() {
     final SampleEntity entity = new SampleEntity();
     helper.publishEntityUpdated(entity, SampleEntity.class, null);
@@ -154,4 +136,3 @@ class CloudEventPublisherHelperTest {
     assertThat(traceId).isEqualTo("trace-abc-123");
   }
 }
-

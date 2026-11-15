@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.security.filter;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
@@ -8,7 +10,7 @@ import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
-import io.github.natswarchuan.core.bridge.HttpFilterHandler;
+import io.github.natswarchuan.core.bridge.handler.HttpFilterHandler;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
 import io.github.natswarchuan.module.security.model.EnterpriseUserPrincipal;
@@ -101,18 +103,35 @@ public class JwtAuthenticationFilter implements HttpFilterHandler {
    * @param token JWT token string
    */
   public void authenticateUserWithToken(final String token) {
-    EnterpriseUserPrincipal principal = jwtTokenProviderHelper.extractPrincipalIfValid(token);
+    final EnterpriseUserPrincipal principal = resolveValidPrincipal(token);
     if (Objects.isNull(principal)) {
-      if (jwtTokenProviderHelper.validateToken(token)) {
-        principal = jwtTokenProviderHelper.extractPrincipal(token);
-      }
-    }
-    if (Objects.isNull(principal)) {
-      log.warn("Invalid or expired JWT token detected during authentication");
+      log.warn(CommonConstant.STR_INVALID_OR_EXPIRED_JWT_TOKEN_DETECTE);
       return;
     }
 
     SecurityRuntimeBridge.setAuthentication(principal, null, principal.getAuthorities());
-    log.info(LogConstant.START_METHOD_WITH_PARAM, LogConstant.OP_AUTHENTICATE_JWT, principal.getUsername());
+    log.info(
+        LogConstant.START_METHOD_WITH_PARAM,
+        LogConstant.OP_AUTHENTICATE_JWT,
+        principal.getUsername());
+  }
+
+  /**
+   * Resolves a validated {@link EnterpriseUserPrincipal} from the JWT token, or returns {@code
+   * null}.
+   *
+   * @param token JWT token string
+   * @return resolved principal or {@code null}
+   */
+  public EnterpriseUserPrincipal resolveValidPrincipal(final String token) {
+    final EnterpriseUserPrincipal fastPrincipal =
+        jwtTokenProviderHelper.extractPrincipalIfValid(token);
+    if (Objects.nonNull(fastPrincipal)) {
+      return fastPrincipal;
+    }
+    if (jwtTokenProviderHelper.validateToken(token)) {
+      return jwtTokenProviderHelper.extractPrincipal(token);
+    }
+    return null;
   }
 }

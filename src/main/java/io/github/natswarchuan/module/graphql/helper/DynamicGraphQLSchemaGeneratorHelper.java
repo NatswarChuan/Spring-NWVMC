@@ -58,9 +58,9 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
    * @param sdl target string builder
    */
   public void appendCustomDirectives(final StringBuilder sdl) {
-    sdl.append("\"\"\"Directives and custom types for Spring-NWVMC Dynamic GraphQL\"\"\"\n");
-    sdl.append("scalar DateTime\n");
-    sdl.append("scalar JSON\n\n");
+    sdl.append(CommonConstant.STR_DIRECTIVES_AND_CUSTOM_TYPES_FOR_SPRI);
+    sdl.append(CommonConstant.STR_SCALAR_DATE_TIME_N);
+    sdl.append(CommonConstant.STR_SCALAR_JSON_N_N);
   }
 
   /**
@@ -70,13 +70,13 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
    * @param entityClass target JPA entity class
    */
   public void appendEntityTypeDefinition(final StringBuilder sdl, final Class<?> entityClass) {
-    sdl.append("type ").append(entityClass.getSimpleName()).append(" {\n");
+    sdl.append(CommonConstant.STR_TYPE).append(entityClass.getSimpleName()).append(CommonConstant.STR_N);
     final Field[] fields = entityClass.getDeclaredFields();
     for (final Field field : fields) {
       final String scalar = mapJavaTypeToGraphQLScalar(field.getType());
-      sdl.append("  ").append(field.getName()).append(": ").append(scalar).append("\n");
+      sdl.append(CommonConstant.STR_SYMBOL_16).append(field.getName()).append(CommonConstant.STR_SYMBOL_17).append(scalar).append(CommonConstant.NEW_LINE);
     }
-    sdl.append("}\n\n");
+    sdl.append(CommonConstant.STR_N_N);
   }
 
   /**
@@ -86,16 +86,16 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
    * @param entityClass target JPA entity class
    */
   public void appendInputTypeDefinition(final StringBuilder sdl, final Class<?> entityClass) {
-    sdl.append("input ").append(entityClass.getSimpleName()).append("Input {\n");
+    sdl.append(CommonConstant.STR_INPUT).append(entityClass.getSimpleName()).append(CommonConstant.STR_INPUT_N);
     final Field[] fields = entityClass.getDeclaredFields();
     for (final Field field : fields) {
       if (isAuditOrIdField(field.getName())) {
         continue;
       }
       final String scalar = mapJavaTypeToGraphQLScalar(field.getType());
-      sdl.append("  ").append(field.getName()).append(": ").append(scalar).append("\n");
+      sdl.append(CommonConstant.STR_SYMBOL_16).append(field.getName()).append(CommonConstant.STR_SYMBOL_17).append(scalar).append(CommonConstant.NEW_LINE);
     }
-    sdl.append("}\n\n");
+    sdl.append(CommonConstant.STR_N_N);
   }
 
   /**
@@ -105,16 +105,16 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
    * @return true if field is id or audit field
    */
   public boolean isAuditOrIdField(final String fieldName) {
-    if (Objects.equals(fieldName, "id")) {
+    if (Objects.equals(fieldName, CommonConstant.FIELD_ID)) {
       return true;
     }
-    if (Objects.equals(fieldName, "createdAt")) {
+    if (Objects.equals(fieldName, CommonConstant.FIELD_CREATED_AT)) {
       return true;
     }
-    if (Objects.equals(fieldName, "updatedAt")) {
+    if (Objects.equals(fieldName, CommonConstant.FIELD_UPDATED_AT)) {
       return true;
     }
-    return Objects.equals(fieldName, "version");
+    return Objects.equals(fieldName, CommonConstant.STR_VERSION);
   }
 
   /**
@@ -124,17 +124,17 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
    * @param entities collection of entity classes
    */
   public void appendRootQueryDefinition(final StringBuilder sdl, final Collection<Class<?>> entities) {
-    sdl.append("type Query {\n");
+    sdl.append(CommonConstant.STR_TYPE_QUERY_N);
     for (final Class<?> entityClass : entities) {
       final String entityName = entityClass.getSimpleName();
-      sdl.append("  ").append(GraphQLConstant.PREFIX_QUERY_BY_ID).append(entityName)
-          .append("(id: ID!): ").append(entityName).append("\n");
-      sdl.append("  ").append(GraphQLConstant.PREFIX_QUERY_LIST).append(entityName).append("s")
-          .append("(filter: String, page: Int, size: Int, sort: String): [").append(entityName).append("]\n");
-      sdl.append("  ").append(GraphQLConstant.PREFIX_QUERY_COUNT).append(entityName).append("s")
-          .append("(filter: String): Int\n");
+      sdl.append(CommonConstant.STR_SYMBOL_16).append(GraphQLConstant.PREFIX_QUERY_BY_ID).append(entityName)
+          .append(CommonConstant.STR_ID_ID).append(entityName).append(CommonConstant.NEW_LINE);
+      sdl.append(CommonConstant.STR_SYMBOL_16).append(GraphQLConstant.PREFIX_QUERY_LIST).append(entityName).append(CommonConstant.PLURAL_S_SUFFIX)
+          .append(CommonConstant.STR_FILTER_STRING_PAGE_INT_SIZE_INT_SORT).append(entityName).append(CommonConstant.STR_N_2);
+      sdl.append(CommonConstant.STR_SYMBOL_16).append(GraphQLConstant.PREFIX_QUERY_COUNT).append(entityName).append(CommonConstant.PLURAL_S_SUFFIX)
+          .append(CommonConstant.STR_FILTER_STRING_INT_N);
     }
-    sdl.append("}\n\n");
+    sdl.append(CommonConstant.STR_N_N);
   }
 
   /**
@@ -144,17 +144,17 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
    * @param entities collection of entity classes
    */
   public void appendRootMutationDefinition(final StringBuilder sdl, final Collection<Class<?>> entities) {
-    sdl.append("type Mutation {\n");
+    sdl.append(CommonConstant.STR_TYPE_MUTATION_N);
     for (final Class<?> entityClass : entities) {
       final String entityName = entityClass.getSimpleName();
-      sdl.append("  create").append(entityName)
-          .append("(input: ").append(entityName).append("Input!): ").append(entityName).append("\n");
-      sdl.append("  update").append(entityName)
-          .append("(id: ID!, input: ").append(entityName).append("Input!): ").append(entityName).append("\n");
-      sdl.append("  delete").append(entityName)
-          .append("(id: ID!): Boolean\n");
+      sdl.append(CommonConstant.STR_CREATE).append(entityName)
+          .append(CommonConstant.STR_INPUT_2).append(entityName).append(CommonConstant.STR_INPUT_3).append(entityName).append(CommonConstant.NEW_LINE);
+      sdl.append(CommonConstant.STR_UPDATE).append(entityName)
+          .append(CommonConstant.STR_ID_ID_INPUT).append(entityName).append(CommonConstant.STR_INPUT_3).append(entityName).append(CommonConstant.NEW_LINE);
+      sdl.append(CommonConstant.STR_DELETE).append(entityName)
+          .append(CommonConstant.STR_ID_ID_BOOLEAN_N);
     }
-    sdl.append("}\n");
+    sdl.append(CommonConstant.STR_N_3);
   }
 
   /**
@@ -198,10 +198,10 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
       return GraphQLConstant.SCALAR_BOOLEAN;
     }
     if (Date.class.isAssignableFrom(type)) {
-      return "DateTime";
+      return CommonConstant.STR_DATE_TIME;
     }
     if (Temporal.class.isAssignableFrom(type)) {
-      return "DateTime";
+      return CommonConstant.STR_DATE_TIME;
     }
     return GraphQLConstant.SCALAR_STRING;
   }

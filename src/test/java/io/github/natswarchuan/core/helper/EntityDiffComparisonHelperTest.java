@@ -88,15 +88,5 @@ public class EntityDiffComparisonHelperTest {
     Assertions.assertTrue(report.getDifferences().isEmpty());
   }
 
-  @lombok.Getter
-  @lombok.Builder
-  @lombok.NoArgsConstructor
-  @lombok.AllArgsConstructor
-  public static class SampleDiffRecord {
-    private String code;
-    private String name;
-    private Double price;
-    private String description;
-  }
 }
 

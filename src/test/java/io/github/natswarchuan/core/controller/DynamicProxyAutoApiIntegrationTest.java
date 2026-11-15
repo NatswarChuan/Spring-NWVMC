@@ -15,6 +15,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.TestConstant;
+import io.github.natswarchuan.module.schema.constant.SchemaConstant;
 import io.github.natswarchuan.testapp.TestHostApplication;
 import io.github.natswarchuan.testapp.entity.Category;
 import io.github.natswarchuan.testapp.entity.Product;
@@ -459,5 +460,35 @@ public class DynamicProxyAutoApiIntegrationTest {
         .andExpect(jsonPath("$.data.rootEntityName").value("Category"))
         .andExpect(jsonPath("$.data.subResourcePath").value("products"))
         .andExpect(jsonPath("$.data.collection").value(true));
+  }
+
+  @Test
+  @DisplayName("Schema & 404 Localization: TypeScript, JSON Schema return 200 and unknown route returns clean 404")
+  @SneakyThrows
+  public void dynamicProxyControllers_SchemaEndpointsAnd404_WorkWithoutErrors() {
+    mockMvc
+        .perform(get(TestConstant.CATEGORIES_ENDPOINT + ApiEndpointConstant.PATH_SCHEMA_TYPESCRIPT))
+        .andExpect(status().isOk())
+        .andExpect(
+            result ->
+                assertThat(result.getResponse().getContentAsString())
+                    .contains(SchemaConstant.TS_INTERFACE_PREFIX));
+
+    mockMvc
+        .perform(get(TestConstant.CATEGORIES_ENDPOINT + ApiEndpointConstant.PATH_SCHEMA_JSON))
+        .andExpect(status().isOk())
+        .andExpect(header().exists(HttpHeaderConstant.HEADER_TRACE_ID))
+        .andExpect(jsonPath(TestConstant.JSON_CODE).value(CommonConstant.CODE_SUCCESS))
+        .andExpect(jsonPath("$.data.title").value("Category"));
+
+    mockMvc
+        .perform(get(TestConstant.CATEGORIES_ENDPOINT + "-nonexistent-404"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath(TestConstant.JSON_CODE).value(ErrorConstant.ERR_RESOURCE_NOT_FOUND))
+        .andExpect(
+            result ->
+                assertThat(result.getResponse().getContentAsString())
+                    .doesNotContain("{0}")
+                    .doesNotContain("{1}"));
   }
 }

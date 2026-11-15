@@ -1,6 +1,7 @@
 package io.github.natswarchuan.common.context;
 
-import io.github.natswarchuan.common.constant.DateTimeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ReflectionCacheConstant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Objects;
@@ -21,10 +22,8 @@ import java.util.Objects;
  */
 public final class TimeZoneContextHolder {
 
-  private static final ThreadLocal<ZoneId> CURRENT_ZONE = new ThreadLocal<>();
-
   private TimeZoneContextHolder() {
-    throw new UnsupportedOperationException("Context utility class cannot be instantiated");
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
   /**
@@ -34,10 +33,10 @@ public final class TimeZoneContextHolder {
    */
   public static void setTimeZone(final ZoneId zoneId) {
     if (Objects.isNull(zoneId)) {
-      CURRENT_ZONE.remove();
+      ReflectionCacheConstant.CURRENT_ZONE_CONTEXT.remove();
       return;
     }
-    CURRENT_ZONE.set(zoneId);
+    ReflectionCacheConstant.CURRENT_ZONE_CONTEXT.set(zoneId);
   }
 
   /**
@@ -46,7 +45,7 @@ public final class TimeZoneContextHolder {
    * @return active ZoneId
    */
   public static ZoneId getTimeZone() {
-    final ZoneId zone = CURRENT_ZONE.get();
+    final ZoneId zone = ReflectionCacheConstant.CURRENT_ZONE_CONTEXT.get();
     if (Objects.nonNull(zone)) {
       return zone;
     }
@@ -57,7 +56,7 @@ public final class TimeZoneContextHolder {
    * Clears the active thread-local timezone to prevent memory leaks in pooled worker threads.
    */
   public static void clear() {
-    CURRENT_ZONE.remove();
+    ReflectionCacheConstant.CURRENT_ZONE_CONTEXT.remove();
   }
 
   /**

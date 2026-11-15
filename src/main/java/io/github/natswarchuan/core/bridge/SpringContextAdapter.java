@@ -1,5 +1,8 @@
 package io.github.natswarchuan.core.bridge;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.Collections;
@@ -27,7 +30,7 @@ public class SpringContextAdapter implements RuntimeContext {
    * @param springContext Spring ApplicationContext
    */
   public SpringContextAdapter(final Object springContext) {
-    this.springContext = Objects.requireNonNull(springContext, "Spring context cannot be null");
+    this.springContext = Objects.requireNonNull(springContext, CommonConstant.STR_SPRING_CONTEXT_CANNOT_BE_NULL);
   }
 
   @Override
@@ -52,14 +55,18 @@ public class SpringContextAdapter implements RuntimeContext {
       return Collections.emptyMap();
     }
     try {
-      final Method method = this.springContext.getClass().getMethod("getBeansOfType", Class.class);
+      final Method method = ReflectionMetadataCacheUtil.resolveMethod(
+          this.springContext.getClass(), CommonConstant.STR_GET_BEANS_OF_TYPE, Class.class);
+      if (Objects.isNull(method)) {
+        return Collections.emptyMap();
+      }
       final Object result = method.invoke(this.springContext, type);
       if (result instanceof Map<?, ?> resultMap) {
         return (Map<String, T>) resultMap;
       }
       return Collections.emptyMap();
     } catch (final Exception ex) {
-      log.debug("Reflective getBeansOfType({}) failed: {}", type.getSimpleName(), ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_BEANS_OF_TYPE_FAILED, type.getSimpleName(), ex.getMessage());
       return Collections.emptyMap();
     }
   }

@@ -1,5 +1,7 @@
 package io.github.natswarchuan.config.resolver;
 
+import jakarta.servlet.http.Cookie;
+
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import org.junit.jupiter.api.DisplayName;
@@ -70,6 +72,24 @@ class HeaderLocaleResolverTest {
       assertThat(matched).as("Language tag %s must be supported", tag).isNotNull();
       assertThat(matched.getLanguage()).isEqualTo(tag);
     }
+  }
+
+  @Test
+  @DisplayName("Should prioritize lang query parameter and NWVMC_LANG cookie before Accept-Language")
+  void testQueryParamAndCookiePriority() {
+    final ControllerToApiProperties properties = new ControllerToApiProperties();
+    final HeaderLocaleResolver resolver = new HeaderLocaleResolver(properties);
+
+    final MockHttpServletRequest cookieReq = new MockHttpServletRequest();
+    cookieReq.addHeader("Accept-Language", "fr-FR");
+    cookieReq.setCookies(new Cookie("NWVMC_LANG", "ja"));
+    assertThat(resolver.resolveLocale(cookieReq).getLanguage()).isEqualTo("ja");
+
+    cookieReq.addHeader("X-Language", "vi");
+    assertThat(resolver.resolveLocale(cookieReq).getLanguage()).isEqualTo("vi");
+
+    cookieReq.setParameter("lang", "tr");
+    assertThat(resolver.resolveLocale(cookieReq).getLanguage()).isEqualTo("tr");
   }
 }
 

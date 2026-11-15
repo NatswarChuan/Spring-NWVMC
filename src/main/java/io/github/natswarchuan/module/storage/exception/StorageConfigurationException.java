@@ -1,7 +1,7 @@
 package io.github.natswarchuan.module.storage.exception;
 
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
-import io.github.natswarchuan.exception.base.BaseBusinessException;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.storage.constant.StorageConstant;
 import java.util.List;
 import lombok.Getter;

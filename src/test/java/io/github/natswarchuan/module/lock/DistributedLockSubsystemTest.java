@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.lock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.natswarchuan.module.lock.aspect.DistributedLockAspect;
 import io.github.natswarchuan.module.lock.exception.DistributedLockAcquisitionException;
 import io.github.natswarchuan.module.lock.helper.DistributedLockManagerHelper;
 import java.util.concurrent.CountDownLatch;
@@ -75,6 +76,21 @@ public class DistributedLockSubsystemTest {
     lockingThread.join(2000);
 
     assertThat(lockManagerHelper.isLocked(lockKey)).isFalse();
+  }
+
+  @Test
+  @DisplayName("DistributedLockAspect should evaluate variable expressions safely and block T(Type) SpEL injection")
+  public void testSpelSimpleEvaluationBlocksTypeInjection() {
+    final DistributedLockAspect aspect = new DistributedLockAspect(lockManagerHelper);
+    final String evaluated =
+        aspect.evaluateSpelExpression(
+            "'order:' + #orderId", new String[] {"orderId"}, new Object[] {"ORD-777"});
+    assertThat(evaluated).isEqualTo("order:ORD-777");
+
+    final String injectionPayload = "#{T(java.lang.System).getProperty('user.name')}";
+    final String injectedResult =
+        aspect.evaluateSpelExpression(injectionPayload, new String[] {}, new Object[] {});
+    assertThat(injectedResult).isEqualTo(injectionPayload);
   }
 }
 

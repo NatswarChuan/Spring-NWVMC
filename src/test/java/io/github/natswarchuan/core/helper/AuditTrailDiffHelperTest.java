@@ -23,15 +23,6 @@ class AuditTrailDiffHelperTest {
 
   private final AuditTrailDiffHelper helper = new AuditTrailDiffHelper();
 
-  @Getter
-  @Setter
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class SampleAuditableEntity {
-    private String title;
-    private String status;
-    private Double price;
-  }
 
   @Test
   @DisplayName("Should detect mutations on modified fields and ignore identical fields")

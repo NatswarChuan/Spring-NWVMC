@@ -2,7 +2,7 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.exception.custom.InvalidParameterException;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

@@ -1,7 +1,9 @@
 package io.github.natswarchuan.common.response;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
-import io.github.natswarchuan.common.util.PureJavaBeanAccessorHelper;
+import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Collections;
@@ -88,60 +90,12 @@ public class PageResponse<T> {
           .build();
     }
 
-    List<T> contentList = Collections.emptyList();
-    int pageNum = 0;
-    int pageSizeVal = 0;
-    long totalElems = 0L;
-    int totalPgs = 0;
-    boolean hasNextPage = false;
-
-    try {
-      final Method getContentMethod = pageObject.getClass().getMethod("getContent");
-      final Object contentResult = getContentMethod.invoke(pageObject);
-      if (contentResult instanceof List<?> rawList) {
-        contentList = (List<T>) rawList;
-      }
-    } catch (final Exception ignored) {
-      final Object propContent = PureJavaBeanAccessorHelper.getPropertyValue(pageObject, "content");
-      if (propContent instanceof List<?> rawList) {
-        contentList = (List<T>) rawList;
-      }
-    }
-
-    try {
-      final Method getNumberMethod = pageObject.getClass().getMethod("getNumber");
-      pageNum = (Integer) getNumberMethod.invoke(pageObject);
-    } catch (final Exception ignored) {
-      // fallback to 0
-    }
-
-    try {
-      final Method getSizeMethod = pageObject.getClass().getMethod("getSize");
-      pageSizeVal = (Integer) getSizeMethod.invoke(pageObject);
-    } catch (final Exception ignored) {
-      // fallback to 0
-    }
-
-    try {
-      final Method getTotalElementsMethod = pageObject.getClass().getMethod("getTotalElements");
-      totalElems = (Long) getTotalElementsMethod.invoke(pageObject);
-    } catch (final Exception ignored) {
-      // fallback to 0
-    }
-
-    try {
-      final Method getTotalPagesMethod = pageObject.getClass().getMethod("getTotalPages");
-      totalPgs = (Integer) getTotalPagesMethod.invoke(pageObject);
-    } catch (final Exception ignored) {
-      // fallback to 0
-    }
-
-    try {
-      final Method hasNextMethod = pageObject.getClass().getMethod("hasNext");
-      hasNextPage = (Boolean) hasNextMethod.invoke(pageObject);
-    } catch (final Exception ignored) {
-      // fallback to false
-    }
+    final List<T> contentList = resolvePageContent(pageObject);
+    final int pageNum = invokeIntProperty(pageObject, CommonConstant.STR_GET_NUMBER);
+    final int pageSizeVal = invokeIntProperty(pageObject, CommonConstant.STR_GET_SIZE);
+    final long totalElems = invokeLongProperty(pageObject, CommonConstant.STR_GET_TOTAL_ELEMENTS);
+    final int totalPgs = invokeIntProperty(pageObject, CommonConstant.STR_GET_TOTAL_PAGES);
+    final boolean hasNextPage = invokeBooleanProperty(pageObject, CommonConstant.STR_HAS_NEXT);
 
     return PageResponse.<T>builder()
         .content(contentList)
@@ -152,5 +106,108 @@ public class PageResponse<T> {
         .hasNext(hasNextPage)
         .nextCursorId(nextCursorId)
         .build();
+  }
+
+  @SuppressWarnings("unchecked")
+  public static <T> List<T> resolvePageContent(final Object pageObject) {
+    final Method method =
+        io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil.resolveMethod(
+            pageObject.getClass(), CommonConstant.STR_GET_CONTENT);
+    if (Objects.isNull(method)) {
+      return resolvePageContentProperty(pageObject);
+    }
+    final List<T> getterList = invokeContentGetter(pageObject, method);
+    if (Objects.nonNull(getterList)) {
+      return getterList;
+    }
+    return resolvePageContentProperty(pageObject);
+  }
+
+  /**
+   * Resolves the {@code content} bean property directly when {@code getContent()} yields no list.
+   *
+   * @param <T> element type
+   * @param pageObject source page object
+   * @return resolved list or empty list
+   */
+  @SuppressWarnings("unchecked")
+  public static <T> List<T> resolvePageContentProperty(final Object pageObject) {
+    final Object propContent =
+        PureJavaBeanAccessorUtil.getPropertyValue(pageObject, CommonConstant.STR_CONTENT);
+    if (propContent instanceof List<?> rawList) {
+      return (List<T>) rawList;
+    }
+    return Collections.emptyList();
+  }
+
+  /**
+   * Invokes a page {@code getContent()} accessor reflectively, returning {@code null} on failure.
+   *
+   * @param <T> element type
+   * @param pageObject source page object
+   * @param method cached {@code getContent} method handle
+   * @return resolved list or {@code null}
+   */
+  @SuppressWarnings("unchecked")
+  public static <T> List<T> invokeContentGetter(final Object pageObject, final Method method) {
+    try {
+      final Object contentResult = method.invoke(pageObject);
+      if (contentResult instanceof List<?> rawList) {
+        return (List<T>) rawList;
+      }
+    } catch (final Exception ignored) {
+      return null;
+    }
+    return null;
+  }
+
+  public static int invokeIntProperty(final Object target, final String methodName) {
+    final Method method =
+        io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil.resolveMethod(
+            target.getClass(), methodName);
+    if (Objects.isNull(method)) {
+      return CommonConstant.ZERO;
+    }
+    try {
+      final Object val = method.invoke(target);
+      if (val instanceof Number num) {
+        return num.intValue();
+      }
+    } catch (final Exception ignored) {
+      // Fallback to 0
+    }
+    return CommonConstant.ZERO;
+  }
+
+  public static long invokeLongProperty(final Object target, final String methodName) {
+    final Method method =
+        io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil.resolveMethod(
+            target.getClass(), methodName);
+    if (Objects.isNull(method)) {
+      return CommonConstant.ZERO_LONG;
+    }
+    try {
+      final Object val = method.invoke(target);
+      if (val instanceof Number num) {
+        return num.longValue();
+      }
+    } catch (final Exception ignored) {
+      // Fallback to 0
+    }
+    return CommonConstant.ZERO_LONG;
+  }
+
+  public static boolean invokeBooleanProperty(final Object target, final String methodName) {
+    final Method method =
+        io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil.resolveMethod(
+            target.getClass(), methodName);
+    if (Objects.isNull(method)) {
+      return false;
+    }
+    try {
+      return Boolean.TRUE.equals(method.invoke(target));
+    } catch (final Exception ignored) {
+      return false;
+    }
   }
 }

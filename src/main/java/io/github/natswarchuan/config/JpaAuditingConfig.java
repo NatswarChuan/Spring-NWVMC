@@ -2,6 +2,7 @@ package io.github.natswarchuan.config;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
@@ -33,30 +34,41 @@ public class JpaAuditingConfig {
   @AutoBean(value = CommonConstant.BEAN_AUDITOR_PROVIDER, targetTypeName = BridgeConstant.CLASS_AUDITOR_AWARE)
   public Object auditorProvider() {
     try {
-      final Class<?> auditorInterface = Class.forName(BridgeConstant.CLASS_AUDITOR_AWARE);
+      final Class<?> auditorInterface =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_AUDITOR_AWARE);
       return Proxy.newProxyInstance(
           auditorInterface.getClassLoader(),
           new Class<?>[]{auditorInterface},
-          new InvocationHandler() {
-            @Override
-            public Object invoke(final Object proxy, final Method method, final Object[] args) throws Throwable {
-              if (Objects.equals(method.getName(), "getCurrentAuditor")) {
-                return resolveCurrentAuditor();
-              }
-              if (Objects.equals(method.getName(), "hashCode")) {
-                return System.identityHashCode(proxy);
-              }
-              if (Objects.equals(method.getName(), "equals")) {
-                return proxy == args[0];
-              }
-              return null;
-            }
-          }
+          this::invokeAuditorAwareProxy
       );
     } catch (final Exception ex) {
-      log.debug("Reflective AuditorAware proxy fallback: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_AUDITOR_AWARE_PROXY_FALLB, ex.getMessage());
       return Optional.of(CommonConstant.SYSTEM_AUDITOR);
     }
+  }
+
+  /**
+   * Handles method invocations on the dynamic AuditorAware proxy.
+   *
+   * @param proxy dynamic proxy instance
+   * @param method invoked method
+   * @param args invocation arguments
+   * @return invocation result
+   */
+  public Object invokeAuditorAwareProxy(
+      final Object proxy,
+      final Method method,
+      final Object[] args) {
+    if (Objects.equals(method.getName(), CommonConstant.STR_GET_CURRENT_AUDITOR)) {
+      return resolveCurrentAuditor();
+    }
+    if (Objects.equals(method.getName(), CommonConstant.METHOD_HASH_CODE)) {
+      return System.identityHashCode(proxy);
+    }
+    if (Objects.equals(method.getName(), CommonConstant.METHOD_EQUALS)) {
+      return Objects.equals(System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
+    }
+    return null;
   }
 
   /**

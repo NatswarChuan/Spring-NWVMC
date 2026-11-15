@@ -7,7 +7,7 @@ import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.service.DynamicEntityCrudService;
-import io.github.natswarchuan.exception.custom.ResourceNotFoundException;
+import io.github.natswarchuan.exception.ResourceNotFoundException;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
 import java.lang.reflect.Field;
@@ -212,7 +212,7 @@ public final class EntityDiffComparisonHelper {
       return field.get(targetInstance);
     } catch (final IllegalAccessException ex) {
       log.warn(
-          "Cannot access field {} during entity diff evaluation: {}",
+          CommonConstant.STR_CANNOT_ACCESS_FIELD_DURING_ENTITY_DI,
           field.getName(),
           ex.getMessage());
       return null;

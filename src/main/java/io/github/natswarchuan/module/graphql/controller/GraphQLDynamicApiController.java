@@ -1,5 +1,8 @@
 package io.github.natswarchuan.module.graphql.controller;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.core.annotation.AutoBody;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
@@ -10,7 +13,9 @@ import io.github.natswarchuan.module.graphql.dto.GraphQLRequestDto;
 import io.github.natswarchuan.module.graphql.dto.GraphQLResponseDto;
 import io.github.natswarchuan.module.graphql.helper.DynamicGraphQLExecutionHelper;
 import io.github.natswarchuan.module.graphql.helper.DynamicGraphQLSchemaGeneratorHelper;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AutoComponent
 @AutoRestController(path = "/api/v1/graphql")
-@Tag(name = "Dynamic GraphQL Engine", description = "Endpoints for introspection and unified query execution across auto-generated GraphQL schemas")
+@Tag(name = OpenApiConstant.TAG_GRAPHQL, description = OpenApiConstant.TAG_GRAPHQL_DESC)
 @RequiredArgsConstructor
 public class GraphQLDynamicApiController {
 
@@ -41,9 +46,19 @@ public class GraphQLDynamicApiController {
    */
   @AutoGet("/schema")
   @Operation(
-      summary = "Get Auto-Generated GraphQL SDL Schema",
-      description = "Generates and exports the complete GraphQL Schema Definition Language (SDL) for all discovered entities"
-  )
+      summary = OpenApiConstant.OP_GRAPHQL_SCHEMA_SUMMARY,
+      description = OpenApiConstant.OP_GRAPHQL_SCHEMA_DESC)
+  @ApiResponses({
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_401_CODE,
+        description = OpenApiConstant.RESPONSE_401_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_500_CODE,
+        description = OpenApiConstant.RESPONSE_500_DESC)
+  })
   public String getGraphQLSchema() {
     log.info(GraphQLConstant.LOG_SCHEMA_REQUEST);
     return schemaGeneratorHelper.generateSchemaSdl();
@@ -61,15 +76,15 @@ public class GraphQLDynamicApiController {
   /**
    * Renders the interactive GraphQL Explorer HTML dashboard.
    *
+   * <p>Hidden from Swagger UI because this endpoint serves an interactive HTML console rather than
+   * a REST JSON contract.
+   *
    * @return HTML page string
    */
+  @Hidden
   @AutoGet("/explorer")
-  @Operation(
-      summary = "Get Interactive GraphQL Explorer Dashboard",
-      description = "Renders the browser-based GraphQL query editor and schema explorer interface"
-  )
   public String getGraphQLExplorer() {
-    return "<!DOCTYPE html><html><head><title>Spring-NWVMC GraphQL Explorer</title></head><body><h1>Spring-NWVMC GraphQL Explorer</h1></body></html>";
+    return CommonConstant.STR_DOCTYPE_HTML_HTML_HEAD_TITLE_SPRING;
   }
 
   /**
@@ -80,9 +95,22 @@ public class GraphQLDynamicApiController {
    */
   @AutoPost
   @Operation(
-      summary = "Execute Dynamic GraphQL Query",
-      description = "Executes structured query or mutation payload against in-memory compiled schema"
-  )
+      summary = OpenApiConstant.OP_GRAPHQL_EXEC_SUMMARY,
+      description = OpenApiConstant.OP_GRAPHQL_EXEC_DESC)
+  @ApiResponses({
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_400_CODE,
+        description = OpenApiConstant.RESPONSE_400_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_401_CODE,
+        description = OpenApiConstant.RESPONSE_401_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_500_CODE,
+        description = OpenApiConstant.RESPONSE_500_DESC)
+  })
   public GraphQLResponseDto executeGraphQLQuery(@AutoBody final GraphQLRequestDto request) {
     log.info(GraphQLConstant.LOG_START_QUERY_EXECUTION, request.getQuery());
     final GraphQLResponseDto response = executionHelper.executeGraphQL(request);

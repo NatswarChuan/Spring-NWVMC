@@ -60,7 +60,8 @@ public final class JwtTokenProviderHelper {
     final long currentTimeMillis = System.currentTimeMillis();
     final Date issuedAt = new Date(currentTimeMillis);
     final Date expiration = new Date(
-        currentTimeMillis + (SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS * 1000L)
+        currentTimeMillis
+            + (SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS * SecurityConstant.MILLIS_PER_SECOND)
     );
 
     final List<String> roleList = new ArrayList<>();
@@ -106,15 +107,21 @@ public final class JwtTokenProviderHelper {
     if (Objects.isNull(token)) {
       return false;
     }
+    if (token.isBlank()) {
+      return false;
+    }
     try {
       final Claims claims = parseTokenClaims(token);
       final Date expiration = claims.getExpiration();
       if (Objects.isNull(expiration)) {
         return false;
       }
-      return expiration.after(new Date());
+      return expiration.getTime() >= System.currentTimeMillis();
     } catch (final JwtException | IllegalArgumentException ex) {
-      log.warn(LogConstant.LOG_WARN_BUSINESS, ex.getMessage(), token);
+      log.warn(
+          LogConstant.LOG_WARN_BUSINESS,
+          SecurityConstant.ERR_JWT_INVALID,
+          SecurityConstant.REDACTED_TOKEN);
       return false;
     }
   }
@@ -129,18 +136,24 @@ public final class JwtTokenProviderHelper {
     if (Objects.isNull(token)) {
       return null;
     }
+    if (token.isBlank()) {
+      return null;
+    }
     try {
       final Claims claims = parseTokenClaims(token);
       final Date expiration = claims.getExpiration();
       if (Objects.isNull(expiration)) {
         return null;
       }
-      if (expiration.before(new Date())) {
+      if (expiration.getTime() < System.currentTimeMillis()) {
         return null;
       }
       return buildPrincipalFromClaims(claims);
     } catch (final JwtException | IllegalArgumentException ex) {
-      log.warn(LogConstant.LOG_WARN_BUSINESS, ex.getMessage(), token);
+      log.warn(
+          LogConstant.LOG_WARN_BUSINESS,
+          SecurityConstant.ERR_JWT_INVALID,
+          SecurityConstant.REDACTED_TOKEN);
       return null;
     }
   }
@@ -166,15 +179,7 @@ public final class JwtTokenProviderHelper {
     final String username = claims.getSubject();
     final String userId = claims.get(SecurityConstant.CLAIM_USER_ID, String.class);
 
-    final Set<String> roles = new HashSet<>();
-    final Object rawRoles = claims.get(SecurityConstant.CLAIM_ROLES);
-    if (Objects.nonNull(rawRoles)) {
-      final List<?> rawList = (List<?>) rawRoles;
-      for (final Object roleItem : rawList) {
-        roles.add(String.valueOf(roleItem));
-      }
-    }
-
+    final Set<String> roles = extractRolesFromClaim(claims.get(SecurityConstant.CLAIM_ROLES));
     final Collection<SecurityGrantedAuthority> authorities = extractAuthorities(roles);
 
     return EnterpriseUserPrincipal.builder()
@@ -183,6 +188,25 @@ public final class JwtTokenProviderHelper {
         .roles(roles)
         .authorities(authorities)
         .build();
+  }
+
+  /**
+   * Safely extracts assigned role strings from raw JWT claim values without nested conditionals.
+   *
+   * @param rawRoles raw claim value
+   * @return non-null set of role strings
+   */
+  public Set<String> extractRolesFromClaim(final Object rawRoles) {
+    if (!(rawRoles instanceof Collection<?> rawCollection)) {
+      return Collections.emptySet();
+    }
+    final Set<String> roles = new HashSet<>();
+    for (final Object roleItem : rawCollection) {
+      if (Objects.nonNull(roleItem)) {
+        roles.add(String.valueOf(roleItem));
+      }
+    }
+    return roles;
   }
 
   /**

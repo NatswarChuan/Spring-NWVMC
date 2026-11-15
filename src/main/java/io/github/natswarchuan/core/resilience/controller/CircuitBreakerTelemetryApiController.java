@@ -1,13 +1,17 @@
 package io.github.natswarchuan.core.resilience.controller;
 
-import io.github.natswarchuan.common.response.ApiResponse;
+
 import io.github.natswarchuan.common.constant.CircuitBreakerConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.OpenApiConstant;
+import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.core.helper.DeclarativeCircuitBreakerHelper;
 import io.github.natswarchuan.core.resilience.dto.CircuitBreakerStatusDto;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -36,13 +40,26 @@ public class CircuitBreakerTelemetryApiController {
    */
   @AutoGet(CircuitBreakerConstant.PATH_CIRCUIT_BREAKER_HEALTH)
   @Operation(
-      summary = "Inspect Circuit Breakers Telemetry",
-      description = "Returns current state (CLOSED, OPEN, HALF_OPEN), failure rates, and call counters for all entity circuit breakers"
-  )
+      summary = OpenApiConstant.OP_CB_SUMMARY,
+      description = OpenApiConstant.OP_CB_DESC)
+  @ApiResponses({
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_401_CODE,
+        description = OpenApiConstant.RESPONSE_401_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_403_CODE,
+        description = OpenApiConstant.RESPONSE_403_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_500_CODE,
+        description = OpenApiConstant.RESPONSE_500_DESC)
+  })
   public ApiResponse<List<CircuitBreakerStatusDto>> getCircuitBreakersTelemetry() {
-    log.info("Starting circuit breakers telemetry inspection");
+    log.info(CommonConstant.STR_STARTING_CIRCUIT_BREAKERS_TELEMETRY);
     final List<CircuitBreakerStatusDto> statuses = circuitBreakerHelper.getAllCircuitBreakerStatuses();
-    log.info("Finished circuit breakers telemetry inspection: totalTracked={}", statuses.size());
+    log.info(CommonConstant.STR_FINISHED_CIRCUIT_BREAKERS_TELEMETRY, statuses.size());
     return ApiResponse.success(statuses);
   }
 }

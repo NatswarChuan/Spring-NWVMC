@@ -1,11 +1,11 @@
 package io.github.natswarchuan.core.bridge;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
 import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
 import io.github.natswarchuan.module.security.handler.CustomAuthenticationEntryPoint;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -29,13 +29,13 @@ import lombok.extern.slf4j.Slf4j;
 public final class SecurityRuntimeBridge {
 
   private SecurityRuntimeBridge() {
-    // Utility class - prevent instantiation
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
   /**
    * Resolves the current authenticated principal name or subject using O(1) cached reflection.
    *
-   * @return principal username, subject, or "anonymousUser"
+   * @return principal username, subject, or {@code anonymousUser}
    */
   public static String getCurrentPrincipal() {
     if (!SpringRuntimeBridge.isSpringSecurityPresent()) {
@@ -45,26 +45,45 @@ public final class SecurityRuntimeBridge {
     if (Objects.isNull(authentication)) {
       return BridgeConstant.ANONYMOUS_PRINCIPAL;
     }
+    if (isAnonymousAuthentication(authentication)) {
+      return BridgeConstant.ANONYMOUS_PRINCIPAL;
+    }
+    return extractAuthenticatedPrincipalName(authentication);
+  }
+
+  /**
+   * Checks whether an authentication token represents an unauthenticated anonymous principal.
+   *
+   * @param authentication raw Authentication object
+   * @return {@code true} if assignable to {@code AnonymousAuthenticationToken}
+   */
+  public static boolean isAnonymousAuthentication(final Object authentication) {
+    final Class<?> anonClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_ANONYMOUS_AUTHENTICATION_TOKEN);
+    if (Objects.isNull(anonClass)) {
+      return false;
+    }
+    return anonClass.isAssignableFrom(authentication.getClass());
+  }
+
+  /**
+   * Verifies authenticated state and extracts the principal name string reflectively.
+   *
+   * @param authentication raw Authentication object
+   * @return principal name or {@code anonymousUser}
+   */
+  public static String extractAuthenticatedPrincipalName(final Object authentication) {
     try {
-      final Class<?> anonClass =
-          ReflectionMetadataCacheUtil.resolveClass(
-              BridgeConstant.CLASS_ANONYMOUS_AUTHENTICATION_TOKEN);
-      if (Objects.nonNull(anonClass)) {
-        if (anonClass.isAssignableFrom(authentication.getClass())) {
-          return BridgeConstant.ANONYMOUS_PRINCIPAL;
-        }
-      }
-      final Method isAuthMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(authentication.getClass(), "isAuthenticated");
+      final Method isAuthMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          authentication.getClass(), CommonConstant.STR_IS_AUTHENTICATED);
       if (Objects.isNull(isAuthMethod)) {
         return BridgeConstant.ANONYMOUS_PRINCIPAL;
       }
-      final Object isAuth = isAuthMethod.invoke(authentication);
-      if (!Boolean.TRUE.equals(isAuth)) {
+      if (!Boolean.TRUE.equals(isAuthMethod.invoke(authentication))) {
         return BridgeConstant.ANONYMOUS_PRINCIPAL;
       }
-      final Method getNameMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(authentication.getClass(), "getName");
+      final Method getNameMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          authentication.getClass(), CommonConstant.STR_GET_NAME);
       if (Objects.isNull(getNameMethod)) {
         return BridgeConstant.ANONYMOUS_PRINCIPAL;
       }
@@ -73,7 +92,7 @@ public final class SecurityRuntimeBridge {
         return nameResult.toString();
       }
     } catch (final Exception ex) {
-      log.debug("Failed resolving principal name: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_RESOLVING_PRINCIPAL_NAME, ex.getMessage());
     }
     return BridgeConstant.ANONYMOUS_PRINCIPAL;
   }
@@ -81,7 +100,7 @@ public final class SecurityRuntimeBridge {
   /**
    * Resolves granted authorities / roles of the active authentication using O(1) cached reflection.
    *
-   * @return list of authority strings (e.g. ["ROLE_ADMIN", "SCOPE_READ"])
+   * @return list of authority strings
    */
   public static List<String> getCurrentAuthorities() {
     if (!SpringRuntimeBridge.isSpringSecurityPresent()) {
@@ -92,32 +111,42 @@ public final class SecurityRuntimeBridge {
       return Collections.emptyList();
     }
     try {
-      final Method getAuthoritiesMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(authentication.getClass(), "getAuthorities");
+      final Method getAuthoritiesMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          authentication.getClass(), CommonConstant.STR_GET_AUTHORITIES);
       if (Objects.isNull(getAuthoritiesMethod)) {
         return Collections.emptyList();
       }
       final Object authoritiesObj = getAuthoritiesMethod.invoke(authentication);
       if (authoritiesObj instanceof Collection<?> authCollection) {
-        final List<String> result = new ArrayList<>(authCollection.size());
-        for (final Object auth : authCollection) {
-          final String authorityString = extractAuthorityString(auth);
-          if (Objects.nonNull(authorityString)) {
-            result.add(authorityString);
-          }
-        }
-        return Collections.unmodifiableList(result);
+        return extractAuthorityStrings(authCollection);
       }
     } catch (final Exception ex) {
-      log.debug("Failed resolving authorities: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_RESOLVING_AUTHORITIES, ex.getMessage());
     }
     return Collections.emptyList();
   }
 
   /**
+   * Maps a collection of raw authority objects to an immutable list of strings.
+   *
+   * @param authCollection raw authority objects
+   * @return unmodifiable list of authority names
+   */
+  public static List<String> extractAuthorityStrings(final Collection<?> authCollection) {
+    final List<String> result = new ArrayList<>(authCollection.size());
+    for (final Object auth : authCollection) {
+      final String authorityString = extractAuthorityString(auth);
+      if (Objects.nonNull(authorityString)) {
+        result.add(authorityString);
+      }
+    }
+    return Collections.unmodifiableList(result);
+  }
+
+  /**
    * Checks if current execution context has an authenticated non-anonymous user.
    *
-   * @return true if authenticated
+   * @return {@code true} if authenticated
    */
   public static boolean isAuthenticated() {
     final String principal = getCurrentPrincipal();
@@ -130,7 +159,7 @@ public final class SecurityRuntimeBridge {
   /**
    * Retrieves the raw Spring Security Authentication object reflectively.
    *
-   * @return Authentication instance or null
+   * @return Authentication instance or {@code null}
    */
   public static Object getAuthenticationObject() {
     try {
@@ -138,120 +167,47 @@ public final class SecurityRuntimeBridge {
       if (Objects.isNull(context)) {
         return null;
       }
-      final Method getAuthenticationMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(context.getClass(), "getAuthentication");
+      final Method getAuthenticationMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          context.getClass(), CommonConstant.STR_GET_AUTHENTICATION);
       if (Objects.isNull(getAuthenticationMethod)) {
         return null;
       }
       return getAuthenticationMethod.invoke(context);
     } catch (final Exception ex) {
-      log.debug("Could not resolve Authentication reflectively: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_COULD_NOT_RESOLVE_AUTHENTICATION_REF, ex.getMessage());
       return null;
     }
   }
 
   /**
-   * Dynamically sets authentication in Spring Security SecurityContextHolder via reflection.
+   * Delegates authentication injection to {@link SecurityContextHolderBridge}.
    *
    * @param principal authenticated principal
-   * @param credentials credentials or null
+   * @param credentials credentials or {@code null}
    * @param authorities collection of granted authorities
    */
   public static void setAuthentication(
       final Object principal, final Object credentials, final Collection<?> authorities) {
-    if (!SpringRuntimeBridge.isSpringSecurityPresent()) {
-      return;
-    }
-    try {
-      final Class<?> simpleAuthClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SIMPLE_GRANTED_AUTHORITY);
-      final Constructor<?> simpleAuthCtor =
-          ReflectionMetadataCacheUtil.resolveConstructor(simpleAuthClass, String.class);
-
-      final List<Object> springAuthorities = new ArrayList<>();
-      if (Objects.nonNull(authorities)) {
-        for (final Object item : authorities) {
-          final String roleName = extractAuthorityString(item);
-          if (Objects.nonNull(roleName)) {
-            springAuthorities.add(simpleAuthCtor.newInstance(roleName));
-          }
-        }
-      }
-
-      final Class<?> tokenClass =
-          ReflectionMetadataCacheUtil.resolveClass(
-              BridgeConstant.CLASS_USERNAME_PASSWORD_AUTH_TOKEN);
-      final Constructor<?> ctor =
-          ReflectionMetadataCacheUtil.resolveConstructor(
-              tokenClass, Object.class, Object.class, Collection.class);
-      final Object auth = ctor.newInstance(principal, credentials, springAuthorities);
-
-      final Object context = getContext();
-      if (Objects.isNull(context)) {
-        return;
-      }
-      final Class<?> authInterface =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_AUTHENTICATION);
-      final Method setAuthMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(
-              context.getClass(), "setAuthentication", authInterface);
-      if (Objects.nonNull(setAuthMethod)) {
-        setAuthMethod.invoke(context, auth);
-      }
-    } catch (final Exception ex) {
-      log.warn("Reflective setAuthentication failed: {}", ex.getMessage(), ex);
-    }
+    SecurityContextHolderBridge.setAuthentication(principal, credentials, authorities);
   }
 
   /**
    * Extracts authority string from arbitrary authority object.
    *
    * @param authorityObj authority instance or string
-   * @return authority name or null
+   * @return authority name or {@code null}
    */
   public static String extractAuthorityString(final Object authorityObj) {
-    if (Objects.isNull(authorityObj)) {
-      return null;
-    }
-    if (authorityObj instanceof String str) {
-      return str;
-    }
-    try {
-      final Method getAuthMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(authorityObj.getClass(), "getAuthority");
-      if (Objects.nonNull(getAuthMethod)) {
-        final Object result = getAuthMethod.invoke(authorityObj);
-        if (Objects.nonNull(result)) {
-          return result.toString();
-        }
-      }
-    } catch (final Exception ignored) {
-      return authorityObj.toString();
-    }
-    return authorityObj.toString();
+    return SecurityContextHolderBridge.extractAuthorityString(authorityObj);
   }
 
   /**
    * Retrieves active SecurityContext object reflectively.
    *
-   * @return SecurityContext object or null
+   * @return SecurityContext object or {@code null}
    */
   public static Object getContext() {
-    try {
-      final Class<?> holderClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SECURITY_CONTEXT_HOLDER);
-      if (Objects.isNull(holderClass)) {
-        return null;
-      }
-      final Method getContextMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(holderClass, "getContext");
-      if (Objects.isNull(getContextMethod)) {
-        return null;
-      }
-      return getContextMethod.invoke(null);
-    } catch (final Exception ex) {
-      return null;
-    }
+    return SecurityContextHolderBridge.getContext();
   }
 
   /**
@@ -260,53 +216,25 @@ public final class SecurityRuntimeBridge {
    * @param context SecurityContext instance
    */
   public static void setContext(final Object context) {
-    if (Objects.isNull(context)) {
-      return;
-    }
-    try {
-      final Class<?> holderClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SECURITY_CONTEXT_HOLDER);
-      final Class<?> contextClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SECURITY_CONTEXT);
-      final Method setContextMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(holderClass, "setContext", contextClass);
-      if (Objects.nonNull(setContextMethod)) {
-        setContextMethod.invoke(null, context);
-      }
-    } catch (final Exception ignored) {
-      // Ignored when SecurityContext is not present
-    }
+    SecurityContextHolderBridge.setContext(context);
   }
 
   /** Clears active SecurityContextHolder reflectively. */
   public static void clearContext() {
-    try {
-      final Class<?> holderClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SECURITY_CONTEXT_HOLDER);
-      if (Objects.isNull(holderClass)) {
-        return;
-      }
-      final Method clearMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(holderClass, "clearContext");
-      if (Objects.nonNull(clearMethod)) {
-        clearMethod.invoke(null);
-      }
-    } catch (final Exception ignored) {
-      // Ignored when SecurityContext is not present
-    }
+    SecurityContextHolderBridge.clearContext();
   }
 
   /**
-   * Delegates CORS configuration source initialization to {@link SecurityFilterChainBridgeHelper}.
+   * Delegates CORS configuration source initialization to {@link SecurityFilterChainBridge}.
    *
    * @return configured CorsConfigurationSource instance
    */
   public static Object createCorsConfigurationSource() {
-    return SecurityFilterChainBridgeHelper.createCorsConfigurationSource();
+    return SecurityFilterChainBridge.createCorsConfigurationSource();
   }
 
   /**
-   * Delegates stateless SecurityFilterChain building to {@link SecurityFilterChainBridgeHelper}.
+   * Delegates stateless SecurityFilterChain building to {@link SecurityFilterChainBridge}.
    *
    * @param http HttpSecurity builder instance
    * @param corsConfigurationSource CORS configuration source instance
@@ -321,7 +249,7 @@ public final class SecurityRuntimeBridge {
       final JwtAuthenticationFilter jwtAuthenticationFilter,
       final CustomAuthenticationEntryPoint authenticationEntryPoint,
       final CustomAccessDeniedHandler accessDeniedHandler) {
-    return SecurityFilterChainBridgeHelper.buildSecurityFilterChain(
+    return SecurityFilterChainBridge.buildSecurityFilterChain(
         http,
         corsConfigurationSource,
         jwtAuthenticationFilter,
@@ -330,7 +258,7 @@ public final class SecurityRuntimeBridge {
   }
 
   /**
-   * Invokes an accessible method reflectively via {@link SecurityFilterChainBridgeHelper}.
+   * Invokes an accessible method reflectively via {@link SecurityFilterChainBridge}.
    *
    * @param target target instance
    * @param methodName method name
@@ -345,7 +273,7 @@ public final class SecurityRuntimeBridge {
       final Class<?>[] paramTypes,
       final Object... args)
       throws Exception {
-    return SecurityFilterChainBridgeHelper.invokeAccessibleMethod(
+    return SecurityFilterChainBridge.invokeAccessibleMethod(
         target, methodName, paramTypes, args);
   }
 
@@ -358,6 +286,6 @@ public final class SecurityRuntimeBridge {
    */
   public static Object createCustomizerProxy(
       final Class<?> customizerClass, final ReflectiveCustomizerCallback callback) {
-    return SecurityFilterChainBridgeHelper.createCustomizerProxy(customizerClass, callback);
+    return SecurityFilterChainBridge.createCustomizerProxy(customizerClass, callback);
   }
 }

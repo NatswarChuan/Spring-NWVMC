@@ -1,7 +1,11 @@
 package io.github.natswarchuan.core.bridge;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.exception.ProxyInvocationException;
 import java.io.PrintWriter;
 import java.lang.reflect.Method;
 import java.util.Objects;
@@ -26,7 +30,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
    * @param nativeResponse jakarta or javax HttpServletResponse
    */
   public ReflectiveServletHttpResponse(final Object nativeResponse) {
-    this.nativeResponse = Objects.requireNonNull(nativeResponse, "Native response cannot be null");
+    this.nativeResponse = Objects.requireNonNull(nativeResponse, CommonConstant.STR_NATIVE_RESPONSE_CANNOT_BE_NULL);
   }
 
   @Override
@@ -34,12 +38,12 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeResponse.getClass(), "setStatus", int.class);
+              this.nativeResponse.getClass(), CommonConstant.STR_SET_STATUS, int.class);
       if (Objects.nonNull(method)) {
         method.invoke(this.nativeResponse, statusCode);
       }
     } catch (final Exception ex) {
-      log.debug("Reflective setStatus failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SET_STATUS_FAILED, ex.getMessage());
     }
   }
 
@@ -47,18 +51,18 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
   public int getStatus() {
     try {
       final Method method =
-          ReflectionMetadataCacheUtil.resolveMethod(this.nativeResponse.getClass(), "getStatus");
+          ReflectionMetadataCacheUtil.resolveMethod(this.nativeResponse.getClass(), CommonConstant.STR_GET_STATUS);
       if (Objects.isNull(method)) {
-        return 200;
+        return StandardHttpStatus.OK.value();
       }
       final Object result = method.invoke(this.nativeResponse);
       if (result instanceof Integer intResult) {
         return intResult;
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getStatus failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_STATUS_FAILED, ex.getMessage());
     }
-    return 200;
+    return StandardHttpStatus.OK.value();
   }
 
   @Override
@@ -69,12 +73,12 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeResponse.getClass(), "setHeader", String.class, String.class);
+              this.nativeResponse.getClass(), CommonConstant.STR_SET_HEADER, String.class, String.class);
       if (Objects.nonNull(method)) {
         method.invoke(this.nativeResponse, name, value);
       }
     } catch (final Exception ex) {
-      log.debug("Reflective setHeader failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SET_HEADER_FAILED, ex.getMessage());
     }
   }
 
@@ -86,12 +90,12 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeResponse.getClass(), "addHeader", String.class, String.class);
+              this.nativeResponse.getClass(), CommonConstant.STR_ADD_HEADER, String.class, String.class);
       if (Objects.nonNull(method)) {
         method.invoke(this.nativeResponse, name, value);
       }
     } catch (final Exception ex) {
-      log.debug("Reflective addHeader failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_ADD_HEADER_FAILED, ex.getMessage());
     }
   }
 
@@ -103,7 +107,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeResponse.getClass(), "getHeader", String.class);
+              this.nativeResponse.getClass(), CommonConstant.STR_GET_HEADER, String.class);
       if (Objects.isNull(method)) {
         return null;
       }
@@ -112,7 +116,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug("Reflective getHeader failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADER_FAILED, ex.getMessage());
     }
     return null;
   }
@@ -125,12 +129,12 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeResponse.getClass(), "setContentType", String.class);
+              this.nativeResponse.getClass(), CommonConstant.STR_SET_CONTENT_TYPE, String.class);
       if (Objects.nonNull(method)) {
         method.invoke(this.nativeResponse, contentType);
       }
     } catch (final Exception ex) {
-      log.debug("Reflective setContentType failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SET_CONTENT_TYPE_FAILED, ex.getMessage());
     }
   }
 
@@ -142,21 +146,22 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
     try {
       final Method method =
           ReflectionMetadataCacheUtil.resolveMethod(
-              this.nativeResponse.getClass(), "setCharacterEncoding", String.class);
+              this.nativeResponse.getClass(), CommonConstant.STR_SET_CHARACTER_ENCODING, String.class);
       if (Objects.nonNull(method)) {
         method.invoke(this.nativeResponse, charset);
       }
     } catch (final Exception ex) {
-      log.debug("Reflective setCharacterEncoding failed: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SET_CHARACTER_ENCODING_FA, ex.getMessage());
     }
   }
 
   @Override
   public PrintWriter getWriter() throws Exception {
     final Method method =
-        ReflectionMetadataCacheUtil.resolveMethod(this.nativeResponse.getClass(), "getWriter");
+        ReflectionMetadataCacheUtil.resolveMethod(this.nativeResponse.getClass(), CommonConstant.STR_GET_WRITER);
     if (Objects.isNull(method)) {
-      throw new IllegalStateException("ServletResponse.getWriter() not found");
+      throw new ProxyInvocationException(
+        CommonConstant.STR_GET_WRITER, CommonConstant.STR_SERVLET_RESPONSE_GET_WRITER_NOT_FOUN);
     }
     return (PrintWriter) method.invoke(this.nativeResponse);
   }

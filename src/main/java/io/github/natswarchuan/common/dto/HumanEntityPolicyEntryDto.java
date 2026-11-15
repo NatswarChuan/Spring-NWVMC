@@ -21,10 +21,7 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder
 public class HumanEntityPolicyEntryDto implements Serializable {
-
-  private static final long serialVersionUID = 1L;
-
-  @Builder.Default
+@Builder.Default
   private String lifecycle = CommonConstant.EMPTY_STRING;
 
   @Builder.Default

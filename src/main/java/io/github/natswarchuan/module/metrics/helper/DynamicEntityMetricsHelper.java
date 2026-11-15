@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.metrics.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.module.metrics.constant.MetricConstant;
 import io.micrometer.core.instrument.Counter;
@@ -64,7 +66,7 @@ public final class DynamicEntityMetricsHelper {
     if (Objects.isNull(meterRegistry)) {
       return;
     }
-    log.debug(LogConstant.START_METHOD_WITH_PARAM, "recordExecution", entityName);
+    log.debug(LogConstant.START_METHOD_WITH_PARAM, CommonConstant.STR_RECORD_EXECUTION, entityName);
 
     final Counter counter = Counter.builder(MetricConstant.METRIC_REQUESTS_TOTAL)
         .description(MetricConstant.DESCRIPTION_REQUESTS)
@@ -82,7 +84,7 @@ public final class DynamicEntityMetricsHelper {
         .register(meterRegistry);
     timer.record(durationNanos, TimeUnit.NANOSECONDS);
 
-    log.debug(LogConstant.FINISH_METHOD, "recordExecution");
+    log.debug(LogConstant.FINISH_METHOD, CommonConstant.STR_RECORD_EXECUTION);
   }
 
   /**

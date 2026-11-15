@@ -1,7 +1,7 @@
 package io.github.natswarchuan.autoconfigure;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
-import io.github.natswarchuan.common.util.JavaVersionGuardHelper;
+import io.github.natswarchuan.common.util.JavaVersionGuardUtil;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.core.bridge.PureJavaSpringBootstrapBridge;
 import jakarta.annotation.PostConstruct;
@@ -28,7 +28,7 @@ public class ControllerToApiAutoConfiguration {
    * Constructs the auto-configuration and enforces Java 21+ runtime baseline.
    */
   public ControllerToApiAutoConfiguration() {
-    JavaVersionGuardHelper.enforceJava21OrHigher();
+    JavaVersionGuardUtil.enforceJava21OrHigher();
   }
 
   /**

@@ -1,12 +1,10 @@
 package io.github.natswarchuan.common.util;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ReflectionCacheConstant;
-import java.beans.BeanInfo;
-import java.beans.Introspector;
 import java.beans.PropertyDescriptor;
 import java.lang.annotation.Annotation;
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -32,7 +30,7 @@ import java.util.Objects;
 public final class ReflectionMetadataCacheUtil {
 
   private ReflectionMetadataCacheUtil() {
-    // Utility class - prevent instantiation
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
   /**
@@ -102,7 +100,7 @@ public final class ReflectionMetadataCacheUtil {
     if (Objects.isNull(targetClass)) {
       return null;
     }
-    final String cacheKey = buildSignatureKey(targetClass, "<init>", paramTypes);
+    final String cacheKey = buildSignatureKey(targetClass, CommonConstant.STR_INIT, paramTypes);
     final Constructor<?> cached = ReflectionCacheConstant.CONSTRUCTOR_CACHE.get(cacheKey);
     if (Objects.nonNull(cached)) {
       return cached;
@@ -182,19 +180,7 @@ public final class ReflectionMetadataCacheUtil {
    */
   public static PropertyDescriptor resolvePropertyDescriptor(
       final Class<?> targetClass, final String propertyName) {
-    if (Objects.isNull(targetClass)) {
-      return null;
-    }
-    if (Objects.isNull(propertyName)) {
-      return null;
-    }
-    Map<String, PropertyDescriptor> descMap =
-        ReflectionCacheConstant.PROPERTY_DESCRIPTOR_CACHE.get(targetClass);
-    if (Objects.isNull(descMap)) {
-      descMap = buildPropertyDescriptorMap(targetClass);
-      ReflectionCacheConstant.PROPERTY_DESCRIPTOR_CACHE.putIfAbsent(targetClass, descMap);
-    }
-    return descMap.get(propertyName);
+    return PropertyDescriptorCacheUtil.resolvePropertyDescriptor(targetClass, propertyName);
   }
 
   /**
@@ -205,16 +191,7 @@ public final class ReflectionMetadataCacheUtil {
    */
   public static Collection<PropertyDescriptor> resolveAllPropertyDescriptors(
       final Class<?> targetClass) {
-    if (Objects.isNull(targetClass)) {
-      return Collections.emptyList();
-    }
-    Map<String, PropertyDescriptor> descMap =
-        ReflectionCacheConstant.PROPERTY_DESCRIPTOR_CACHE.get(targetClass);
-    if (Objects.isNull(descMap)) {
-      descMap = buildPropertyDescriptorMap(targetClass);
-      ReflectionCacheConstant.PROPERTY_DESCRIPTOR_CACHE.putIfAbsent(targetClass, descMap);
-    }
-    return descMap.values();
+    return PropertyDescriptorCacheUtil.resolveAllPropertyDescriptors(targetClass);
   }
 
   /**
@@ -260,54 +237,31 @@ public final class ReflectionMetadataCacheUtil {
    */
   public static MethodHandle resolveReadMethodHandle(
       final Class<?> targetClass, final String propertyName) {
-    if (Objects.isNull(targetClass)) {
-      return null;
-    }
-    if (Objects.isNull(propertyName)) {
-      return null;
-    }
-    final String key =
-        targetClass.getName() + ReflectionCacheConstant.CACHE_KEY_DELIMITER + propertyName;
-    final MethodHandle cached = ReflectionCacheConstant.READ_METHOD_HANDLE_CACHE.get(key);
-    if (Objects.nonNull(cached)) {
-      return cached;
-    }
-    final PropertyDescriptor descriptor = resolvePropertyDescriptor(targetClass, propertyName);
-    if (Objects.isNull(descriptor)) {
-      return null;
-    }
-    final Method readMethod = descriptor.getReadMethod();
-    if (Objects.isNull(readMethod)) {
-      return null;
-    }
-    try {
-      readMethod.trySetAccessible();
-      final MethodHandle handle = MethodHandles.lookup().unreflect(readMethod);
-      ReflectionCacheConstant.READ_METHOD_HANDLE_CACHE.putIfAbsent(key, handle);
-      return handle;
-    } catch (final Exception ignored) {
-      return null;
-    }
+    return PropertyDescriptorCacheUtil.resolveReadMethodHandle(targetClass, propertyName);
   }
 
   /**
-   * Introspects a class once and builds an unmodifiable map of property descriptors.
+   * Resolves a class without executing static initializers via the specified class loader.
    *
-   * @param targetClass target class
-   * @return unmodifiable map of property name to PropertyDescriptor
+   * @param className fully qualified class name
+   * @param classLoader class loader used for resolution
+   * @return resolved Class or {@code null} if unavailable
    */
-  public static Map<String, PropertyDescriptor> buildPropertyDescriptorMap(
-      final Class<?> targetClass) {
+  public static Class<?> resolveClassNoInit(
+      final String className, final ClassLoader classLoader) {
+    if (Objects.isNull(className)) {
+      return null;
+    }
+    final Class<?> cached = ReflectionCacheConstant.CLASS_CACHE.get(className);
+    if (Objects.nonNull(cached)) {
+      return cached;
+    }
     try {
-      final BeanInfo beanInfo = Introspector.getBeanInfo(targetClass);
-      final PropertyDescriptor[] descriptors = beanInfo.getPropertyDescriptors();
-      final Map<String, PropertyDescriptor> map = new HashMap<>(descriptors.length * 2);
-      for (final PropertyDescriptor desc : descriptors) {
-        map.put(desc.getName(), desc);
-      }
-      return Collections.unmodifiableMap(map);
-    } catch (final Exception ignored) {
-      return Collections.emptyMap();
+      final Class<?> resolved = Class.forName(className, false, classLoader);
+      ReflectionCacheConstant.CLASS_CACHE.putIfAbsent(className, resolved);
+      return resolved;
+    } catch (final Throwable ignored) {
+      return null;
     }
   }
 
@@ -334,19 +288,6 @@ public final class ReflectionMetadataCacheUtil {
    */
   public static String buildSignatureKey(
       final Class<?> targetClass, final String memberName, final Class<?>[] paramTypes) {
-    final StringBuilder builder = new StringBuilder(128);
-    builder.append(targetClass.getName());
-    builder.append(ReflectionCacheConstant.CACHE_KEY_DELIMITER);
-    builder.append(memberName);
-    builder.append(ReflectionCacheConstant.CACHE_KEY_DELIMITER);
-    if (Objects.nonNull(paramTypes)) {
-      for (final Class<?> paramType : paramTypes) {
-        if (Objects.nonNull(paramType)) {
-          builder.append(paramType.getName());
-          builder.append(ReflectionCacheConstant.PARAM_KEY_SEPARATOR);
-        }
-      }
-    }
-    return builder.toString();
+    return PropertyDescriptorCacheUtil.buildSignatureKey(targetClass, memberName, paramTypes);
   }
 }

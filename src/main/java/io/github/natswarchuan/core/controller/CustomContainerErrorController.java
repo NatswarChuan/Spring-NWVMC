@@ -4,7 +4,9 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ContainerErrorConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
+import io.github.natswarchuan.common.constant.I18nContextConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
+import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -31,6 +33,8 @@ import org.slf4j.MDC;
 @AutoComponent
 @AutoRestController(path = ContainerErrorConstant.ERROR_PATH)
 public class CustomContainerErrorController {
+
+  private final MessageHelper messageHelper = new MessageHelper();
 
   /**
    * Catches redirected container error requests from {@code /error} and packages them into standardized {@link ApiResponse}.
@@ -112,28 +116,46 @@ public class CustomContainerErrorController {
   }
 
   /**
-   * Maps a {@link StandardHttpStatus} to a human-readable English message.
+   * Maps a {@link StandardHttpStatus} to a localized human-readable message with English fallback.
    *
    * @param status HTTP status
-   * @return message string
+   * @return localized message string
    */
   public String resolveErrorMessage(final StandardHttpStatus status) {
     if (Objects.equals(status, StandardHttpStatus.NOT_FOUND)) {
-      return ContainerErrorConstant.MSG_404;
+      return resolveLocalizedMessage(
+          I18nContextConstant.KEY_ERR_CONTAINER_404, ContainerErrorConstant.MSG_404);
     }
     if (Objects.equals(status, StandardHttpStatus.METHOD_NOT_ALLOWED)) {
-      return ContainerErrorConstant.MSG_405;
+      return resolveLocalizedMessage(
+          I18nContextConstant.KEY_ERR_CONTAINER_405, ContainerErrorConstant.MSG_405);
     }
     if (Objects.equals(status, StandardHttpStatus.PAYLOAD_TOO_LARGE)) {
-      return ContainerErrorConstant.MSG_413;
+      return resolveLocalizedMessage(
+          I18nContextConstant.KEY_ERR_CONTAINER_413, ContainerErrorConstant.MSG_413);
     }
     if (Objects.equals(status, StandardHttpStatus.REQUEST_HEADER_FIELDS_TOO_LARGE)) {
-      return ContainerErrorConstant.MSG_431;
+      return resolveLocalizedMessage(
+          I18nContextConstant.KEY_ERR_CONTAINER_431, ContainerErrorConstant.MSG_431);
     }
     if (Objects.equals(status, StandardHttpStatus.BAD_REQUEST)) {
-      return ContainerErrorConstant.MSG_400;
+      return resolveLocalizedMessage(
+          I18nContextConstant.KEY_ERR_CONTAINER_400, ContainerErrorConstant.MSG_400);
     }
-    return ContainerErrorConstant.MSG_500;
+    return resolveLocalizedMessage(
+        I18nContextConstant.KEY_ERR_CONTAINER_500, ContainerErrorConstant.MSG_500);
+  }
+
+  /**
+   * Resolves a container error message using the active request locale or falls back cleanly.
+   *
+   * @param messageKey i18n message bundle key
+   * @param defaultMessage English default text
+   * @return localized or default text
+   */
+  public String resolveLocalizedMessage(final String messageKey, final String defaultMessage) {
+    return this.messageHelper.getMessageOrDefault(
+        messageKey, new String[CommonConstant.ZERO], defaultMessage);
   }
 
   /**

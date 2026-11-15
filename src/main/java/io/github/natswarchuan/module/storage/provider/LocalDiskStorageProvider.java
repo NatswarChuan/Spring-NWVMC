@@ -17,18 +17,16 @@ import io.github.natswarchuan.module.storage.exception.StorageFileNotFoundExcept
 import io.github.natswarchuan.module.storage.helper.StorageChecksumHelper;
 import io.github.natswarchuan.module.storage.helper.StorageMimeTypeHelper;
 import io.github.natswarchuan.module.storage.helper.StoragePathSanitizerHelper;
+import io.github.natswarchuan.module.storage.util.LocalDiskFileUtil;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileTime;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Objects;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -57,108 +55,111 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
   @Override
   public FileUploadResultDto upload(final FileUploadRequestDto requestDto) {
     if (Objects.isNull(requestDto)) {
-      throw new StorageException("upload", "requestDto", "Upload request descriptor must not be null");
+      throw new StorageException(
+          CommonConstant.STR_UPLOAD,
+          CommonConstant.STR_REQUEST_DTO,
+          CommonConstant.STR_UPLOAD_REQUEST_DESCRIPTOR_MUST_NOT_B);
     }
     final String fileId = UuidUtil.generateUuidV7String();
-    final String sanitizedName = pathSanitizerHelper.sanitizeFileName(requestDto.getOriginalFileName());
+    final String sanitizedName =
+        pathSanitizerHelper.sanitizeFileName(requestDto.getOriginalFileName());
     final String storedFileName = fileId + CommonConstant.UNDERSCORE_SEPARATOR + sanitizedName;
     final String subFolder = resolveSubFolder(requestDto.getFolderPath());
 
-    final Path targetDirectory = resolveBaseDirectory().resolve(subFolder);
-    ensureDirectoryExists(targetDirectory);
+    final Path targetDirectory = LocalDiskFileUtil.resolveBaseDirectory(properties).resolve(subFolder);
+    LocalDiskFileUtil.ensureDirectoryExists(targetDirectory);
 
     final Path targetFilePath = targetDirectory.resolve(storedFileName);
-    final byte[] fileBytes = resolveFileBytes(requestDto);
+    final byte[] fileBytes = LocalDiskFileUtil.resolveFileBytes(requestDto);
+    log.debug(StorageConstant.LOG_STARTING_FILE_UPLOAD, sanitizedName, fileBytes.length);
+    writeFileBytes(targetFilePath, fileBytes);
 
-    try {
-      Files.write(targetFilePath, fileBytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-    } catch (final IOException ex) {
-      throw new StorageException("upload", targetFilePath.toString(), ex.getMessage());
-    }
-
-    final String sha256 = checksumHelper.calculateSha256(fileBytes);
-    final String contentType = mimeTypeHelper.resolveContentType(sanitizedName, requestDto.getContentType());
-    final String downloadUrl = properties.getLocal().getUrlPrefix() + fileId;
-    final String storageRelativePath = resolveStorageRelativePath(subFolder, storedFileName);
-
+    final String storageRelativePath =
+        LocalDiskFileUtil.resolveStorageRelativePath(subFolder, storedFileName);
+    log.debug(StorageConstant.LOG_FINISHED_FILE_UPLOAD, fileId, storageRelativePath);
     return FileUploadResultDto.builder()
         .fileId(fileId)
         .storedFileName(storedFileName)
         .originalFileName(requestDto.getOriginalFileName())
-        .downloadUrl(downloadUrl)
+        .downloadUrl(properties.getLocal().getUrlPrefix() + fileId)
         .storagePath(storageRelativePath)
         .provider(StorageConstant.PROVIDER_LOCAL)
-        .contentType(contentType)
+        .contentType(mimeTypeHelper.resolveContentType(sanitizedName, requestDto.getContentType()))
         .sizeBytes(fileBytes.length)
-        .checksumSha256(sha256)
+        .checksumSha256(checksumHelper.calculateSha256(fileBytes))
         .metadata(requestDto.getMetadata())
         .uploadedAt(LocalDateTime.now())
         .build();
   }
 
+  /**
+   * Writes raw file bytes to the resolved disk path overwriting existing content.
+   *
+   * @param targetFilePath destination file path
+   * @param fileBytes raw file bytes
+   */
+  public void writeFileBytes(final Path targetFilePath, final byte[] fileBytes) {
+    try {
+      Files.write(
+          targetFilePath,
+          fileBytes,
+          StandardOpenOption.CREATE,
+          StandardOpenOption.TRUNCATE_EXISTING);
+    } catch (final IOException ex) {
+      throw new StorageException(
+          CommonConstant.STR_UPLOAD, targetFilePath.toString(), ex.getMessage());
+    }
+  }
+
   @Override
   public FileDownloadDto download(final String fileIdentifier) {
-    if (Objects.isNull(fileIdentifier)) {
-      throw new StorageFileNotFoundException("null");
-    }
-    final Path filePath = findFileByIdentifier(fileIdentifier);
-    if (Objects.isNull(filePath)) {
-      throw new StorageFileNotFoundException(fileIdentifier);
-    }
-    if (!Files.exists(filePath)) {
-      throw new StorageFileNotFoundException(fileIdentifier);
-    }
-
+    final Path filePath = resolveValidatedFilePath(fileIdentifier);
+    log.debug(StorageConstant.LOG_STARTING_FILE_DOWNLOAD, fileIdentifier);
     try {
       final byte[] bytes = Files.readAllBytes(filePath);
-      final String fileName = filePath.getFileName().toString();
-      final String cleanFileName = stripFileIdPrefix(fileName);
-      final String contentType = mimeTypeHelper.resolveContentType(cleanFileName, null);
-      final String sha256 = checksumHelper.calculateSha256(bytes);
+      final String cleanName =
+          LocalDiskFileUtil.stripFileIdPrefix(filePath.getFileName().toString());
       final FileTime modifiedTime = Files.getLastModifiedTime(filePath);
-      final LocalDateTime lastModified = LocalDateTime.ofInstant(modifiedTime.toInstant(), ZoneId.systemDefault());
-
+      final LocalDateTime lastModified =
+          LocalDateTime.ofInstant(modifiedTime.toInstant(), ZoneId.systemDefault());
+      log.debug(StorageConstant.LOG_FINISHED_FILE_DOWNLOAD, fileIdentifier);
       return FileDownloadDto.builder()
           .fileId(fileIdentifier)
-          .fileName(cleanFileName)
-          .contentType(contentType)
+          .fileName(cleanName)
+          .contentType(mimeTypeHelper.resolveContentType(cleanName, null))
           .contentLength(bytes.length)
-          .etag(sha256)
+          .etag(checksumHelper.calculateSha256(bytes))
           .lastModified(lastModified)
           .contentBytes(bytes)
           .contentStream(new ByteArrayInputStream(bytes))
           .build();
     } catch (final IOException ex) {
-      throw new StorageException("download", fileIdentifier, ex.getMessage());
+      throw new StorageException(CommonConstant.STR_DOWNLOAD, fileIdentifier, ex.getMessage());
     }
   }
 
   @Override
   public FileDeleteResultDto delete(final String fileIdentifier) {
     if (Objects.isNull(fileIdentifier)) {
-      return FileDeleteResultDto.builder()
-          .fileIdentifier("null")
-          .deleted(false)
-          .provider(StorageConstant.PROVIDER_LOCAL)
-          .build();
+      return LocalDiskFileUtil.buildNotDeletedResult(CommonConstant.STR_NULL);
     }
-    final Path filePath = findFileByIdentifier(fileIdentifier);
+    log.debug(StorageConstant.LOG_STARTING_FILE_DELETE, fileIdentifier);
+    final Path filePath =
+        LocalDiskFileUtil.findFileByIdentifier(
+            LocalDiskFileUtil.resolveBaseDirectory(properties), fileIdentifier);
     if (Objects.isNull(filePath)) {
-      return FileDeleteResultDto.builder()
-          .fileIdentifier(fileIdentifier)
-          .deleted(false)
-          .provider(StorageConstant.PROVIDER_LOCAL)
-          .build();
+      return LocalDiskFileUtil.buildNotDeletedResult(fileIdentifier);
     }
     try {
       final boolean deleted = Files.deleteIfExists(filePath);
+      log.debug(StorageConstant.LOG_FINISHED_FILE_DELETE, deleted, fileIdentifier);
       return FileDeleteResultDto.builder()
           .fileIdentifier(fileIdentifier)
           .deleted(deleted)
           .provider(StorageConstant.PROVIDER_LOCAL)
           .build();
     } catch (final IOException ex) {
-      throw new StorageException("delete", fileIdentifier, ex.getMessage());
+      throw new StorageException(CommonConstant.STR_DELETE_2, fileIdentifier, ex.getMessage());
     }
   }
 
@@ -167,7 +168,9 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     if (Objects.isNull(fileIdentifier)) {
       return false;
     }
-    final Path filePath = findFileByIdentifier(fileIdentifier);
+    final Path filePath =
+        LocalDiskFileUtil.findFileByIdentifier(
+            LocalDiskFileUtil.resolveBaseDirectory(properties), fileIdentifier);
     if (Objects.isNull(filePath)) {
       return false;
     }
@@ -176,130 +179,65 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
 
   @Override
   public FileMetadataDto getMetadata(final String fileIdentifier) {
-    if (Objects.isNull(fileIdentifier)) {
-      throw new StorageFileNotFoundException("null");
-    }
-    final Path filePath = findFileByIdentifier(fileIdentifier);
-    if (Objects.isNull(filePath)) {
-      throw new StorageFileNotFoundException(fileIdentifier);
-    }
-    if (!Files.exists(filePath)) {
-      throw new StorageFileNotFoundException(fileIdentifier);
-    }
+    final Path filePath = resolveValidatedFilePath(fileIdentifier);
     try {
       final long size = Files.size(filePath);
-      final String fileName = filePath.getFileName().toString();
-      final String cleanFileName = stripFileIdPrefix(fileName);
-      final String contentType = mimeTypeHelper.resolveContentType(cleanFileName, null);
+      final String cleanName =
+          LocalDiskFileUtil.stripFileIdPrefix(filePath.getFileName().toString());
       final FileTime modifiedTime = Files.getLastModifiedTime(filePath);
-      final LocalDateTime lastModified = LocalDateTime.ofInstant(modifiedTime.toInstant(), ZoneId.systemDefault());
-
+      final LocalDateTime lastModified =
+          LocalDateTime.ofInstant(modifiedTime.toInstant(), ZoneId.systemDefault());
       return FileMetadataDto.builder()
           .fileId(fileIdentifier)
-          .fileName(cleanFileName)
+          .fileName(cleanName)
           .provider(StorageConstant.PROVIDER_LOCAL)
           .storagePath(filePath.toString())
-          .contentType(contentType)
+          .contentType(mimeTypeHelper.resolveContentType(cleanName, null))
           .sizeBytes(size)
           .lastModified(lastModified)
           .build();
     } catch (final IOException ex) {
-      throw new StorageException("getMetadata", fileIdentifier, ex.getMessage());
+      throw new StorageException(CommonConstant.METHOD_GET_METADATA, fileIdentifier, ex.getMessage());
     }
   }
 
   @Override
   public PresignedUrlResponseDto generatePresignedUrl(final PresignedUrlRequestDto requestDto) {
     if (Objects.isNull(requestDto)) {
-      throw new StorageException("generatePresignedUrl", "requestDto", "Request descriptor must not be null");
+      throw new StorageException(
+          CommonConstant.STR_GENERATE_PRESIGNED_URL,
+          CommonConstant.STR_REQUEST_DTO,
+          CommonConstant.STR_REQUEST_DESCRIPTOR_MUST_NOT_BE_NULL);
     }
-    final long ttl = resolveEffectiveTtlSeconds(requestDto.getExpirationSeconds());
-    final LocalDateTime expiresAt = LocalDateTime.now().plusSeconds(ttl);
+    final long ttl = LocalDiskFileUtil.resolveEffectiveTtlSeconds(requestDto.getExpirationSeconds());
+    final String method = LocalDiskFileUtil.resolveEffectiveHttpMethod(requestDto.getHttpMethod());
+    log.debug(StorageConstant.LOG_GENERATING_PRESIGNED_URL, requestDto.getFileIdentifier(), method);
     final String token = UuidUtil.generateUuidV7String();
-    final String url = properties.getLocal().getUrlPrefix() + requestDto.getFileIdentifier()
-        + "?" + StorageConstant.PARAM_TOKEN + "=" + token
-        + "&" + StorageConstant.PARAM_EXPIRES + "=" + ttl;
-
+    final String url =
+        properties.getLocal().getUrlPrefix()
+            + requestDto.getFileIdentifier()
+            + CommonConstant.STR_SYMBOL_20
+            + StorageConstant.PARAM_TOKEN
+            + CommonConstant.STR_SYMBOL_18
+            + token
+            + CommonConstant.STR_SYMBOL_19
+            + StorageConstant.PARAM_EXPIRES
+            + CommonConstant.STR_SYMBOL_18
+            + ttl;
     return PresignedUrlResponseDto.builder()
         .presignedUrl(url)
         .fileIdentifier(requestDto.getFileIdentifier())
-        .httpMethod(resolveEffectiveHttpMethod(requestDto.getHttpMethod()))
-        .expiresAt(expiresAt)
+        .httpMethod(method)
+        .expiresAt(LocalDateTime.now().plusSeconds(ttl))
         .expirationSeconds(ttl)
         .build();
   }
 
   /**
-   * Resolves the relative storage path combining subfolder and stored file name.
+   * Resolves safe relative subfolder name after path-traversal sanitization.
    *
-   * @param subFolder normalized subfolder
-   * @param storedFileName stored file name
-   * @return relative storage path
-   */
-  public String resolveStorageRelativePath(final String subFolder, final String storedFileName) {
-    if (subFolder.isEmpty()) {
-      return storedFileName;
-    }
-    return subFolder + CommonConstant.SLASH_SEPARATOR + storedFileName;
-  }
-
-  /**
-   * Resolves effective presigned URL TTL in seconds.
-   *
-   * @param requestedSeconds requested expiration seconds
-   * @return positive TTL in seconds
-   */
-  public long resolveEffectiveTtlSeconds(final long requestedSeconds) {
-    if (requestedSeconds > 0L) {
-      return requestedSeconds;
-    }
-    return StorageConstant.DEFAULT_PRESIGNED_TTL_SECONDS;
-  }
-
-  /**
-   * Resolves effective HTTP method for presigned URL generation.
-   *
-   * @param requestedMethod requested HTTP verb
-   * @return resolved HTTP verb
-   */
-  public String resolveEffectiveHttpMethod(final String requestedMethod) {
-    if (Objects.nonNull(requestedMethod)) {
-      return requestedMethod;
-    }
-    return "GET";
-  }
-
-  /**
-   * Resolves the base storage path configured in application properties.
-   *
-   * @return base directory path
-   */
-  public Path resolveBaseDirectory() {
-    final String baseDir = properties.getLocal().getBaseDir();
-    return Paths.get(baseDir).toAbsolutePath().normalize();
-  }
-
-  /**
-   * Ensures that a directory exists, creating parent hierarchy if configured.
-   *
-   * @param dir target directory
-   */
-  public void ensureDirectoryExists(final Path dir) {
-    if (Files.exists(dir)) {
-      return;
-    }
-    try {
-      Files.createDirectories(dir);
-    } catch (final IOException ex) {
-      throw new StorageException("ensureDirectoryExists", dir.toString(), ex.getMessage());
-    }
-  }
-
-  /**
-   * Resolves safe relative sub-folder string.
-   *
-   * @param folderPath raw folder path
-   * @return normalized relative folder path
+   * @param folderPath raw subfolder path
+   * @return sanitized subfolder or empty string
    */
   public String resolveSubFolder(final String folderPath) {
     if (Objects.isNull(folderPath)) {
@@ -314,81 +252,24 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
   }
 
   /**
-   * Reads raw bytes from upload request descriptor.
+   * Resolves and verifies existence of a stored local file by its identifier.
    *
-   * @param requestDto upload request
-   * @return byte array
+   * @param fileIdentifier file identifier
+   * @return existing file {@link Path}
    */
-  public byte[] resolveFileBytes(final FileUploadRequestDto requestDto) {
-    if (Objects.nonNull(requestDto.getContentBytes())) {
-      return requestDto.getContentBytes();
+  public Path resolveValidatedFilePath(final String fileIdentifier) {
+    if (Objects.isNull(fileIdentifier)) {
+      throw new StorageFileNotFoundException(CommonConstant.STR_NULL);
     }
-    final InputStream stream = requestDto.getContentStream();
-    if (Objects.isNull(stream)) {
-      return new byte[0];
+    final Path filePath =
+        LocalDiskFileUtil.findFileByIdentifier(
+            LocalDiskFileUtil.resolveBaseDirectory(properties), fileIdentifier);
+    if (Objects.isNull(filePath)) {
+      throw new StorageFileNotFoundException(fileIdentifier);
     }
-    try {
-      return stream.readAllBytes();
-    } catch (final IOException ex) {
-      throw new StorageException("resolveFileBytes", requestDto.getOriginalFileName(), ex.getMessage());
+    if (!Files.exists(filePath)) {
+      throw new StorageFileNotFoundException(fileIdentifier);
     }
-  }
-
-  /**
-   * Locates a file on disk matching the given identifier or stored file name.
-   *
-   * @param identifier unique file identifier or prefix
-   * @return matching Path or null if not found
-   */
-  public Path findFileByIdentifier(final String identifier) {
-    final Path baseDir = resolveBaseDirectory();
-    if (!Files.exists(baseDir)) {
-      return null;
-    }
-    try (final Stream<Path> stream = Files.walk(baseDir, 5)) {
-      return stream
-          .filter(Files::isRegularFile)
-          .filter(p -> matchesFileIdentifier(p, identifier))
-          .findFirst()
-          .orElse(null);
-    } catch (final IOException ex) {
-      return null;
-    }
-  }
-
-  /**
-   * Checks whether a candidate file path matches the requested file identifier.
-   *
-   * @param candidatePath file path on disk
-   * @param identifier target file identifier
-   * @return true if file name starts with or contains identifier
-   */
-  public boolean matchesFileIdentifier(final Path candidatePath, final String identifier) {
-    final String fileName = candidatePath.getFileName().toString();
-    if (fileName.startsWith(identifier)) {
-      return true;
-    }
-    return fileName.contains(identifier);
-  }
-
-  /**
-   * Strips the UUIDv7 prefix from a stored file name to restore user-facing name.
-   *
-   * @param storedFileName stored name with prefix
-   * @return clean original name
-   */
-  public String stripFileIdPrefix(final String storedFileName) {
-    if (Objects.isNull(storedFileName)) {
-      return CommonConstant.EMPTY_STRING;
-    }
-    final int underscoreIndex = storedFileName.indexOf(CommonConstant.UNDERSCORE_SEPARATOR);
-    if (underscoreIndex < 0) {
-      return storedFileName;
-    }
-    if (underscoreIndex + 1 >= storedFileName.length()) {
-      return storedFileName;
-    }
-    return storedFileName.substring(underscoreIndex + 1);
+    return filePath;
   }
 }
-

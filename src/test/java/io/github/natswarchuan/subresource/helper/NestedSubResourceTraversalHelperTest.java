@@ -9,8 +9,8 @@ import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.core.helper.DynamicQueryParameterParserHelper;
 import io.github.natswarchuan.subresource.dto.SubResourceTraversalResultDto;
-import io.github.natswarchuan.exception.custom.ResourceNotFoundException;
-import io.github.natswarchuan.exception.custom.SubResourceNotFoundException;
+import io.github.natswarchuan.exception.ResourceNotFoundException;
+import io.github.natswarchuan.exception.SubResourceNotFoundException;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,7 +24,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -54,44 +53,8 @@ class NestedSubResourceTraversalHelperTest {
   private SubResourceCollectionFilterHelper collectionFilterHelper;
   private NestedSubResourceTraversalHelper traversalHelper;
 
-  @Getter
-  @Setter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class SampleComment {
-    private String id;
-    private String author;
-    private String message;
-    private int upvotes;
-  }
 
-  @Getter
-  @Setter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class SampleItem {
-    private String id;
-    private String itemName;
-    private double unitPrice;
-    private String status;
-    private Integer rating;
-    @Builder.Default
-    private List<SampleComment> comments = new ArrayList<>();
-  }
 
-  @Getter
-  @Setter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class SampleParent {
-    private String id;
-    private String parentName;
-    @Builder.Default
-    private List<SampleItem> items = new ArrayList<>();
-  }
 
   @BeforeEach
   void setUp() {
@@ -315,9 +278,6 @@ class NestedSubResourceTraversalHelperTest {
         traversalHelper.traverseSubResources(SampleParent.class, rootId, request, Collections.emptyMap()));
   }
 
-  @Nested
-  @DisplayName("Exhaustive Filter Operators & Pagination Verification")
-  class FilterOperatorsExhaustiveTests {
 
     private List<SampleItem> createSampleDataset() {
       return List.of(
@@ -471,5 +431,4 @@ class NestedSubResourceTraversalHelperTest {
       assertThat(outPage.getTotalElements()).isEqualTo(5);
       assertThat(outPage.isHasNext()).isFalse();
     }
-  }
 }

@@ -23,24 +23,24 @@ public final class StoragePathSanitizerHelper {
    */
   public String sanitizeFileName(final String rawFileName) {
     if (Objects.isNull(rawFileName)) {
-      return "file.bin";
+      return CommonConstant.STR_FILE_BIN;
     }
     final String trimmed = rawFileName.trim();
     if (trimmed.isEmpty()) {
-      return "file.bin";
+      return CommonConstant.STR_FILE_BIN;
     }
     String cleanName = trimmed;
     final int lastSlash = cleanName.lastIndexOf(CommonConstant.SLASH_SEPARATOR);
     if (lastSlash >= 0) {
       cleanName = cleanName.substring(lastSlash + 1);
     }
-    final int lastBackslash = cleanName.lastIndexOf("\\");
+    final int lastBackslash = cleanName.lastIndexOf(CommonConstant.STR_SYMBOL_22);
     if (lastBackslash >= 0) {
       cleanName = cleanName.substring(lastBackslash + 1);
     }
-    final String sanitized = cleanName.replaceAll("[^a-zA-Z0-9._-]", CommonConstant.UNDERSCORE_SEPARATOR);
+    final String sanitized = cleanName.replaceAll(CommonConstant.STR_A_Z_A_Z0_9_2, CommonConstant.UNDERSCORE_SEPARATOR);
     if (sanitized.isEmpty()) {
-      return "file.bin";
+      return CommonConstant.STR_FILE_BIN;
     }
     return sanitized;
   }
@@ -55,11 +55,23 @@ public final class StoragePathSanitizerHelper {
     if (Objects.isNull(folderPath)) {
       return;
     }
-    if (folderPath.contains("..")) {
-      throw new StorageConfigurationException("folderPath", "Path traversal sequences (..) are strictly prohibited");
+    if (folderPath.contains(CommonConstant.STR_SYMBOL_23)) {
+      throw new StorageConfigurationException(
+          CommonConstant.STR_FOLDER_PATH, CommonConstant.STR_PATH_TRAVERSAL_SEQUENCES_ARE_STRICTL);
     }
-    if (folderPath.contains("\0")) {
-      throw new StorageConfigurationException("folderPath", "Null byte sequences in paths are strictly prohibited");
+    if (folderPath.contains(CommonConstant.STR_SYMBOL_22)) {
+      throw new StorageConfigurationException(
+          CommonConstant.STR_FOLDER_PATH, CommonConstant.STR_PATH_TRAVERSAL_SEQUENCES_ARE_STRICTL);
+    }
+    if (folderPath
+        .toLowerCase(java.util.Locale.ROOT)
+        .contains(io.github.natswarchuan.common.constant.SecurityConstant.PATH_TRAVERSAL_ENCODED)) {
+      throw new StorageConfigurationException(
+          CommonConstant.STR_FOLDER_PATH, CommonConstant.STR_PATH_TRAVERSAL_SEQUENCES_ARE_STRICTL);
+    }
+    if (folderPath.contains(CommonConstant.STR_0)) {
+      throw new StorageConfigurationException(
+          CommonConstant.STR_FOLDER_PATH, CommonConstant.STR_NULL_BYTE_SEQUENCES_IN_PATHS_ARE_STR);
     }
   }
 

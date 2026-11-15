@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.event.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
@@ -57,10 +58,11 @@ public final class EntityEventPublisherHelper {
     final String traceId = resolveTraceId();
     dispatchEvent(new EntityCreatedEvent<>(entity, entityClass, traceId));
     final PublishCloudEvent annotation = entityClass.getAnnotation(PublishCloudEvent.class);
-    if (Objects.nonNull(annotation)) {
-      if (Objects.nonNull(cloudEventPublisherHelper)) {
-        cloudEventPublisherHelper.publishEntityCreated(entity, entityClass, annotation);
-      }
+    if (Objects.isNull(annotation)) {
+      return;
+    }
+    if (Objects.nonNull(cloudEventPublisherHelper)) {
+      cloudEventPublisherHelper.publishEntityCreated(entity, entityClass, annotation);
     }
   }
 
@@ -78,10 +80,11 @@ public final class EntityEventPublisherHelper {
     final String traceId = resolveTraceId();
     dispatchEvent(new EntityUpdatedEvent<>(entity, entityClass, traceId));
     final PublishCloudEvent annotation = entityClass.getAnnotation(PublishCloudEvent.class);
-    if (Objects.nonNull(annotation)) {
-      if (Objects.nonNull(cloudEventPublisherHelper)) {
-        cloudEventPublisherHelper.publishEntityUpdated(entity, entityClass, annotation);
-      }
+    if (Objects.isNull(annotation)) {
+      return;
+    }
+    if (Objects.nonNull(cloudEventPublisherHelper)) {
+      cloudEventPublisherHelper.publishEntityUpdated(entity, entityClass, annotation);
     }
   }
 
@@ -99,10 +102,11 @@ public final class EntityEventPublisherHelper {
     final String traceId = resolveTraceId();
     dispatchEvent(new EntityDeletedEvent<>(entity, entityClass, traceId));
     final PublishCloudEvent annotation = entityClass.getAnnotation(PublishCloudEvent.class);
-    if (Objects.nonNull(annotation)) {
-      if (Objects.nonNull(cloudEventPublisherHelper)) {
-        cloudEventPublisherHelper.publishEntityDeleted(entity, entityClass, annotation);
-      }
+    if (Objects.isNull(annotation)) {
+      return;
+    }
+    if (Objects.nonNull(cloudEventPublisherHelper)) {
+      cloudEventPublisherHelper.publishEntityDeleted(entity, entityClass, annotation);
     }
   }
 
@@ -143,10 +147,13 @@ public final class EntityEventPublisherHelper {
       return;
     }
     try {
-      final Method method = eventPublisher.getClass().getMethod("publishEvent", Object.class);
-      method.invoke(eventPublisher, event);
+      final Method method = ReflectionMetadataCacheUtil.resolveMethod(
+          eventPublisher.getClass(), CommonConstant.STR_PUBLISH_EVENT, Object.class);
+      if (Objects.nonNull(method)) {
+        method.invoke(eventPublisher, event);
+      }
     } catch (final Exception ex) {
-      log.debug("Domain event publication reflection skipped: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_DOMAIN_EVENT_PUBLICATION_REFLECTION, ex.getMessage());
     }
   }
 

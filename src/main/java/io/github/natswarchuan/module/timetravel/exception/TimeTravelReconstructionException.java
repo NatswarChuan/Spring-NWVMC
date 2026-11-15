@@ -1,6 +1,6 @@
 package io.github.natswarchuan.module.timetravel.exception;
 
-import io.github.natswarchuan.exception.base.BaseBusinessException;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.timetravel.constant.TimeTravelConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
 

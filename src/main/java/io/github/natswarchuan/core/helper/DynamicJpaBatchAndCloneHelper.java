@@ -4,10 +4,11 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
-import io.github.natswarchuan.exception.custom.ProxyInvocationException;
-import io.github.natswarchuan.exception.custom.ResourceNotFoundException;
+import io.github.natswarchuan.exception.ProxyInvocationException;
+import io.github.natswarchuan.exception.ResourceNotFoundException;
 import io.github.natswarchuan.core.annotation.AutoCode;
 import io.github.natswarchuan.core.annotation.StateMachine;
 import jakarta.persistence.EntityManager;
@@ -25,7 +26,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
-import io.github.natswarchuan.common.util.PureJavaBeanAccessorHelper;
+import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
 
 /**
  * Helper executing batch update operations, entity cloning, singular upsert, and bulk upsert.
@@ -154,7 +155,15 @@ public final class DynamicJpaBatchAndCloneHelper {
    */
   public <E> E instantiateEmptyEntity(final Class<E> entityClass) {
     try {
-      return entityClass.getDeclaredConstructor().newInstance();
+      final java.lang.reflect.Constructor<?> ctor =
+          ReflectionMetadataCacheUtil.resolveConstructor(entityClass);
+      if (Objects.isNull(ctor)) {
+        throw new ProxyInvocationException(
+            entityClass.getSimpleName(), CommonConstant.METHOD_CLONE_ENTITY);
+      }
+      @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+      final E instance = (E) ctor.newInstance();
+      return instance;
     } catch (final ReflectiveOperationException ex) {
       log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
       throw new ProxyInvocationException(
@@ -207,14 +216,14 @@ public final class DynamicJpaBatchAndCloneHelper {
       return;
     }
     final String propName = field.getName();
-    if (!PureJavaBeanAccessorHelper.isReadableProperty(source, propName)) {
+    if (!PureJavaBeanAccessorUtil.isReadableProperty(source, propName)) {
       return;
     }
-    if (PureJavaBeanAccessorHelper.isWritableProperty(clone, propName)) {
-      PureJavaBeanAccessorHelper.setPropertyValue(
+    if (PureJavaBeanAccessorUtil.isWritableProperty(clone, propName)) {
+      PureJavaBeanAccessorUtil.setPropertyValue(
           clone,
           propName,
-          PureJavaBeanAccessorHelper.getPropertyValue(source, propName)
+          PureJavaBeanAccessorUtil.getPropertyValue(source, propName)
       );
     }
   }

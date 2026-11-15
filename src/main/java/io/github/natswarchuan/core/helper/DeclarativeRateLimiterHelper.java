@@ -2,7 +2,7 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.dto.RateLimitBucketDto;
 import io.github.natswarchuan.common.constant.RateLimitConstant;
-import io.github.natswarchuan.exception.custom.RateLimitExceededException;
+import io.github.natswarchuan.exception.RateLimitExceededException;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;

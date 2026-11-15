@@ -25,15 +25,6 @@ public class FieldSecurityMaskingHelperTest {
 
   private FieldSecurityMaskingHelper maskingHelper;
 
-  public static class SampleMaskTarget {
-    public String publicField = "Public Value";
-
-    @FieldSecurity(viewRoles = {"ROLE_ADMIN"}, maskPattern = "******")
-    public String sensitiveField = "Secret Data";
-
-    @FieldSecurity(viewRoles = {"ROLE_FINANCE"}, nullifyInsteadOfMask = true)
-    public BigDecimal confidentialAmount = new BigDecimal("50000.00");
-  }
 
   @BeforeEach
   public void setUp() {

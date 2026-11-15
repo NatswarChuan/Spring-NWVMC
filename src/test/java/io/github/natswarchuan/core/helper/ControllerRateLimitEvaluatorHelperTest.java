@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.natswarchuan.core.annotation.RateLimit;
 import io.github.natswarchuan.common.constant.RateLimitConstant;
-import io.github.natswarchuan.module.security.tenant.TenantContextHolder;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.lang.reflect.Method;
@@ -32,17 +32,7 @@ class ControllerRateLimitEvaluatorHelperTest {
   private DeclarativeRateLimiterHelper rateLimiterHelper;
   private ControllerRateLimitEvaluatorHelper evaluatorHelper;
 
-  @RateLimit(requests = 100, windowSeconds = 60, partitionKey = "clientIp")
-  interface AnnotatedInterface {
-    void defaultMethod();
 
-    @RateLimit(requests = 10, windowSeconds = 5, partitionKey = "clientIp")
-    void overriddenMethod();
-  }
-
-  interface NonAnnotatedInterface {
-    void plainMethod();
-  }
 
   @BeforeEach
   void setUp() {

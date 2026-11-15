@@ -1,10 +1,13 @@
 package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.EntityMetadataDto;
-import io.github.natswarchuan.exception.custom.InvalidParameterException;
+import io.github.natswarchuan.common.util.QueryFilterParameterUtil;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.From;
 import jakarta.persistence.criteria.Join;
@@ -80,13 +83,16 @@ public final class DynamicCriteriaJoinAndSortHelper {
    */
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <X> Path<X> resolveAttributePath(final Root<?> root, final String fieldPath) {
+    validateSafeSortOrFilterPath(fieldPath);
     try {
       if (!fieldPath.contains(CommonConstant.DOT_SEPARATOR)) {
         return (Path<X>) root.get(fieldPath);
       }
       final String[] segments = fieldPath.split(CommonConstant.DOT_REGEX);
+      if (segments.length > SecurityConstant.MAX_SORT_RELATION_DEPTH) {
+        throw new InvalidParameterException(fieldPath, ErrorConstant.MSG_INVALID_PARAMETER);
+      }
       From<?, ?> currentFrom = root;
-
       for (int i = CommonConstant.ZERO; i < segments.length - CommonConstant.ONE; i++) {
         currentFrom = getOrCreateJoin(currentFrom, segments[i]);
       }
@@ -94,8 +100,25 @@ public final class DynamicCriteriaJoinAndSortHelper {
       return (Path<X>) currentFrom.get(finalAttribute);
     } catch (final IllegalArgumentException ex) {
       log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
-      throw new InvalidParameterException(fieldPath, ex.getMessage());
+      throw new InvalidParameterException(fieldPath, ErrorConstant.MSG_INVALID_PARAMETER);
     }
+  }
+
+  /**
+   * Validates sort or filter attribute path syntax before building JPA criteria expressions.
+   *
+   * @param fieldPath candidate dot-separated entity attribute path
+   */
+  public void validateSafeSortOrFilterPath(final String fieldPath) {
+    if (Objects.isNull(fieldPath)) {
+      throw new InvalidParameterException(
+          CommonConstant.FIELD_FIELD_PATH, ErrorConstant.MSG_INVALID_PARAMETER);
+    }
+    if (fieldPath.isBlank()) {
+      throw new InvalidParameterException(
+          CommonConstant.FIELD_FIELD_PATH, ErrorConstant.MSG_INVALID_PARAMETER);
+    }
+    QueryFilterParameterUtil.validateFieldPathSafety(fieldPath);
   }
 
   /**

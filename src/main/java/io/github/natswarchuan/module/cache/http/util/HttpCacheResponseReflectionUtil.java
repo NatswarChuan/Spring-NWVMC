@@ -1,0 +1,210 @@
+package io.github.natswarchuan.module.cache.http.util;
+
+import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
+import io.github.natswarchuan.module.cache.http.constant.HttpCacheConstant;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Pure Java O(1) cached reflection utility for inspecting and enriching HTTP response objects with
+ * caching headers ({@code ETag} and {@code Cache-Control}).
+ *
+ * @author NatswarChuan
+ * @version 0.0.1
+ * @since 2026-11-14
+ */
+@Slf4j
+public final class HttpCacheResponseReflectionUtil {
+
+  private HttpCacheResponseReflectionUtil() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /**
+   * Extracts the response body payload from a response entity reflectively using cached metadata.
+   *
+   * @param response response instance
+   * @return extracted payload body, or the original response object if extraction fails
+   */
+  public static Object extractPayloadFromBody(final Object response) {
+    if (Objects.isNull(response)) {
+      return null;
+    }
+    final Method getBody =
+        ReflectionMetadataCacheUtil.resolveMethod(response.getClass(), CommonConstant.STR_GET_BODY);
+    if (Objects.isNull(getBody)) {
+      return response;
+    }
+    try {
+      return getBody.invoke(response);
+    } catch (final Exception ex) {
+      return response;
+    }
+  }
+
+  /**
+   * Resolves the incoming {@code If-None-Match} HTTP header value using cached reflection lookups.
+   *
+   * @return header value, or {@code null} if absent
+   */
+  public static String resolveIfNoneMatchHeader() {
+    final Object attrs = SpringRuntimeBridge.getCurrentRequestAttributes();
+    if (Objects.isNull(attrs)) {
+      return null;
+    }
+    final Method getReq =
+        ReflectionMetadataCacheUtil.resolveMethod(attrs.getClass(), CommonConstant.STR_GET_REQUEST);
+    if (Objects.isNull(getReq)) {
+      return null;
+    }
+    try {
+      final Object req = getReq.invoke(attrs);
+      if (Objects.isNull(req)) {
+        return null;
+      }
+      final Method getHeader =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              req.getClass(), CommonConstant.STR_GET_HEADER, String.class);
+      if (Objects.isNull(getHeader)) {
+        return null;
+      }
+      return (String) getHeader.invoke(req, HttpCacheConstant.HEADER_IF_NONE_MATCH);
+    } catch (final Exception ex) {
+      log.debug(CommonConstant.STR_FAILED_TO_RESOLVE_IF_NONE_MATCH_HEAD, ex.getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Resolves the current request URI path reflectively using cached method metadata.
+   *
+   * @return URI path or empty string
+   */
+  public static String resolveRequestUri() {
+    final Object attrs = SpringRuntimeBridge.getCurrentRequestAttributes();
+    if (Objects.isNull(attrs)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    final Method getReq =
+        ReflectionMetadataCacheUtil.resolveMethod(attrs.getClass(), CommonConstant.STR_GET_REQUEST);
+    if (Objects.isNull(getReq)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    try {
+      final Object req = getReq.invoke(attrs);
+      if (Objects.isNull(req)) {
+        return CommonConstant.EMPTY_STRING;
+      }
+      final Method getUri =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              req.getClass(), CommonConstant.STR_GET_REQUEST_URI);
+      if (Objects.isNull(getUri)) {
+        return CommonConstant.EMPTY_STRING;
+      }
+      return (String) getUri.invoke(req);
+    } catch (final Exception ex) {
+      return CommonConstant.EMPTY_STRING;
+    }
+  }
+
+  /**
+   * Reflectively constructs an HTTP 304 Not Modified response carrying {@code ETag} and
+   * {@code Cache-Control} headers.
+   *
+   * @param eTag computed entity tag
+   * @param cacheControl formatted Cache-Control directive
+   * @return ResponseEntity instance
+   */
+  public static Object buildNotModifiedResponse(final String eTag, final String cacheControl) {
+    final Map<String, String> headers = new HashMap<>(4);
+    headers.put(HttpCacheConstant.HEADER_ETAG, eTag);
+    headers.put(HttpCacheConstant.HEADER_CACHE_CONTROL, cacheControl);
+    return SpringRuntimeBridge.createResponseEntityWithHeaders(
+        StandardHttpStatus.NOT_MODIFIED.getCode(), headers, null);
+  }
+
+  /**
+   * Reflectively constructs an enriched ResponseEntity attaching {@code ETag} and
+   * {@code Cache-Control} headers via L1 cached class/method/constructor lookups.
+   *
+   * @param originalResponse original response entity
+   * @param eTag computed entity tag
+   * @param cacheControl formatted Cache-Control directive
+   * @return enriched response object, or original response on fallback
+   */
+  public static Object buildEnrichedResponse(
+      final Object originalResponse, final String eTag, final String cacheControl) {
+    try {
+      final Class<?> respClass = originalResponse.getClass();
+      final Object body =
+          ReflectionMetadataCacheUtil.resolveMethod(respClass, CommonConstant.STR_GET_BODY)
+              .invoke(originalResponse);
+      final Object status =
+          ReflectionMetadataCacheUtil.resolveMethod(respClass, CommonConstant.STR_GET_STATUS_CODE)
+              .invoke(originalResponse);
+      final Object originalHeaders =
+          ReflectionMetadataCacheUtil.resolveMethod(respClass, CommonConstant.STR_GET_HEADERS)
+              .invoke(originalResponse);
+      final Object headers = buildEnrichedHeaders(originalHeaders, eTag, cacheControl);
+      final Constructor<?> entityCtor = resolveResponseEntityConstructor();
+      if (Objects.isNull(entityCtor)) {
+        return originalResponse;
+      }
+      return entityCtor.newInstance(body, headers, status);
+    } catch (final Exception ex) {
+      log.debug(CommonConstant.STR_RESPONSE_ENTITY_CACHE_HEADERS_ATTACH, ex.getMessage());
+      return originalResponse;
+    }
+  }
+
+  /**
+   * Clones original HTTP headers and attaches {@code ETag} and {@code Cache-Control} headers.
+   *
+   * @param originalHeaders source HTTP headers instance
+   * @param eTag entity tag value
+   * @param cacheControl cache control directive
+   * @return new HTTP headers object
+   * @throws Exception when reflective header construction fails
+   */
+  public static Object buildEnrichedHeaders(
+      final Object originalHeaders, final String eTag, final String cacheControl)
+      throws Exception {
+    final Class<?> headersClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_HTTP_HEADERS);
+    final Object headers =
+        ReflectionMetadataCacheUtil.resolveConstructor(headersClass).newInstance();
+    ReflectionMetadataCacheUtil.resolveMethod(headersClass, CommonConstant.STR_PUT_ALL, Map.class)
+        .invoke(headers, originalHeaders);
+    final Method setMethod =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            headersClass, CommonConstant.SETTER_PREFIX, String.class, String.class);
+    setMethod.invoke(headers, HttpCacheConstant.HEADER_ETAG, eTag);
+    setMethod.invoke(headers, HttpCacheConstant.HEADER_CACHE_CONTROL, cacheControl);
+    return headers;
+  }
+
+  /**
+   * Resolves the 3-argument constructor for {@code ResponseEntity(body, headers, statusCode)}.
+   *
+   * @return cached constructor or null
+   */
+  public static Constructor<?> resolveResponseEntityConstructor() {
+    final Class<?> entityClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_RESPONSE_ENTITY);
+    final Class<?> multiValueMapClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_MULTI_VALUE_MAP);
+    final Class<?> httpStatusCodeClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_HTTP_STATUS_CODE);
+    return ReflectionMetadataCacheUtil.resolveConstructor(
+        entityClass, Object.class, multiValueMapClass, httpStatusCodeClass);
+  }
+}
+

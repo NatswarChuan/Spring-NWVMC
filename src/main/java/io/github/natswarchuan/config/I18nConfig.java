@@ -1,7 +1,10 @@
 package io.github.natswarchuan.config;
 
+
 import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.I18nConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.resolver.HeaderLocaleResolver;
 import io.github.natswarchuan.core.annotation.AutoBean;
@@ -48,19 +51,25 @@ public class I18nConfig {
   public Object messageSource() {
     int cacheSecs = resolveCacheSeconds();
     try {
-      final Class<?> sourceClass = Class.forName(BridgeConstant.CLASS_RELOADABLE_MESSAGE_SOURCE);
-      final Object source = sourceClass.getDeclaredConstructor().newInstance();
-      sourceClass.getMethod("setBasename", String.class)
+      final Class<?> sourceClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_RELOADABLE_MESSAGE_SOURCE);
+      final Object source =
+          ReflectionMetadataCacheUtil.resolveConstructor(sourceClass).newInstance();
+      ReflectionMetadataCacheUtil.resolveMethod(
+              sourceClass, CommonConstant.STR_SET_BASENAME, String.class)
           .invoke(source, I18nConstant.MESSAGE_BUNDLE_BASENAME);
-      sourceClass.getMethod("setDefaultEncoding", String.class)
+      ReflectionMetadataCacheUtil.resolveMethod(
+              sourceClass, CommonConstant.STR_SET_DEFAULT_ENCODING, String.class)
           .invoke(source, StandardCharsets.UTF_8.name());
-      sourceClass.getMethod("setCacheSeconds", int.class)
+      ReflectionMetadataCacheUtil.resolveMethod(
+              sourceClass, CommonConstant.STR_SET_CACHE_SECONDS, int.class)
           .invoke(source, cacheSecs);
-      sourceClass.getMethod("setUseCodeAsDefaultMessage", boolean.class)
+      ReflectionMetadataCacheUtil.resolveMethod(
+              sourceClass, CommonConstant.STR_SET_USE_CODE_AS_DEFAULT_MESSAGE, boolean.class)
           .invoke(source, true);
       return source;
     } catch (final Exception ex) {
-      log.debug("Reflective ReloadableResourceBundleMessageSource fallback: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_RELOADABLE_RESOURCE_BUNDL, ex.getMessage());
       return new Object();
     }
   }

@@ -14,8 +14,8 @@ import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.support.GenericApplicationContext;
 
 /**
- * Unit tests for {@link PureJavaSpringBootstrapBridge}, {@link PureJavaSecurityFilterBridgeHelper},
- * and {@link PureJavaWebMvcBootstrapBridgeHelper}.
+ * Unit tests for {@link PureJavaSpringBootstrapBridge}, {@link PureJavaSecurityFilterBridge},
+ * and {@link PureJavaWebMvcBootstrapBridge}.
  *
  * @author NatswarChuan
  * @version 0.0.1
@@ -65,7 +65,7 @@ public class PureJavaSpringBootstrapBridgeTest {
     PureJavaSpringBootstrapBridge.routeEntityDomainEvent(context, deleted);
     PureJavaSpringBootstrapBridge.routeEntityDomainEvent(context, stateChanged);
 
-    final ObjectMapper resolvedMapper = PureJavaWebMvcBootstrapBridgeHelper.resolveObjectMapper(context);
+    final ObjectMapper resolvedMapper = PureJavaWebMvcBootstrapBridge.resolveObjectMapper(context);
     assertThat(resolvedMapper).isNotNull();
     context.close();
   }
@@ -79,16 +79,16 @@ public class PureJavaSpringBootstrapBridgeTest {
     final GenericApplicationContext context = new GenericApplicationContext();
     context.refresh();
 
-    PureJavaSecurityFilterBridgeHelper.wireSecurityFilterChainProxy(context);
-    PureJavaSecurityFilterBridgeHelper.wireServletContainerSecurityFilterDelegate(
+    PureJavaSecurityFilterBridge.wireSecurityFilterChainProxy(context);
+    PureJavaSecurityFilterBridge.wireServletContainerSecurityFilterDelegate(
         context, new Object(), new Object());
-    PureJavaSecurityFilterBridgeHelper.updateFilterChainProxyChains(null, new Object());
-    assertThat(PureJavaSecurityFilterBridgeHelper.extractFieldValue(null, "context")).isNull();
-    assertThat(PureJavaSecurityFilterBridgeHelper.extractFieldValue(new Object(), "missingField"))
+    PureJavaSecurityFilterBridge.updateFilterChainProxyChains(null, new Object());
+    assertThat(PureJavaSecurityFilterBridge.extractFieldValue(null, "context")).isNull();
+    assertThat(PureJavaSecurityFilterBridge.extractFieldValue(new Object(), "missingField"))
         .isNull();
-    assertThat(PureJavaSecurityFilterBridgeHelper.unwrapAopProxyTarget(null)).isNull();
+    assertThat(PureJavaSecurityFilterBridge.unwrapAopProxyTarget(null)).isNull();
     final Object plain = new Object();
-    assertThat(PureJavaSecurityFilterBridgeHelper.unwrapAopProxyTarget(plain)).isSameAs(plain);
+    assertThat(PureJavaSecurityFilterBridge.unwrapAopProxyTarget(plain)).isSameAs(plain);
     context.close();
   }
 }

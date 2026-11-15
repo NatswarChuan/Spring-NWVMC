@@ -32,7 +32,6 @@ public class DynamicEntityAiMetadataProviderHelperTest {
     aiMetadataProviderHelper = new DynamicEntityAiMetadataProviderHelper(introspectorHelper);
   }
 
-  static class SampleAiEntity {}
 
   @Test
   @DisplayName("generateSystemchildtextPrompt: returns string rong when entityClass la null")

@@ -1,13 +1,15 @@
 package io.github.natswarchuan.module.datasource.controller;
 
+import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.module.datasource.constant.DatabasePlatformConstant;
 import io.github.natswarchuan.module.datasource.dto.DatabaseClusterMetadataDto;
-import io.github.natswarchuan.module.datasource.routing.MultiPlatformDataSourceRegistryHelper;
+import io.github.natswarchuan.module.datasource.helper.MultiPlatformDataSourceRegistryHelper;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AutoComponent
 @AutoRestController(path = "/api/v1/system/databases")
-@Tag(name = "Database Cluster Telemetry", description = "Endpoints for inspecting multi-platform database cluster connectivity and replication state")
+@Tag(name = OpenApiConstant.TAG_DB_CLUSTER, description = OpenApiConstant.TAG_DB_CLUSTER_DESC)
 @RequiredArgsConstructor
 public class MultiDatabaseHealthCheckController {
 
@@ -38,9 +40,19 @@ public class MultiDatabaseHealthCheckController {
    */
   @AutoGet("/health")
   @Operation(
-      summary = "Check Multi-Platform Database Cluster Health",
-      description = "Pings primary and replica nodes across Postgres, MySQL, Oracle, and SQL Server to verify latency and failover availability"
-  )
+      summary = OpenApiConstant.OP_DB_HEALTH_SUMMARY,
+      description = OpenApiConstant.OP_DB_HEALTH_DESC)
+  @ApiResponses({
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_401_CODE,
+        description = OpenApiConstant.RESPONSE_401_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_500_CODE,
+        description = OpenApiConstant.RESPONSE_500_DESC)
+  })
   public ApiResponse<List<DatabaseClusterMetadataDto>> getDatabaseClustersHealth() {
     log.info(DatabasePlatformConstant.LOG_START_HEALTH_CHECK);
     final List<DatabaseClusterMetadataDto> reports = dataSourceRegistryHelper.checkClusterHealth();

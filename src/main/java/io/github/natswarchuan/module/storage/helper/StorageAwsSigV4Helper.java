@@ -1,15 +1,19 @@
 package io.github.natswarchuan.module.storage.helper;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.storage.constant.StorageConstant;
+import io.github.natswarchuan.module.storage.constant.StorageSignatureConstant;
+import io.github.natswarchuan.module.storage.dto.PresignedUrlSigningRequestDto;
+import io.github.natswarchuan.module.storage.dto.SigV4SigningScopeDto;
 import io.github.natswarchuan.module.storage.exception.StorageException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
-import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.ZoneOffset;
 import java.util.Objects;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -39,100 +43,197 @@ public final class StorageAwsSigV4Helper {
    */
   public byte[] hmacSha256(final byte[] key, final String data) {
     if (Objects.isNull(key)) {
-      throw new StorageException("hmacSha256", "key", "Signing key must not be null");
+      throw new StorageException(CommonConstant.STR_HMAC_SHA256, CommonConstant.STR_KEY, CommonConstant.STR_SIGNING_KEY_MUST_NOT_BE_NULL);
     }
     if (Objects.isNull(data)) {
-      throw new StorageException("hmacSha256", "data", "Payload to sign must not be null");
+      throw new StorageException(CommonConstant.STR_HMAC_SHA256, CommonConstant.STR_DATA, CommonConstant.STR_PAYLOAD_TO_SIGN_MUST_NOT_BE_NULL);
     }
     try {
       final Mac mac = Mac.getInstance(StorageConstant.ALGORITHM_HMAC_SHA256);
       mac.init(new SecretKeySpec(key, StorageConstant.ALGORITHM_HMAC_SHA256));
       return mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
     } catch (final NoSuchAlgorithmException | InvalidKeyException ex) {
-      throw new StorageException("hmacSha256", "signing", ex.getMessage());
+      throw new StorageException(CommonConstant.STR_HMAC_SHA256, CommonConstant.STR_SIGNING, ex.getMessage());
     }
   }
 
   /**
-   * Derives the AWS SigV4 4-tier signing key.
+   * Derives the AWS SigV4 4-tier signing key for the requested credential scope.
    *
    * @param secretKey AWS secret access key
-   * @param dateStamp short date stamp (YYYYMMDD)
-   * @param regionName AWS region (e.g. us-east-1)
-   * @param serviceName service identifier (s3)
+   * @param scope SigV4 signing scope (date stamp, region, service)
    * @return derived signing key bytes
    */
-  public byte[] deriveSigningKey(
-      final String secretKey,
-      final String dateStamp,
-      final String regionName,
-      final String serviceName) {
-    final byte[] kSecret = (StorageConstant.AWS4_PREFIX + secretKey).getBytes(StandardCharsets.UTF_8);
-    final byte[] kDate = hmacSha256(kSecret, dateStamp);
-    final byte[] kRegion = hmacSha256(kDate, regionName);
-    final byte[] kService = hmacSha256(kRegion, serviceName);
+  public byte[] deriveSigningKey(final String secretKey, final SigV4SigningScopeDto scope) {
+    final byte[] kSecret =
+        (StorageConstant.AWS4_PREFIX + secretKey).getBytes(StandardCharsets.UTF_8);
+    final byte[] kDate = hmacSha256(kSecret, scope.getDateStamp());
+    final byte[] kRegion = hmacSha256(kDate, scope.getRegionName());
+    final byte[] kService = hmacSha256(kRegion, scope.getServiceName());
     return hmacSha256(kService, StorageConstant.AWS4_REQUEST);
   }
 
   /**
-   * Builds an AWS SigV4 presigned URL for direct GET or PUT access.
+   * Builds an AWS SigV4 presigned URL for direct GET or PUT access using cached UTC formatters.
    *
-   * @param host S3 host domain or IP
-   * @param resourcePath bucket and object key path (e.g., /bucket/file.pdf)
-   * @param accessKey AWS access key
-   * @param secretKey AWS secret key
-   * @param region AWS region
-   * @param httpMethod HTTP method (GET or PUT)
-   * @param expirationSeconds TTL duration in seconds
+   * @param requestDto immutable presigned URL signing parameters
    * @return fully authenticated presigned URL
    */
-  public String buildPresignedUrl(
-      final String host,
-      final String resourcePath,
-      final String accessKey,
-      final String secretKey,
-      final String region,
-      final String httpMethod,
-      final long expirationSeconds) {
-    final ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
-    final String dateStamp = now.format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-    final String amzDate = now.format(DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'"));
-    final String credentialScope = dateStamp + "/" + region + "/" + StorageConstant.AWS_S3_SERVICE + "/" + StorageConstant.AWS4_REQUEST;
-    final String encodedCredential = accessKey + "/" + credentialScope;
-
-    final String queryPrefix = StorageConstant.PARAM_X_AMZ_ALGORITHM + "=" + StorageConstant.AWS_SIGV4_ALGORITHM
-        + "&" + StorageConstant.PARAM_X_AMZ_CREDENTIAL + "=" + urlEncode(encodedCredential)
-        + "&" + StorageConstant.PARAM_X_AMZ_DATE + "=" + amzDate
-        + "&" + "X-Amz-Expires" + "=" + expirationSeconds
-        + "&" + StorageConstant.PARAM_X_AMZ_SIGNED_HEADERS + "=host";
-
-    final String canonicalUri = resourcePath.startsWith("/") ? resourcePath : "/" + resourcePath;
-    final String canonicalHeaders = "host:" + host.toLowerCase() + "\n";
-    final String signedHeaders = "host";
-    final String payloadHash = "UNSIGNED-PAYLOAD";
-
-    final String canonicalRequest = httpMethod.toUpperCase() + "\n"
-        + canonicalUri + "\n"
-        + queryPrefix + "\n"
-        + canonicalHeaders + "\n"
-        + signedHeaders + "\n"
-        + payloadHash;
-
-    final String canonicalRequestHash = checksumHelper.calculateSha256(canonicalRequest.getBytes(StandardCharsets.UTF_8));
-    final String stringToSign = StorageConstant.AWS_SIGV4_ALGORITHM + "\n"
-        + amzDate + "\n"
-        + credentialScope + "\n"
-        + canonicalRequestHash;
-
-    final byte[] signingKey = deriveSigningKey(secretKey, dateStamp, region, StorageConstant.AWS_S3_SERVICE);
-    final byte[] signatureBytes = hmacSha256(signingKey, stringToSign);
-    final String signature = checksumHelper.encodeHex(signatureBytes);
-
-    String protocol = "https://";
-    if (host.startsWith("http")) {
-      protocol = "";
+  public String buildPresignedUrl(final PresignedUrlSigningRequestDto requestDto) {
+    if (Objects.isNull(requestDto)) {
+      throw new StorageException(
+          CommonConstant.STR_GENERATE_PRESIGNED_URL,
+          CommonConstant.STR_REQUEST_DTO,
+          CommonConstant.STR_REQUEST_DESCRIPTOR_MUST_NOT_BE_NULL);
     }
-    return protocol + host + canonicalUri + "?" + queryPrefix + "&" + StorageConstant.PARAM_X_AMZ_SIGNATURE + "=" + signature;
+    final ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+    final String dateStamp = StorageSignatureConstant.DATE_STAMP_FORMATTER.format(now);
+    final String amzDate = StorageSignatureConstant.AMZ_DATE_FORMATTER.format(now);
+    final SigV4SigningScopeDto scope =
+        SigV4SigningScopeDto.builder()
+            .dateStamp(dateStamp)
+            .regionName(requestDto.getRegion())
+            .serviceName(StorageConstant.AWS_S3_SERVICE)
+            .build();
+    final String credentialScope =
+        dateStamp
+            + CommonConstant.SLASH_SEPARATOR
+            + requestDto.getRegion()
+            + CommonConstant.SLASH_SEPARATOR
+            + StorageConstant.AWS_S3_SERVICE
+            + CommonConstant.SLASH_SEPARATOR
+            + StorageConstant.AWS4_REQUEST;
+    final String queryPrefix = buildQueryPrefix(requestDto, credentialScope, amzDate);
+    final String canonicalUri = normalizeCanonicalUri(requestDto.getResourcePath());
+    final String stringToSign =
+        buildStringToSign(
+            requestDto.getHttpMethod(),
+            requestDto.getHost(),
+            canonicalUri,
+            queryPrefix,
+            amzDate,
+            credentialScope);
+    final byte[] signingKey = deriveSigningKey(requestDto.getSecretKey(), scope);
+    final String signature = checksumHelper.encodeHex(hmacSha256(signingKey, stringToSign));
+    final String protocol = resolveProtocolPrefix(requestDto.getHost());
+    return protocol
+        + requestDto.getHost()
+        + canonicalUri
+        + CommonConstant.STR_SYMBOL_20
+        + queryPrefix
+        + CommonConstant.STR_SYMBOL_19
+        + StorageConstant.PARAM_X_AMZ_SIGNATURE
+        + CommonConstant.STR_SYMBOL_18
+        + signature;
+  }
+
+  /**
+   * Builds URL query parameters for AWS SigV4 authentication.
+   *
+   * @param requestDto signing request parameters
+   * @param credentialScope full AWS SigV4 credential scope string
+   * @param amzDate ISO-8601 basic AMZ timestamp
+   * @return URL query prefix string
+   */
+  public String buildQueryPrefix(
+      final PresignedUrlSigningRequestDto requestDto,
+      final String credentialScope,
+      final String amzDate) {
+    final String encodedCredential =
+        requestDto.getAccessKey() + CommonConstant.SLASH_SEPARATOR + credentialScope;
+    return StorageConstant.PARAM_X_AMZ_ALGORITHM
+        + CommonConstant.STR_SYMBOL_18
+        + StorageConstant.AWS_SIGV4_ALGORITHM
+        + CommonConstant.STR_SYMBOL_19
+        + StorageConstant.PARAM_X_AMZ_CREDENTIAL
+        + CommonConstant.STR_SYMBOL_18
+        + urlEncode(encodedCredential)
+        + CommonConstant.STR_SYMBOL_19
+        + StorageConstant.PARAM_X_AMZ_DATE
+        + CommonConstant.STR_SYMBOL_18
+        + amzDate
+        + CommonConstant.STR_SYMBOL_19
+        + CommonConstant.STR_X_AMZ_EXPIRES
+        + CommonConstant.STR_SYMBOL_18
+        + requestDto.getExpirationSeconds()
+        + CommonConstant.STR_SYMBOL_19
+        + StorageConstant.PARAM_X_AMZ_SIGNED_HEADERS
+        + CommonConstant.STR_HOST;
+  }
+
+  /**
+   * Constructs the canonical request hash and AWS SigV4 string-to-sign envelope.
+   *
+   * @param httpMethod HTTP method verb
+   * @param host S3 target host
+   * @param canonicalUri normalized canonical URI path
+   * @param queryPrefix signed query parameters string
+   * @param amzDate ISO-8601 basic AMZ timestamp
+   * @param credentialScope SigV4 scope string
+   * @return complete string-to-sign payload
+   */
+  public String buildStringToSign(
+      final String httpMethod,
+      final String host,
+      final String canonicalUri,
+      final String queryPrefix,
+      final String amzDate,
+      final String credentialScope) {
+    final String canonicalHeaders =
+        CommonConstant.STR_HOST_2 + host.toLowerCase() + CommonConstant.NEW_LINE;
+    final String canonicalRequest =
+        httpMethod.toUpperCase()
+            + CommonConstant.NEW_LINE
+            + canonicalUri
+            + CommonConstant.NEW_LINE
+            + queryPrefix
+            + CommonConstant.NEW_LINE
+            + canonicalHeaders
+            + CommonConstant.NEW_LINE
+            + CommonConstant.STR_HOST_3
+            + CommonConstant.NEW_LINE
+            + CommonConstant.STR_UNSIGNED_PAYLOAD;
+    final String canonicalRequestHash =
+        checksumHelper.calculateSha256(canonicalRequest.getBytes(StandardCharsets.UTF_8));
+    return StorageConstant.AWS_SIGV4_ALGORITHM
+        + CommonConstant.NEW_LINE
+        + amzDate
+        + CommonConstant.NEW_LINE
+        + credentialScope
+        + CommonConstant.NEW_LINE
+        + canonicalRequestHash;
+  }
+
+  /**
+   * Normalizes resource URI paths to always begin with a leading slash.
+   *
+   * @param resourcePath candidate URI path
+   * @return normalized URI path
+   */
+  public String normalizeCanonicalUri(final String resourcePath) {
+    if (Objects.isNull(resourcePath)) {
+      return CommonConstant.SLASH_SEPARATOR;
+    }
+    if (resourcePath.startsWith(CommonConstant.SLASH_SEPARATOR)) {
+      return resourcePath;
+    }
+    return CommonConstant.SLASH_SEPARATOR + resourcePath;
+  }
+
+  /**
+   * Resolves URL protocol prefix avoiding duplicate schemes when endpoint already provides one.
+   *
+   * @param host S3 host or endpoint URL
+   * @return HTTPS scheme prefix or empty string
+   */
+  public String resolveProtocolPrefix(final String host) {
+    if (Objects.isNull(host)) {
+      return CommonConstant.STR_HTTPS;
+    }
+    if (host.startsWith(CommonConstant.STR_HTTP)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    return CommonConstant.STR_HTTPS;
   }
 
   /**
@@ -143,9 +244,9 @@ public final class StorageAwsSigV4Helper {
    */
   public String urlEncode(final String value) {
     if (Objects.isNull(value)) {
-      return "";
+      return CommonConstant.EMPTY_STRING;
     }
-    return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    return URLEncoder.encode(value, StandardCharsets.UTF_8).replace(CommonConstant.STR_SYMBOL_21, CommonConstant.STR_20);
   }
 }
 

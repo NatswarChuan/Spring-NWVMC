@@ -7,7 +7,7 @@ import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.BatchExecutionResultDto;
 import io.github.natswarchuan.common.dto.BatchRowErrorDto;
-import io.github.natswarchuan.core.proxy.ProxyInvocationDependenciesHelper;
+import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

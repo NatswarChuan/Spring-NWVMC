@@ -2,10 +2,10 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.common.util.PureJavaBeanAccessorHelper;
+import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
-import io.github.natswarchuan.exception.custom.ProxyInvocationException;
+import io.github.natswarchuan.exception.ProxyInvocationException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -58,10 +58,11 @@ public final class EntityCloneSnapshotHelper {
   public <E> E instantiateEmptyInstance(final Class<E> targetClass) {
     try {
       final Constructor<?> ctor = ReflectionMetadataCacheUtil.resolveConstructor(targetClass);
-      if (Objects.nonNull(ctor)) {
-        return (E) ctor.newInstance();
+      if (Objects.isNull(ctor)) {
+        throw new ProxyInvocationException(
+            targetClass.getSimpleName(), CommonConstant.METHOD_CLONE_ENTITY);
       }
-      return targetClass.getDeclaredConstructor().newInstance();
+      return (E) ctor.newInstance();
     } catch (final ReflectiveOperationException ex) {
       log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
       throw new ProxyInvocationException(
@@ -85,14 +86,14 @@ public final class EntityCloneSnapshotHelper {
         continue;
       }
       final String propName = field.getName();
-      if (!PureJavaBeanAccessorHelper.isReadableProperty(source, propName)) {
+      if (!PureJavaBeanAccessorUtil.isReadableProperty(source, propName)) {
         continue;
       }
-      if (!PureJavaBeanAccessorHelper.isWritableProperty(destination, propName)) {
+      if (!PureJavaBeanAccessorUtil.isWritableProperty(destination, propName)) {
         continue;
       }
-      PureJavaBeanAccessorHelper.setPropertyValue(
-          destination, propName, PureJavaBeanAccessorHelper.getPropertyValue(source, propName));
+      PureJavaBeanAccessorUtil.setPropertyValue(
+          destination, propName, PureJavaBeanAccessorUtil.getPropertyValue(source, propName));
     }
   }
 }

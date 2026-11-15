@@ -2,12 +2,14 @@ package io.github.natswarchuan.module.tracing.controller;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.module.tracing.dto.W3cTraceContextDto;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Objects;
 import org.slf4j.MDC;
@@ -24,7 +26,7 @@ import org.slf4j.MDC;
  */
 @AutoComponent
 @AutoRestController(path = "/api/v1/system/trace-context")
-@Tag(name = "System Observability", description = "Endpoints for inspecting distributed tracing metadata and telemetry context")
+@Tag(name = OpenApiConstant.TAG_OBSERVABILITY, description = OpenApiConstant.TAG_OBSERVABILITY_DESC)
 public class TraceContextSystemApiController {
 
   /**
@@ -33,7 +35,20 @@ public class TraceContextSystemApiController {
    * @return response wrapping {@link W3cTraceContextDto}
    */
   @AutoGet
-  @Operation(summary = "Get Active W3C TraceContext", description = "Returns active traceId, spanId, and parentSpanId propagated via W3C traceparent")
+  @Operation(
+      summary = OpenApiConstant.OP_TRACE_CTX_SUMMARY,
+      description = OpenApiConstant.OP_TRACE_CTX_DESC)
+  @ApiResponses({
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_401_CODE,
+        description = OpenApiConstant.RESPONSE_401_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_500_CODE,
+        description = OpenApiConstant.RESPONSE_500_DESC)
+  })
   public ApiResponse<W3cTraceContextDto> getActiveTraceContext() {
     final String resolvedTraceId = resolveMdcOrDefault(
         CommonConstant.KEY_TRACE_ID,

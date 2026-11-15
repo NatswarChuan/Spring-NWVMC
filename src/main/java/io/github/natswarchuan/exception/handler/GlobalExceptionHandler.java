@@ -2,29 +2,30 @@ package io.github.natswarchuan.exception.handler;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
-import io.github.natswarchuan.common.constant.HttpHeaderConstant;
+import io.github.natswarchuan.common.constant.I18nContextConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.response.ValidationErrorDetail;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
-import io.github.natswarchuan.exception.base.BaseBusinessException;
+import io.github.natswarchuan.exception.BaseBusinessException;
+import io.github.natswarchuan.exception.util.ExceptionClassificationUtil;
+import io.github.natswarchuan.exception.util.ExceptionResponseFactoryUtil;
+import io.github.natswarchuan.exception.util.ValidationErrorExtractorUtil;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Pure Java centralized exception handler standardizing all application error responses into {@link ApiResponse}.
+ * Pure Java centralized exception handler standardizing all application error responses into {@link
+ * ApiResponse}.
  *
- * <p>Operates with zero compile-time Spring imports, dynamically adapting to any host Spring or servlet runtime.
+ * <p>Operates with zero compile-time Spring imports, dynamically adapting to any host Spring or
+ * servlet runtime.
  *
  * @author NatswarChuan
  * @version 0.0.1
@@ -45,18 +46,8 @@ public class GlobalExceptionHandler {
    */
   public Object handleBusinessException(final BaseBusinessException ex) {
     log.warn(LogConstant.LOG_WARN_BUSINESS, ex.getStatusCode(), ex.getErrorCode(), ex.getMessage());
-
-    final String[] argsArray = ex.getMessageArgs().toArray(new String[CommonConstant.ZERO]);
-    String localizedMessage = messageHelper.getMessage(ex.getErrorCode(), argsArray);
-    if (Objects.isNull(localizedMessage)) {
-      localizedMessage = ex.getMessage();
-    }
-    if (localizedMessage.isEmpty()) {
-      localizedMessage = ex.getMessage();
-    }
-
-    final ApiResponse<Void> apiResponse = ApiResponse.error(ex.getErrorCode(), localizedMessage);
-    return buildResponse(ex.getStatusCode(), apiResponse);
+    final String msg = ExceptionResponseFactoryUtil.resolveBusinessMessage(messageHelper, ex);
+    return buildResponse(ex.getStatusCode(), ApiResponse.error(ex.getErrorCode(), msg));
   }
 
   /**
@@ -67,44 +58,13 @@ public class GlobalExceptionHandler {
    */
   public Object handleValidationException(final Object ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex);
-
-    final List<ValidationErrorDetail> details = new ArrayList<>();
-    try {
-      final Method getBindingResultMethod = ex.getClass().getMethod("getBindingResult");
-      final Object bindingResult = getBindingResultMethod.invoke(ex);
-      final Method getFieldErrorsMethod = bindingResult.getClass().getMethod("getFieldErrors");
-      final List<?> fieldErrors = (List<?>) getFieldErrorsMethod.invoke(bindingResult);
-      if (Objects.nonNull(fieldErrors)) {
-        for (final Object fieldError : fieldErrors) {
-          final String field = (String) fieldError.getClass().getMethod("getField").invoke(fieldError);
-          final Object rejVal = fieldError.getClass().getMethod("getRejectedValue").invoke(fieldError);
-          final String defaultMsg = (String) fieldError.getClass().getMethod("getDefaultMessage").invoke(fieldError);
-          String rejectedVal = CommonConstant.EMPTY_STRING;
-          if (Objects.nonNull(rejVal)) {
-            rejectedVal = String.valueOf(rejVal);
-          }
-          final ValidationErrorDetail detail = ValidationErrorDetail.builder()
-              .field(field)
-              .rejectedValue(rejectedVal)
-              .message(defaultMsg)
-              .build();
-          details.add(detail);
-        }
-      }
-    } catch (final Exception ignored) {
-      log.debug("Reflective bindingResult inspection bypassed");
-    }
-
-    final String msg = messageHelper.getMessage(
-        ErrorConstant.ERR_VALIDATION_FAILED,
-        new String[CommonConstant.ZERO]
-    );
-    final ApiResponse<List<ValidationErrorDetail>> response = ApiResponse.errorWithData(
-        ErrorConstant.ERR_VALIDATION_FAILED,
-        msg,
-        details
-    );
-    return buildResponse(400, response);
+    final List<ValidationErrorDetail> details =
+        ValidationErrorExtractorUtil.extractAllFieldErrors(ex);
+    final String msg =
+        messageHelper.getMessage(ErrorConstant.ERR_VALIDATION_FAILED, new String[CommonConstant.ZERO]);
+    final ApiResponse<List<ValidationErrorDetail>> response =
+        ApiResponse.errorWithData(ErrorConstant.ERR_VALIDATION_FAILED, msg, details);
+    return buildResponse(StandardHttpStatus.BAD_REQUEST.value(), response);
   }
 
   /**
@@ -115,11 +75,11 @@ public class GlobalExceptionHandler {
    */
   public Object handleMissingServletRequestParameter(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        ErrorConstant.ERR_INVALID_PARAMETER,
-        ex.getMessage()
-    );
-    return buildResponse(400, response);
+    final int status = StandardHttpStatus.BAD_REQUEST.value();
+    return buildResponse(
+        status,
+        ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
+            messageHelper, ErrorConstant.ERR_INVALID_PARAMETER, ErrorConstant.MSG_INVALID_PARAMETER));
   }
 
   /**
@@ -130,152 +90,131 @@ public class GlobalExceptionHandler {
    */
   public Object handleMethodArgumentTypeMismatch(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        ErrorConstant.ERR_INVALID_PARAMETER,
-        ex.getMessage()
-    );
-    return buildResponse(400, response);
+    final int status = StandardHttpStatus.BAD_REQUEST.value();
+    return buildResponse(
+        status,
+        ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
+            messageHelper, ErrorConstant.ERR_INVALID_PARAMETER, ErrorConstant.MSG_INVALID_PARAMETER));
   }
 
   /**
-   * Catches authorization failures when an authenticated user lacks required roles (HTTP 403 Forbidden).
+   * Catches authorization failures when an authenticated user lacks required roles (HTTP 403).
    *
    * @param ex access denied exception
    * @return response entity with HTTP 403 Forbidden
    */
   public Object handleAccessDeniedException(final Exception ex) {
-    log.warn(LogConstant.LOG_WARN_BUSINESS, 403, SecurityConstant.ERR_FORBIDDEN, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        SecurityConstant.ERR_FORBIDDEN,
-        SecurityConstant.MSG_FORBIDDEN
-    );
-    return buildResponse(403, response);
+    final int status = StandardHttpStatus.FORBIDDEN.value();
+    log.warn(LogConstant.LOG_WARN_BUSINESS, status, SecurityConstant.ERR_FORBIDDEN, ex.getMessage());
+    return buildResponse(status, ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
+        messageHelper, SecurityConstant.ERR_FORBIDDEN, SecurityConstant.MSG_FORBIDDEN));
   }
 
   /**
-   * Catches authentication failures when credentials are missing or invalid (HTTP 401 Unauthorized).
+   * Catches authentication failures when credentials are missing or invalid (HTTP 401).
    *
    * @param ex authentication exception
    * @return response entity with HTTP 401 Unauthorized
    */
   public Object handleAuthenticationException(final Exception ex) {
-    log.warn(LogConstant.LOG_WARN_BUSINESS, 401, SecurityConstant.ERR_UNAUTHORIZED, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        SecurityConstant.ERR_UNAUTHORIZED,
-        SecurityConstant.MSG_UNAUTHORIZED
-    );
-    return buildResponse(401, response);
+    final int status = StandardHttpStatus.UNAUTHORIZED.value();
+    log.warn(LogConstant.LOG_WARN_BUSINESS, status, SecurityConstant.ERR_UNAUTHORIZED, ex.getMessage());
+    return buildResponse(status, ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
+        messageHelper, SecurityConstant.ERR_UNAUTHORIZED, SecurityConstant.MSG_UNAUTHORIZED));
   }
 
   /**
    * Catches HTTP method not supported exceptions (HTTP 405 Method Not Allowed).
    *
-   * @param ex the HTTP request method not supported exception
+   * @param ex HTTP request method not supported exception
    * @return response entity with status 405 Method Not Allowed
    */
   public Object handleHttpRequestMethodNotSupported(final Exception ex) {
-    log.warn(LogConstant.LOG_WARN_BUSINESS, 405, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        ErrorConstant.ERR_METHOD_NOT_ALLOWED,
-        ErrorConstant.MSG_METHOD_NOT_ALLOWED
-    );
-    return buildResponse(405, response);
+    final int status = StandardHttpStatus.METHOD_NOT_ALLOWED.value();
+    log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ex.getMessage());
+    return buildResponse(status, ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
+        messageHelper, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ErrorConstant.MSG_METHOD_NOT_ALLOWED));
   }
 
   /**
    * Catches unsupported HTTP media type exceptions (HTTP 415 Unsupported Media Type).
    *
-   * @param ex the unsupported media type exception
+   * @param ex unsupported media type exception
    * @return response entity with status 415 Unsupported Media Type
    */
   public Object handleHttpMediaTypeNotSupported(final Exception ex) {
-    log.warn(LogConstant.LOG_WARN_BUSINESS, 415, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE,
-        ErrorConstant.MSG_UNSUPPORTED_MEDIA_TYPE
-    );
-    return buildResponse(415, response);
+    final int status = StandardHttpStatus.UNSUPPORTED_MEDIA_TYPE.value();
+    log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ex.getMessage());
+    return buildResponse(status, ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
+        messageHelper, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ErrorConstant.MSG_UNSUPPORTED_MEDIA_TYPE));
   }
 
   /**
    * Catches malformed or unreadable JSON request body exceptions (HTTP 400 Bad Request).
    *
-   * @param ex the message not readable exception
+   * @param ex message not readable exception
    * @return response entity with status 400 Bad Request
    */
   public Object handleHttpMessageNotReadable(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
+    return ExceptionResponseFactoryUtil.buildErrorEntity(
+        StandardHttpStatus.BAD_REQUEST.value(),
         ErrorConstant.ERR_MALFORMED_JSON,
-        ErrorConstant.MSG_MALFORMED_JSON
-    );
-    return buildResponse(400, response);
+        ErrorConstant.MSG_MALFORMED_JSON);
   }
 
   /**
-   * Catches concurrency failures including optimistic and pessimistic locking conflicts (HTTP 409 Conflict).
+   * Catches concurrency failures including locking conflicts (HTTP 409 Conflict with Retry-After).
    *
-   * @param ex the concurrency failure exception
+   * @param ex concurrency failure exception
    * @return response entity with status 409 Conflict and retry headers
    */
   public Object handleConcurrencyFailure(final Exception ex) {
-    log.warn(LogConstant.LOG_CONCURRENCY_CONFLICT, 409, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        ErrorConstant.ERR_CONCURRENCY_CONFLICT,
-        ErrorConstant.MSG_CONCURRENCY_CONFLICT
-    );
-    final Map<String, String> headers = new HashMap<>();
-    headers.put(HttpHeaderConstant.HEADER_TRACE_ID, response.getTraceId());
-    headers.put(SecurityConstant.HEADER_RETRY_AFTER, SecurityConstant.DEFAULT_RETRY_AFTER_SECONDS);
-    return SpringRuntimeBridge.createResponseEntityWithHeaders(409, headers, response);
+    final int status = StandardHttpStatus.CONFLICT.value();
+    log.warn(LogConstant.LOG_CONCURRENCY_CONFLICT, status, ex.getMessage());
+    return ExceptionResponseFactoryUtil.buildRetryableErrorEntity(
+        status, ErrorConstant.ERR_CONCURRENCY_CONFLICT, ErrorConstant.MSG_CONCURRENCY_CONFLICT);
   }
 
   /**
-   * Catches database data integrity violations such as duplicate keys or foreign key violations (HTTP 409 Conflict).
+   * Catches database data integrity violations (HTTP 409 Conflict).
    *
-   * @param ex the data integrity violation exception
+   * @param ex data integrity violation exception
    * @return response entity with status 409 Conflict
    */
   public Object handleDataIntegrityViolation(final Exception ex) {
-    log.warn(LogConstant.LOG_DATA_INTEGRITY_VIOLATION, 409, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        ErrorConstant.ERR_DATA_INTEGRITY_VIOLATION,
-        ErrorConstant.MSG_DATA_INTEGRITY_VIOLATION
-    );
-    return buildResponse(409, response);
+    final int status = StandardHttpStatus.CONFLICT.value();
+    log.warn(LogConstant.LOG_DATA_INTEGRITY_VIOLATION, status, ex.getMessage());
+    return ExceptionResponseFactoryUtil.buildErrorEntity(
+        status, ErrorConstant.ERR_DATA_INTEGRITY_VIOLATION, ErrorConstant.MSG_DATA_INTEGRITY_VIOLATION);
   }
 
   /**
    * Catches request payload size exceeded exceptions (HTTP 413 Payload Too Large).
    *
-   * @param ex the max upload size exceeded exception
+   * @param ex max upload size exceeded exception
    * @return response entity with status 413 Payload Too Large
    */
   public Object handleMaxUploadSizeExceeded(final Exception ex) {
-    log.warn(LogConstant.LOG_PAYLOAD_TOO_LARGE, 413, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        ErrorConstant.ERR_PAYLOAD_TOO_LARGE,
-        ex.getMessage()
-    );
-    return buildResponse(413, response);
+    final int status = StandardHttpStatus.PAYLOAD_TOO_LARGE.value();
+    log.warn(LogConstant.LOG_PAYLOAD_TOO_LARGE, status, ex.getMessage());
+    return buildResponse(
+        status,
+        ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
+            messageHelper, ErrorConstant.ERR_PAYLOAD_TOO_LARGE, ErrorConstant.MSG_PAYLOAD_TOO_LARGE));
   }
 
   /**
    * Catches Resilience4j circuit breaker trip rejections (HTTP 503 Service Unavailable).
    *
-   * @param ex the call not permitted exception
+   * @param ex call not permitted exception
    * @return response entity with status 503 Service Unavailable
    */
   public Object handleCallNotPermitted(final CallNotPermittedException ex) {
-    log.warn(LogConstant.LOG_CIRCUIT_BREAKER_OPEN, 503, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        ErrorConstant.ERR_CIRCUIT_BREAKER_OPEN,
-        ErrorConstant.MSG_CIRCUIT_BREAKER_OPEN
-    );
-    final Map<String, String> headers = new HashMap<>();
-    headers.put(HttpHeaderConstant.HEADER_TRACE_ID, response.getTraceId());
-    headers.put(SecurityConstant.HEADER_RETRY_AFTER, SecurityConstant.DEFAULT_RETRY_AFTER_SECONDS);
-    return SpringRuntimeBridge.createResponseEntityWithHeaders(503, headers, response);
+    final int status = StandardHttpStatus.SERVICE_UNAVAILABLE.value();
+    log.warn(LogConstant.LOG_CIRCUIT_BREAKER_OPEN, status, ex.getMessage());
+    return ExceptionResponseFactoryUtil.buildRetryableErrorEntity(
+        status, ErrorConstant.ERR_CIRCUIT_BREAKER_OPEN, ErrorConstant.MSG_CIRCUIT_BREAKER_OPEN);
   }
 
   /**
@@ -286,99 +225,55 @@ public class GlobalExceptionHandler {
    */
   public Object handleHandlerMethodValidation(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
+    return ExceptionResponseFactoryUtil.buildErrorEntity(
+        StandardHttpStatus.BAD_REQUEST.value(),
         ErrorConstant.ERR_VALIDATION_FAILED,
-        ErrorConstant.MSG_VALIDATION_FAILED
-    );
-    return buildResponse(400, response);
+        ErrorConstant.MSG_VALIDATION_FAILED);
   }
 
   /**
    * Catches Spring resource not found exceptions (HTTP 404 Not Found).
    *
-   * @param ex the no resource found exception
+   * @param ex no resource found exception
    * @return response entity with status 404 Not Found
    */
   public Object handleNoResourceFound(final Exception ex) {
-    log.warn(LogConstant.LOG_WARN_BUSINESS, 404, ErrorConstant.ERR_RESOURCE_NOT_FOUND, ex.getMessage());
-    final ApiResponse<Void> response = ApiResponse.error(
-        ErrorConstant.ERR_RESOURCE_NOT_FOUND,
-        ex.getMessage()
-    );
-    return buildResponse(404, response);
+    final int status = StandardHttpStatus.NOT_FOUND.value();
+    log.warn(
+        LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_RESOURCE_NOT_FOUND, ex.getMessage());
+    final ApiResponse<Void> payload =
+        ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
+                messageHelper,
+                I18nContextConstant.KEY_ERR_CONTAINER_404,
+                ErrorConstant.MSG_RESOURCE_NOT_FOUND)
+            .toBuilder()
+            .code(ErrorConstant.ERR_RESOURCE_NOT_FOUND)
+            .build();
+    return buildResponse(status, payload);
   }
 
   /**
-   * Catches unhandled system exceptions and maps them to standardized HTTP 500 Internal Server Error.
+   * Catches unhandled system exceptions and maps them to HTTP 500 Internal Server Error.
    *
    * @param ex unexpected system exception
    * @return response entity with HTTP 500 Internal Server Error
    */
   public Object handleUnexpectedException(final Exception ex) {
     log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
-
-    final String msg = messageHelper.getMessage(
-        ErrorConstant.ERR_INTERNAL_SERVER,
-        new String[CommonConstant.ZERO]
-    );
-    final ApiResponse<Void> response = ApiResponse.error(ErrorConstant.ERR_INTERNAL_SERVER, msg);
-    return buildResponse(500, response);
+    final String msg =
+        messageHelper.getMessage(ErrorConstant.ERR_INTERNAL_SERVER, new String[CommonConstant.ZERO]);
+    return ExceptionResponseFactoryUtil.buildErrorEntity(
+        StandardHttpStatus.INTERNAL_SERVER_ERROR.value(), ErrorConstant.ERR_INTERNAL_SERVER, msg);
   }
 
   /**
-   * Universally catches and dispatches any Throwable to the appropriate status and response format.
+   * Universally catches and dispatches any Throwable to the appropriate handler method.
    *
    * @param ex throwable instance
-   * @return response entity
+   * @return bridged HTTP response entity
    */
   public Object handleAnyException(final Throwable ex) {
-    if (ex instanceof BaseBusinessException) {
-      return handleBusinessException((BaseBusinessException) ex);
-    }
-    if (ex instanceof CallNotPermittedException) {
-      return handleCallNotPermitted((CallNotPermittedException) ex);
-    }
-    final String exName = ex.getClass().getName();
-    if (exName.contains("AccessDeniedException")) {
-      return handleAccessDeniedException((Exception) ex);
-    }
-    if (exName.contains("AuthenticationException")) {
-      return handleAuthenticationException((Exception) ex);
-    }
-    if (exName.contains("BadCredentialsException")) {
-      return handleAuthenticationException((Exception) ex);
-    }
-    if (exName.contains("MethodArgumentNotValidException")) {
-      return handleValidationException(ex);
-    }
-    if (exName.contains("HttpRequestMethodNotSupportedException")) {
-      return handleHttpRequestMethodNotSupported((Exception) ex);
-    }
-    if (exName.contains("HttpMediaTypeNotSupportedException")) {
-      return handleHttpMediaTypeNotSupported((Exception) ex);
-    }
-    if (exName.contains("HttpMessageNotReadableException")) {
-      return handleHttpMessageNotReadable((Exception) ex);
-    }
-    if (exName.contains("ConcurrencyFailureException")) {
-      return handleConcurrencyFailure((Exception) ex);
-    }
-    if (exName.contains("OptimisticLockingFailureException")) {
-      return handleConcurrencyFailure((Exception) ex);
-    }
-    if (exName.contains("DataIntegrityViolationException")) {
-      return handleDataIntegrityViolation((Exception) ex);
-    }
-    if (exName.contains("MaxUploadSizeExceededException")) {
-      return handleMaxUploadSizeExceeded((Exception) ex);
-    }
-    if (exName.contains("NoResourceFoundException")) {
-      return handleNoResourceFound((Exception) ex);
-    }
-    if (ex instanceof Exception) {
-      return handleUnexpectedException((Exception) ex);
-    }
-    return handleUnexpectedException(new RuntimeException(ex));
+    return ExceptionClassificationUtil.dispatchThrowable(this, ex);
   }
 
   /**

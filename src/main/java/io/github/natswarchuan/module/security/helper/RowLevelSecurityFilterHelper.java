@@ -4,10 +4,11 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
-import io.github.natswarchuan.exception.custom.AccessDeniedBusinessException;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.core.annotation.EntitySecurity;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -161,14 +162,7 @@ public final class RowLevelSecurityFilterHelper {
    * @return {@link Field} if found, otherwise {@code null}
    */
   public Field findDeclaredField(final Class<?> clazz, final String fieldName) {
-    if (Objects.isNull(clazz)) {
-      return null;
-    }
-    try {
-      return clazz.getDeclaredField(fieldName);
-    } catch (final NoSuchFieldException ex) {
-      return findDeclaredField(clazz.getSuperclass(), fieldName);
-    }
+    return ReflectionMetadataCacheUtil.resolveFieldByName(clazz, fieldName);
   }
 
   /**
@@ -196,7 +190,7 @@ public final class RowLevelSecurityFilterHelper {
     if (Objects.isNull(auth)) {
       return io.github.natswarchuan.core.bridge.SecurityRuntimeBridge.getCurrentPrincipal();
     }
-    final String name = io.github.natswarchuan.common.util.PureJavaBeanAccessorHelper.readStringProperty(auth, "name");
+    final String name = io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil.readStringProperty(auth, CommonConstant.STR_NAME);
     if (Objects.isNull(name)) {
       return CommonConstant.EMPTY_STRING;
     }

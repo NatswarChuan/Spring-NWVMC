@@ -1,5 +1,9 @@
 package io.github.natswarchuan.filter;
 
+import io.github.natswarchuan.common.util.LocaleContextUtil;
+import io.github.natswarchuan.common.util.LocaleResolutionUtil;
+import java.util.Locale;
+
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.context.DynamicFilterChain;
@@ -8,7 +12,7 @@ import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.OrderPriority;
 import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
-import io.github.natswarchuan.core.bridge.HttpFilterHandler;
+import io.github.natswarchuan.core.bridge.handler.HttpFilterHandler;
 import io.github.natswarchuan.module.tracing.dto.W3cTraceContextDto;
 import io.github.natswarchuan.module.tracing.helper.W3cTraceContextPropagatorHelper;
 import java.util.Objects;
@@ -65,6 +69,9 @@ public class TraceIdFilter implements HttpFilterHandler {
         incomingRequestId
     );
 
+    final Locale requestLocale = LocaleResolutionUtil.resolveDefaultSupportedLocale(request);
+    LocaleContextUtil.setLocale(requestLocale);
+
     MDC.put(CommonConstant.KEY_TRACE_ID, context.getTraceId());
     MDC.put(CommonConstant.KEY_SPAN_ID, context.getSpanId());
     MDC.put(CommonConstant.KEY_PARENT_SPAN_ID, context.getParentSpanId());
@@ -76,6 +83,7 @@ public class TraceIdFilter implements HttpFilterHandler {
     try {
       filterChain.doFilter(request, response);
     } finally {
+      LocaleContextUtil.clearLocale();
       MDC.remove(CommonConstant.KEY_TRACE_ID);
       MDC.remove(CommonConstant.KEY_SPAN_ID);
       MDC.remove(CommonConstant.KEY_PARENT_SPAN_ID);

@@ -1,7 +1,11 @@
 package io.github.natswarchuan.module.storage.controller;
 
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.util.MultipartFileReflectionUtil;
 import io.github.natswarchuan.core.annotation.AutoBody;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoDelete;
@@ -26,7 +30,6 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.lang.reflect.Method;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -74,7 +77,7 @@ public class FileStorageController {
       @Parameter(description = "Optional sub-folder or category partition")
       @AutoParam(name = "folder") final String folder) {
     if (Objects.isNull(file)) {
-      throw new StorageException("uploadFile", "unknown", "Uploaded file payload cannot be null");
+      throw new StorageException(CommonConstant.STR_UPLOAD_FILE, CommonConstant.STR_UNKNOWN, CommonConstant.STR_UPLOADED_FILE_PAYLOAD_CANNOT_BE_NULL);
     }
     try {
       final byte[] bytes = extractFileBytes(file);
@@ -93,11 +96,11 @@ public class FileStorageController {
       final FileUploadResultDto result = storageService.uploadFile(requestDto);
       final DynamicHttpResponse httpResponse = SpringRuntimeBridge.getCurrentHttpResponse();
       if (Objects.nonNull(httpResponse)) {
-        httpResponse.setStatus(201);
+        httpResponse.setStatus(StandardHttpStatus.CREATED.value());
       }
       return ApiResponse.success(result);
     } catch (final Exception ex) {
-      throw new StorageException("uploadFile", extractOriginalFilename(file), ex.getMessage());
+      throw new StorageException(CommonConstant.STR_UPLOAD_FILE, extractOriginalFilename(file), ex.getMessage());
     }
   }
 
@@ -218,64 +221,40 @@ public class FileStorageController {
     if (file instanceof byte[] byteArray) {
       return byteArray;
     }
-    final Method getBytesMethod = file.getClass().getMethod("getBytes");
-    return (byte[]) getBytesMethod.invoke(file);
+    return MultipartFileReflectionUtil.readBytes(file);
   }
 
   /**
-   * Reflectively extracts original filename from file object.
+   * Extracts original filename from file object via cached reflection.
    *
    * @param file file object
    * @return original filename or default
    */
   public String extractOriginalFilename(final Object file) {
-    try {
-      final Method method = file.getClass().getMethod("getOriginalFilename");
-      final Object name = method.invoke(file);
-      if (Objects.nonNull(name)) {
-        return name.toString();
-      }
-    } catch (final Exception ignored) {
-      // Fallback
+    final String name = MultipartFileReflectionUtil.resolveOriginalFilename(file);
+    if (name.isEmpty()) {
+      return CommonConstant.STR_UPLOADED_FILE;
     }
-    return "uploaded-file";
+    return name;
   }
 
   /**
-   * Reflectively extracts MIME content type from file object.
+   * Extracts MIME content type from file object via cached reflection.
    *
    * @param file file object
    * @return content type string
    */
   public String extractContentType(final Object file) {
-    try {
-      final Method method = file.getClass().getMethod("getContentType");
-      final Object type = method.invoke(file);
-      if (Objects.nonNull(type)) {
-        return type.toString();
-      }
-    } catch (final Exception ignored) {
-      // Fallback
-    }
-    return "application/octet-stream";
+    return MultipartFileReflectionUtil.resolveContentType(file);
   }
 
   /**
-   * Reflectively extracts file size in bytes from file object.
+   * Extracts file size in bytes from file object via cached reflection.
    *
    * @param file file object
    * @return size in bytes
    */
   public long extractFileSize(final Object file) {
-    try {
-      final Method method = file.getClass().getMethod("getSize");
-      final Object size = method.invoke(file);
-      if (size instanceof Number num) {
-        return num.longValue();
-      }
-    } catch (final Exception ignored) {
-      // Fallback
-    }
-    return 0L;
+    return MultipartFileReflectionUtil.resolveSize(file);
   }
 }

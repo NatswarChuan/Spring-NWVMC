@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.event.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
@@ -50,10 +51,8 @@ public final class CloudEventPublisherHelper {
     if (Objects.isNull(entity)) {
       return;
     }
-    if (Objects.nonNull(annotation)) {
-      if (!annotation.publishOnCreate()) {
-        return;
-      }
+    if (isPublishDisabledOnCreate(annotation)) {
+      return;
     }
     final String eventType = resolveEventType(entityClass, CloudEventConstant.ACTION_CREATED, annotation);
     final String source = resolveSource(entityClass, annotation);
@@ -73,10 +72,8 @@ public final class CloudEventPublisherHelper {
     if (Objects.isNull(entity)) {
       return;
     }
-    if (Objects.nonNull(annotation)) {
-      if (!annotation.publishOnUpdate()) {
-        return;
-      }
+    if (isPublishDisabledOnUpdate(annotation)) {
+      return;
     }
     final String eventType = resolveEventType(entityClass, CloudEventConstant.ACTION_UPDATED, annotation);
     final String source = resolveSource(entityClass, annotation);
@@ -96,10 +93,8 @@ public final class CloudEventPublisherHelper {
     if (Objects.isNull(entity)) {
       return;
     }
-    if (Objects.nonNull(annotation)) {
-      if (!annotation.publishOnDelete()) {
-        return;
-      }
+    if (isPublishDisabledOnDelete(annotation)) {
+      return;
     }
     final String eventType = resolveEventType(entityClass, CloudEventConstant.ACTION_DELETED, annotation);
     final String source = resolveSource(entityClass, annotation);
@@ -144,11 +139,53 @@ public final class CloudEventPublisherHelper {
       return;
     }
     try {
-      final Method method = eventPublisher.getClass().getMethod("publishEvent", Object.class);
-      method.invoke(eventPublisher, event);
+      final Method method = ReflectionMetadataCacheUtil.resolveMethod(
+          eventPublisher.getClass(), CommonConstant.STR_PUBLISH_EVENT, Object.class);
+      if (Objects.nonNull(method)) {
+        method.invoke(eventPublisher, event);
+      }
     } catch (final Exception ex) {
-      log.debug("Event publication reflection skipped: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_EVENT_PUBLICATION_REFLECTION_SKIPPED, ex.getMessage());
     }
+  }
+
+  /**
+   * Checks whether entity creation publishing is explicitly disabled by annotation.
+   *
+   * @param annotation configuration annotation or null
+   * @return true if publishing on creation is disabled
+   */
+  public boolean isPublishDisabledOnCreate(final PublishCloudEvent annotation) {
+    if (Objects.isNull(annotation)) {
+      return false;
+    }
+    return !annotation.publishOnCreate();
+  }
+
+  /**
+   * Checks whether entity update publishing is explicitly disabled by annotation.
+   *
+   * @param annotation configuration annotation or null
+   * @return true if publishing on update is disabled
+   */
+  public boolean isPublishDisabledOnUpdate(final PublishCloudEvent annotation) {
+    if (Objects.isNull(annotation)) {
+      return false;
+    }
+    return !annotation.publishOnUpdate();
+  }
+
+  /**
+   * Checks whether entity deletion publishing is explicitly disabled by annotation.
+   *
+   * @param annotation configuration annotation or null
+   * @return true if publishing on deletion is disabled
+   */
+  public boolean isPublishDisabledOnDelete(final PublishCloudEvent annotation) {
+    if (Objects.isNull(annotation)) {
+      return false;
+    }
+    return !annotation.publishOnDelete();
   }
 
   /**
@@ -161,13 +198,9 @@ public final class CloudEventPublisherHelper {
    */
   public String resolveEventType(
       final Class<?> entityClass, final String actionSuffix, final PublishCloudEvent annotation) {
-    if (Objects.nonNull(annotation)) {
-      final String customType = annotation.eventType();
-      if (Objects.nonNull(customType)) {
-        if (!customType.trim().isEmpty()) {
-          return customType.trim();
-        }
-      }
+    final String customType = extractTrimmedAnnotationValue(annotation, true);
+    if (Objects.nonNull(customType)) {
+      return customType;
     }
     final String entityName = entityClass.getSimpleName().toLowerCase();
     return CloudEventConstant.EVENT_TYPE_PREFIX + entityName + actionSuffix;
@@ -181,15 +214,39 @@ public final class CloudEventPublisherHelper {
    * @return source URI
    */
   public String resolveSource(final Class<?> entityClass, final PublishCloudEvent annotation) {
-    if (Objects.nonNull(annotation)) {
-      final String customSource = annotation.source();
-      if (Objects.nonNull(customSource)) {
-        if (!customSource.trim().isEmpty()) {
-          return customSource.trim();
-        }
-      }
+    final String customSource = extractTrimmedAnnotationValue(annotation, false);
+    if (Objects.nonNull(customSource)) {
+      return customSource;
     }
     return CommonConstant.SLASH_SEPARATOR + entityClass.getSimpleName().toLowerCase();
+  }
+
+  /**
+   * Extracts a trimmed non-empty attribute from {@link PublishCloudEvent}.
+   *
+   * @param annotation annotation instance or null
+   * @param readEventType true for eventType, false for source
+   * @return trimmed string or null when empty/unset
+   */
+  public String extractTrimmedAnnotationValue(
+      final PublishCloudEvent annotation, final boolean readEventType) {
+    if (Objects.isNull(annotation)) {
+      return null;
+    }
+    final String raw;
+    if (readEventType) {
+      raw = annotation.eventType();
+    } else {
+      raw = annotation.source();
+    }
+    if (Objects.isNull(raw)) {
+      return null;
+    }
+    final String trimmed = raw.trim();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    return trimmed;
   }
 
   /**

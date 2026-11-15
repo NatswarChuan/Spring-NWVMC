@@ -38,7 +38,7 @@ public final class DeveloperFriendlyDiagnosticsHelper {
     }
     try {
       final Method getCtxMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(event.getClass(), "getApplicationContext");
+          ReflectionMetadataCacheUtil.resolveMethod(event.getClass(), CommonConstant.STR_GET_APPLICATION_CONTEXT);
       if (Objects.isNull(getCtxMethod)) {
         return;
       }
@@ -47,14 +47,14 @@ public final class DeveloperFriendlyDiagnosticsHelper {
         return;
       }
       final Method getEnvMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(context.getClass(), "getEnvironment");
+          ReflectionMetadataCacheUtil.resolveMethod(context.getClass(), CommonConstant.STR_GET_ENVIRONMENT);
       if (Objects.isNull(getEnvMethod)) {
         return;
       }
       final Object environment = getEnvMethod.invoke(context);
       printWelcomeBanner(environment);
     } catch (final Exception ex) {
-      log.debug("onApplicationEvent banner reflection skipped: {}", ex.getMessage());
+      log.debug(CommonConstant.STR_ON_APPLICATION_EVENT_BANNER_REFLECTI, ex.getMessage());
     }
   }
 
@@ -90,7 +90,7 @@ public final class DeveloperFriendlyDiagnosticsHelper {
     try {
       final Method getPropMethod =
           ReflectionMetadataCacheUtil.resolveMethod(
-              environment.getClass(), "getProperty", String.class);
+              environment.getClass(), CommonConstant.STR_GET_PROPERTY, String.class);
       if (Objects.isNull(getPropMethod)) {
         return DevExConstant.DEFAULT_SERVER_PORT;
       }
@@ -121,7 +121,7 @@ public final class DeveloperFriendlyDiagnosticsHelper {
     try {
       final Method getPropMethod =
           ReflectionMetadataCacheUtil.resolveMethod(
-              environment.getClass(), "getProperty", String.class);
+              environment.getClass(), CommonConstant.STR_GET_PROPERTY, String.class);
       if (Objects.isNull(getPropMethod)) {
         return CommonConstant.EMPTY_STRING;
       }
@@ -146,7 +146,7 @@ public final class DeveloperFriendlyDiagnosticsHelper {
       return EntityValidationDiagnosticDto.builder()
           .entityName(CommonConstant.EMPTY_STRING)
           .fullyCompliant(false)
-          .recommendedFix("Entity class cannot be null.")
+          .recommendedFix(CommonConstant.STR_ENTITY_CLASS_CANNOT_BE_NULL)
           .build();
     }
 
