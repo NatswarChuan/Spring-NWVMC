@@ -334,6 +334,9 @@ public final class TestConstant {
   /** Filter test value. */
   public static final String TEST_FILTER_VALUE = "value";
 
+  /** Auth login endpoint path used in rate limiting filter tests. */
+  public static final String ENDPOINT_AUTH_LOGIN = "/api/v1/auth/login";
+
   private TestConstant() {
     // Prevent instantiation of the Constant class
   }

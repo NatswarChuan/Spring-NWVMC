@@ -79,7 +79,7 @@ public final class CriteriaPredicateOperatorUtil {
   }
 
   /**
-   * Constructs an O(1) keyset pagination predicate {@code WHERE id > :afterCursorId}.
+   * Constructs an O(1) keyset pagination predicate using ascending cursor order.
    *
    * @param <E> entity type
    * @param cb {@link CriteriaBuilder} instance
@@ -90,12 +90,35 @@ public final class CriteriaPredicateOperatorUtil {
    */
   public static <E> Predicate buildKeysetCursorPredicate(
       final CriteriaBuilder cb, final Root<E> root, final String afterCursorId) {
+    return buildKeysetCursorPredicate(cb, root, afterCursorId, CommonConstant.SORT_ASC);
+  }
+
+  /**
+   * Constructs an O(1) keyset pagination predicate honoring requested sort direction ({@code ASC}
+   * -> {@code id > cursor}, {@code DESC} -> {@code id < cursor}).
+   *
+   * @param <E> entity type
+   * @param cb {@link CriteriaBuilder} instance
+   * @param root entity query root
+   * @param afterCursorId UUIDv7 cursor identifier from previous slice
+   * @param sortDirection requested keyset traversal direction ({@code ASC} or {@code DESC})
+   * @return {@link Predicate} comparing the UUIDv7 primary key
+   * @throws InvalidParameterException if cursor identifier is not a valid UUID
+   */
+  public static <E> Predicate buildKeysetCursorPredicate(
+      final CriteriaBuilder cb,
+      final Root<E> root,
+      final String afterCursorId,
+      final String sortDirection) {
     try {
       final UUID cursorUuid = UUID.fromString(afterCursorId.trim());
       final Path<UUID> idPath = root.get(CommonConstant.FIELD_ID);
+      if (CommonConstant.SORT_DESC.equalsIgnoreCase(sortDirection)) {
+        return cb.lessThan(idPath, cursorUuid);
+      }
       return cb.greaterThan(idPath, cursorUuid);
     } catch (final IllegalArgumentException ex) {
-      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
+      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
       throw new InvalidParameterException(CommonConstant.FIELD_ID, ex.getMessage());
     }
   }

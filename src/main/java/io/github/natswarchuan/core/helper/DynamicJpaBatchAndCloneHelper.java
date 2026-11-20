@@ -65,6 +65,7 @@ public final class DynamicJpaBatchAndCloneHelper {
     );
     final List<E> updatedList = new ArrayList<>();
     for (final E entityItem : targets) {
+      jpaExecutionHelper.resolveSingularEntityReferences(entityClass, patchPayload);
       businessRuleEngineHelper.prepareAndValidateBeforeUpdate(
           entityClass,
           entityItem,
@@ -85,6 +86,7 @@ public final class DynamicJpaBatchAndCloneHelper {
    * @return the persisted entity instance
    */
   public <E> E executeUpsert(final Class<E> entityClass, final E payload) {
+    jpaExecutionHelper.resolveSingularEntityReferences(entityClass, payload);
     final Optional<E> existingOpt = businessRuleEngineHelper.findExistingByUniqueFields(
         entityClass,
         payload

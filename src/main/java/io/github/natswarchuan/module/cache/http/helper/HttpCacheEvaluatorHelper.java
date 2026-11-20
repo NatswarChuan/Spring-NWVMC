@@ -7,12 +7,12 @@ import io.github.natswarchuan.module.cache.http.annotation.HttpCacheable;
 import io.github.natswarchuan.module.cache.http.constant.HttpCacheConstant;
 import io.github.natswarchuan.module.cache.http.dto.HttpCacheEvaluationResultDto;
 import io.github.natswarchuan.module.cache.http.util.HttpCacheResponseReflectionUtil;
+import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -26,10 +26,31 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class HttpCacheEvaluatorHelper {
 
   private final ObjectMapper objectMapper;
+  private final DynamicEntityMetricsHelper metricsHelper;
+
+  /**
+   * Initializes helper without metrics tracking for isolated unit tests.
+   *
+   * @param objectMapper Jackson JSON mapper
+   */
+  public HttpCacheEvaluatorHelper(final ObjectMapper objectMapper) {
+    this(objectMapper, null);
+  }
+
+  /**
+   * Initializes helper with Jackson mapper and Micrometer metrics tracking.
+   *
+   * @param objectMapper Jackson JSON mapper
+   * @param metricsHelper observability metrics helper
+   */
+  public HttpCacheEvaluatorHelper(
+      final ObjectMapper objectMapper, final DynamicEntityMetricsHelper metricsHelper) {
+    this.objectMapper = objectMapper;
+    this.metricsHelper = metricsHelper;
+  }
 
   /**
    * Computes an RFC 7232 weak ETag based on payload SHA-256 digest.
@@ -178,17 +199,40 @@ public final class HttpCacheEvaluatorHelper {
     if (Objects.isNull(originalResponse)) {
       return null;
     }
-    final Object body = extractPayloadFromBody(originalResponse);
-    final String ifNoneMatch = resolveIfNoneMatchHeader();
+    final Object body = HttpCacheResponseReflectionUtil.extractPayloadFromBody(originalResponse);
+    final String ifNoneMatch = HttpCacheResponseReflectionUtil.resolveIfNoneMatchHeader();
     final HttpCacheEvaluationResultDto result = evaluateCache(cacheable, ifNoneMatch, body);
 
     if (result.isNotModified()) {
-      log.debug(HttpCacheConstant.LOG_CACHE_HIT, result.getETag(), resolveRequestUri());
-      return (T) buildNotModifiedResponse(result.getETag(), result.getCacheControl());
+      recordCacheOutcomeMetric(true);
+      log.debug(
+          HttpCacheConstant.LOG_CACHE_HIT,
+          result.getETag(),
+          HttpCacheResponseReflectionUtil.resolveRequestUri());
+      return (T)
+          HttpCacheResponseReflectionUtil.buildNotModifiedResponse(
+              result.getETag(), result.getCacheControl());
     }
+    recordCacheOutcomeMetric(false);
+    log.debug(
+        HttpCacheConstant.LOG_CACHE_ATTACHED,
+        result.getETag(),
+        result.getCacheControl(),
+        HttpCacheResponseReflectionUtil.resolveRequestUri());
+    return (T)
+        HttpCacheResponseReflectionUtil.buildEnrichedResponse(
+            originalResponse, result.getETag(), result.getCacheControl());
+  }
 
-    log.debug(HttpCacheConstant.LOG_CACHE_ATTACHED, result.getETag(), result.getCacheControl(), resolveRequestUri());
-    return (T) buildEnrichedResponse(originalResponse, result.getETag(), result.getCacheControl());
+  /**
+   * Records HTTP ETag cache evaluation outcome when metrics tracking is active.
+   *
+   * @param hit {@code true} on 304 cache hit, {@code false} on miss
+   */
+  public void recordCacheOutcomeMetric(final boolean hit) {
+    if (Objects.nonNull(metricsHelper)) {
+      metricsHelper.recordHttpCacheOutcome(hit);
+    }
   }
 
   /**
@@ -214,59 +258,6 @@ public final class HttpCacheEvaluatorHelper {
       return result;
     }
     return applyHttpCaching(cacheable, result);
-  }
-
-  /**
-   * Extracts response body payload from response object using cached reflection lookup.
-   *
-   * @param response response instance
-   * @return extracted payload body
-   */
-  public Object extractPayloadFromBody(final Object response) {
-    return HttpCacheResponseReflectionUtil.extractPayloadFromBody(response);
-  }
-
-  /**
-   * Resolves incoming If-None-Match header value via cached reflection lookup.
-   *
-   * @return header value or null
-   */
-  public String resolveIfNoneMatchHeader() {
-    return HttpCacheResponseReflectionUtil.resolveIfNoneMatchHeader();
-  }
-
-  /**
-   * Resolves current request URI path via cached reflection lookup.
-   *
-   * @return URI path or empty
-   */
-  public String resolveRequestUri() {
-    return HttpCacheResponseReflectionUtil.resolveRequestUri();
-  }
-
-  /**
-   * Reflectively builds HTTP 304 Not Modified ResponseEntity.
-   *
-   * @param eTag computed ETag
-   * @param cacheControl Cache-Control header
-   * @return ResponseEntity instance
-   */
-  public Object buildNotModifiedResponse(final String eTag, final String cacheControl) {
-    return HttpCacheResponseReflectionUtil.buildNotModifiedResponse(eTag, cacheControl);
-  }
-
-  /**
-   * Reflectively builds enriched ResponseEntity with caching headers.
-   *
-   * @param originalResponse original response
-   * @param eTag computed ETag
-   * @param cacheControl Cache-Control header
-   * @return enriched response object
-   */
-  public Object buildEnrichedResponse(
-      final Object originalResponse, final String eTag, final String cacheControl) {
-    return HttpCacheResponseReflectionUtil.buildEnrichedResponse(
-        originalResponse, eTag, cacheControl);
   }
 
   /**

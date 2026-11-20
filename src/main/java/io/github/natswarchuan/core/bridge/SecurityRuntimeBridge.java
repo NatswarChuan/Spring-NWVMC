@@ -92,7 +92,7 @@ public final class SecurityRuntimeBridge {
         return nameResult.toString();
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_RESOLVING_PRINCIPAL_NAME, ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_RESOLVING_PRINCIPAL_NAME, ex.getMessage(), ex);
     }
     return BridgeConstant.ANONYMOUS_PRINCIPAL;
   }
@@ -121,7 +121,7 @@ public final class SecurityRuntimeBridge {
         return extractAuthorityStrings(authCollection);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_RESOLVING_AUTHORITIES, ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_RESOLVING_AUTHORITIES, ex.getMessage(), ex);
     }
     return Collections.emptyList();
   }
@@ -174,7 +174,7 @@ public final class SecurityRuntimeBridge {
       }
       return getAuthenticationMethod.invoke(context);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_COULD_NOT_RESOLVE_AUTHENTICATION_REF, ex.getMessage());
+      log.debug(CommonConstant.STR_COULD_NOT_RESOLVE_AUTHENTICATION_REF, ex.getMessage(), ex);
       return null;
     }
   }

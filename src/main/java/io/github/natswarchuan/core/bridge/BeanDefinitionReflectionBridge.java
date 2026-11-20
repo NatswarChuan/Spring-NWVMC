@@ -51,7 +51,7 @@ public final class BeanDefinitionReflectionBridge {
                 BridgeConstant.PACKAGE_IO_GITHUB
               });
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_ENTITY_SCAN_PACKAGES_REGI, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_ENTITY_SCAN_PACKAGES_REGI, ex.getMessage(), ex);
     }
   }
 
@@ -85,7 +85,7 @@ public final class BeanDefinitionReflectionBridge {
               bdInterface)
           .invoke(beanFactory, beanName, bd);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_REGISTER_BEAN_DEFINITION_F, beanName, ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_TO_REGISTER_BEAN_DEFINITION_F, beanName, ex.getMessage(), ex);
     }
   }
 
@@ -130,7 +130,7 @@ public final class BeanDefinitionReflectionBridge {
             .invoke(beanFactory, beanName);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_REMOVE_BEAN_DEFINITION, beanName, ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_TO_REMOVE_BEAN_DEFINITION, beanName, ex.getMessage(), ex);
     }
   }
 
@@ -163,7 +163,8 @@ public final class BeanDefinitionReflectionBridge {
       log.debug(
           CommonConstant.STR_FAILED_TO_CLEAR_EXISTING_PRIMARY_BEA,
           targetBeanClass.getSimpleName(),
-          ex.getMessage());
+          ex.getMessage(),
+          ex);
     }
   }
 

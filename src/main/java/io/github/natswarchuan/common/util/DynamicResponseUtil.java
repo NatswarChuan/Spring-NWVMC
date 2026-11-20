@@ -113,7 +113,7 @@ public final class DynamicResponseUtil {
       }
       return okMethod.invoke(null, body);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_RESPONSE_ENTITY_OK_REFLECTION_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_RESPONSE_ENTITY_OK_REFLECTION_FAILED, ex.getMessage(), ex);
       return body;
     }
   }

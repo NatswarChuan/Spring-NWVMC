@@ -19,17 +19,26 @@ public final class ResolverConstant {
   /** Annotation simple name for AutoBody. */
   public static final String ANNOTATION_AUTO_BODY = "AutoBody";
 
+  /** Annotation simple name for standard Spring Web {@code @RequestBody}. */
+  public static final String ANNOTATION_REQUEST_BODY = "RequestBody";
+
   /** Annotation simple name for FrameworkBody. */
   public static final String ANNOTATION_FRAMEWORK_BODY = "FrameworkBody";
 
   /** Annotation simple name for AutoParam. */
   public static final String ANNOTATION_AUTO_PARAM = "AutoParam";
 
+  /** Annotation simple name for standard Spring Web {@code @RequestParam}. */
+  public static final String ANNOTATION_REQUEST_PARAM = "RequestParam";
+
   /** Annotation simple name for FrameworkParam. */
   public static final String ANNOTATION_FRAMEWORK_PARAM = "FrameworkParam";
 
   /** Annotation simple name for AutoVariable. */
   public static final String ANNOTATION_AUTO_VARIABLE = "AutoVariable";
+
+  /** Annotation simple name for standard Spring Web {@code @PathVariable}. */
+  public static final String ANNOTATION_PATH_VARIABLE = "PathVariable";
 
   /** Annotation simple name for FrameworkVariable. */
   public static final String ANNOTATION_FRAMEWORK_VARIABLE = "FrameworkVariable";

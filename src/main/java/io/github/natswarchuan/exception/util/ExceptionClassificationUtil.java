@@ -31,22 +31,26 @@ public final class ExceptionClassificationUtil {
    */
   public static Object dispatchThrowable(
       final GlobalExceptionHandler handler, final Throwable ex) {
-    if (ex instanceof BaseBusinessException businessEx) {
+    final Throwable unwrapped = ExceptionCauseUnwrapperUtil.unwrapReflectiveWrapper(ex);
+    if (Objects.isNull(unwrapped)) {
+      return dispatchFallback(handler, ex);
+    }
+    if (unwrapped instanceof BaseBusinessException businessEx) {
       return handler.handleBusinessException(businessEx);
     }
-    if (ex instanceof CallNotPermittedException circuitEx) {
+    if (unwrapped instanceof CallNotPermittedException circuitEx) {
       return handler.handleCallNotPermitted(circuitEx);
     }
-    final String exName = ex.getClass().getName();
-    final Object securityOrValidation = dispatchSecurityOrValidation(handler, ex, exName);
+    final String exName = unwrapped.getClass().getName();
+    final Object securityOrValidation = dispatchSecurityOrValidation(handler, unwrapped, exName);
     if (Objects.nonNull(securityOrValidation)) {
       return securityOrValidation;
     }
-    final Object httpOrPersistence = dispatchHttpOrPersistence(handler, ex, exName);
+    final Object httpOrPersistence = dispatchHttpOrPersistence(handler, unwrapped, exName);
     if (Objects.nonNull(httpOrPersistence)) {
       return httpOrPersistence;
     }
-    return dispatchFallback(handler, ex);
+    return dispatchFallback(handler, unwrapped);
   }
 
   /**
@@ -69,6 +73,9 @@ public final class ExceptionClassificationUtil {
       return handler.handleAuthenticationException((Exception) ex);
     }
     if (exName.contains(CommonConstant.STR_METHOD_ARGUMENT_NOT_VALID_EXCEPTION)) {
+      return handler.handleValidationException(ex);
+    }
+    if (Objects.equals(exName, CommonConstant.STR_JAKARTA_CONSTRAINT_VIOLATION_EX)) {
       return handler.handleValidationException(ex);
     }
     return null;
@@ -102,6 +109,12 @@ public final class ExceptionClassificationUtil {
     if (exName.contains(CommonConstant.STR_DATA_INTEGRITY_VIOLATION_EXCEPTION)) {
       return handler.handleDataIntegrityViolation((Exception) ex);
     }
+    if (Objects.equals(exName, CommonConstant.STR_HIBERNATE_CONSTRAINT_VIOLATION_EX)) {
+      return handler.handleDataIntegrityViolation((Exception) ex);
+    }
+    if (exName.contains(CommonConstant.STR_ENTITY_NOT_FOUND_EXCEPTION)) {
+      return handler.handleNoResourceFound((Exception) ex);
+    }
     if (exName.contains(CommonConstant.STR_MAX_UPLOAD_SIZE_EXCEEDED_EXCEPTION)) {
       return handler.handleMaxUploadSizeExceeded((Exception) ex);
     }
@@ -124,7 +137,6 @@ public final class ExceptionClassificationUtil {
       return handler.handleUnexpectedException(checkedOrRuntimeEx);
     }
     return handler.handleUnexpectedException(
-        new ProxyInvocationException(
-            ReflectionBridgeConstant.OP_THROWABLE_DISPATCH, String.valueOf(ex.getMessage())));
+        new ProxyInvocationException(ReflectionBridgeConstant.OP_THROWABLE_DISPATCH, ex));
   }
 }

@@ -49,7 +49,7 @@ public final class SpringWebContextBridge {
         return DynamicServletFilterBridge.wrapRequest(req);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_REQUEST_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_REQUEST_FAILED, ex.getMessage(), ex);
     }
     return null;
   }
@@ -75,7 +75,7 @@ public final class SpringWebContextBridge {
         return DynamicServletFilterBridge.wrapResponse(resp);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_RESPONSE_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_RESPONSE_FAILED, ex.getMessage(), ex);
     }
     return null;
   }
@@ -157,7 +157,7 @@ public final class SpringWebContextBridge {
           responseEntityClass, Object.class, multiValueMapClass, httpStatusCodeClass);
       return ctor.newInstance(body, springHeaders, httpStatus);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_CREATE_RESPONSE_ENTITY_FA, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_CREATE_RESPONSE_ENTITY_FA, ex.getMessage(), ex);
       return body;
     }
   }

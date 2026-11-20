@@ -64,5 +64,15 @@ class DeclarativeRateLimiterHelperTest {
     final int remainingAfterReset = rateLimiterHelper.checkAndConsume(clientKey, 1, 60);
     assertThat(remainingAfterReset).isZero();
   }
+
+  @Test
+  @DisplayName("Should isolate buckets across distinct partition keys inside bounded Caffeine cache")
+  public void shouldIsolateDistinctPartitionKeysInsideBoundedCache() {
+    for (int i = 0; i < 200; i++) {
+      final int remaining = rateLimiterHelper.checkAndConsume("partition-" + i, 2, 60);
+      assertThat(remaining).isEqualTo(1);
+    }
+    assertThat(rateLimiterHelper.checkAndConsume("partition-0", 2, 60)).isZero();
+  }
 }
 

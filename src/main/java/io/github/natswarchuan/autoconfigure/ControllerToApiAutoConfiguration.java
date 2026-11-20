@@ -6,6 +6,7 @@ import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.core.bridge.PureJavaSpringBootstrapBridge;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
+import org.springframework.context.annotation.ImportRuntimeHints;
 
 /**
  * Pure Java Auto-Configuration adapter class of Controller-To-API Framework.
@@ -19,6 +20,7 @@ import jakarta.annotation.Resource;
  * @since 2026-11-06
  */
 @AutoConfigurationBean
+@ImportRuntimeHints(NwvmcRuntimeHintsRegistrar.class)
 public class ControllerToApiAutoConfiguration {
 
   @Resource(name = BridgeConstant.BEAN_INTERNAL_EVENT_LISTENER_PROCESSOR)

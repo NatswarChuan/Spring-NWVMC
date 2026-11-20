@@ -229,4 +229,23 @@ public final class LogConstant {
   /** Log warning format string when cyclic or recursive sub-resource traversal is rejected. */
   public static final String LOG_WARN_CYCLIC_SUB_RESOURCE =
       "Cyclic sub-resource navigation detected and rejected: resource={}, fullPath={}";
+
+  /** Log operation identifier for dynamic sparse projection. */
+  public static final String OP_APPLY_PROJECTION = "applyProjection";
+
+  /** Log operation identifier for multi-tenant ownership verification. */
+  public static final String OP_ASSERT_TENANT_OWNERSHIP = "assertTenantOwnership";
+
+  /** Log warning emitted when host ApplicationContext exposure policy resolution falls back. */
+  public static final String LOG_WARN_EXPOSURE_POLICY_FALLBACK =
+      "Unable to resolve ApplicationContext exposure policy; falling back to defaults: {}";
+
+  /** Log operation identifier for detached snapshot cloning. */
+  public static final String OP_CLONE_SNAPSHOT = "createDetachedShallowCopy";
+
+  /** Log operation identifier for GraphQL tenant/RLS security enforcement. */
+  public static final String OP_GRAPHQL_SECURITY = "enforceGraphQlSecurity";
+
+  /** Log operation identifier for multi-tenant query scoping and injection. */
+  public static final String OP_TENANT_SECURITY = "tenantSecurityFilter";
 }

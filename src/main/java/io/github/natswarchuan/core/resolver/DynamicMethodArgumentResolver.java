@@ -1,11 +1,11 @@
-package io.github.natswarchuan.core.bridge;
+package io.github.natswarchuan.core.resolver;
 
 /**
  * Pure Java SPI contract mirroring Spring MVC {@code HandlerMethodArgumentResolver} without any
  * compile-time framework dependencies.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.0.3
  * @since 2026-11-14
  */
 public interface DynamicMethodArgumentResolver {
@@ -28,4 +28,3 @@ public interface DynamicMethodArgumentResolver {
    */
   Object resolveArgument(Object parameter, Object webRequest) throws Exception;
 }
-

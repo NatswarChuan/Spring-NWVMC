@@ -23,6 +23,9 @@ public final class SecurityConstant {
   /** Path pattern matching all actuator monitoring endpoints. */
   public static final String PATH_ACTUATOR_ALL = "/actuator/**";
 
+  /** Minimal public Actuator liveness probe endpoint permitted in production mode. */
+  public static final String PATH_ACTUATOR_HEALTH = "/actuator/health";
+
   /** Path pattern matching Swagger UI assets. */
   public static final String PATH_SWAGGER_UI = "/swagger-ui/**";
 
@@ -61,6 +64,12 @@ public final class SecurityConstant {
 
   /** Browser CORS configuration cache time-to-live in seconds (1 hour). */
   public static final long CORS_MAX_AGE_SECONDS = 3600L;
+
+  /** Ant-style wildcard matching all HTTP origin patterns without credential wildcard violations. */
+  public static final String CORS_ALLOWED_ORIGIN_PATTERN_ALL = "*";
+
+  /** Path pattern applying registered CORS policy across all API and system routes. */
+  public static final String CORS_PATH_ALL = "/**";
 
   /** Maximum allowed dynamic query filter parameters per request to prevent DoS. */
   public static final int MAX_DYNAMIC_FILTERS = 30;
@@ -231,6 +240,8 @@ public final class SecurityConstant {
           CommonConstant.METHOD_GET_METADATA,
           CommonConstant.METHOD_GET_SCHEMA_TYPESCRIPT,
           CommonConstant.METHOD_GET_SCHEMA_JSON,
+          CommonConstant.METHOD_GET_SCHEMA_ZOD,
+          CommonConstant.METHOD_GET_SCHEMA_CLIENT,
           CommonConstant.METHOD_GROUP_BY_ANALYTICS,
           CommonConstant.METHOD_EXPORT_CSV);
 
@@ -262,4 +273,16 @@ public final class SecurityConstant {
 
   /** Method name on Spring Security AbstractConfiguredSecurityBuilder retrieving shared objects. */
   public static final String METHOD_GET_SHARED_OBJECT = "getSharedObject";
+
+  /** Protected administrative surface identifier for Developer Live Studio and code ejection. */
+  public static final String RESOURCE_ADMIN_STUDIO = "DEV_STUDIO";
+
+  /** Protected administrative surface identifier for system resilience and customizer telemetry. */
+  public static final String RESOURCE_ADMIN_TELEMETRY = "SYSTEM_TELEMETRY";
+
+  /** Operation identifier recorded when authorizing administrative surface access. */
+  public static final String OP_ACCESS_ADMIN_SURFACE = "ACCESS_ADMIN_SURFACE";
+
+  /** Default L1 Caffeine cache TTL in seconds for database-driven RBAC lookups. */
+  public static final long DEFAULT_DB_RBAC_CACHE_TTL_SECONDS = 60L;
 }

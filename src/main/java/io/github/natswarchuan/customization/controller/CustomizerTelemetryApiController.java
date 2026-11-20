@@ -1,7 +1,10 @@
 package io.github.natswarchuan.customization.controller;
 
 import io.github.natswarchuan.common.constant.OpenApiConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.util.SurfaceAccessGuardrailUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoRestController;
@@ -11,7 +14,6 @@ import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegi
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -24,11 +26,35 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AutoComponent
 @AutoRestController
-@RequiredArgsConstructor
 @Tag(name = CustomizerGroupConstant.SWAGGER_TAG_CUSTOMIZATION, description = CustomizerGroupConstant.SWAGGER_DESC_CUSTOMIZATION)
 public class CustomizerTelemetryApiController {
 
   private final SpringEcosystemCustomizerRegistryHelper registryHelper;
+  private final ControllerToApiProperties frameworkProperties;
+
+  /**
+   * Initializes controller for isolated unit tests without runtime properties binding.
+   *
+   * @param registryHelper customization registry helper
+   */
+  public CustomizerTelemetryApiController(
+      final SpringEcosystemCustomizerRegistryHelper registryHelper) {
+    this(registryHelper, null);
+  }
+
+  /**
+   * Initializes controller with container-bound framework properties enforcing Secure-by-Default
+   * admin telemetry RBAC gating.
+   *
+   * @param registryHelper customization registry helper
+   * @param frameworkProperties bound framework configuration properties
+   */
+  public CustomizerTelemetryApiController(
+      final SpringEcosystemCustomizerRegistryHelper registryHelper,
+      final ControllerToApiProperties frameworkProperties) {
+    this.registryHelper = registryHelper;
+    this.frameworkProperties = frameworkProperties;
+  }
 
   /**
    * Retrieves live diagnostic summary of customizers registered across all 7 Spring Ecosystem Groups.
@@ -52,6 +78,8 @@ public class CustomizerTelemetryApiController {
   })
   public ApiResponse<CustomizerRegistrySummaryDto> getCustomizersTelemetry() {
     log.info(CustomizerGroupConstant.LOG_TELEMETRY_START);
+    SurfaceAccessGuardrailUtil.assertAdminOrDevModeAccess(
+        this.frameworkProperties, SecurityConstant.RESOURCE_ADMIN_TELEMETRY);
     final CustomizerRegistrySummaryDto summary = registryHelper.getSummary();
     log.info(CustomizerGroupConstant.LOG_TELEMETRY_FINISH, summary.getTotalCustomizerCount());
     return ApiResponse.success(summary);

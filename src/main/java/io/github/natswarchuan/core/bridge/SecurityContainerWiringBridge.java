@@ -66,7 +66,7 @@ public final class SecurityContainerWiringBridge {
             activeFilter.getClass().getName());
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_SERVLET_CONTAINER_FILTER_DELEGATE_WI, ex.getMessage());
+      log.debug(CommonConstant.STR_SERVLET_CONTAINER_FILTER_DELEGATE_WI, ex.getMessage(), ex);
     }
   }
 
@@ -129,7 +129,7 @@ public final class SecurityContainerWiringBridge {
       }
       prependTraceFilterToMockMvc(mockMvc, filtersField, filters);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_MOCK_MVC_EMBEDDED_FILTER_CHAIN_PROXY, ex.getMessage());
+      log.debug(CommonConstant.STR_MOCK_MVC_EMBEDDED_FILTER_CHAIN_PROXY, ex.getMessage(), ex);
     }
   }
 
@@ -163,7 +163,7 @@ public final class SecurityContainerWiringBridge {
       }
       filtersField.set(mockMvc, newArray);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_PREPENDING_TRACE_ID_FILTER_TO_MOCK_M, ex.getMessage());
+      log.debug(CommonConstant.STR_PREPENDING_TRACE_ID_FILTER_TO_MOCK_M, ex.getMessage(), ex);
     }
   }
 

@@ -158,7 +158,11 @@ public final class ChildCollectionSyncUtil {
       final String fieldName, final String value) {
     final FilterCriteriaDto eqFilter =
         FilterCriteriaDto.builder().fieldPath(fieldName).rawValue(value).build();
-    return DynamicQueryRequestDto.builder().filters(List.of(eqFilter)).build();
+    return DynamicQueryRequestDto.builder()
+        .filters(List.of(eqFilter))
+        .size(CommonConstant.ONE)
+        .skipEagerJoinFetches(true)
+        .build();
   }
 
   /**

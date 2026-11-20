@@ -42,7 +42,7 @@ public class JpaAuditingConfig {
           this::invokeAuditorAwareProxy
       );
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_AUDITOR_AWARE_PROXY_FALLB, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_AUDITOR_AWARE_PROXY_FALLB, ex.getMessage(), ex);
       return Optional.of(CommonConstant.SYSTEM_AUDITOR);
     }
   }

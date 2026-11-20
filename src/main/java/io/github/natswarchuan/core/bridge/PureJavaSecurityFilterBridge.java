@@ -7,13 +7,17 @@ import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.SecurityConfig;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
 import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
 import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
 import io.github.natswarchuan.module.security.handler.CustomAuthenticationEntryPoint;
+import io.github.natswarchuan.module.security.helper.DynamicDatabaseRbacProviderHelper;
 import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
@@ -73,7 +77,7 @@ public final class PureJavaSecurityFilterBridge {
           customChain.getClass().getSimpleName(),
           Objects.nonNull(existingProxy));
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_SECURITY_FILTER_CHAIN_PROXY_WIRING_F, ex.getMessage());
+      log.warn(CommonConstant.STR_SECURITY_FILTER_CHAIN_PROXY_WIRING_F, ex.getMessage(), ex);
     }
   }
 
@@ -94,28 +98,14 @@ public final class PureJavaSecurityFilterBridge {
     return buildFallbackSecurityFilterChain(applicationContext);
   }
 
-  /**
-   * Delegates embedded servlet container filter wiring to {@link SecurityContainerWiringBridge}.
-   *
-   * @param applicationContext host ApplicationContext
-   * @param newFilterChainProxy stateless FilterChainProxy instance
-   * @param customChain stateless SecurityFilterChain
-   */
+  /** Delegates embedded servlet container filter wiring to {@link SecurityContainerWiringBridge}. */
   public static void wireServletContainerSecurityFilterDelegate(
-      final Object applicationContext,
-      final Object newFilterChainProxy,
-      final Object customChain) {
+      final Object applicationContext, final Object newFilterChainProxy, final Object customChain) {
     SecurityContainerWiringBridge.wireServletContainerSecurityFilterDelegate(
         applicationContext, newFilterChainProxy, customChain);
   }
 
-  /**
-   * Builds a fallback stateless SecurityFilterChain using SecurityConfig if the bean was not yet
-   * resolved.
-   *
-   * @param applicationContext host ApplicationContext
-   * @return constructed SecurityFilterChain or {@code null}
-   */
+  /** Builds a fallback stateless SecurityFilterChain when the host bean is unavailable. */
   public static Object buildFallbackSecurityFilterChain(final Object applicationContext) {
     final RuntimeContext ctx =
         SpringRuntimeBridge.createFrameworkContextAdapter(applicationContext);
@@ -124,12 +114,35 @@ public final class PureJavaSecurityFilterBridge {
         PureJavaWebMvcBootstrapBridge.resolveObjectMapper(applicationContext);
     final MessageHelper messageHelper =
         SpringRuntimeBridge.getBean(applicationContext, MessageHelper.class);
-    final JwtTokenProviderHelper jwtTokenProviderHelper =
-        resolveJwtTokenProviderHelper(applicationContext);
+    final JwtAuthenticationFilter jwtFilter = resolveJwtAuthenticationFilter(applicationContext);
     return securityConfig.securityFilterChain(
-        new JwtAuthenticationFilter(jwtTokenProviderHelper),
+        jwtFilter,
         new CustomAuthenticationEntryPoint(mapper, messageHelper),
         new CustomAccessDeniedHandler(mapper, messageHelper));
+  }
+
+  /**
+   * Resolves container-managed {@link JwtAuthenticationFilter} or builds an instance wired with
+   * live database RBAC and customizer registries.
+   *
+   * @param applicationContext host ApplicationContext
+   * @return configured {@link JwtAuthenticationFilter}
+   */
+  public static JwtAuthenticationFilter resolveJwtAuthenticationFilter(
+      final Object applicationContext) {
+    final JwtAuthenticationFilter existing =
+        SpringRuntimeBridge.getBean(applicationContext, JwtAuthenticationFilter.class);
+    if (Objects.nonNull(existing)) {
+      return existing;
+    }
+    final JwtTokenProviderHelper jwtTokenProviderHelper =
+        resolveJwtTokenProviderHelper(applicationContext);
+    final DynamicDatabaseRbacProviderHelper rbacProvider =
+        SpringRuntimeBridge.getBean(applicationContext, DynamicDatabaseRbacProviderHelper.class);
+    final SpringEcosystemCustomizerRegistryHelper customizerRegistry =
+        SpringRuntimeBridge.getBean(
+            applicationContext, SpringEcosystemCustomizerRegistryHelper.class);
+    return new JwtAuthenticationFilter(jwtTokenProviderHelper, rbacProvider, customizerRegistry);
   }
 
   /**
@@ -181,15 +194,16 @@ public final class PureJavaSecurityFilterBridge {
         delegateField.set(delegatingFilter, newFilterChainProxy);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_SECURITY_FILTER_CHAIN_REGISTRATION_W, ex.getMessage());
+      log.debug(CommonConstant.STR_SECURITY_FILTER_CHAIN_REGISTRATION_W, ex.getMessage(), ex);
     }
   }
 
   /**
-   * Updates the filterChains field on a FilterChainProxy instance and its unwrapped AOP target.
+   * Non-destructively prepends {@code customChain} to any existing {@code SecurityFilterChain}
+   * registrations on a FilterChainProxy instance while preserving host custom chains.
    *
    * @param candidate FilterChainProxy or proxy wrapper
-   * @param customChain stateless SecurityFilterChain
+   * @param customChain framework stateless SecurityFilterChain
    */
   public static void updateFilterChainProxyChains(
       final Object candidate, final Object customChain) {
@@ -203,47 +217,72 @@ public final class PureJavaSecurityFilterBridge {
       if (Objects.isNull(chainsField)) {
         return;
       }
-      chainsField.set(rawTarget, List.of(customChain));
+      final List<Object> mergedChains = mergeSecurityFilterChains(rawTarget, chainsField, customChain);
+      chainsField.set(rawTarget, mergedChains);
       if (!Objects.equals(candidate, rawTarget)) {
-        chainsField.set(candidate, List.of(customChain));
+        chainsField.set(candidate, mergedChains);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_UPDATE_FILTER_CHAIN_PROXY, ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_TO_UPDATE_FILTER_CHAIN_PROXY, ex.getMessage(), ex);
     }
   }
 
   /**
-   * Delegates MockMvc filter decorator wiring to {@link SecurityContainerWiringBridge}.
+   * Builds an immutable combined chain list with {@code customChain} prioritized first while
+   * retaining distinct existing host {@code SecurityFilterChain} instances.
    *
-   * @param applicationContext host ApplicationContext
-   * @param newFilterChainProxy stateless FilterChainProxy instance
-   * @param customChain stateless SecurityFilterChain
+   * @param rawTarget unwrapped FilterChainProxy target
+   * @param chainsField reflected {@code filterChains} field descriptor
+   * @param customChain framework stateless SecurityFilterChain
+   * @return immutable list containing framework chain and retained host chains
+   * @throws IllegalAccessException if reflective read fails
    */
+  public static List<Object> mergeSecurityFilterChains(
+      final Object rawTarget, final Field chainsField, final Object customChain)
+      throws IllegalAccessException {
+    final List<Object> merged = new ArrayList<>();
+    merged.add(customChain);
+    final Object existingValue = chainsField.get(rawTarget);
+    if (existingValue instanceof List<?> existingList) {
+      for (final Object chain : existingList) {
+        appendRetainedChainIfEligible(merged, chain, customChain);
+      }
+    }
+    return Collections.unmodifiableList(merged);
+  }
+
+  /**
+   * Appends a host {@code SecurityFilterChain} entry when non-null and distinct from
+   * {@code customChain}.
+   *
+   * @param merged destination mutable list
+   * @param chain candidate existing chain instance
+   * @param customChain framework stateless chain instance
+   */
+  public static void appendRetainedChainIfEligible(
+      final List<Object> merged, final Object chain, final Object customChain) {
+    if (Objects.isNull(chain)) {
+      return;
+    }
+    if (Objects.equals(chain, customChain)) {
+      return;
+    }
+    merged.add(chain);
+  }
+
+  /** Delegates MockMvc filter decorator wiring to {@link SecurityContainerWiringBridge}. */
   public static void wireMockMvcEmbeddedFilterChainProxy(
-      final Object applicationContext,
-      final Object newFilterChainProxy,
-      final Object customChain) {
+      final Object applicationContext, final Object newFilterChainProxy, final Object customChain) {
     SecurityContainerWiringBridge.wireMockMvcEmbeddedFilterChainProxy(
         applicationContext, newFilterChainProxy, customChain);
   }
 
-  /**
-   * Delegates AOP proxy unwrapping to {@link SecurityContainerWiringBridge}.
-   *
-   * @param candidate bean instance potentially wrapped by CGLIB or JDK dynamic proxy
-   * @return underlying target object or the candidate itself
-   */
+  /** Delegates AOP proxy unwrapping to {@link SecurityContainerWiringBridge}. */
   public static Object unwrapAopProxyTarget(final Object candidate) {
     return SecurityContainerWiringBridge.unwrapAopProxyTarget(candidate);
   }
 
-  /**
-   * Delegates reflective hierarchy field value extraction to {@link SecurityContainerWiringBridge}.
-   *
-   * @param source target object instance
-   * @param fieldName field name to read
-   * @return field value or {@code null}
-   */
+  /** Delegates reflective field value lookup to {@link SecurityContainerWiringBridge}. */
   public static Object extractFieldValue(final Object source, final String fieldName) {
     return SecurityContainerWiringBridge.extractFieldValue(source, fieldName);
   }

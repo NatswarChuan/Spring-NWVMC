@@ -78,5 +78,8 @@ public final class IdempotentConstant {
    * Log message on idempotency registration.
    */
   public static final String LOG_REGISTER_RESPONSE = "Finished registering idempotent response for key: {} with status: {}";
+
+  /** Key namespace prefix separating AOP in-flight tokens from HTTP idempotency entries. */
+  public static final String PREFIX_AOP_KEY = "aop:";
 }
 

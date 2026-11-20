@@ -153,7 +153,7 @@ public final class EntityEventPublisherHelper {
         method.invoke(eventPublisher, event);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_DOMAIN_EVENT_PUBLICATION_REFLECTION, ex.getMessage());
+      log.debug(CommonConstant.STR_DOMAIN_EVENT_PUBLICATION_REFLECTION, ex.getMessage(), ex);
     }
   }
 

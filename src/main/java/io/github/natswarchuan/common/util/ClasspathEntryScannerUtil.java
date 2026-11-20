@@ -51,7 +51,7 @@ public final class ClasspathEntryScannerUtil {
       }
     } catch (final IOException ex) {
       log.warn(
-          CommonConstant.STR_CLASSPATH_SCANNING_FAILED_FOR_PACKAG, basePackage, ex.getMessage());
+          CommonConstant.STR_CLASSPATH_SCANNING_FAILED_FOR_PACKAG, basePackage, ex.getMessage(), ex);
     }
     return discovered;
   }
@@ -185,7 +185,10 @@ public final class ClasspathEntryScannerUtil {
       }
     } catch (final Exception connectionEx) {
       log.debug(
-          CommonConstant.STR_JAR_URLCONNECTION_SCANNING_FALLBACK, jarUrl, connectionEx.getMessage());
+          CommonConstant.STR_JAR_URLCONNECTION_SCANNING_FALLBACK,
+          jarUrl,
+          connectionEx.getMessage(),
+          connectionEx);
     }
     if (!classNames.isEmpty()) {
       return classNames;
@@ -198,7 +201,7 @@ public final class ClasspathEntryScannerUtil {
     try (final JarFile jarFile = new JarFile(decodedJarPath)) {
       collectClassNamesFromJarFile(jarFile, packagePath, classNames);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_JAR_SCANNING_FAILED_FOR, decodedJarPath, ex.getMessage());
+      log.debug(CommonConstant.STR_JAR_SCANNING_FAILED_FOR, decodedJarPath, ex.getMessage(), ex);
     }
     return classNames;
   }

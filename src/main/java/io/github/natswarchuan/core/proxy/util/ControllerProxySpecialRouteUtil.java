@@ -177,6 +177,15 @@ public final class ControllerProxySpecialRouteUtil {
    */
   public static void applyDataMaskingToResult(
       final Object result, final ProxyInvocationDependenciesHelper deps) {
+    if (Objects.isNull(result)) {
+      return;
+    }
+    if (Objects.isNull(deps)) {
+      return;
+    }
+    if (Objects.isNull(deps.getFieldSecurityMaskingHelper())) {
+      return;
+    }
     if (result instanceof ApiResponse<?> apiResponse) {
       deps.getFieldSecurityMaskingHelper().applyMasking(apiResponse.getData());
       return;
@@ -219,5 +228,39 @@ public final class ControllerProxySpecialRouteUtil {
       return;
     }
     deps.getCircuitBreakerHelper().acquirePermission(circuitBreaker);
+  }
+
+  /**
+   * Marks an active dynamic proxy idempotency token completed so duplicates are deduplicated.
+   *
+   * @param idempotencyKey acquired token (nullable)
+   * @param deps bundled runtime dependencies
+   */
+  public static void completeIdempotency(
+      final String idempotencyKey, final ProxyInvocationDependenciesHelper deps) {
+    if (Objects.isNull(idempotencyKey)) {
+      return;
+    }
+    if (Objects.isNull(deps.getProxyIdempotencyGuardHelper())) {
+      return;
+    }
+    deps.getProxyIdempotencyGuardHelper().completeSafely(idempotencyKey);
+  }
+
+  /**
+   * Releases an in-flight dynamic proxy idempotency token on execution failure.
+   *
+   * @param idempotencyKey acquired token (nullable)
+   * @param deps bundled runtime dependencies
+   */
+  public static void releaseIdempotency(
+      final String idempotencyKey, final ProxyInvocationDependenciesHelper deps) {
+    if (Objects.isNull(idempotencyKey)) {
+      return;
+    }
+    if (Objects.isNull(deps.getProxyIdempotencyGuardHelper())) {
+      return;
+    }
+    deps.getProxyIdempotencyGuardHelper().releaseSafely(idempotencyKey);
   }
 }

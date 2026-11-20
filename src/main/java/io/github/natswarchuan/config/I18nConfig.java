@@ -69,7 +69,7 @@ public class I18nConfig {
           .invoke(source, true);
       return source;
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_RELOADABLE_RESOURCE_BUNDL, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_RELOADABLE_RESOURCE_BUNDL, ex.getMessage(), ex);
       return new Object();
     }
   }

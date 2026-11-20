@@ -1,8 +1,5 @@
 package io.github.natswarchuan.module.security.helper;
 
-import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.common.dto.HumanFieldMaskPolicyDto;
 import io.github.natswarchuan.common.response.PageResponse;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
@@ -14,17 +11,15 @@ import java.lang.reflect.Field;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Helper responsible for inspecting and applying declarative field-level data masking on sensitive
- * entity and DTO attributes based on active user authorities, accelerated by {@link
- * ReflectionMetadataCacheUtil}.
+ * Helper inspecting and orchestrating attribute-level data masking across collections, pages, and
+ * single domain objects using cached field metadata.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.0.3
  * @since 2026-11-06
  */
 @Slf4j
@@ -32,10 +27,10 @@ import lombok.extern.slf4j.Slf4j;
 public final class FieldSecurityMaskingHelper {
 
   private final ControllerToApiProperties frameworkProperties;
-  private final HumanPolicyRegistryHelper humanPolicyRegistryHelper;
+  private final FieldMaskingExecutionHelper executionHelper;
 
   /**
-   * Primary constructor with injected configuration properties and human policy registry.
+   * Backward-compatible constructor for tests without dynamic database RBAC injection.
    *
    * @param frameworkProperties configuration properties
    * @param humanPolicyRegistryHelper human policy registry
@@ -43,12 +38,54 @@ public final class FieldSecurityMaskingHelper {
   public FieldSecurityMaskingHelper(
       final ControllerToApiProperties frameworkProperties,
       final HumanPolicyRegistryHelper humanPolicyRegistryHelper) {
-    if (Objects.isNull(frameworkProperties)) {
-      this.frameworkProperties = new ControllerToApiProperties();
-    } else {
-      this.frameworkProperties = frameworkProperties;
+    this(
+        frameworkProperties,
+        new FieldMaskingExecutionHelper(humanPolicyRegistryHelper, null),
+        null);
+  }
+
+  /**
+   * Container constructor integrating properties, masking execution helper, and DB RBAC provider.
+   *
+   * @param frameworkProperties configuration properties
+   * @param executionHelper field masking execution helper
+   * @param databaseRbacProviderHelper optional DB RBAC provider for direct programmatic wiring
+   */
+  public FieldSecurityMaskingHelper(
+      final ControllerToApiProperties frameworkProperties,
+      final FieldMaskingExecutionHelper executionHelper,
+      final DynamicDatabaseRbacProviderHelper databaseRbacProviderHelper) {
+    this.frameworkProperties = resolveProperties(frameworkProperties);
+    this.executionHelper = resolveExecutionHelper(executionHelper, databaseRbacProviderHelper);
+  }
+
+  /**
+   * Ensures non-null properties instance when invoked inside isolated unit tests.
+   *
+   * @param candidate candidate properties bean
+   * @return resolved properties instance
+   */
+  public ControllerToApiProperties resolveProperties(final ControllerToApiProperties candidate) {
+    if (Objects.isNull(candidate)) {
+      return new ControllerToApiProperties();
     }
-    this.humanPolicyRegistryHelper = humanPolicyRegistryHelper;
+    return candidate;
+  }
+
+  /**
+   * Ensures non-null execution helper instance.
+   *
+   * @param candidate injected helper bean
+   * @param rbacProvider optional DB RBAC provider fallback
+   * @return resolved {@link FieldMaskingExecutionHelper}
+   */
+  public FieldMaskingExecutionHelper resolveExecutionHelper(
+      final FieldMaskingExecutionHelper candidate,
+      final DynamicDatabaseRbacProviderHelper rbacProvider) {
+    if (Objects.nonNull(candidate)) {
+      return candidate;
+    }
+    return new FieldMaskingExecutionHelper(null, rbacProvider);
   }
 
   /**
@@ -56,14 +93,11 @@ public final class FieldSecurityMaskingHelper {
    *
    * @param <T> payload type
    * @param payload object instance, collection or page
-   * @return the processed payload with sensitive fields masked where unauthorized
+   * @return processed payload with sensitive fields masked where unauthorized
    */
   public <T> T applyMasking(final T payload) {
     if (Objects.isNull(payload)) {
       return null;
-    }
-    if (Objects.isNull(frameworkProperties)) {
-      return payload;
     }
     if (Objects.isNull(frameworkProperties.getSecurity())) {
       return payload;
@@ -71,19 +105,17 @@ public final class FieldSecurityMaskingHelper {
     if (!frameworkProperties.getSecurity().isDataMaskingEnabled()) {
       return payload;
     }
-
     final Set<String> userRoles = extractUserRoles();
     dispatchMaskingByPayloadType(payload, userRoles);
     return payload;
   }
 
   /**
-   * Dispatches masking logic depending on whether the payload is a page, collection, or singular
-   * instance.
+   * Dispatches masking logic across page, collection, or singular payload instances.
    *
    * @param <T> payload type
    * @param payload object instance
-   * @param userRoles active caller roles
+   * @param userRoles active caller authorities
    */
   public <T> void dispatchMaskingByPayloadType(final T payload, final Set<String> userRoles) {
     if (payload instanceof PageResponse<?> page) {
@@ -101,7 +133,7 @@ public final class FieldSecurityMaskingHelper {
    * Applies masking to every item in a collection.
    *
    * @param items collection of objects
-   * @param userRoles active caller roles
+   * @param userRoles active caller authorities
    */
   public void maskCollection(final Collection<?> items, final Set<String> userRoles) {
     if (Objects.isNull(items)) {
@@ -113,182 +145,48 @@ public final class FieldSecurityMaskingHelper {
   }
 
   /**
-   * Inspects all declared fields of a target instance using O(1) cached hierarchy fields and
-   * applies configured masks.
+   * Inspects declared fields via cached metadata lookups and applies annotation, human-policy, and
+   * dynamic database permission masks.
    *
    * @param target object instance to inspect
-   * @param userRoles active caller roles
+   * @param userRoles active caller authorities
    */
   public void maskSingleObject(final Object target, final Set<String> userRoles) {
     if (Objects.isNull(target)) {
       return;
     }
-    final Class<?> targetClass = target.getClass();
     for (final Field field :
-        ReflectionMetadataCacheUtil.resolveAnnotatedFields(targetClass, FieldSecurity.class)) {
-      evaluateAnnotationMask(target, field, field.getAnnotation(FieldSecurity.class), userRoles);
+        ReflectionMetadataCacheUtil.resolveAnnotatedFields(target.getClass(), FieldSecurity.class)) {
+      this.executionHelper.evaluateAnnotationMask(target, field, userRoles);
     }
-    if (Objects.isNull(humanPolicyRegistryHelper)) {
-      return;
-    }
-    if (humanPolicyRegistryHelper.resolvePolicy(targetClass).isEmpty()) {
-      return;
-    }
-    for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(targetClass)) {
-      evaluateHumanPolicyMask(target, field, userRoles);
-    }
+    this.executionHelper.evaluateDynamicHierarchyMasks(target, userRoles);
   }
 
   /**
-   * Evaluates field security annotation and mutates field value if user lacks view roles.
+   * Checks whether caller holds at least one required role.
    *
-   * @param target object containing the field
-   * @param field reflection field descriptor
-   * @param userRoles active caller roles
-   */
-  public void evaluateAndMaskField(
-      final Object target, final Field field, final Set<String> userRoles) {
-    final FieldSecurity annotation = field.getAnnotation(FieldSecurity.class);
-    if (Objects.nonNull(annotation)) {
-      evaluateAnnotationMask(target, field, annotation, userRoles);
-      return;
-    }
-    evaluateHumanPolicyMask(target, field, userRoles);
-  }
-
-  /**
-   * Evaluates and applies `@FieldSecurity` annotation masking when caller lacks required roles.
-   *
-   * @param target target instance
-   * @param field target field
-   * @param annotation FieldSecurity annotation
-   * @param userRoles caller roles
-   */
-  public void evaluateAnnotationMask(
-      final Object target,
-      final Field field,
-      final FieldSecurity annotation,
-      final Set<String> userRoles) {
-    if (hasAnyRole(userRoles, annotation.viewRoles())) {
-      return;
-    }
-    try {
-      field.trySetAccessible();
-      applyMaskToField(target, field, annotation);
-    } catch (final IllegalAccessException ex) {
-      log.warn(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
-    }
-  }
-
-  /**
-   * Evaluates and applies `@HumanPolicy` masking when caller lacks required roles.
-   *
-   * @param target target instance
-   * @param field target field
-   * @param userRoles caller roles
-   */
-  public void evaluateHumanPolicyMask(
-      final Object target, final Field field, final Set<String> userRoles) {
-    if (Objects.isNull(humanPolicyRegistryHelper)) {
-      return;
-    }
-    final Optional<HumanFieldMaskPolicyDto> maskOpt =
-        humanPolicyRegistryHelper.resolveFieldMask(target.getClass(), field.getName());
-    if (maskOpt.isEmpty()) {
-      return;
-    }
-    final HumanFieldMaskPolicyDto maskDto = maskOpt.get();
-    if (hasAnyRole(userRoles, maskDto.getViewRoles().toArray(new String[0]))) {
-      return;
-    }
-    try {
-      field.trySetAccessible();
-      applyHumanPolicyMaskToField(target, field, maskDto);
-    } catch (final IllegalAccessException ex) {
-      log.warn(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
-    }
-  }
-
-  /**
-   * Applies masking or nullification based on declarative human policy definition.
-   *
-   * @param target object instance
-   * @param field target reflection field
-   * @param maskDto mask policy DTO
-   * @throws IllegalAccessException if field modification is denied
-   */
-  public void applyHumanPolicyMaskToField(
-      final Object target, final Field field, final HumanFieldMaskPolicyDto maskDto)
-      throws IllegalAccessException {
-    if (maskDto.isNullifyInsteadOfMask()) {
-      field.set(target, null);
-      return;
-    }
-    if (field.getType().equals(String.class)) {
-      field.set(target, maskDto.getMaskPattern());
-      return;
-    }
-    field.set(target, null);
-  }
-
-  /**
-   * Sets masked replacement value or nullifies field based on annotation configuration.
-   *
-   * @param target object instance
-   * @param field target reflection field
-   * @param annotation security annotation containing masking instructions
-   * @throws IllegalAccessException if field modification is denied
-   */
-  public void applyMaskToField(
-      final Object target, final Field field, final FieldSecurity annotation)
-      throws IllegalAccessException {
-    if (annotation.nullifyInsteadOfMask()) {
-      field.set(target, null);
-      return;
-    }
-    if (field.getType().equals(String.class)) {
-      field.set(target, annotation.maskPattern());
-      return;
-    }
-    field.set(target, null);
-  }
-
-  /**
-   * Checks whether the user holds at least one required role.
-   *
-   * @param userRoles set of active user roles
-   * @param requiredRoles array of authorized roles
-   * @return {@code true} if authorized or if requiredRoles is empty
+   * @param userRoles caller authority set
+   * @param requiredRoles required roles array
+   * @return {@code true} if authorized or empty
    */
   public boolean hasAnyRole(final Set<String> userRoles, final String[] requiredRoles) {
-    if (Objects.isNull(requiredRoles)) {
-      return true;
-    }
-    if (requiredRoles.length == CommonConstant.ZERO) {
-      return true;
-    }
-    for (final String role : requiredRoles) {
-      if (userRoles.contains(role)) {
-        return true;
-      }
-    }
-    return false;
+    return this.executionHelper.hasAnyRole(userRoles, requiredRoles);
   }
 
   /**
-   * Extracts user role names from the active security context.
+   * Extracts user authority names from active runtime security context.
    *
-   * @return set of authority/role strings
+   * @return set of authority strings
    */
   public Set<String> extractUserRoles() {
     return extractUserRoles(null);
   }
 
   /**
-   * Extracts user role names from the active Spring Security authentication token.
+   * Extracts user authority names from active security context.
    *
-   * @param auth active authentication token
-   * @return set of authority/role strings
+   * @param auth optional authentication handle
+   * @return set of authority strings
    */
   public Set<String> extractUserRoles(final Object auth) {
     return new HashSet<>(SecurityRuntimeBridge.getCurrentAuthorities());

@@ -46,6 +46,9 @@ public final class CommonConstant {
   /** URI path slash. */
   public static final String SLASH_SEPARATOR = "/";
 
+  /** Colon delimiter used in composite authority and target keys. */
+  public static final String COLON_SEPARATOR = ":";
+
   /** SQL relative search wildcard LIKE. */
   public static final String SQL_LIKE_WILDCARD = "%";
 
@@ -72,6 +75,9 @@ public final class CommonConstant {
 
   /** Framework property configuration prefix in application.yml. */
   public static final String CONFIG_PREFIX_FRAMEWORK = "app.framework";
+
+  /** Natural-language human policy configuration prefix in application.yml. */
+  public static final String CONFIG_PREFIX_HUMAN_POLICY = "spring-nwvmc";
 
   /** Default suffix of Controller interface name. */
   public static final String CONTROLLER_SUFFIX = "Controller";
@@ -219,6 +225,12 @@ public final class CommonConstant {
 
   /** Method name getJsonSchema on AutoApiReadController. */
   public static final String METHOD_GET_SCHEMA_JSON = "getJsonSchema";
+
+  /** Method name generateZodSchema on AutoApiReadController. */
+  public static final String METHOD_GET_SCHEMA_ZOD = "generateZodSchema";
+
+  /** Method name generateTypedApiClient on AutoApiReadController. */
+  public static final String METHOD_GET_SCHEMA_CLIENT = "generateTypedApiClient";
 
   /** The name Bean RestClient is commonly used for calls outside the system. */
   public static final String BEAN_REST_CLIENT = "restClient";
@@ -2628,7 +2640,7 @@ public final class CommonConstant {
   public static final String STR_SPAN_STYLE_FONT_WEIGHT_700_FONT_SIZE = "<span style=\"font-weight:700;font-size:1.1rem;color:#fff;\">";
 
   /** Constant value for STR_SPAN_STYLE_FONT_SIZE_0_75REM_FONT_FA. */
-  public static final String STR_SPAN_STYLE_FONT_SIZE_0_75REM_FONT_FA = "<span style=\"font-size:0.75rem;font-family:monospace;color:#10b981;background:rgba(16,185,129,0.1);padding:0.2rem 0.5rem;border-radius:4px;\">36 Endpoints</span>";
+  public static final String STR_SPAN_STYLE_FONT_SIZE_0_75REM_FONT_FA = "<span style=\"font-size:0.75rem;font-family:monospace;color:#10b981;background:rgba(16,185,129,0.1);padding:0.2rem 0.5rem;border-radius:4px;\">38 Endpoints</span>";
 
   /** Constant value for STR_DIV_STYLE_FONT_FAMILY_MONOSPACE_FONT. */
   public static final String STR_DIV_STYLE_FONT_FAMILY_MONOSPACE_FONT = "<div style=\"font-family:monospace;font-size:0.85rem;color:#38bdf8;margin-bottom:1rem;\">";
@@ -2860,4 +2872,74 @@ public final class CommonConstant {
 
   /** Constant value for STR_FAILED_TO_COMPUTE_HMAC_SHA256_SIGNAT. */
   public static final String STR_FAILED_TO_COMPUTE_HMAC_SHA256_SIGNAT = "Failed to compute HMAC-SHA256 signature: {}";
+
+  /** Regular expression validating lowercase hexadecimal characters. */
+  public static final String HEX_LOWERCASE_REGEX = "^[0-9a-f]+$";
+
+  /** Compiled pattern matching lowercase hexadecimal strings. */
+  public static final java.util.regex.Pattern HEX_LOWERCASE_PATTERN =
+      java.util.regex.Pattern.compile(HEX_LOWERCASE_REGEX);
+
+  /** Expected token count in a hyphen-delimited W3C traceparent header. */
+  public static final int W3C_TRACEPARENT_PART_COUNT = 4;
+
+  /** Exact character length of a W3C TraceContext 128-bit trace ID. */
+  public static final int W3C_TRACE_ID_LENGTH = 32;
+
+  /** Exact character length of a W3C TraceContext 64-bit span ID. */
+  public static final int W3C_SPAN_ID_LENGTH = 16;
+
+  /** Exact character length of a W3C TraceContext trace flags hex byte. */
+  public static final int W3C_FLAGS_LENGTH = 2;
+
+  /** Lower bound of HTTP 5xx server error status codes. */
+  public static final int HTTP_SERVER_ERROR_MIN = 500;
+
+  /** Log operation identifier for cache manager factory resolution. */
+  public static final String OP_CACHE_CONFIG = "cacheManager";
+
+  /** Log operation identifier for SSE emitter creation. */
+  public static final String OP_SSE_CREATE = "sseCreateEmitter";
+
+  /** Log operation identifier for SSE event broadcast. */
+  public static final String OP_SSE_BROADCAST = "sseBroadcast";
+
+  /** Log operation identifier for sub-resource collection filter/pagination. */
+  public static final String OP_SUB_RESOURCE_FILTER = "filterAndPaginateCollection";
+
+  /** Parameter name for target status transitions inside atomic outbox claim updates. */
+  public static final String STR_NEW_STATUS = "newStatus";
+
+  /** JPQL update statement atomically claiming a pending outbox row for single-worker dispatch. */
+  public static final String STR_CLAIM_OUTBOX_EVENT_JPQL =
+      "UPDATE OutboxEvent o SET o.status = :newStatus WHERE o.id = :id AND o.status = :status";
+
+  /** Class simple name fragment matching JPA/Hibernate ConstraintViolationException. */
+  public static final String STR_CONSTRAINT_VIOLATION_EXCEPTION = "ConstraintViolationException";
+
+  /** Fully qualified Jakarta Validation ConstraintViolationException class name. */
+  public static final String STR_JAKARTA_CONSTRAINT_VIOLATION_EX =
+      "jakarta.validation.ConstraintViolationException";
+
+  /** Fully qualified Hibernate ConstraintViolationException class name. */
+  public static final String STR_HIBERNATE_CONSTRAINT_VIOLATION_EX =
+      "org.hibernate.exception.ConstraintViolationException";
+
+  /** Exception class name fragment for missing referenced JPA association entities. */
+  public static final String STR_ENTITY_NOT_FOUND_EXCEPTION = "EntityNotFoundException";
+
+  /** DTO binding mode identifier for response projection. */
+  public static final String DTO_MODE_READ = "read";
+
+  /** DTO binding mode identifier for entity creation payloads. */
+  public static final String DTO_MODE_CREATE = "create";
+
+  /** DTO binding mode identifier for entity update payloads. */
+  public static final String DTO_MODE_UPDATE = "update";
+
+  /** SpEL variable name referencing method invocation return object. */
+  public static final String PARAM_RESULT = "result";
+
+  /** Log operation identifier for declarative cache AOP interception. */
+  public static final String OP_CACHE_ASPECT = "autoCacheAspect";
 }

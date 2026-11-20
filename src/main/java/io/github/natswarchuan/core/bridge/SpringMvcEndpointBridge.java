@@ -3,8 +3,11 @@ package io.github.natswarchuan.core.bridge;
 import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.PolicyConstant;
+import io.github.natswarchuan.common.util.MethodHandleCacheUtil;
 import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
+import io.github.natswarchuan.common.util.PropertyDescriptorCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoRestController;
+import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
@@ -204,23 +207,41 @@ public final class SpringMvcEndpointBridge {
       if (Objects.isNull(mappingInfo)) {
         return;
       }
-      final Method registerMethod = findRegisterMappingMethod(handlerMapping.getClass());
-      if (Objects.nonNull(registerMethod)) {
-        registerMethod.invoke(handlerMapping, mappingInfo, proxyInstance, method);
-        log.info(
-            CommonConstant.STR_MAPPED_DYNAMIC_ENDPOINT,
-            httpMethod,
-            fullPath,
-            method.getDeclaringClass().getSimpleName(),
-            method.getName());
+      final MethodHandle registerHandle = resolveRegisterMappingHandle(handlerMapping);
+      if (Objects.isNull(registerHandle)) {
+        return;
       }
-    } catch (final Exception ex) {
+      registerHandle.invoke(handlerMapping, mappingInfo, proxyInstance, method);
+      log.info(
+          CommonConstant.STR_MAPPED_DYNAMIC_ENDPOINT,
+          httpMethod,
+          fullPath,
+          method.getDeclaringClass().getSimpleName(),
+          method.getName());
+    } catch (final Throwable ex) {
       log.debug(
           CommonConstant.STR_REGISTER_MAPPING_INVOCATION_SKIPPED,
           httpMethod,
           fullPath,
-          ex.getMessage());
+          ex.getMessage(),
+          ex);
     }
+  }
+
+  /**
+   * Resolves cached {@link MethodHandle} for {@code registerMapping}.
+   *
+   * @param handlerMapping host RequestMappingHandlerMapping
+   * @return cached handle or {@code null}
+   */
+  public static MethodHandle resolveRegisterMappingHandle(final Object handlerMapping) {
+    final Method m = findRegisterMappingMethod(handlerMapping.getClass());
+    if (Objects.isNull(m)) {
+      return null;
+    }
+    final String key = PropertyDescriptorCacheUtil.buildSignatureKey(
+        handlerMapping.getClass(), m.getName(), m.getParameterTypes());
+    return MethodHandleCacheUtil.unreflectMethodAndCache(m, key);
   }
 
   /**

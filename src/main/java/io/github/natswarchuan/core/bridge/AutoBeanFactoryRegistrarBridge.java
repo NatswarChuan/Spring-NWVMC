@@ -127,7 +127,7 @@ public final class AutoBeanFactoryRegistrarBridge {
           .invoke(beanFactory, primaryName, bd);
       registerAliases(beanFactory, primaryName, autoBean.value());
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_REGISTER_AUTO_BEAN, primaryName, ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_TO_REGISTER_AUTO_BEAN, primaryName, ex.getMessage(), ex);
     }
   }
 
@@ -198,7 +198,7 @@ public final class AutoBeanFactoryRegistrarBridge {
         namesField.set(builder, null);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_ASPECT_J_ADVISOR_CACHE_RESET_SKIPPED, ex.getMessage());
+      log.debug(CommonConstant.STR_ASPECT_J_ADVISOR_CACHE_RESET_SKIPPED, ex.getMessage(), ex);
     }
   }
 }

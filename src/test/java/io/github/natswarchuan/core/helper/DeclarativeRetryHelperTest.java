@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.natswarchuan.core.annotation.EntityRetry;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.exception.RetryExhaustedException;
 import io.github.resilience4j.retry.Retry;
 import java.lang.reflect.Method;
@@ -103,6 +104,29 @@ class DeclarativeRetryHelperTest {
     })).isInstanceOf(RetryExhaustedException.class);
 
     assertThat(attempts.get()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("Should NOT retry deterministic 4xx BaseBusinessException failures")
+  public void shouldSkipRetriesForDeterministic4xxBusinessException() throws NoSuchMethodException {
+    final Method method = SampleRetryInterface.class.getMethod("defaultMethod");
+    final Retry retry = retryHelper.resolveRetry(SampleRetryInterface.class, method, DummyEntity.class);
+    final AccessDeniedBusinessException clientError =
+        new AccessDeniedBusinessException("Order", "update");
+
+    assertThat(retryHelper.isRetryableException(clientError)).isFalse();
+    final AtomicInteger attempts = new AtomicInteger(0);
+    assertThatThrownBy(
+            () ->
+                retryHelper.executeWithRetry(
+                    retry,
+                    () -> {
+                      attempts.incrementAndGet();
+                      throw clientError;
+                    }))
+        .isInstanceOf(RetryExhaustedException.class)
+        .hasCause(clientError);
+    assertThat(attempts.get()).isEqualTo(1);
   }
 }
 

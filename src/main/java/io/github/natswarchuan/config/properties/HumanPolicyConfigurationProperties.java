@@ -1,5 +1,6 @@
 package io.github.natswarchuan.config.properties;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.HumanEntityPolicyEntryDto;
 import java.util.HashMap;
 import java.util.Map;
@@ -8,6 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Configuration properties class mapping human-language business policies
@@ -21,7 +23,8 @@ import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@AutoConfigurationBean(prefix = "spring-nwvmc")
+@AutoConfigurationBean(prefix = CommonConstant.CONFIG_PREFIX_HUMAN_POLICY)
+@ConfigurationProperties(prefix = CommonConstant.CONFIG_PREFIX_HUMAN_POLICY)
 public class HumanPolicyConfigurationProperties {
 
   /**

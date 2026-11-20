@@ -48,6 +48,31 @@ public final class DynamicCriteriaPredicateBuilderHelper {
   }
 
   /**
+   * Applies eager fetching ({@code LEFT JOIN FETCH}) respecting {@code ?expand=} and guardrail
+   * configuration.
+   *
+   * @param <E> the entity type
+   * @param root the criteria query root
+   * @param entityClass the entity class
+   * @param queryRequest dynamic query request specification
+   */
+  public <E> void applyEagerJoinFetches(
+      final Root<E> root,
+      final Class<E> entityClass,
+      final DynamicQueryRequestDto queryRequest) {
+    joinAndSortHelper.applyEagerJoinFetches(root, entityClass, queryRequest);
+  }
+
+  /**
+   * Resolves configured unpaged fetch safety ceiling from framework properties.
+   *
+   * @return positive upper bound on unpaged {@code GET /all} queries
+   */
+  public int resolveMaxUnpagedFetchLimit() {
+    return joinAndSortHelper.resolveMaxUnpagedFetchLimit();
+  }
+
+  /**
    * Constructs the criteria {@link Order} sorting clause.
    *
    * @param <E> the entity type
@@ -106,7 +131,7 @@ public final class DynamicCriteriaPredicateBuilderHelper {
     if (CriteriaPredicateOperatorUtil.hasAfterCursor(queryRequest)) {
       predicates.add(
           CriteriaPredicateOperatorUtil.buildKeysetCursorPredicate(
-              cb, root, queryRequest.getAfterCursorId()));
+              cb, root, queryRequest.getAfterCursorId(), queryRequest.getSortDirection()));
     }
     log.debug(
         LogConstant.FINISH_METHOD_WITH_RESULT,

@@ -77,6 +77,18 @@ public interface DynamicEntityCrudService {
   <E> E findById(Class<E> entityClass, UUID id);
 
   /**
+   * Retrieves an entity record by its UUIDv7 primary key with optional {@code ?expand=} relation
+   * fetching.
+   *
+   * @param <E> the entity type
+   * @param entityClass the JPA entity class
+   * @param id the UUIDv7 primary key
+   * @param expandRelations relation names to eagerly join-fetch when non-empty
+   * @return the found entity instance
+   */
+  <E> E findById(Class<E> entityClass, UUID id, List<String> expandRelations);
+
+  /**
    * Persists a new entity within a transactional boundary.
    *
    * @param <E> the entity type

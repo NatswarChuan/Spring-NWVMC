@@ -56,7 +56,7 @@ public final class PureJavaWebMvcBootstrapBridge {
       prependAdapterArgumentResolvers(adapterClass, adapter, objectMapper, validator);
       prependAdapterReturnValueHandlers(adapterClass, adapter, objectMapper);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REQUEST_MAPPING_HANDLER_ADAPTER_WIRI, ex.getMessage());
+      log.debug(CommonConstant.STR_REQUEST_MAPPING_HANDLER_ADAPTER_WIRI, ex.getMessage(), ex);
     }
   }
 
@@ -166,7 +166,7 @@ public final class PureJavaWebMvcBootstrapBridge {
       }
       resolversField.set(composite, updated);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_GLOBAL_EXCEPTION_HANDLER_COMPOSITE_W, ex.getMessage());
+      log.debug(CommonConstant.STR_GLOBAL_EXCEPTION_HANDLER_COMPOSITE_W, ex.getMessage(), ex);
     }
   }
 

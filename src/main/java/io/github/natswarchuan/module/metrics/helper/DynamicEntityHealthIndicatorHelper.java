@@ -54,7 +54,7 @@ public final class DynamicEntityHealthIndicatorHelper {
       log.debug(LogConstant.FINISH_METHOD, CommonConstant.STR_HEALTH);
       return report;
     } catch (final RuntimeException ex) {
-      log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage());
+      log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
       return buildDownHealth(ex);
     }
   }
@@ -80,7 +80,7 @@ public final class DynamicEntityHealthIndicatorHelper {
           ReflectionMetadataCacheUtil.resolveMethod(builder.getClass(), CommonConstant.STR_BUILD);
       return buildMethod.invoke(builder);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_ACTUATOR_HEALTH_REFLECTION_UNAVAILAB, ex.getMessage());
+      log.debug(CommonConstant.STR_ACTUATOR_HEALTH_REFLECTION_UNAVAILAB, ex.getMessage(), ex);
       return null;
     }
   }
@@ -102,7 +102,7 @@ public final class DynamicEntityHealthIndicatorHelper {
           ReflectionMetadataCacheUtil.resolveMethod(builder.getClass(), CommonConstant.STR_BUILD);
       return buildMethod.invoke(builder);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_ACTUATOR_HEALTH_REFLECTION_UNAVAILAB, ex.getMessage());
+      log.debug(CommonConstant.STR_ACTUATOR_HEALTH_REFLECTION_UNAVAILAB, ex.getMessage(), ex);
       return null;
     }
   }

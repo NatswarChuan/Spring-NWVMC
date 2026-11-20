@@ -130,7 +130,7 @@ public class HeaderLocaleResolver {
           }
       );
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_CREATE_SPRING_LOCALE_RESOL, ex.getMessage());
+      log.warn(CommonConstant.STR_FAILED_TO_CREATE_SPRING_LOCALE_RESOL, ex.getMessage(), ex);
       return resolver;
     }
   }

@@ -5,7 +5,9 @@ import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.common.response.PageResponse;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.util.QueryGuardrailEnforcerUtil;
 import io.github.natswarchuan.subresource.util.SubResourceFilterPredicateUtil;
 import io.github.natswarchuan.subresource.util.SubResourceSortComparatorUtil;
 import java.util.ArrayList;
@@ -31,18 +33,21 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public final class SubResourceCollectionFilterHelper {
 
+  private final ControllerToApiProperties frameworkProperties;
+
   /**
    * Filters, sorts, and paginates a sub-resource collection according to {@link
    * DynamicQueryRequestDto}.
    *
+   * @param <T> element type of the collection
    * @param sourceCollection raw collection of sub-resource items
    * @param queryDto parsed query parameters
    * @return {@link PageResponse} wrapping filtered and paginated results
    */
-  public PageResponse<Object> filterAndPaginateCollection(
-      final Collection<?> sourceCollection, final DynamicQueryRequestDto queryDto) {
+  public <T> PageResponse<T> filterAndPaginateCollection(
+      final Collection<T> sourceCollection, final DynamicQueryRequestDto queryDto) {
     if (Objects.isNull(sourceCollection)) {
-      return PageResponse.<Object>builder()
+      return PageResponse.<T>builder()
           .content(Collections.emptyList())
           .pageNumber(CommonConstant.DEFAULT_PAGE_NUMBER)
           .pageSize(CommonConstant.DEFAULT_PAGE_SIZE)
@@ -55,44 +60,45 @@ public final class SubResourceCollectionFilterHelper {
         LogConstant.START_METHOD_WITH_PARAM,
         LogConstant.OP_NAVIGATE_SUB_RESOURCES,
         sourceCollection.size());
-
-    final List<Object> filtered = filterCollectionItems(sourceCollection, queryDto.getFilters());
+    QueryGuardrailEnforcerUtil.validateFilterList(queryDto.getFilters(), this.frameworkProperties);
+    final List<T> filtered = filterCollectionItems(sourceCollection, queryDto.getFilters());
     sortCollectionItems(filtered, queryDto.getSortField(), queryDto.getSortDirection());
-
     final int totalElements = filtered.size();
     final int page = queryDto.getPage();
-    final int size = queryDto.getSize();
+    final int size =
+        Math.min(
+            queryDto.getSize(),
+            QueryGuardrailEnforcerUtil.resolveMaxPageSize(this.frameworkProperties));
     final int fromIndex = Math.min(page * size, totalElements);
     final int toIndex = Math.min(fromIndex + size, totalElements);
-    final List<Object> pageContent = filtered.subList(fromIndex, toIndex);
+    final List<T> pageContent = filtered.subList(fromIndex, toIndex);
     final int totalPages = SubResourceFilterPredicateUtil.computeTotalPages(totalElements, size);
-    final boolean hasNext = (page + CommonConstant.ONE) < totalPages;
-
     log.debug(
         LogConstant.FINISH_METHOD_WITH_RESULT,
         LogConstant.OP_NAVIGATE_SUB_RESOURCES,
         totalElements);
-    return PageResponse.<Object>builder()
+    return PageResponse.<T>builder()
         .content(pageContent)
         .pageNumber(page)
         .pageSize(size)
         .totalElements(totalElements)
         .totalPages(totalPages)
-        .hasNext(hasNext)
+        .hasNext((page + CommonConstant.ONE) < totalPages)
         .build();
   }
 
   /**
    * Filters collection items against all parsed filter criteria.
    *
+   * @param <T> element type
    * @param source source collection
    * @param filters filter criteria list
    * @return filtered items list
    */
-  public List<Object> filterCollectionItems(
-      final Collection<?> source, final List<FilterCriteriaDto> filters) {
-    final List<Object> result = new ArrayList<>();
-    for (final Object item : source) {
+  public <T> List<T> filterCollectionItems(
+      final Collection<T> source, final List<FilterCriteriaDto> filters) {
+    final List<T> result = new ArrayList<>();
+    for (final T item : source) {
       if (matchesAllFilters(item, filters)) {
         result.add(item);
       }
@@ -125,12 +131,13 @@ public final class SubResourceCollectionFilterHelper {
   /**
    * Sorts collection items in-place according to specified sort field and direction.
    *
+   * @param <T> element type
    * @param items list of items
    * @param sortField property to sort by
    * @param sortDirection {@code "ASC"} or {@code "DESC"}
    */
-  public void sortCollectionItems(
-      final List<Object> items, final String sortField, final String sortDirection) {
+  public <T> void sortCollectionItems(
+      final List<T> items, final String sortField, final String sortDirection) {
     if (items.isEmpty()) {
       return;
     }

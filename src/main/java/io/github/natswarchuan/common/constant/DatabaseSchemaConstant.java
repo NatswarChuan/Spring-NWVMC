@@ -29,6 +29,9 @@ public final class DatabaseSchemaConstant {
   /** Soft delete flag column name. */
   public static final String COL_DELETED = "deleted";
 
+  /** Optimistic locking version column name. */
+  public static final String COL_VERSION = "version";
+
   /** Classification label name. */
   public static final String TABLE_TAGS = "tags";
 

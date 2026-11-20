@@ -47,7 +47,7 @@ public final class JsonlDataExportHelper {
     final List<E> records = jpaExecutionHelper.fetchMatchingRecords(
         entityClass,
         queryRequest,
-        true
+        false
     );
 
     final StringBuilder jsonlBuilder = new StringBuilder();
@@ -108,7 +108,7 @@ public final class JsonlDataExportHelper {
     try {
       return objectMapper.writeValueAsString(target);
     } catch (final JsonProcessingException ex) {
-      log.warn(LogConstant.LOG_WARN_SERIALIZE_RECORD, ex.getMessage());
+      log.warn(LogConstant.LOG_WARN_SERIALIZE_RECORD, ex.getMessage(), ex);
       return CommonConstant.EMPTY_STRING;
     }
   }

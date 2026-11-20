@@ -1,12 +1,14 @@
 package io.github.natswarchuan.module.schema.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.schema.constant.SchemaConstant;
 import io.github.natswarchuan.module.schema.constant.SchemaLogConstant;
 import io.github.natswarchuan.module.schema.dto.EntityJsonSchemaDto;
 import io.github.natswarchuan.module.schema.dto.PropertySchemaDto;
 import io.github.natswarchuan.module.schema.util.SchemaTypeMappingUtil;
+import io.github.natswarchuan.module.schema.util.ZodAndClientGeneratorUtil;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -155,5 +157,60 @@ public final class TypeScriptSchemaGeneratorHelper {
    */
   public boolean isBooleanType(final Class<?> clazz) {
     return SchemaTypeMappingUtil.isBooleanType(clazz);
+  }
+
+  /**
+   * Generates a TypeScript Zod validation schema module for the target entity class.
+   *
+   * @param entityClass target JPA entity class
+   * @return TypeScript Zod validation module source code
+   */
+  public String generateZodSchema(final Class<?> entityClass) {
+    if (Objects.isNull(entityClass)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    final String entityName = entityClass.getSimpleName();
+    log.info(SchemaLogConstant.LOG_START_GENERATE_ZOD, entityName);
+    final String generated = ZodAndClientGeneratorUtil.generateZodSchema(entityClass);
+    log.info(SchemaLogConstant.LOG_FINISH_GENERATE_ZOD, entityName, generated.length());
+    return generated;
+  }
+
+  /**
+   * Generates a typed, zero-dependency TypeScript Fetch REST client module for the target entity.
+   *
+   * @param entityClass target JPA entity class
+   * @return TypeScript Fetch API client module source code
+   */
+  public String generateTypedApiClient(final Class<?> entityClass) {
+    if (Objects.isNull(entityClass)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    final String entityName = entityClass.getSimpleName();
+    log.info(SchemaLogConstant.LOG_START_GENERATE_CLIENT, entityName);
+    final String generated = ZodAndClientGeneratorUtil.generateTypedApiClient(entityClass);
+    log.info(SchemaLogConstant.LOG_FINISH_GENERATE_CLIENT, entityName, generated.length());
+    return generated;
+  }
+
+  /**
+   * Dispatches any schema or typed client generation method onto a standardized {@link ApiResponse}.
+   *
+   * @param methodName invoked read controller schema method name
+   * @param entityClass target JPA entity class
+   * @return {@link ApiResponse} wrapping generated schema payload
+   */
+  public ApiResponse<?> generateSchemaResponse(
+      final String methodName, final Class<?> entityClass) {
+    if (Objects.equals(methodName, CommonConstant.METHOD_GET_SCHEMA_JSON)) {
+      return ApiResponse.success(generateJsonSchema(entityClass));
+    }
+    if (Objects.equals(methodName, CommonConstant.METHOD_GET_SCHEMA_ZOD)) {
+      return ApiResponse.success(generateZodSchema(entityClass));
+    }
+    if (Objects.equals(methodName, CommonConstant.METHOD_GET_SCHEMA_CLIENT)) {
+      return ApiResponse.success(generateTypedApiClient(entityClass));
+    }
+    return ApiResponse.success(generateTypeScriptDefinition(entityClass));
   }
 }

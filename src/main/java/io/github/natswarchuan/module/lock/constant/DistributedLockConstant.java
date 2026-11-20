@@ -50,5 +50,15 @@ public final class DistributedLockConstant {
   /** Thread-safe cache holding the reflective SpelExpressionParser singleton. */
   public static final ConcurrentHashMap<String, Object> SPEL_PARSER_CACHE =
       new ConcurrentHashMap<>();
+
+  /** Maximum bounded lock entries retained in the in-memory lock registry. */
+  public static final long MAX_LOCK_ENTRIES = 50_000L;
+
+  /** Idle cache expiration duration in minutes for inactive distributed lock entries. */
+  public static final long DEFAULT_IDLE_EXPIRE_MINUTES = 30L;
+
+  /** Log message when an expired lock lease is evicted before re-acquisition. */
+  public static final String LOG_EVICTED_EXPIRED_LEASE =
+      "Evicting expired distributed lock lease for key={}";
 }
 

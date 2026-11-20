@@ -51,5 +51,11 @@ public class DynamicQueryRequestDto {
 
   @Builder.Default
   private List<String> requestedFields = Collections.emptyList();
+
+  @Builder.Default
+  private List<String> expandRelations = Collections.emptyList();
+
+  @Builder.Default
+  private boolean skipEagerJoinFetches = false;
 }
 

@@ -227,7 +227,10 @@ public final class EndpointFeatureFilterHelper {
     if (Objects.equals(methodName, EndpointFeatureConstant.METHOD_GET_SCHEMA_JSON)) {
       return true;
     }
-    return false;
+    if (Objects.equals(methodName, EndpointFeatureConstant.METHOD_GET_SCHEMA_ZOD)) {
+      return true;
+    }
+    return Objects.equals(methodName, EndpointFeatureConstant.METHOD_GET_SCHEMA_CLIENT);
   }
 
   public boolean isReadMethod(final String methodName) {

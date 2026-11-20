@@ -99,7 +99,7 @@ public class AutoControllerScannerConfig {
         return (List<String>) list;
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_AUTO_CONFIGURATION_PACKAGES_RESOLUTI, ex.getMessage());
+      log.debug(CommonConstant.STR_AUTO_CONFIGURATION_PACKAGES_RESOLUTI, ex.getMessage(), ex);
     }
     return null;
   }

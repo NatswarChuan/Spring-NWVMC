@@ -1,6 +1,7 @@
 package io.github.natswarchuan.common.constant;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.Validator;
 import java.beans.PropertyDescriptor;
 import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Constructor;
@@ -62,6 +63,22 @@ public final class ReflectionCacheConstant {
   public static final Map<String, MethodHandle> WRITE_METHOD_HANDLE_CACHE =
       new ConcurrentHashMap<>(1024);
 
+  /** Cache mapping Class#method(paramTypes) keys to unreflected MethodHandles. */
+  public static final Map<String, MethodHandle> METHOD_HANDLE_CACHE =
+      new ConcurrentHashMap<>(1024);
+
+  /** Cache mapping Class(paramTypes) keys to unreflected constructor MethodHandles. */
+  public static final Map<String, MethodHandle> CONSTRUCTOR_HANDLE_CACHE =
+      new ConcurrentHashMap<>(512);
+
+  /** Cache mapping Class#fieldName keys to unreflected field getter MethodHandles. */
+  public static final Map<String, MethodHandle> FIELD_GETTER_HANDLE_CACHE =
+      new ConcurrentHashMap<>(1024);
+
+  /** Cache mapping Class#fieldName keys to unreflected field setter MethodHandles. */
+  public static final Map<String, MethodHandle> FIELD_SETTER_HANDLE_CACHE =
+      new ConcurrentHashMap<>(1024);
+
   /** Cache mapping CamelCase strings to kebab-case strings. */
   public static final Map<String, String> KEBAB_CASE_CACHE = new ConcurrentHashMap<>(256);
 
@@ -90,8 +107,21 @@ public final class ReflectionCacheConstant {
   /** Thread-local storage for active tenant identifier. */
   public static final ThreadLocal<String> CURRENT_TENANT_CONTEXT = new ThreadLocal<>();
 
+  /** Thread-local storage for active proxy controller interface inside HTTP dispatch. */
+  public static final ThreadLocal<Class<?>> ACTIVE_CONTROLLER_INTERFACE = new ThreadLocal<>();
+
+  /** Thread-local storage for active proxy invocation arguments during dispatch. */
+  public static final ThreadLocal<Object[]> ACTIVE_INVOCATION_ARGS = new ThreadLocal<>();
+
+  /** Empty object array shared across unbound proxy invocations. */
+  public static final Object[] EMPTY_OBJECT_ARRAY = new Object[CommonConstant.ZERO];
+
   /** Lazily populated singleton fallback ObjectMapper configured with ISO-8601 UTC codecs. */
   public static final AtomicReference<ObjectMapper> FALLBACK_OBJECT_MAPPER =
+      new AtomicReference<>();
+
+  /** Lazily populated singleton fallback Jakarta Bean Validator instance. */
+  public static final AtomicReference<Validator> FALLBACK_VALIDATOR =
       new AtomicReference<>();
 
   private ReflectionCacheConstant() {

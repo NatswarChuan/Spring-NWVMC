@@ -47,6 +47,8 @@ public final class EndpointFeatureConstant {
   public static final String METHOD_GET_METADATA = "getMetadata";
   public static final String METHOD_GET_SCHEMA_TYPESCRIPT = "generateTypeScript";
   public static final String METHOD_GET_SCHEMA_JSON = "getJsonSchema";
+  public static final String METHOD_GET_SCHEMA_ZOD = "generateZodSchema";
+  public static final String METHOD_GET_SCHEMA_CLIENT = "generateTypedApiClient";
   public static final String METHOD_NAVIGATE_SUB_RESOURCES = "navigateSubResources";
 
   // Category tags:

@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -63,6 +64,10 @@ public class BaseAuditEntity implements EntityBusinessLifecycle {
   @Builder.Default
   @Column(name = DatabaseSchemaConstant.COL_DELETED, nullable = false)
   private Boolean deleted = Boolean.FALSE;
+
+  @Version
+  @Column(name = DatabaseSchemaConstant.COL_VERSION)
+  private Long version;
 
   /**
    * Automatically populates UUIDv7 identifier, initial timestamps, and creator on insert.

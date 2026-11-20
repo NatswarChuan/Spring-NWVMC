@@ -4,73 +4,203 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.dto.EntitySecurityMetadataDto;
+import io.github.natswarchuan.common.dto.HumanPolicyDefinitionDto;
+import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.annotation.EntitySecurity;
+import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
+import io.github.natswarchuan.core.policy.helper.HumanPolicyRegistryHelper;
+import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
 import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.exception.UnauthorizedBusinessException;
-import io.github.natswarchuan.core.annotation.EntitySecurity;
-import io.github.natswarchuan.common.dto.HumanPolicyDefinitionDto;
-import io.github.natswarchuan.core.policy.helper.HumanPolicyRegistryHelper;
-import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.core.annotation.AutoComponent;
-import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
-import java.util.List;
 
 /**
- * Helper evaluating dynamic role-based access control (RBAC) permissions for entities and controller proxies.
- *
- * <p>Integrates {@link EntitySecurity} annotations with declarative human-language business policies.
+ * Helper evaluating composed Meta-Annotation {@code @EntitySecurity}, {@code @HumanPolicy},
+ * database-driven RBAC, and Spring Security customizer access policies for entities.
  *
  * @author NatswarChuan
+ * @version 0.0.3
  */
 @Slf4j
 @AutoComponent
 public final class EntitySecurityEvaluatorHelper {
 
   private final HumanPolicyRegistryHelper humanPolicyRegistryHelper;
+  private final SecurityAuthorityDecisionHelper authorityDecisionHelper;
   private final Map<Class<?>, EntitySecurityMetadataDto> metadataCache = new ConcurrentHashMap<>();
 
   /**
-   * Primary constructor with injected policy registry.
+   * Backward-compatible constructor initializing evaluator with human-policy registry only.
    *
    * @param humanPolicyRegistryHelper policy registry
    */
-  public EntitySecurityEvaluatorHelper(
-      final HumanPolicyRegistryHelper humanPolicyRegistryHelper) {
-    this.humanPolicyRegistryHelper = humanPolicyRegistryHelper;
+  public EntitySecurityEvaluatorHelper(final HumanPolicyRegistryHelper humanPolicyRegistryHelper) {
+    this(humanPolicyRegistryHelper, new SecurityAuthorityDecisionHelper(null, null));
   }
 
   /**
-   * Evaluates user access authority against entity and operation permissions using cached metadata.
+   * Container constructor injecting human-policy and dynamic decision helpers.
    *
-   * @param entityClass the target entity class
-   * @param methodName the controller method name being invoked
-   * @throws UnauthorizedBusinessException if the user is unauthenticated
-   * @throws AccessDeniedBusinessException if the user lacks required roles
+   * @param humanPolicyRegistryHelper declarative human-policy registry
+   * @param authorityDecisionHelper RBAC and customizer evaluation helper
+   */
+  public EntitySecurityEvaluatorHelper(
+      final HumanPolicyRegistryHelper humanPolicyRegistryHelper,
+      final SecurityAuthorityDecisionHelper authorityDecisionHelper) {
+    this.humanPolicyRegistryHelper = humanPolicyRegistryHelper;
+    this.authorityDecisionHelper = resolveDecisionHelper(authorityDecisionHelper);
+  }
+
+  /**
+   * Direct constructor accepting RBAC provider and customizer registry for standalone tests.
+   *
+   * @param humanPolicyRegistryHelper declarative human-policy registry
+   * @param databaseRbacProviderHelper dynamic database RBAC evaluator
+   * @param customizerRegistryHelper security identity customizer registry
+   */
+  public EntitySecurityEvaluatorHelper(
+      final HumanPolicyRegistryHelper humanPolicyRegistryHelper,
+      final DynamicDatabaseRbacProviderHelper databaseRbacProviderHelper,
+      final SpringEcosystemCustomizerRegistryHelper customizerRegistryHelper) {
+    this(
+        humanPolicyRegistryHelper,
+        new SecurityAuthorityDecisionHelper(databaseRbacProviderHelper, customizerRegistryHelper));
+  }
+
+  /**
+   * Returns a non-null decision helper when unit tests inject null.
+   *
+   * @param candidate candidate helper
+   * @return resolved {@link SecurityAuthorityDecisionHelper}
+   */
+  public SecurityAuthorityDecisionHelper resolveDecisionHelper(
+      final SecurityAuthorityDecisionHelper candidate) {
+    if (Objects.nonNull(candidate)) {
+      return candidate;
+    }
+    return new SecurityAuthorityDecisionHelper(null, null);
+  }
+
+  /**
+   * Evaluates caller access authority against customizers, DB deny policies, static entity
+   * metadata, and dynamic database RBAC rules.
+   *
+   * @param entityClass target entity class
+   * @param methodName invoked controller method name
+   * @throws UnauthorizedBusinessException if unauthenticated
+   * @throws AccessDeniedBusinessException if unauthorized
    */
   public void evaluateSecurity(final Class<?> entityClass, final String methodName) {
     if (Objects.isNull(entityClass)) {
       return;
     }
+    final Boolean customizerVote =
+        this.authorityDecisionHelper.evaluateCustomizerVote(entityClass, methodName);
+    if (Boolean.FALSE.equals(customizerVote)) {
+      validateAuthentication(entityClass.getSimpleName(), methodName);
+      throw new AccessDeniedBusinessException(entityClass.getSimpleName(), methodName);
+    }
+    if (Boolean.TRUE.equals(customizerVote)) {
+      return;
+    }
+    final List<String> callerAuthorities = SecurityRuntimeBridge.getCurrentAuthorities();
+    if (this.authorityDecisionHelper.hasExplicitDatabaseDeny(
+        entityClass, methodName, callerAuthorities)) {
+      validateAuthentication(entityClass.getSimpleName(), methodName);
+      throw new AccessDeniedBusinessException(entityClass.getSimpleName(), methodName);
+    }
+    evaluateResourcePolicy(entityClass, methodName, callerAuthorities);
+  }
+
+  /**
+   * Evaluates static metadata, database policies, and default-deny posture for an entity operation.
+   *
+   * @param entityClass target entity class
+   * @param methodName invoked controller method name
+   * @param callerAuthorities current caller authority list
+   */
+  public void evaluateResourcePolicy(
+      final Class<?> entityClass,
+      final String methodName,
+      final List<String> callerAuthorities) {
     final EntitySecurityMetadataDto metadata = getOrComputeSecurityMetadata(entityClass);
-    if (!metadata.isHasSecurityAnnotation()) {
+    final boolean hasDbPolicy = this.authorityDecisionHelper.hasDatabasePolicy(entityClass, methodName);
+    final boolean defaultDeny = this.authorityDecisionHelper.isDefaultDenyActive();
+    if (shouldBypassUnsecuredEntity(metadata, hasDbPolicy, defaultDeny)) {
       return;
     }
-    if (metadata.isPermitAll()) {
+    if (isPermitAllWithoutDbOverride(metadata, hasDbPolicy)) {
       return;
     }
-
-    final boolean isDelete = SecurityConstant.DELETE_OPERATIONS.contains(methodName);
-    final boolean isRead = SecurityConstant.READ_OPERATIONS.contains(methodName);
-    final String[] requiredRoles = metadata.resolveRolesForMethod(methodName, isRead, isDelete);
-
     validateAuthentication(entityClass.getSimpleName(), methodName);
-    validateUserRoles(requiredRoles, entityClass.getSimpleName(), methodName);
+    final Set<String> combinedRequired =
+        this.authorityDecisionHelper.resolveCombinedRequiredAuthorities(
+            metadata, entityClass, methodName);
+    if (combinedRequired.isEmpty()) {
+      assertNonEmptyOrAllow(entityClass.getSimpleName(), methodName, defaultDeny);
+      return;
+    }
+    this.authorityDecisionHelper.assertAuthorityMatch(
+        callerAuthorities,
+        combinedRequired,
+        entityClass.getSimpleName() + CommonConstant.COLON_SEPARATOR + methodName);
+  }
+
+  /**
+   * Checks whether entity access has no static metadata, no DB policy, and no default deny.
+   *
+   * @param metadata entity security metadata
+   * @param hasDbPolicy whether DB rules exist for target
+   * @param defaultDeny whether default-deny posture is active
+   * @return {@code true} if unsecured entity should be allowed
+   */
+  public boolean shouldBypassUnsecuredEntity(
+      final EntitySecurityMetadataDto metadata,
+      final boolean hasDbPolicy,
+      final boolean defaultDeny) {
+    if (metadata.isHasSecurityAnnotation()) {
+      return false;
+    }
+    if (hasDbPolicy) {
+      return false;
+    }
+    return !defaultDeny;
+  }
+
+  /**
+   * Checks whether {@code permitAll = true} allows entry when no overriding DB policy exists.
+   *
+   * @param metadata entity security metadata
+   * @param hasDbPolicy whether DB rules exist for target
+   * @return {@code true} if access can skip authentication
+   */
+  public boolean isPermitAllWithoutDbOverride(
+      final EntitySecurityMetadataDto metadata, final boolean hasDbPolicy) {
+    if (!metadata.isPermitAll()) {
+      return false;
+    }
+    return !hasDbPolicy;
+  }
+
+  /**
+   * Enforces default-deny when configured on unannotated entities with no policy rules.
+   *
+   * @param entityName target entity simple name
+   * @param methodName invoked controller method name
+   * @param defaultDeny whether default-deny posture is active
+   */
+  public void assertNonEmptyOrAllow(
+      final String entityName, final String methodName, final boolean defaultDeny) {
+    if (defaultDeny) {
+      throw new AccessDeniedBusinessException(entityName, methodName);
+    }
   }
 
   /**
@@ -84,13 +214,14 @@ public final class EntitySecurityEvaluatorHelper {
   }
 
   /**
-   * Introspects static {@link EntitySecurity} annotations once and builds immutable metadata.
+   * Introspects composed {@link EntitySecurity} or {@link HumanPolicyRegistryHelper} metadata once.
    *
    * @param entityClass target entity class
    * @return {@link EntitySecurityMetadataDto}
    */
   public EntitySecurityMetadataDto computeSecurityMetadata(final Class<?> entityClass) {
-    final EntitySecurity security = entityClass.getAnnotation(EntitySecurity.class);
+    final EntitySecurity security =
+        AnnotationReflectionUtil.findAnnotation(entityClass, EntitySecurity.class);
     if (Objects.nonNull(security)) {
       return EntitySecurityMetadataDto.builder()
           .hasSecurityAnnotation(true)
@@ -98,21 +229,18 @@ public final class EntitySecurityEvaluatorHelper {
           .readRoles(security.readRoles())
           .writeRoles(security.writeRoles())
           .deleteRoles(security.deleteRoles())
+          .permissions(security.permissions())
           .build();
     }
     final EntitySecurityMetadataDto policyMetadata = resolveHumanPolicyMetadata(entityClass);
     if (Objects.nonNull(policyMetadata)) {
       return policyMetadata;
     }
-    return EntitySecurityMetadataDto.builder()
-        .hasSecurityAnnotation(false)
-        .permitAll(true)
-        .build();
+    return EntitySecurityMetadataDto.builder().hasSecurityAnnotation(false).permitAll(true).build();
   }
 
   /**
-   * Resolves {@link EntitySecurityMetadataDto} from dynamic human-language security policies when
-   * registered.
+   * Resolves {@link EntitySecurityMetadataDto} from dynamic human-language security policies.
    *
    * @param entityClass target entity class
    * @return resolved metadata DTO or {@code null}
@@ -121,7 +249,8 @@ public final class EntitySecurityEvaluatorHelper {
     if (Objects.isNull(humanPolicyRegistryHelper)) {
       return null;
     }
-    final Optional<HumanPolicyDefinitionDto> opt = humanPolicyRegistryHelper.resolvePolicy(entityClass);
+    final Optional<HumanPolicyDefinitionDto> opt =
+        humanPolicyRegistryHelper.resolvePolicy(entityClass);
     if (opt.isEmpty()) {
       return null;
     }
@@ -132,15 +261,14 @@ public final class EntitySecurityEvaluatorHelper {
     return EntitySecurityMetadataDto.builder()
         .hasSecurityAnnotation(true)
         .permitAll(false)
-        .readRoles(def.getReadRoles().toArray(new String[0]))
-        .writeRoles(def.getWriteRoles().toArray(new String[0]))
-        .deleteRoles(def.getDeleteRoles().toArray(new String[0]))
+        .readRoles(def.getReadRoles().toArray(new String[CommonConstant.ZERO]))
+        .writeRoles(def.getWriteRoles().toArray(new String[CommonConstant.ZERO]))
+        .deleteRoles(def.getDeleteRoles().toArray(new String[CommonConstant.ZERO]))
         .build();
   }
 
   /**
-   * Checks whether a {@link HumanPolicyDefinitionDto} declares at least one read, write, or delete
-   * role.
+   * Checks whether a {@link HumanPolicyDefinitionDto} declares read, write, or delete roles.
    *
    * @param def policy definition DTO
    * @return {@code true} if any role list is non-empty
@@ -156,90 +284,16 @@ public final class EntitySecurityEvaluatorHelper {
   }
 
   /**
-   * Resolves the array of required roles based on operation type (read, write, or delete).
-   *
-   * @param security the {@link EntitySecurity} annotation
-   * @param methodName the operation method name
-   * @return the array of required roles
-   */
-  public String[] resolveRequiredRoles(final EntitySecurity security, final String methodName) {
-    if (SecurityConstant.DELETE_OPERATIONS.contains(methodName)) {
-      return security.deleteRoles();
-    }
-    if (SecurityConstant.READ_OPERATIONS.contains(methodName)) {
-      return security.readRoles();
-    }
-    return security.writeRoles();
-  }
-
-  /**
    * Validates whether the current request is authenticated.
    *
-   * @param entityName the target entity simple name
-   * @param methodName the operation method name
-   * @throws UnauthorizedBusinessException if the principal is unauthenticated
+   * @param entityName target entity simple name
+   * @param methodName operation method name
+   * @throws UnauthorizedBusinessException if unauthenticated
    */
-  public void validateAuthentication(
-      final String entityName,
-      final String methodName) {
+  public void validateAuthentication(final String entityName, final String methodName) {
     if (!SecurityRuntimeBridge.isAuthenticated()) {
       log.warn(LogConstant.LOG_WARN_UNAUTHENTICATED, entityName, methodName);
       throw new UnauthorizedBusinessException(SecurityConstant.MSG_UNAUTHORIZED);
     }
   }
-
-  /**
-   * Validates user roles against required roles using SecurityRuntimeBridge.
-   *
-   * @param requiredRoles array of required roles
-   * @param entityName entity name
-   * @param methodName method name
-   */
-  public void validateUserRoles(
-      final String[] requiredRoles,
-      final String entityName,
-      final String methodName) {
-    if (Objects.isNull(requiredRoles)) {
-      return;
-    }
-    if (requiredRoles.length == CommonConstant.ZERO) {
-      return;
-    }
-
-    final List<String> authorities = SecurityRuntimeBridge.getCurrentAuthorities();
-    final boolean hasRole = matchAnyRole(authorities, requiredRoles);
-
-    if (!hasRole) {
-      log.warn(
-          LogConstant.LOG_WARN_ACCESS_DENIED,
-          SecurityRuntimeBridge.getCurrentPrincipal(),
-          entityName,
-          methodName,
-          String.join(CommonConstant.COMMA_SEPARATOR, requiredRoles)
-      );
-      throw new AccessDeniedBusinessException(entityName, methodName);
-    }
-  }
-
-  /**
-   * Matches authorities list against required roles.
-   *
-   * @param authorities user granted authorities
-   * @param requiredRoles list of required roles
-   * @return true if matching role found
-   */
-  public boolean matchAnyRole(
-      final List<String> authorities,
-      final String[] requiredRoles) {
-    if (Objects.isNull(authorities)) {
-      return false;
-    }
-    for (final String requiredRole : requiredRoles) {
-      if (authorities.contains(requiredRole)) {
-        return true;
-      }
-    }
-    return false;
-  }
 }
-

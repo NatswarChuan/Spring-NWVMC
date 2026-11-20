@@ -109,7 +109,7 @@ public final class CacheEngineFactoryHelper {
       );
       return cacheManager;
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_CAFFEINE_CACHE_MANAGER_INSTANTIATION, ex.getMessage());
+      log.warn(CommonConstant.STR_CAFFEINE_CACHE_MANAGER_INSTANTIATION, ex.getMessage(), ex);
       return null;
     }
   }
@@ -187,7 +187,7 @@ public final class CacheEngineFactoryHelper {
       log.info(CommonConstant.STR_CONFIGURED_TWO_TIER_COMPOSITE_CACHE);
       return compositeManager;
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_COMPOSITE_CACHE_MANAGER_CREATION_FAI, ex.getMessage());
+      log.warn(CommonConstant.STR_COMPOSITE_CACHE_MANAGER_CREATION_FAI, ex.getMessage(), ex);
       return l1Caffeine;
     }
   }

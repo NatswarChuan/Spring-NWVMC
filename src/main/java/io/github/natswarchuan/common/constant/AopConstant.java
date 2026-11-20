@@ -59,5 +59,16 @@ public final class AopConstant {
 
   /** Separator used between field name and value diff. */
   public static final String DIFF_FIELD_SEPARATOR = ": ";
+
+  /** Standard 24-hour idempotency TTL duration in seconds. */
+  public static final long SECONDS_PER_DAY = 86400L;
+
+  /** Log operation identifier for dynamic proxy idempotency enforcement. */
+  public static final String OP_PROXY_IDEMPOTENCY = "proxyIdempotency";
+
+  /** AspectJ pointcut expression matching class-level or method-level {@code @Idempotent}. */
+  public static final String POINTCUT_IDEMPOTENT =
+      "@within(io.github.natswarchuan.core.annotation.Idempotent)"
+          + " || @annotation(io.github.natswarchuan.core.annotation.Idempotent)";
 }
 

@@ -89,4 +89,8 @@ public final class CustomizerGroupConstant {
 
   /** Log template when inspecting telemetry endpoint completes. */
   public static final String LOG_TELEMETRY_FINISH = "Finished ecosystem customizers telemetry inspection: totalCustomizers={}";
+
+  /** Log template when applying SecurityFilterChain hooks to HttpSecurity. */
+  public static final String LOG_FILTER_CHAIN_CUSTOMIZE_START =
+      "Applying {} SecurityIdentityCustomizer filter-chain hook(s)";
 }

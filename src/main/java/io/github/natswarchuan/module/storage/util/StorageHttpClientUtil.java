@@ -70,7 +70,7 @@ public final class StorageHttpClientUtil {
       if (ex instanceof InterruptedException) {
         Thread.currentThread().interrupt();
       }
-      log.warn(CommonConstant.STR_S3_HTTP_DIRECT_UPLOAD_SKIPPED_OR_SIM, ex.getMessage());
+      log.warn(CommonConstant.STR_S3_HTTP_DIRECT_UPLOAD_SKIPPED_OR_SIM, ex.getMessage(), ex);
     }
   }
 }

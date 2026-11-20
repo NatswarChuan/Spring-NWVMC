@@ -71,7 +71,7 @@ public final class WebhookHmacSignerHelper {
       log.info(WebhookConstant.LOG_SIGNATURE_FINISH);
       return WebhookConstant.SIGNATURE_PREFIX.concat(hexSignature);
     } catch (NoSuchAlgorithmException | InvalidKeyException ex) {
-      log.error(CommonConstant.STR_FAILED_TO_COMPUTE_HMAC_SHA256_SIGNAT, ex.getMessage());
+      log.error(CommonConstant.STR_FAILED_TO_COMPUTE_HMAC_SHA256_SIGNAT, ex.getMessage(), ex);
       throw new WebhookDeliveryException(
           StandardHttpStatus.INTERNAL_SERVER_ERROR,
           WebhookConstant.ERR_WEBHOOK_DELIVERY_FAILED,

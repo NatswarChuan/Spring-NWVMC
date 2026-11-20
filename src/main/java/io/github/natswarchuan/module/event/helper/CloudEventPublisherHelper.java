@@ -145,7 +145,7 @@ public final class CloudEventPublisherHelper {
         method.invoke(eventPublisher, event);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_EVENT_PUBLICATION_REFLECTION_SKIPPED, ex.getMessage());
+      log.debug(CommonConstant.STR_EVENT_PUBLICATION_REFLECTION_SKIPPED, ex.getMessage(), ex);
     }
   }
 

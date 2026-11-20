@@ -155,7 +155,7 @@ public final class MultiPlatformDataSourceRegistryHelper {
     } catch (final Exception ex) {
       meta.setStatus(DatabasePlatformConstant.STATUS_DOWN);
       meta.setLatencyMs(-1L);
-      log.warn(CommonConstant.STR_CLUSTER_HEALTH_CHECK_FAILED_FOR, clusterKey, ex.getMessage());
+      log.warn(CommonConstant.STR_CLUSTER_HEALTH_CHECK_FAILED_FOR, clusterKey, ex.getMessage(), ex);
     }
     return meta;
   }

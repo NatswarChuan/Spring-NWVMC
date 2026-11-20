@@ -13,6 +13,7 @@ import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.exception.BusinessRuleViolationException;
 import io.github.natswarchuan.exception.ConflictBusinessException;
+import io.github.natswarchuan.module.security.helper.TenantSecurityFilterHelper;
 import io.github.natswarchuan.testapp.entity.Product;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,9 @@ public class EntityBusinessRuleEngineHelperTest {
   @Mock
   private DynamicJpaExecutionHelper jpaExecutionHelper;
 
+  @Mock
+  private TenantSecurityFilterHelper tenantSecurityFilterHelper;
+
   private EntityAutoFieldAndStateHelper autoFieldAndStateHelper;
   private EntityBusinessRuleEngineHelper ruleEngineHelper;
 
@@ -40,7 +44,8 @@ public class EntityBusinessRuleEngineHelperTest {
     autoFieldAndStateHelper = new EntityAutoFieldAndStateHelper(null);
     ruleEngineHelper = new EntityBusinessRuleEngineHelper(
         jpaExecutionHelper,
-        autoFieldAndStateHelper
+        autoFieldAndStateHelper,
+        tenantSecurityFilterHelper
     );
   }
 

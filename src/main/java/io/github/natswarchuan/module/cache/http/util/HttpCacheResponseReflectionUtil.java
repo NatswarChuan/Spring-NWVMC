@@ -3,9 +3,11 @@ package io.github.natswarchuan.module.cache.http.util;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
+import io.github.natswarchuan.common.util.MethodHandleCacheUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.github.natswarchuan.module.cache.http.constant.HttpCacheConstant;
+import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.HashMap;
@@ -38,14 +40,14 @@ public final class HttpCacheResponseReflectionUtil {
     if (Objects.isNull(response)) {
       return null;
     }
-    final Method getBody =
-        ReflectionMetadataCacheUtil.resolveMethod(response.getClass(), CommonConstant.STR_GET_BODY);
+    final MethodHandle getBody =
+        MethodHandleCacheUtil.resolveMethodHandle(response.getClass(), CommonConstant.STR_GET_BODY);
     if (Objects.isNull(getBody)) {
       return response;
     }
     try {
       return getBody.invoke(response);
-    } catch (final Exception ex) {
+    } catch (final Throwable ex) {
       return response;
     }
   }
@@ -60,8 +62,8 @@ public final class HttpCacheResponseReflectionUtil {
     if (Objects.isNull(attrs)) {
       return null;
     }
-    final Method getReq =
-        ReflectionMetadataCacheUtil.resolveMethod(attrs.getClass(), CommonConstant.STR_GET_REQUEST);
+    final MethodHandle getReq =
+        MethodHandleCacheUtil.resolveMethodHandle(attrs.getClass(), CommonConstant.STR_GET_REQUEST);
     if (Objects.isNull(getReq)) {
       return null;
     }
@@ -70,15 +72,15 @@ public final class HttpCacheResponseReflectionUtil {
       if (Objects.isNull(req)) {
         return null;
       }
-      final Method getHeader =
-          ReflectionMetadataCacheUtil.resolveMethod(
+      final MethodHandle getHeader =
+          MethodHandleCacheUtil.resolveMethodHandle(
               req.getClass(), CommonConstant.STR_GET_HEADER, String.class);
       if (Objects.isNull(getHeader)) {
         return null;
       }
       return (String) getHeader.invoke(req, HttpCacheConstant.HEADER_IF_NONE_MATCH);
-    } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_RESOLVE_IF_NONE_MATCH_HEAD, ex.getMessage());
+    } catch (final Throwable ex) {
+      log.debug(CommonConstant.STR_FAILED_TO_RESOLVE_IF_NONE_MATCH_HEAD, ex.getMessage(), ex);
       return null;
     }
   }
@@ -93,8 +95,8 @@ public final class HttpCacheResponseReflectionUtil {
     if (Objects.isNull(attrs)) {
       return CommonConstant.EMPTY_STRING;
     }
-    final Method getReq =
-        ReflectionMetadataCacheUtil.resolveMethod(attrs.getClass(), CommonConstant.STR_GET_REQUEST);
+    final MethodHandle getReq =
+        MethodHandleCacheUtil.resolveMethodHandle(attrs.getClass(), CommonConstant.STR_GET_REQUEST);
     if (Objects.isNull(getReq)) {
       return CommonConstant.EMPTY_STRING;
     }
@@ -103,14 +105,14 @@ public final class HttpCacheResponseReflectionUtil {
       if (Objects.isNull(req)) {
         return CommonConstant.EMPTY_STRING;
       }
-      final Method getUri =
-          ReflectionMetadataCacheUtil.resolveMethod(
+      final MethodHandle getUri =
+          MethodHandleCacheUtil.resolveMethodHandle(
               req.getClass(), CommonConstant.STR_GET_REQUEST_URI);
       if (Objects.isNull(getUri)) {
         return CommonConstant.EMPTY_STRING;
       }
       return (String) getUri.invoke(req);
-    } catch (final Exception ex) {
+    } catch (final Throwable ex) {
       return CommonConstant.EMPTY_STRING;
     }
   }
@@ -145,22 +147,22 @@ public final class HttpCacheResponseReflectionUtil {
     try {
       final Class<?> respClass = originalResponse.getClass();
       final Object body =
-          ReflectionMetadataCacheUtil.resolveMethod(respClass, CommonConstant.STR_GET_BODY)
+          MethodHandleCacheUtil.resolveMethodHandle(respClass, CommonConstant.STR_GET_BODY)
               .invoke(originalResponse);
       final Object status =
-          ReflectionMetadataCacheUtil.resolveMethod(respClass, CommonConstant.STR_GET_STATUS_CODE)
+          MethodHandleCacheUtil.resolveMethodHandle(respClass, CommonConstant.STR_GET_STATUS_CODE)
               .invoke(originalResponse);
       final Object originalHeaders =
-          ReflectionMetadataCacheUtil.resolveMethod(respClass, CommonConstant.STR_GET_HEADERS)
+          MethodHandleCacheUtil.resolveMethodHandle(respClass, CommonConstant.STR_GET_HEADERS)
               .invoke(originalResponse);
       final Object headers = buildEnrichedHeaders(originalHeaders, eTag, cacheControl);
-      final Constructor<?> entityCtor = resolveResponseEntityConstructor();
-      if (Objects.isNull(entityCtor)) {
+      final MethodHandle entityCtorHandle = resolveResponseEntityConstructorHandle();
+      if (Objects.isNull(entityCtorHandle)) {
         return originalResponse;
       }
-      return entityCtor.newInstance(body, headers, status);
-    } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_RESPONSE_ENTITY_CACHE_HEADERS_ATTACH, ex.getMessage());
+      return entityCtorHandle.invoke(body, headers, status);
+    } catch (final Throwable ex) {
+      log.debug(CommonConstant.STR_RESPONSE_ENTITY_CACHE_HEADERS_ATTACH, ex.getMessage(), ex);
       return originalResponse;
     }
   }
@@ -172,23 +174,41 @@ public final class HttpCacheResponseReflectionUtil {
    * @param eTag entity tag value
    * @param cacheControl cache control directive
    * @return new HTTP headers object
-   * @throws Exception when reflective header construction fails
+   * @throws Throwable when reflective header construction fails
    */
   public static Object buildEnrichedHeaders(
       final Object originalHeaders, final String eTag, final String cacheControl)
-      throws Exception {
+      throws Throwable {
     final Class<?> headersClass =
         ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_HTTP_HEADERS);
     final Object headers =
-        ReflectionMetadataCacheUtil.resolveConstructor(headersClass).newInstance();
-    ReflectionMetadataCacheUtil.resolveMethod(headersClass, CommonConstant.STR_PUT_ALL, Map.class)
+        MethodHandleCacheUtil.resolveConstructorHandle(headersClass).invoke();
+    MethodHandleCacheUtil.resolveMethodHandle(
+            headersClass, CommonConstant.STR_PUT_ALL, Map.class)
         .invoke(headers, originalHeaders);
-    final Method setMethod =
-        ReflectionMetadataCacheUtil.resolveMethod(
+    final MethodHandle setHandle =
+        MethodHandleCacheUtil.resolveMethodHandle(
             headersClass, CommonConstant.SETTER_PREFIX, String.class, String.class);
-    setMethod.invoke(headers, HttpCacheConstant.HEADER_ETAG, eTag);
-    setMethod.invoke(headers, HttpCacheConstant.HEADER_CACHE_CONTROL, cacheControl);
+    setHandle.invoke(headers, HttpCacheConstant.HEADER_ETAG, eTag);
+    setHandle.invoke(headers, HttpCacheConstant.HEADER_CACHE_CONTROL, cacheControl);
     return headers;
+  }
+
+  /**
+   * Resolves the 3-argument constructor {@link MethodHandle} for {@code ResponseEntity(body,
+   * headers, statusCode)}.
+   *
+   * @return cached constructor {@link MethodHandle} or {@code null}
+   */
+  public static MethodHandle resolveResponseEntityConstructorHandle() {
+    final Class<?> entityClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_RESPONSE_ENTITY);
+    final Class<?> multiValueMapClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_MULTI_VALUE_MAP);
+    final Class<?> httpStatusCodeClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_HTTP_STATUS_CODE);
+    return MethodHandleCacheUtil.resolveConstructorHandle(
+        entityClass, Object.class, multiValueMapClass, httpStatusCodeClass);
   }
 
   /**

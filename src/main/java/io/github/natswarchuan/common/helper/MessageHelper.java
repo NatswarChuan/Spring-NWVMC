@@ -185,7 +185,7 @@ public final class MessageHelper {
         return formatMessagePattern(pattern, args);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_HOST_MESSAGE_SOURCE_RESOLUTION_FAILE, ex.getMessage());
+      log.debug(CommonConstant.STR_HOST_MESSAGE_SOURCE_RESOLUTION_FAILE, ex.getMessage(), ex);
     }
     return null;
   }

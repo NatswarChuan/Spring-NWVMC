@@ -129,7 +129,9 @@ public final class CustomSqlExecutionHelper {
       return (CustomSqlProvider) ctor.newInstance();
     } catch (final Exception reflectEx) {
       log.error(
-          CommonConstant.STR_UNABLE_TO_INSTANTIATE_CUSTOM_SQL_PRO, reflectEx.getMessage());
+          CommonConstant.STR_UNABLE_TO_INSTANTIATE_CUSTOM_SQL_PRO,
+          reflectEx.getMessage(),
+          reflectEx);
       return null;
     }
   }
@@ -145,7 +147,7 @@ public final class CustomSqlExecutionHelper {
         return customSqlProvider;
       }
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_CUSTOM_SQL_PROVIDER_BEAN_NOT_FOUND_I, ex.getMessage());
+      log.warn(CommonConstant.STR_CUSTOM_SQL_PROVIDER_BEAN_NOT_FOUND_I, ex.getMessage(), ex);
     }
     return null;
   }
@@ -196,7 +198,7 @@ public final class CustomSqlExecutionHelper {
         nativeQuery.setResultTransformer(Transformers.ALIAS_TO_ENTITY_MAP);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_UNABLE_TO_UNWRAP_NATIVE_QUERY_FOR_AL, ex.getMessage());
+      log.debug(CommonConstant.STR_UNABLE_TO_UNWRAP_NATIVE_QUERY_FOR_AL, ex.getMessage(), ex);
     }
   }
 

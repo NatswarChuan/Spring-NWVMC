@@ -22,6 +22,13 @@ public final class CacheConstant {
   /** SpEL expression building the cache key from the entity name and ID. */
   public static final String SPEL_KEY_ENTITY_BY_ID = "#entityClass.simpleName + ':' + #id";
 
+  /** SpEL expression building the cache key for upsert/create payloads carrying an identifier. */
+  public static final String SPEL_KEY_ENTITY_UPSERT =
+      "#entityClass.simpleName + ':' + (#result != null ? #result.id : (#payload != null ? #payload.id : ''))";
+
+  /** SpEL expression building the cache key from entity name and {@code sourceId} parameter. */
+  public static final String SPEL_KEY_ENTITY_SOURCE_ID = "#entityClass.simpleName + ':' + #sourceId";
+
   /** SpEL expression building the cache key from the fully qualified entity class name. */
   public static final String SPEL_KEY_ENTITY_NAME = "#entityClass.name";
 

@@ -13,6 +13,7 @@ import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.module.devex.constant.DevExConstant;
 import io.github.natswarchuan.module.devex.dto.EntityValidationDiagnosticDto;
 import io.github.natswarchuan.module.devex.helper.DeveloperFriendlyDiagnosticsHelper;
+import io.github.natswarchuan.module.security.util.DatabaseRbacFailFastValidatorUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -48,7 +49,48 @@ public final class StartupDiagnosticsUtil {
       throw new InvalidConfigurationException(
           SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
     }
+    validateQueryGuardrails(properties.getQueryGuardrails());
     validateAndHardenSecurity(properties.getSecurity(), properties.getStudio());
+  }
+
+  /**
+   * Validates positive boundary invariants on runtime query DoS guardrails during startup.
+   *
+   * @param guardrails query guardrail configuration container (may be null)
+   * @throws InvalidConfigurationException when any guardrail ceiling is below 1
+   */
+  public static void validateQueryGuardrails(
+      final io.github.natswarchuan.config.properties.QueryGuardrailProperties guardrails) {
+    if (Objects.isNull(guardrails)) {
+      return;
+    }
+    if (guardrails.getMaxJoinDepth()
+        < io.github.natswarchuan.common.constant.QueryGuardrailConstant.MIN_GUARDRAIL_LIMIT) {
+      throw new InvalidConfigurationException(
+          io.github.natswarchuan.common.constant.QueryGuardrailConstant.ERR_INVALID_GUARDRAIL_LIMIT,
+          io.github.natswarchuan.common.constant.QueryGuardrailConstant.MSG_INVALID_MAX_JOIN_DEPTH);
+    }
+    if (guardrails.getMaxFilterCriteria()
+        < io.github.natswarchuan.common.constant.QueryGuardrailConstant.MIN_GUARDRAIL_LIMIT) {
+      throw new InvalidConfigurationException(
+          io.github.natswarchuan.common.constant.QueryGuardrailConstant.ERR_INVALID_GUARDRAIL_LIMIT,
+          io.github.natswarchuan.common.constant.QueryGuardrailConstant
+              .MSG_INVALID_MAX_FILTER_CRITERIA);
+    }
+    if (guardrails.getMaxPageSize()
+        < io.github.natswarchuan.common.constant.QueryGuardrailConstant.MIN_GUARDRAIL_LIMIT) {
+      throw new InvalidConfigurationException(
+          io.github.natswarchuan.common.constant.QueryGuardrailConstant.ERR_INVALID_GUARDRAIL_LIMIT,
+          io.github.natswarchuan.common.constant.QueryGuardrailConstant
+              .MSG_INVALID_GUARDRAIL_PAGE_SIZE);
+    }
+    if (guardrails.getMaxUnpagedFetchLimit()
+        < io.github.natswarchuan.common.constant.QueryGuardrailConstant.MIN_GUARDRAIL_LIMIT) {
+      throw new InvalidConfigurationException(
+          io.github.natswarchuan.common.constant.QueryGuardrailConstant.ERR_INVALID_GUARDRAIL_LIMIT,
+          io.github.natswarchuan.common.constant.QueryGuardrailConstant
+              .MSG_INVALID_MAX_UNPAGED_FETCH_LIMIT);
+    }
   }
 
   /**
@@ -135,6 +177,15 @@ public final class StartupDiagnosticsUtil {
             diagnostic.getEntityName(),
             diagnostic.getRecommendedFix());
     throw new InvalidConfigurationException(DevExConstant.ERR_ENTITY_CONFIGURATION, message);
+  }
+
+  /**
+   * Performs Fail-Fast structural verification on declarative database RBAC entity markers.
+   *
+   * @param entityClass candidate JPA entity class
+   */
+  public static void assertDatabaseRbacCompliant(final Class<?> entityClass) {
+    DatabaseRbacFailFastValidatorUtil.validateDatabaseRbacAnnotations(entityClass);
   }
 
   /**

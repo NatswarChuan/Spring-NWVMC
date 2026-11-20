@@ -75,6 +75,9 @@ public class TraceIdFilter implements HttpFilterHandler {
     MDC.put(CommonConstant.KEY_TRACE_ID, context.getTraceId());
     MDC.put(CommonConstant.KEY_SPAN_ID, context.getSpanId());
     MDC.put(CommonConstant.KEY_PARENT_SPAN_ID, context.getParentSpanId());
+    if (Objects.nonNull(context.getTracestate())) {
+      MDC.put(HttpHeaderConstant.HEADER_W3C_TRACESTATE, context.getTracestate());
+    }
 
     response.setHeader(HttpHeaderConstant.HEADER_TRACE_ID, context.getTraceId());
     response.setHeader(HttpHeaderConstant.HEADER_W3C_TRACEPARENT, context.toTraceparentHeader());
@@ -87,6 +90,7 @@ public class TraceIdFilter implements HttpFilterHandler {
       MDC.remove(CommonConstant.KEY_TRACE_ID);
       MDC.remove(CommonConstant.KEY_SPAN_ID);
       MDC.remove(CommonConstant.KEY_PARENT_SPAN_ID);
+      MDC.remove(HttpHeaderConstant.HEADER_W3C_TRACESTATE);
     }
   }
 

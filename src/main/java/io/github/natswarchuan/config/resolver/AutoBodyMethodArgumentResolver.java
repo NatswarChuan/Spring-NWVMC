@@ -10,7 +10,7 @@ import io.github.natswarchuan.common.util.AutoBodyValidationUtil;
 import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
 import io.github.natswarchuan.common.util.WebRequestReflectionUtil;
 import io.github.natswarchuan.core.annotation.AutoBody;
-import io.github.natswarchuan.core.bridge.DynamicMethodArgumentResolver;
+import io.github.natswarchuan.core.resolver.DynamicMethodArgumentResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.InputStream;
 import java.lang.annotation.Annotation;
@@ -36,13 +36,13 @@ import lombok.extern.slf4j.Slf4j;
 public class AutoBodyMethodArgumentResolver implements DynamicMethodArgumentResolver {
 
   private final ObjectMapper objectMapper;
+  private final Object validator;
 
   /** {@inheritDoc} */
   @Override
   public Object resolveArgument(final Object parameter, final Object webRequest) throws Exception {
     return resolveArgument(parameter, null, webRequest, null);
   }
-  private final Object validator;
 
   /**
    * Checks whether parameter is annotated with @AutoBody.
@@ -58,6 +58,9 @@ public class AutoBodyMethodArgumentResolver implements DynamicMethodArgumentReso
     for (final Annotation annotation : annotations) {
       final String simpleName = annotation.annotationType().getSimpleName();
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_AUTO_BODY)) {
+        return true;
+      }
+      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_REQUEST_BODY)) {
         return true;
       }
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_FRAMEWORK_BODY)) {
@@ -154,7 +157,7 @@ public class AutoBodyMethodArgumentResolver implements DynamicMethodArgumentReso
       final InputStream inputStream = servletRequest.getInputStream();
       return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_READ_HTTP_REQUEST_BODY, ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_TO_READ_HTTP_REQUEST_BODY, ex.getMessage(), ex);
       return null;
     }
   }

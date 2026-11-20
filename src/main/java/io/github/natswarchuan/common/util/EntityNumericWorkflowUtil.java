@@ -55,7 +55,7 @@ public final class EntityNumericWorkflowUtil {
     try {
       return new BigDecimal(deltaRaw.trim());
     } catch (final NumberFormatException ex) {
-      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
+      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
       throw new InvalidParameterException(ApiEndpointConstant.PARAM_DELTA, deltaRaw);
     }
   }

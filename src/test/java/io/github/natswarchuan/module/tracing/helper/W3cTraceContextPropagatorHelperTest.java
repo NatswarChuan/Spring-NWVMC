@@ -2,10 +2,13 @@ package io.github.natswarchuan.module.tracing.helper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.UuidUtil;
+import io.github.natswarchuan.common.util.W3cTraceContextUtil;
 import io.github.natswarchuan.module.tracing.dto.W3cTraceContextDto;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 
 /**
  * Unit tests validating W3C TraceContext parsing, generation, format validation,
@@ -19,9 +22,15 @@ public class W3cTraceContextPropagatorHelperTest {
 
   private W3cTraceContextPropagatorHelper helper;
 
-  @BeforeEach
+  @org.junit.jupiter.api.BeforeEach
   public void setUp() {
     helper = new W3cTraceContextPropagatorHelper();
+    MDC.clear();
+  }
+
+  @org.junit.jupiter.api.AfterEach
+  public void tearDown() {
+    MDC.clear();
   }
 
   @Test
@@ -87,6 +96,21 @@ public class W3cTraceContextPropagatorHelperTest {
 
     assertThat(context.getTraceId()).isEqualTo("e1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6");
     assertThat(context.getSpanId()).hasSize(16);
+  }
+
+  @Test
+  @DisplayName("W3cTraceContextUtil builds valid traceparent directly from UUIDv7 MDC context")
+  public void testBuildTraceparentFromMdcAndValidateFormat() {
+    final String uuidV7 = UuidUtil.generateUuidV7().toString();
+    MDC.put(CommonConstant.KEY_TRACE_ID, uuidV7);
+    MDC.put(CommonConstant.KEY_SPAN_ID, "00f067aa0ba902b7");
+
+    final String traceparent = W3cTraceContextUtil.buildTraceparentFromMdc();
+    MDC.remove(CommonConstant.KEY_TRACE_ID);
+    MDC.remove(CommonConstant.KEY_SPAN_ID);
+    assertThat(traceparent).isNotBlank();
+    assertThat(W3cTraceContextUtil.isValidTraceparentFormat(traceparent)).isTrue();
+    assertThat(W3cTraceContextUtil.isValidTraceparentFormat("invalid-header")).isFalse();
   }
 }
 

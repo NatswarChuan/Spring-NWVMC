@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.BatchExecutionResultDto;
 import io.github.natswarchuan.common.dto.BatchRowErrorDto;
+import io.github.natswarchuan.common.util.ControllerProxyContextUtil;
 import io.github.natswarchuan.common.util.CsvCellTypeCoercionUtil;
 import io.github.natswarchuan.common.util.CsvParsingAndCoercionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
@@ -89,6 +90,7 @@ public final class CsvDataImportHelper {
 
     BatchExecutionResultDto executionResult = null;
     if (!validEntities.isEmpty()) {
+      ControllerProxyContextUtil.injectTenantIdForListIfPresent(deps, validEntities);
       executionResult =
           deps.getBatchProcessingService().executeChunkedBatch(entityClass, validEntities, chunkSize);
     }

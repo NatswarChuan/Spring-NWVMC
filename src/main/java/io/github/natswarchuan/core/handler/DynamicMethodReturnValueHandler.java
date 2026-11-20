@@ -1,11 +1,11 @@
-package io.github.natswarchuan.core.bridge;
+package io.github.natswarchuan.core.handler;
 
 /**
  * Pure Java SPI contract mirroring Spring MVC {@code HandlerMethodReturnValueHandler} without any
  * compile-time framework dependencies.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.0.3
  * @since 2026-11-14
  */
 public interface DynamicMethodReturnValueHandler {
@@ -28,4 +28,3 @@ public interface DynamicMethodReturnValueHandler {
    */
   void handleReturnValue(Object returnValue, Object returnType, Object webRequest) throws Exception;
 }
-

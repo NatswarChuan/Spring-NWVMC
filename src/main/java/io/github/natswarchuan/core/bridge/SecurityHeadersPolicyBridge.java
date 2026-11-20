@@ -219,7 +219,10 @@ public final class SecurityHeadersPolicyBridge {
   public static void configureAuthorizedRequestsReflectively(
       final Object http, final Class<?> customizerClass, final boolean studioEnabled)
       throws Exception {
-    final String[] publicPaths = SecurityExposurePolicyBridge.resolvePublicPaths(studioEnabled);
+    final boolean requireAuth =
+        SecurityExposurePolicyBridge.resolveRequireAuthenticatedApiPaths(http);
+    final String[] publicPaths =
+        SecurityExposurePolicyBridge.resolvePublicPaths(studioEnabled, requireAuth);
     final Object authCustomizer = SecurityFilterChainBridge.createCustomizerProxy(
         customizerClass,
         auth -> {

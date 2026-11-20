@@ -41,7 +41,7 @@ public final class DynamicWebMvcProxyBridge {
           new Class<?>[] {targetInterface},
           (proxy, method, args) -> invokeArgumentResolverProxy(resolverInstance, proxy, method, args));
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_METHOD_ARGU, ex.getMessage());
+      log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_METHOD_ARGU, ex.getMessage(), ex);
       return resolverInstance;
     }
   }
@@ -112,7 +112,7 @@ public final class DynamicWebMvcProxyBridge {
           new Class<?>[] {targetInterface},
           (proxy, method, args) -> invokeReturnValueHandlerProxy(handlerInstance, proxy, method, args));
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_METHOD_RETU, ex.getMessage());
+      log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_METHOD_RETU, ex.getMessage(), ex);
       return handlerInstance;
     }
   }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import java.util.Collections;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -54,7 +55,7 @@ class VirtualThreadTaskDecoratorHelperTest {
     final Runnable decorated = decorator.decorate(() -> {
       asyncTraceId.set(MDC.get("traceId"));
       asyncTenantId.set(TenantContextHolder.getTenantId());
-      if (SecurityContextHolder.getContext().getAuthentication() != null) {
+      if (Objects.nonNull(SecurityContextHolder.getContext().getAuthentication())) {
         asyncUser.set(SecurityContextHolder.getContext().getAuthentication().getName());
       }
       latch.countDown();

@@ -3,6 +3,7 @@ package io.github.natswarchuan.config.properties;
 import io.github.natswarchuan.common.constant.CacheConstant;
 import lombok.Getter;
 import lombok.Setter;
+import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
 /**
  * Configuration container for multi-engine caching (Caffeine, Redis, Two-Tier, Simple, None).
@@ -23,10 +24,12 @@ public class CacheEngineProperties {
   /**
    * Caffeine L1 in-memory cache configuration settings.
    */
+  @NestedConfigurationProperty
   private CaffeineProperties caffeine = new CaffeineProperties();
 
   /**
    * Redis L2 distributed cache configuration settings.
    */
+  @NestedConfigurationProperty
   private RedisCacheProperties redis = new RedisCacheProperties();
 }

@@ -48,7 +48,7 @@ public final class CriteriaValueConverterHelper {
     try {
       return parseByTargetType(rawValue.trim(), targetType);
     } catch (final RuntimeException ex) {
-      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
+      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
       throw new InvalidParameterException(fieldPath, ex.getMessage());
     }
   }

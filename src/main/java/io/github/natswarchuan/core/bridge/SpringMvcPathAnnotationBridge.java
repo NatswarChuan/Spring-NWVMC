@@ -246,7 +246,8 @@ public final class SpringMvcPathAnnotationBridge {
           CommonConstant.STR_CREATE_REQUEST_MAPPING_INFO_REFLECTI,
           path,
           httpMethod,
-          ex.getMessage());
+          ex.getMessage(),
+          ex);
       return null;
     }
   }

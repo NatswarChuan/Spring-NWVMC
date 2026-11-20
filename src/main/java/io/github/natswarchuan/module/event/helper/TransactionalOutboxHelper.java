@@ -1,9 +1,5 @@
 package io.github.natswarchuan.module.event.helper;
 
-
-
-import io.github.natswarchuan.module.event.provider.OutboxEventDispatcherProvider;
-import io.github.natswarchuan.module.event.OutboxEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
@@ -18,12 +14,16 @@ import io.github.natswarchuan.module.event.EntityCreatedEvent;
 import io.github.natswarchuan.module.event.EntityDeletedEvent;
 import io.github.natswarchuan.module.event.EntityStateChangedEvent;
 import io.github.natswarchuan.module.event.EntityUpdatedEvent;
+import io.github.natswarchuan.module.event.OutboxEvent;
+import io.github.natswarchuan.module.event.provider.OutboxEventDispatcherProvider;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
 import jakarta.persistence.EntityManager;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -47,6 +47,8 @@ public final class TransactionalOutboxHelper {
   private final List<OutboxEventDispatcherProvider> dispatchers;
   private final DynamicEntityMetricsHelper metricsHelper;
   private final RuntimeContext frameworkContext;
+  private final ReentrantLock outboxDispatchLock = new ReentrantLock();
+  private final AtomicBoolean drainRequested = new AtomicBoolean(false);
 
   /**
    * Automatically enqueues entity domain events into the transactional outbox table
@@ -87,10 +89,11 @@ public final class TransactionalOutboxHelper {
           .build();
 
       entityManager.persist(outboxRecord);
+      recordPendingMetricIncrement();
       log.debug(CommonConstant.STR_ENQUEUED_TRANSACTIONAL_OUTBOX_EVENT, aggregateType, eventType);
       TransactionRuntimeBridge.executeAfterCommit(() -> dispatchPendingOutboxEvents(event));
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_SERIALIZE_OR_ENQUEUE_OUTBO, ex.getMessage());
+      log.warn(CommonConstant.STR_FAILED_TO_SERIALIZE_OR_ENQUEUE_OUTBO, ex.getMessage(), ex);
     }
   }
 
@@ -112,7 +115,7 @@ public final class TransactionalOutboxHelper {
         return id.toString();
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_UNABLE_TO_READ_ENTITY_IDENTIFIER_FOR, ex.getMessage());
+      log.debug(CommonConstant.STR_UNABLE_TO_READ_ENTITY_IDENTIFIER_FOR, ex.getMessage(), ex);
     }
     return CommonConstant.EMPTY_STRING;
   }
@@ -140,37 +143,77 @@ public final class TransactionalOutboxHelper {
   }
 
   /**
-   * Processes pending outbox events after transaction commit in an isolated
-   * {@code PROPAGATION_REQUIRES_NEW} boundary, ensuring at-least-once delivery without requiring
-   * CGLIB subclass proxies on this {@code final class}.
+   * Signals the outbox drainer after transaction commit and processes queued {@code PENDING}
+   * events in an isolated transaction without stranding concurrent commits.
    *
    * @param event domain event trigger
    */
   public void dispatchPendingOutboxEvents(final BaseEntityEvent<?> event) {
-    try {
-      TransactionRuntimeBridge.executeInNewTransaction(
-          frameworkContext,
-          () -> {
-            final List<OutboxEvent> pendingEvents =
-                entityManager
-                    .createQuery(
-                        CommonConstant.STR_SELECT_O_FROM_OUTBOX_EVENT_O_WHERE_O,
-                        OutboxEvent.class
-                    )
-                    .setParameter(CommonConstant.FIELD_STATUS, EventConstant.OUTBOX_STATUS_PENDING)
-                    .setMaxResults(EventConstant.OUTBOX_POLL_BATCH_SIZE)
-                    .getResultList();
-            for (final OutboxEvent record : pendingEvents) {
+    drainRequested.set(true);
+    while (drainRequested.get()) {
+      if (!outboxDispatchLock.tryLock()) {
+        return;
+      }
+      final long startNanos = System.nanoTime();
+      try {
+        while (drainRequested.getAndSet(false)) {
+          executeSingleOutboxDrainCycle();
+        }
+        recordOutboxDurationMetric(System.nanoTime() - startNanos);
+      } catch (final RuntimeException runtimeEx) {
+        throw runtimeEx;
+      } catch (final Throwable ex) {
+        throw new ProxyInvocationException(BridgeConstant.OP_OUTBOX_DISPATCH, ex);
+      } finally {
+        outboxDispatchLock.unlock();
+      }
+    }
+  }
+
+  /** Claims and dispatches one batch of pending outbox events inside a fresh transaction. */
+  public void executeSingleOutboxDrainCycle() throws Throwable {
+    TransactionRuntimeBridge.executeInNewTransaction(
+        frameworkContext,
+        () -> {
+          final List<OutboxEvent> pendingEvents =
+              entityManager
+                  .createQuery(
+                      CommonConstant.STR_SELECT_O_FROM_OUTBOX_EVENT_O_WHERE_O, OutboxEvent.class)
+                  .setParameter(CommonConstant.FIELD_STATUS, EventConstant.OUTBOX_STATUS_PENDING)
+                  .setMaxResults(EventConstant.OUTBOX_POLL_BATCH_SIZE)
+                  .getResultList();
+          recordPendingMetricSnapshot(pendingEvents.size());
+          for (final OutboxEvent record : pendingEvents) {
+            if (claimOutboxEventForDispatch(record)) {
               dispatchSingleEvent(record);
             }
-            return null;
           }
-      );
-    } catch (final RuntimeException runtimeEx) {
-      throw runtimeEx;
-    } catch (final Throwable ex) {
-      throw new ProxyInvocationException(BridgeConstant.OP_OUTBOX_DISPATCH, ex.getMessage());
+          return null;
+        });
+  }
+
+  /**
+   * Atomically transitions a {@code PENDING} outbox row to {@code PROCESSING} to prevent duplicate
+   * dispatch across competing cluster nodes or asynchronous workers.
+   *
+   * @param record candidate outbox event row
+   * @return {@code true} when this worker claimed ownership cleanly
+   */
+  public boolean claimOutboxEventForDispatch(final OutboxEvent record) {
+    if (Objects.isNull(record)) {
+      return false;
     }
+    if (Objects.isNull(record.getId())) {
+      return true;
+    }
+    final int claimed =
+        entityManager
+            .createQuery(CommonConstant.STR_CLAIM_OUTBOX_EVENT_JPQL)
+            .setParameter(CommonConstant.STR_NEW_STATUS, EventConstant.OUTBOX_STATUS_PROCESSING)
+            .setParameter(CommonConstant.FIELD_ID, record.getId())
+            .setParameter(CommonConstant.FIELD_STATUS, EventConstant.OUTBOX_STATUS_PENDING)
+            .executeUpdate();
+    return claimed > CommonConstant.ZERO;
   }
 
   /**
@@ -202,7 +245,8 @@ public final class TransactionalOutboxHelper {
             CommonConstant.STR_DISPATCHER_FAILED_FOR_OUTBOX_EVENT,
             dispatcher.getClass().getSimpleName(),
             record.getId(),
-            ex.getMessage());
+            ex.getMessage(),
+            ex);
         record.setErrorMessage(ex.getMessage());
       }
     }
@@ -218,19 +262,37 @@ public final class TransactionalOutboxHelper {
     if (retries >= EventConstant.OUTBOX_MAX_RETRIES) {
       record.setStatus(EventConstant.OUTBOX_STATUS_FAILED);
       recordOutboxMetric(record.getEventType(), EventConstant.OUTBOX_STATUS_FAILED);
+    } else {
+      record.setStatus(EventConstant.OUTBOX_STATUS_PENDING);
     }
     entityManager.merge(record);
   }
 
-  /**
-   * Records outbox dispatch outcome metrics when {@link #metricsHelper} is available.
-   *
-   * @param eventType domain event type
-   * @param status target outbox dispatch status
-   */
+  /** Records outbox dispatch outcome metrics when {@link #metricsHelper} is available. */
   public void recordOutboxMetric(final String eventType, final String status) {
     if (Objects.nonNull(metricsHelper)) {
       metricsHelper.recordOutboxDispatched(eventType, status);
+    }
+  }
+
+  /** Increments pending outbox gauge when queueing an outbox record. */
+  public void recordPendingMetricIncrement() {
+    if (Objects.nonNull(metricsHelper)) {
+      metricsHelper.incrementOutboxPendingCount();
+    }
+  }
+
+  /** Updates pending outbox gauge from polled pending batch size. */
+  public void recordPendingMetricSnapshot(final int pendingSize) {
+    if (Objects.nonNull(metricsHelper)) {
+      metricsHelper.updateOutboxPendingCount(pendingSize);
+    }
+  }
+
+  /** Records total execution time for outbox batch dispatch. */
+  public void recordOutboxDurationMetric(final long durationNanos) {
+    if (Objects.nonNull(metricsHelper)) {
+      metricsHelper.recordOutboxDispatchDuration(durationNanos);
     }
   }
 }

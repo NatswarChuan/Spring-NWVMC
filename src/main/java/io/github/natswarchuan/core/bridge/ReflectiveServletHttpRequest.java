@@ -49,7 +49,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADER_FAILED_FOR, name, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADER_FAILED_FOR, name, ex.getMessage(), ex);
     }
     return null;
   }
@@ -72,7 +72,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return (Enumeration<String>) enumResult;
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADERS_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADERS_FAILED, ex.getMessage(), ex);
     }
     return Collections.emptyEnumeration();
   }
@@ -91,7 +91,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return (Enumeration<String>) enumResult;
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADER_NAMES_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADER_NAMES_FAILED, ex.getMessage(), ex);
     }
     return Collections.emptyEnumeration();
   }
@@ -109,7 +109,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_METHOD_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_METHOD_FAILED, ex.getMessage(), ex);
     }
     return CommonConstant.HTTP_METHOD_GET;
   }
@@ -127,7 +127,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_REQUEST_URI_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_REQUEST_URI_FAILED, ex.getMessage(), ex);
     }
     return CommonConstant.SLASH_SEPARATOR;
   }
@@ -146,7 +146,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_QUERY_STRING_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_QUERY_STRING_FAILED, ex.getMessage(), ex);
     }
     return null;
   }
@@ -164,7 +164,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_REMOTE_ADDR_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_REMOTE_ADDR_FAILED, ex.getMessage(), ex);
     }
     return CommonConstant.STR_127_0_0_1;
   }
@@ -186,7 +186,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_PARAMETER_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_PARAMETER_FAILED, ex.getMessage(), ex);
     }
     return null;
   }

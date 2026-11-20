@@ -53,7 +53,8 @@ public class CustomAccessDeniedHandler {
     log.warn(
         CommonConstant.STR_FORBIDDEN_ACCESS_ATTEMPT_ON_URI,
         req.getRequestURI(),
-        accessDeniedException.getMessage());
+        accessDeniedException.getMessage(),
+        accessDeniedException);
 
     final ApiResponse<Void> seedEnvelope =
         ApiResponse.error(SecurityConstant.ERR_FORBIDDEN, SecurityConstant.MSG_FORBIDDEN);

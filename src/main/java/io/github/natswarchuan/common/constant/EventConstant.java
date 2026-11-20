@@ -37,6 +37,12 @@ public final class EventConstant {
   /** Default timeout duration for Server-Sent Events connections in milliseconds (30 minutes). */
   public static final long DEFAULT_SSE_TIMEOUT_MILLIS = 1800000L;
 
+  /** Default multiplier translating heartbeat interval seconds into SSE emitter timeout ms. */
+  public static final long DEFAULT_SSE_TIMEOUT_MULTIPLIER = 120L;
+
+  /** Default maximum active SSE emitters allowed per entity topic. */
+  public static final int DEFAULT_MAX_SSE_EMITTERS_PER_ENTITY = 1000;
+
   /** URI sub-path identifying real-time Server-Sent Events streaming endpoints. */
   public static final String SUBPATH_STREAM = "/stream";
 
@@ -51,6 +57,9 @@ public final class EventConstant {
 
   /** Outbox status when an event is newly enqueued pending transmission. */
   public static final String OUTBOX_STATUS_PENDING = "PENDING";
+
+  /** Outbox status when an active worker has atomically claimed the event for dispatch. */
+  public static final String OUTBOX_STATUS_PROCESSING = "PROCESSING";
 
   /** Outbox status when an event has been successfully dispatched. */
   public static final String OUTBOX_STATUS_PUBLISHED = "PUBLISHED";

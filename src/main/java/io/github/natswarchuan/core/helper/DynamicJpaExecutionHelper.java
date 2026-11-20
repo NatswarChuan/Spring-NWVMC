@@ -1,12 +1,16 @@
 package io.github.natswarchuan.core.helper;
 
+import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.constant.QueryGuardrailConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.response.PageResponse;
 import io.github.natswarchuan.common.util.EntityBeanMergeUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.util.JpaAssociationReferenceUtil;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -15,6 +19,7 @@ import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -48,14 +53,10 @@ public final class DynamicJpaExecutionHelper {
    * @return the {@link PageResponse} containing the paginated content and metadata
    */
   public <E> PageResponse<E> executePagedQuery(
-      final Class<E> entityClass,
-      final DynamicQueryRequestDto queryRequest) {
+      final Class<E> entityClass, final DynamicQueryRequestDto queryRequest) {
     log.info(
-        LogConstant.START_ENTITY_OPERATION,
-        LogConstant.OP_EXECUTE_PAGED_QUERY,
-        entityClass.getSimpleName(),
-        queryRequest.getPage()
-    );
+        LogConstant.START_ENTITY_OPERATION, LogConstant.OP_EXECUTE_PAGED_QUERY,
+        entityClass.getSimpleName(), queryRequest.getPage());
     final List<E> content = fetchMatchingRecords(entityClass, queryRequest, true);
     final long totalElements = executeCountQuery(entityClass, queryRequest);
     final int pageNumber = queryRequest.getPage();
@@ -67,19 +68,10 @@ public final class DynamicJpaExecutionHelper {
     final String nextCursor = extractLastRecordCursorId(content);
     final boolean hasNext = (pageNumber + 1) < totalPages;
     final PageResponse<E> response = PageResponse.<E>builder()
-        .content(content)
-        .pageNumber(pageNumber)
-        .pageSize(pageSize)
-        .totalElements(totalElements)
-        .totalPages(totalPages)
-        .hasNext(hasNext)
-        .nextCursorId(nextCursor)
-        .build();
-    log.info(
-        LogConstant.FINISH_ENTITY_OPERATION,
-        LogConstant.OP_EXECUTE_PAGED_QUERY,
-        entityClass.getSimpleName()
-    );
+        .content(content).pageNumber(pageNumber).pageSize(pageSize)
+        .totalElements(totalElements).totalPages(totalPages)
+        .hasNext(hasNext).nextCursorId(nextCursor).build();
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_EXECUTE_PAGED_QUERY, entityClass.getSimpleName());
     return response;
   }
 
@@ -92,72 +84,110 @@ public final class DynamicJpaExecutionHelper {
    * @return the {@link PageResponse} containing the keyset paginated slice and next cursor
    */
   public <E> PageResponse<E> executeKeysetQuery(
-      final Class<E> entityClass,
-      final DynamicQueryRequestDto queryRequest) {
+      final Class<E> entityClass, final DynamicQueryRequestDto queryRequest) {
     log.info(
-        LogConstant.START_ENTITY_OPERATION,
-        LogConstant.OP_EXECUTE_KEYSET_QUERY,
-        entityClass.getSimpleName(),
-        queryRequest.getAfterCursorId()
-    );
-    final DynamicQueryRequestDto keysetRequest = queryRequest.toBuilder()
-        .page(CommonConstant.ZERO)
-        .sortField(CommonConstant.FIELD_ID)
-        .sortDirection(CommonConstant.SORT_ASC)
-        .build();
-    final List<E> records = fetchMatchingRecords(entityClass, keysetRequest, true);
-    final String nextCursor = extractLastRecordCursorId(records);
-    final boolean hasNext = records.size() >= keysetRequest.getSize();
+        LogConstant.START_ENTITY_OPERATION, LogConstant.OP_EXECUTE_KEYSET_QUERY,
+        entityClass.getSimpleName(), queryRequest.getAfterCursorId());
+    validateKeysetSortField(queryRequest.getSortField());
+    final int requestedSize = EntityBeanMergeUtil.resolveSafePageSize(queryRequest.getSize());
+    final String effectiveDirection =
+        EntityBeanMergeUtil.resolveKeysetDirection(queryRequest.getSortDirection());
+    final DynamicQueryRequestDto probeRequest = queryRequest.toBuilder()
+        .page(CommonConstant.ZERO).size(requestedSize + CommonConstant.ONE)
+        .sortDirection(effectiveDirection).build();
+    final List<E> fetched = fetchMatchingRecords(entityClass, probeRequest, true);
+    final boolean hasNext = fetched.size() > requestedSize;
+    final List<E> pageSlice = EntityBeanMergeUtil.sliceToPageSize(fetched, requestedSize, hasNext);
     final PageResponse<E> response = PageResponse.<E>builder()
-        .content(records)
-        .pageNumber(CommonConstant.ZERO)
-        .pageSize(keysetRequest.getSize())
-        .totalElements(records.size())
-        .totalPages(CommonConstant.ONE)
-        .hasNext(hasNext)
-        .nextCursorId(nextCursor)
-        .build();
-    log.info(
-        LogConstant.FINISH_ENTITY_OPERATION,
-        LogConstant.OP_EXECUTE_KEYSET_QUERY,
-        entityClass.getSimpleName()
-    );
+        .content(pageSlice).pageNumber(CommonConstant.ZERO).pageSize(requestedSize)
+        .totalElements(pageSlice.size()).totalPages(CommonConstant.ONE)
+        .hasNext(hasNext).nextCursorId(extractLastRecordCursorId(pageSlice)).build();
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_EXECUTE_KEYSET_QUERY, entityClass.getSimpleName());
     return response;
   }
 
   /**
-   * Fetches entity records matching dynamic filter criteria using {@code LEFT JOIN FETCH}.
+   * Fetches entity records matching dynamic filter criteria, honoring join-skip hints and
+   * unpaged fetch safety ceilings.
    *
    * @param <E> the entity type
    * @param entityClass the entity class
    * @param queryRequest the dynamic query request
    * @param applyPagination flag indicating whether to apply pagination limits
-   * @return the list of eagerly fetched entity records
+   * @return the list of matching entity records
    */
   public <E> List<E> fetchMatchingRecords(
-      final Class<E> entityClass,
-      final DynamicQueryRequestDto queryRequest,
-      final boolean applyPagination) {
+      final Class<E> entityClass, final DynamicQueryRequestDto queryRequest, final boolean applyPagination) {
     final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
     final CriteriaQuery<E> cq = cb.createQuery(entityClass);
     final Root<E> root = cq.from(entityClass);
-    predicateBuilderHelper.applyEagerJoinFetches(root, entityClass);
-    final List<Predicate> predicates = predicateBuilderHelper.buildAllPredicates(
-        cb,
-        root,
-        queryRequest
-    );
-    final Order order = predicateBuilderHelper.buildSortOrder(cb, root, queryRequest);
-    cq.select(root)
-        .where(predicates.toArray(new Predicate[CommonConstant.ZERO]))
-        .orderBy(order);
-    final TypedQuery<E> typedQuery = entityManager.createQuery(cq);
-    if (applyPagination) {
-      final int offset = queryRequest.getPage() * queryRequest.getSize();
-      typedQuery.setFirstResult(offset);
-      typedQuery.setMaxResults(queryRequest.getSize());
+    if (!queryRequest.isSkipEagerJoinFetches()) {
+      predicateBuilderHelper.applyEagerJoinFetches(root, entityClass, queryRequest);
     }
+    final List<Predicate> predicates = predicateBuilderHelper.buildAllPredicates(cb, root, queryRequest);
+    final Order order = predicateBuilderHelper.buildSortOrder(cb, root, queryRequest);
+    cq.select(root).where(predicates.toArray(new Predicate[CommonConstant.ZERO])).orderBy(order);
+    final TypedQuery<E> typedQuery = entityManager.createQuery(cq);
+    applyResultBounds(typedQuery, queryRequest, applyPagination);
     return new ArrayList<>(new LinkedHashSet<>(typedQuery.getResultList()));
+  }
+
+  /** Validates that keyset pagination uses only cursor-ordered {@code id} sorting. */
+  public void validateKeysetSortField(final String sortField) {
+    if (Objects.isNull(sortField)) {
+      return;
+    }
+    if (sortField.isBlank()) {
+      return;
+    }
+    if (!Objects.equals(sortField, CommonConstant.FIELD_ID)) {
+      throw new InvalidParameterException(ApiEndpointConstant.PARAM_SORT, sortField);
+    }
+  }
+
+  /**
+   * Applies overflow-safe offset/limit bounds for paginated queries or safe max ceilings for unpaged fetches.
+   *
+   * @param <E> entity type
+   * @param typedQuery target JPA query
+   * @param queryRequest incoming query specification
+   * @param applyPagination whether offset pagination is requested
+   */
+  public <E> void applyResultBounds(
+      final TypedQuery<E> typedQuery,
+      final DynamicQueryRequestDto queryRequest,
+      final boolean applyPagination) {
+    if (applyPagination) {
+      final long rawOffset = (long) queryRequest.getPage() * (long) queryRequest.getSize();
+      final long nonNegativeOffset = Math.max(CommonConstant.ZERO_LONG, rawOffset);
+      final int safeOffset = (int) Math.min(nonNegativeOffset, Integer.MAX_VALUE);
+      typedQuery.setFirstResult(safeOffset);
+      typedQuery.setMaxResults(queryRequest.getSize());
+      return;
+    }
+    if (queryRequest.getSize() == CommonConstant.ONE) {
+      typedQuery.setMaxResults(CommonConstant.ONE);
+      return;
+    }
+    if (queryRequest.getSize() == CommonConstant.TWO) {
+      typedQuery.setMaxResults(CommonConstant.TWO);
+      return;
+    }
+    final int configuredLimit = resolveConfiguredUnpagedCeiling();
+    typedQuery.setMaxResults(configuredLimit);
+  }
+
+  /**
+   * Resolves the unpaged fetch safety limit from injected helper configuration.
+   *
+   * @return positive unpaged row cap
+   */
+  public int resolveConfiguredUnpagedCeiling() {
+    final int resolved = predicateBuilderHelper.resolveMaxUnpagedFetchLimit();
+    if (resolved < QueryGuardrailConstant.MIN_GUARDRAIL_LIMIT) {
+      return QueryGuardrailConstant.DEFAULT_MAX_UNPAGED_FETCH_LIMIT;
+    }
+    return resolved;
   }
 
   /**
@@ -197,10 +227,18 @@ public final class DynamicJpaExecutionHelper {
    * @return an {@link Optional} containing the entity if found and not deleted
    */
   public <E> Optional<E> findByIdWithEagerRelations(final Class<E> entityClass, final UUID id) {
+    return findByIdWithEagerRelations(entityClass, id, Collections.emptyList());
+  }
+
+  /** Retrieves an entity by UUIDv7 primary key honoring optional {@code ?expand=} relations. */
+  public <E> Optional<E> findByIdWithEagerRelations(
+      final Class<E> entityClass, final UUID id, final List<String> expandRelations) {
     final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
     final CriteriaQuery<E> cq = cb.createQuery(entityClass);
     final Root<E> root = cq.from(entityClass);
-    predicateBuilderHelper.applyEagerJoinFetches(root, entityClass);
+    final DynamicQueryRequestDto expandRequest =
+        DynamicQueryRequestDto.builder().expandRelations(expandRelations).build();
+    predicateBuilderHelper.applyEagerJoinFetches(root, entityClass, expandRequest);
     final List<Predicate> predicates = new ArrayList<>();
     predicates.add(cb.equal(root.get(CommonConstant.FIELD_ID), id));
     if (BaseAuditEntity.class.isAssignableFrom(entityClass)) {
@@ -237,5 +275,18 @@ public final class DynamicJpaExecutionHelper {
    */
   public <E> void mergeNonNullProperties(final E sourceEntity, final E targetEntity) {
     EntityBeanMergeUtil.mergeNonNullProperties(sourceEntity, targetEntity);
+  }
+
+  /**
+   * Resolves {@code @ManyToOne} / {@code @OneToOne} association payloads containing an existing ID
+   * with a {@code null} {@code @Version} to managed JPA references via {@link
+   * EntityManager#getReference}, preventing false Hibernate {@code TransientPropertyValueException}.
+   *
+   * @param <E> entity type
+   * @param entityClass target entity class
+   * @param payload entity payload prior to merge
+   */
+  public <E> void resolveSingularEntityReferences(final Class<E> entityClass, final E payload) {
+    JpaAssociationReferenceUtil.resolveSingularEntityReferences(entityManager, entityClass, payload);
   }
 }

@@ -43,7 +43,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
         method.invoke(this.nativeResponse, statusCode);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_SET_STATUS_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SET_STATUS_FAILED, ex.getMessage(), ex);
     }
   }
 
@@ -60,7 +60,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
         return intResult;
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_STATUS_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_STATUS_FAILED, ex.getMessage(), ex);
     }
     return StandardHttpStatus.OK.value();
   }
@@ -78,7 +78,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
         method.invoke(this.nativeResponse, name, value);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_SET_HEADER_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SET_HEADER_FAILED, ex.getMessage(), ex);
     }
   }
 
@@ -95,7 +95,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
         method.invoke(this.nativeResponse, name, value);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_ADD_HEADER_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_ADD_HEADER_FAILED, ex.getMessage(), ex);
     }
   }
 
@@ -116,7 +116,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
         return result.toString();
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADER_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_HEADER_FAILED, ex.getMessage(), ex);
     }
     return null;
   }
@@ -134,7 +134,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
         method.invoke(this.nativeResponse, contentType);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_SET_CONTENT_TYPE_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SET_CONTENT_TYPE_FAILED, ex.getMessage(), ex);
     }
   }
 
@@ -151,7 +151,7 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
         method.invoke(this.nativeResponse, charset);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_SET_CHARACTER_ENCODING_FA, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SET_CHARACTER_ENCODING_FA, ex.getMessage(), ex);
     }
   }
 

@@ -53,7 +53,8 @@ public class CustomAuthenticationEntryPoint {
     log.warn(
         CommonConstant.STR_UNAUTHORIZED_ACCESS_ATTEMPT_ON_URI,
         req.getRequestURI(),
-        authException.getMessage());
+        authException.getMessage(),
+        authException);
 
     final ApiResponse<Void> seedEnvelope =
         ApiResponse.error(SecurityConstant.ERR_UNAUTHORIZED, SecurityConstant.MSG_UNAUTHORIZED);

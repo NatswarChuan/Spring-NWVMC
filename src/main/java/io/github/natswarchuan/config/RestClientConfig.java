@@ -70,7 +70,7 @@ public class RestClientConfig {
           ReflectionMetadataCacheUtil.resolveMethod(builderClass, CommonConstant.STR_BUILD);
       return buildMethod.invoke(builder);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_REST_CLIENT_INITIALIZATIO, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_REST_CLIENT_INITIALIZATIO, ex.getMessage(), ex);
       return new Object();
     }
   }

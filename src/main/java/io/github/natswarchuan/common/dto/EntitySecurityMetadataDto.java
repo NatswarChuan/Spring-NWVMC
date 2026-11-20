@@ -28,6 +28,7 @@ public class EntitySecurityMetadataDto {
   private String[] readRoles;
   private String[] writeRoles;
   private String[] deleteRoles;
+  private String[] permissions;
 
   /**
    * Resolves the required roles based on operation type name.

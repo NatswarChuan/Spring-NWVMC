@@ -98,5 +98,42 @@ public final class GraphQLConstant {
 
   /** Log message when GraphQL execution throws an exception. */
   public static final String LOG_ERR_GRAPHQL_EXECUTION = "GraphQL execution failed: {}";
+
+  /** Prefix identifying GraphQL query variables for request parameter substitution. */
+  public static final String VARIABLE_PREFIX = "$";
+
+  /** Regex quote prefix escaping literal regex meta-characters during variable substitution. */
+  public static final String CHAR_DOUBLE_QUOTE = "\"";
+
+  /** Opening curly brace character delimiting GraphQL selection blocks. */
+  public static final char CHAR_OPEN_BRACE = '{';
+
+  /** Closing curly brace character delimiting GraphQL selection blocks. */
+  public static final char CHAR_CLOSE_BRACE = '}';
+
+  /** Introspection query operation name returning all registered GraphQL object types. */
+  public static final String QUERY_INTROSPECTION_SCHEMA = "__schema";
+
+  /** Introspection query operation name inspecting a single GraphQL type. */
+  public static final String QUERY_INTROSPECTION_TYPE = "__type";
+
+  /** Argument name extracting target type name during {@code __type} introspection. */
+  public static final String ARG_NAME_KEY = "name";
+
+  /** Compiled regex extracting type name argument from {@code __type(name: "...")}. */
+  public static final Pattern ARG_NAME_PATTERN =
+      Pattern.compile("name\\s*:\\s*[\"']([\\w]+)[\"']");
+
+  /** Introspection response field key containing type descriptor entries. */
+  public static final String INTROSPECTION_KEY_TYPES = "types";
+
+  /** Introspection type descriptor key containing type name. */
+  public static final String INTROSPECTION_KEY_NAME = "name";
+
+  /** Introspection type descriptor key containing table name. */
+  public static final String INTROSPECTION_KEY_TABLE = "tableName";
+
+  /** Introspection type descriptor key containing declared basic field list. */
+  public static final String INTROSPECTION_KEY_FIELDS = "fields";
 }
 

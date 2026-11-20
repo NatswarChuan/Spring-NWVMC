@@ -3,11 +3,13 @@ package io.github.natswarchuan.core.helper;
 import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.constant.QueryGuardrailConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.common.util.QueryFilterParameterUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.util.QueryGuardrailEnforcerUtil;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -26,7 +29,10 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @AutoComponent
+@RequiredArgsConstructor
 public final class DynamicQueryParameterParserHelper {
+
+  private final ControllerToApiProperties frameworkProperties;
 
   /**
    * Parses raw query parameters into a strongly-typed {@link DynamicQueryRequestDto} using the Builder pattern.
@@ -73,6 +79,7 @@ public final class DynamicQueryParameterParserHelper {
         CommonConstant.FIELD_ID
     );
     validateFieldPathSafety(sortField);
+    enforceRequestedSortGuardrails(queryParams, sortField);
 
     final String sortDir = extractOrDefault(
         queryParams,
@@ -85,6 +92,9 @@ public final class DynamicQueryParameterParserHelper {
     final List<String> requestedFields = parseCommaSeparatedList(
         queryParams.get(ApiEndpointConstant.PARAM_FIELDS)
     );
+    final List<String> expandRelations = parseCommaSeparatedList(
+        queryParams.get(ApiEndpointConstant.PARAM_EXPAND)
+    );
     final List<FilterCriteriaDto> filters = extractFilterCriteriaList(queryParams);
 
     return DynamicQueryRequestDto.builder()
@@ -95,6 +105,7 @@ public final class DynamicQueryParameterParserHelper {
         .searchKeyword(queryParams.get(ApiEndpointConstant.PARAM_SEARCH))
         .searchFields(searchFields)
         .requestedFields(requestedFields)
+        .expandRelations(expandRelations)
         .afterCursorId(queryParams.get(ApiEndpointConstant.PARAM_AFTER_ID))
         .filters(filters)
         .rawQueryParams(queryParams)
@@ -111,7 +122,27 @@ public final class DynamicQueryParameterParserHelper {
     if (requestedSize <= CommonConstant.ZERO) {
       return CommonConstant.DEFAULT_PAGE_SIZE;
     }
-    return Math.min(requestedSize, CommonConstant.MAX_PAGE_SIZE);
+    return Math.min(
+        requestedSize,
+        QueryGuardrailEnforcerUtil.resolveMaxPageSize(this.frameworkProperties));
+  }
+
+  /**
+   * Enforces join depth and sort allowlist guardrails only when a client explicitly requests sorting.
+   *
+   * @param queryParams incoming query parameter map
+   * @param sortField resolved non-blank sort attribute path
+   */
+  public void enforceRequestedSortGuardrails(
+      final Map<String, String> queryParams, final String sortField) {
+    final String explicitSortParam = queryParams.get(ApiEndpointConstant.PARAM_SORT);
+    if (Objects.isNull(explicitSortParam)) {
+      return;
+    }
+    if (explicitSortParam.isBlank()) {
+      return;
+    }
+    QueryGuardrailEnforcerUtil.validateSortFieldPath(sortField, this.frameworkProperties);
   }
 
   /**
@@ -182,12 +213,9 @@ public final class DynamicQueryParameterParserHelper {
       }
     }
 
-    if (criteriaList.size() > SecurityConstant.MAX_DYNAMIC_FILTERS) {
-      throw new InvalidParameterException(
-          SecurityConstant.ERR_MAX_FILTERS_EXCEEDED,
-          SecurityConstant.MSG_MAX_FILTERS_EXCEEDED
-      );
-    }
+    log.debug(QueryGuardrailConstant.LOG_START_FILTER_GUARDRAIL, criteriaList.size());
+    QueryGuardrailEnforcerUtil.validateFilterList(criteriaList, this.frameworkProperties);
+    log.debug(QueryGuardrailConstant.LOG_FINISH_FILTER_GUARDRAIL);
     return criteriaList;
   }
 

@@ -13,13 +13,16 @@ import io.github.natswarchuan.customization.dto.CustomizerRegistrySummaryDto;
 import io.github.natswarchuan.customization.dto.DataCustomizerContextDto;
 import io.github.natswarchuan.customization.dto.MessagingCustomizerContextDto;
 import io.github.natswarchuan.customization.dto.PlatformAiCustomizerContextDto;
+import io.github.natswarchuan.customization.dto.SecurityAuthorizationRequestDto;
 import io.github.natswarchuan.customization.dto.SecurityCustomizerContextDto;
 import io.github.natswarchuan.customization.customizer.MessagingIntegrationCustomizer;
 import io.github.natswarchuan.customization.customizer.PlatformAiCustomizer;
 import io.github.natswarchuan.customization.customizer.SecurityIdentityCustomizer;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 
@@ -132,6 +135,73 @@ public final class SpringEcosystemCustomizerRegistryHelper {
       customizer.customizeSecurityIdentityContext(contextDto);
     }
     log.info(CustomizerGroupConstant.LOG_CUSTOMIZER_INVOKE_FINISH, CustomizerGroupConstant.GROUP_3_SECURITY, securityCustomizers.size());
+  }
+
+  /**
+   * Invokes registered {@link SecurityIdentityCustomizer#customizeSecurityFilterChain(Object)}
+   * hooks on the host {@code HttpSecurity} builder prior to chain compilation.
+   *
+   * @param http host Spring Security {@code HttpSecurity} builder
+   * @throws Exception if any customizer raises a security configuration exception
+   */
+  public void applySecurityFilterCustomizers(final Object http) throws Exception {
+    if (Objects.isNull(http)) {
+      return;
+    }
+    if (securityCustomizers.isEmpty()) {
+      return;
+    }
+    log.info(CustomizerGroupConstant.LOG_FILTER_CHAIN_CUSTOMIZE_START, securityCustomizers.size());
+    for (final SecurityIdentityCustomizer customizer : securityCustomizers) {
+      customizer.customizeSecurityFilterChain(http);
+    }
+  }
+
+  /**
+   * Passes subject authorities sequentially through registered {@link SecurityIdentityCustomizer}
+   * augmenters.
+   *
+   * @param subject authenticated principal subject
+   * @param baseAuthorities authorities resolved from JWT claims and database RBAC
+   * @return augmented immutable authority set
+   */
+  public Set<String> augmentSubjectAuthorities(
+      final String subject, final Set<String> baseAuthorities) {
+    final Set<String> working = new LinkedHashSet<>();
+    if (Objects.nonNull(baseAuthorities)) {
+      working.addAll(baseAuthorities);
+    }
+    for (final SecurityIdentityCustomizer customizer : securityCustomizers) {
+      final Set<String> updated = customizer.augmentSubjectAuthorities(subject, working);
+      if (Objects.nonNull(updated)) {
+        working.addAll(updated);
+      }
+    }
+    return Collections.unmodifiableSet(working);
+  }
+
+  /**
+   * Queries registered {@link SecurityIdentityCustomizer} voters; explicit deny takes precedence.
+   *
+   * @param requestDto authorization evaluation context
+   * @return {@code Boolean.FALSE} on explicit deny, {@code Boolean.TRUE} on grant, or {@code null}
+   *     when all voters abstain
+   */
+  public Boolean evaluateCustomAuthorization(final SecurityAuthorizationRequestDto requestDto) {
+    if (Objects.isNull(requestDto)) {
+      return null;
+    }
+    Boolean decision = null;
+    for (final SecurityIdentityCustomizer customizer : securityCustomizers) {
+      final Boolean vote = customizer.evaluateCustomAuthorization(requestDto);
+      if (Boolean.FALSE.equals(vote)) {
+        return Boolean.FALSE;
+      }
+      if (Boolean.TRUE.equals(vote)) {
+        decision = Boolean.TRUE;
+      }
+    }
+    return decision;
   }
 
   /**

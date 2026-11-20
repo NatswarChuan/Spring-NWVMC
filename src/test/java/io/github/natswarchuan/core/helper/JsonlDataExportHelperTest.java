@@ -43,7 +43,7 @@ public class JsonlDataExportHelperTest {
         .size(20)
         .build();
 
-    Mockito.when(jpaExecutionHelper.fetchMatchingRecords(Mockito.eq(TestRecord.class), Mockito.any(), Mockito.eq(true)))
+    Mockito.when(jpaExecutionHelper.fetchMatchingRecords(Mockito.eq(TestRecord.class), Mockito.any(), Mockito.eq(false)))
         .thenReturn(records);
 
     final String jsonl = exportHelper.executeJsonlExport(TestRecord.class, queryDto);
@@ -63,7 +63,7 @@ public class JsonlDataExportHelperTest {
         .size(20)
         .build();
 
-    Mockito.when(jpaExecutionHelper.fetchMatchingRecords(Mockito.eq(TestRecord.class), Mockito.any(), Mockito.eq(true)))
+    Mockito.when(jpaExecutionHelper.fetchMatchingRecords(Mockito.eq(TestRecord.class), Mockito.any(), Mockito.eq(false)))
         .thenReturn(new ArrayList<>());
 
     final String jsonl = exportHelper.executeJsonlExport(TestRecord.class, queryDto);

@@ -70,7 +70,7 @@ public final class LocaleCookieUtil {
       }
       return findNamedCookieValue(cookies, cookieName);
     } catch (final Exception ex) {
-      log.debug(I18nContextConstant.LOG_COOKIE_EXTRACT_FAILED, ex.getMessage());
+      log.debug(I18nContextConstant.LOG_COOKIE_EXTRACT_FAILED, ex.getMessage(), ex);
       return null;
     }
   }
@@ -128,7 +128,7 @@ public final class LocaleCookieUtil {
         return valObj.toString();
       }
     } catch (final Exception ex) {
-      log.debug(I18nContextConstant.LOG_COOKIE_EXTRACT_FAILED, ex.getMessage());
+      log.debug(I18nContextConstant.LOG_COOKIE_EXTRACT_FAILED, ex.getMessage(), ex);
     }
     return null;
   }

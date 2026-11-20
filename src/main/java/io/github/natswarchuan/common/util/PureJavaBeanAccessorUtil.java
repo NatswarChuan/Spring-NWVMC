@@ -42,21 +42,24 @@ public final class PureJavaBeanAccessorUtil {
     if (Objects.isNull(propertyName)) {
       return null;
     }
+    @SuppressWarnings("unchecked")
+    final java.util.function.Function<Object, Object> lambdaGetter =
+        (java.util.function.Function<Object, Object>)
+            LambdaAccessorUtil.resolveLambdaGetter(target.getClass(), propertyName);
+    if (Objects.nonNull(lambdaGetter)) {
+      try {
+        return lambdaGetter.apply(target);
+      } catch (final Throwable ex) {
+        log.debug(CommonConstant.STR_METHOD_HANDLE_GETTER_FAILED_FOR, propertyName, ex.getMessage(), ex);
+      }
+    }
     final MethodHandle readHandle =
         ReflectionMetadataCacheUtil.resolveReadMethodHandle(target.getClass(), propertyName);
     if (Objects.nonNull(readHandle)) {
       try {
         return readHandle.invoke(target);
       } catch (final Throwable ex) {
-        log.debug(CommonConstant.STR_METHOD_HANDLE_GETTER_FAILED_FOR, propertyName, ex.getMessage());
-      }
-    }
-    final Method readMethod = resolveReadMethod(target.getClass(), propertyName);
-    if (Objects.nonNull(readMethod)) {
-      try {
-        return readMethod.invoke(target);
-      } catch (final Exception ex) {
-        log.debug(CommonConstant.STR_GETTER_INVOCATION_FAILED_FOR, propertyName, ex.getMessage());
+        log.debug(CommonConstant.STR_METHOD_HANDLE_GETTER_FAILED_FOR, propertyName, ex.getMessage(), ex);
       }
     }
     return getDirectFieldValue(target, propertyName);
@@ -78,13 +81,26 @@ public final class PureJavaBeanAccessorUtil {
     if (Objects.isNull(propertyName)) {
       return;
     }
-    final Method writeMethod = resolveWriteMethod(target.getClass(), propertyName);
-    if (Objects.nonNull(writeMethod)) {
+    @SuppressWarnings("unchecked")
+    final java.util.function.BiConsumer<Object, Object> lambdaSetter =
+        (java.util.function.BiConsumer<Object, Object>)
+            LambdaAccessorUtil.resolveLambdaSetter(target.getClass(), propertyName);
+    if (Objects.nonNull(lambdaSetter)) {
       try {
-        writeMethod.invoke(target, value);
+        lambdaSetter.accept(target, value);
         return;
-      } catch (final Exception ex) {
-        log.debug(CommonConstant.STR_SETTER_INVOCATION_FAILED_FOR, propertyName, ex.getMessage());
+      } catch (final Throwable ex) {
+        log.debug(CommonConstant.STR_SETTER_INVOCATION_FAILED_FOR, propertyName, ex.getMessage(), ex);
+      }
+    }
+    final Method writeMethod = resolveWriteMethod(target.getClass(), propertyName);
+    final MethodHandle writeHandle = MethodHandleCacheUtil.createUnreflectedMethodHandle(writeMethod);
+    if (Objects.nonNull(writeHandle)) {
+      try {
+        writeHandle.invoke(target, value);
+        return;
+      } catch (final Throwable ex) {
+        log.debug(CommonConstant.STR_SETTER_INVOCATION_FAILED_FOR, propertyName, ex.getMessage(), ex);
       }
     }
     setDirectFieldValue(target, propertyName, value);
@@ -184,16 +200,16 @@ public final class PureJavaBeanAccessorUtil {
     if (Objects.isNull(target)) {
       return null;
     }
-    final Field field = findField(target.getClass(), fieldName);
-    if (Objects.isNull(field)) {
-      return null;
+    final MethodHandle fieldGetterHandle =
+        MethodHandleCacheUtil.resolveFieldGetterHandle(target.getClass(), fieldName);
+    if (Objects.nonNull(fieldGetterHandle)) {
+      try {
+        return fieldGetterHandle.invoke(target);
+      } catch (final Throwable ex) {
+        log.debug(CommonConstant.STR_DIRECT_FIELD_READ_FAILED_FOR, fieldName, ex.getMessage(), ex);
+      }
     }
-    try {
-      return field.get(target);
-    } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_DIRECT_FIELD_READ_FAILED_FOR, fieldName, ex.getMessage());
-      return null;
-    }
+    return null;
   }
 
   /**
@@ -208,14 +224,14 @@ public final class PureJavaBeanAccessorUtil {
     if (Objects.isNull(target)) {
       return;
     }
-    final Field field = findField(target.getClass(), fieldName);
-    if (Objects.isNull(field)) {
-      return;
-    }
-    try {
-      field.set(target, value);
-    } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_DIRECT_FIELD_WRITE_FAILED_FOR, fieldName, ex.getMessage());
+    final MethodHandle fieldSetterHandle =
+        MethodHandleCacheUtil.resolveFieldSetterHandle(target.getClass(), fieldName);
+    if (Objects.nonNull(fieldSetterHandle)) {
+      try {
+        fieldSetterHandle.invoke(target, value);
+      } catch (final Throwable ex) {
+        log.debug(CommonConstant.STR_DIRECT_FIELD_WRITE_FAILED_FOR, fieldName, ex.getMessage(), ex);
+      }
     }
   }
 

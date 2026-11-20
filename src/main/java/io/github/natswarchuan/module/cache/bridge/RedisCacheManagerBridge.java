@@ -77,7 +77,7 @@ public final class RedisCacheManagerBridge {
           ReflectionMetadataCacheUtil.resolveMethod(builder.getClass(), CommonConstant.STR_BUILD);
       return buildMethod.invoke(builder);
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_UNABLE_TO_BUILD_REDIS_CACHE_MANAGER, ex.getMessage());
+      log.warn(CommonConstant.STR_UNABLE_TO_BUILD_REDIS_CACHE_MANAGER, ex.getMessage(), ex);
       return null;
     }
   }

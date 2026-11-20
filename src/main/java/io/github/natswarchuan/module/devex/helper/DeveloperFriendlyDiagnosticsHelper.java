@@ -1,7 +1,10 @@
 package io.github.natswarchuan.module.devex.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.DiagnosticsFailFastConstant;
+import io.github.natswarchuan.common.util.EntityFailFastValidatorUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.module.devex.constant.DevExConstant;
 import io.github.natswarchuan.module.devex.dto.EntityValidationDiagnosticDto;
 import jakarta.persistence.Id;
@@ -54,7 +57,7 @@ public final class DeveloperFriendlyDiagnosticsHelper {
       final Object environment = getEnvMethod.invoke(context);
       printWelcomeBanner(environment);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_ON_APPLICATION_EVENT_BANNER_REFLECTI, ex.getMessage());
+      log.debug(CommonConstant.STR_ON_APPLICATION_EVENT_BANNER_REFLECTI, ex.getMessage(), ex);
     }
   }
 
@@ -175,6 +178,19 @@ public final class DeveloperFriendlyDiagnosticsHelper {
           .primaryKeyFieldName(idField.getName())
           .fullyCompliant(false)
           .recommendedFix(DevExConstant.MSG_MISSING_CONSTRUCTOR_FIX)
+          .build();
+    }
+
+    try {
+      EntityFailFastValidatorUtil.validateEntityAnnotations(entityClass);
+    } catch (final InvalidConfigurationException ex) {
+      return EntityValidationDiagnosticDto.builder()
+          .entityName(name)
+          .hasIdAnnotation(true)
+          .hasDefaultConstructor(true)
+          .primaryKeyFieldName(idField.getName())
+          .fullyCompliant(false)
+          .recommendedFix(ex.getMessage())
           .build();
     }
 

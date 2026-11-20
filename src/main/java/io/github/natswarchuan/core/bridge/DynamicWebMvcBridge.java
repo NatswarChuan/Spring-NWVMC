@@ -51,7 +51,7 @@ public final class DynamicWebMvcBridge {
           (proxy, method, args) ->
               invokeWebMvcConfigurerProxy(validator, objectMapper, proxy, method, args));
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_CREATE_WEB_MVC_CONFIGURER, ex.getMessage());
+      log.warn(CommonConstant.STR_FAILED_TO_CREATE_WEB_MVC_CONFIGURER, ex.getMessage(), ex);
       return new Object();
     }
   }

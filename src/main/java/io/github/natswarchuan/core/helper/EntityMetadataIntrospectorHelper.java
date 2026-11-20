@@ -259,7 +259,7 @@ public final class EntityMetadataIntrospectorHelper {
         }
       }
     } catch (final IllegalArgumentException ex) {
-      log.debug(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
+      log.debug(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
       return fieldNames;
     }
     return fieldNames;

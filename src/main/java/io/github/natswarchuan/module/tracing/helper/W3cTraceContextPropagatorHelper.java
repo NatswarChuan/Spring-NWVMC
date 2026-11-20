@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.tracing.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.UuidUtil;
+import io.github.natswarchuan.common.util.W3cTraceContextUtil;
 import io.github.natswarchuan.module.tracing.dto.W3cTraceContextDto;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
@@ -97,41 +98,7 @@ public final class W3cTraceContextPropagatorHelper {
    * @return true if valid W3C format
    */
   public boolean isValidW3cTraceparent(final String traceparent) {
-    if (Objects.isNull(traceparent)) {
-      return false;
-    }
-
-    final String trimmed = traceparent.trim();
-    final String[] parts = trimmed.split(CommonConstant.HYPHEN_SEPARATOR);
-    if (parts.length != 4) {
-      return false;
-    }
-
-    if (!CommonConstant.DEFAULT_W3C_VERSION.equals(parts[0])) {
-      return false;
-    }
-
-    if (parts[1].length() != 32) {
-      return false;
-    }
-
-    if (CommonConstant.ALL_ZEROS_32.equals(parts[1])) {
-      return false;
-    }
-
-    if (parts[2].length() != 16) {
-      return false;
-    }
-
-    if (CommonConstant.ALL_ZEROS_16.equals(parts[2])) {
-      return false;
-    }
-
-    if (parts[3].length() != 2) {
-      return false;
-    }
-
-    return true;
+    return W3cTraceContextUtil.isValidTraceparentFormat(traceparent);
   }
 
   /**

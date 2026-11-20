@@ -69,7 +69,7 @@ public class VirtualThreadAsyncConfig {
           .invoke(executor, decoratorProxy);
       return executor;
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_SIMPLE_ASYNC_TASK_EXECUTO, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_SIMPLE_ASYNC_TASK_EXECUTO, ex.getMessage(), ex);
       return new Object();
     }
   }

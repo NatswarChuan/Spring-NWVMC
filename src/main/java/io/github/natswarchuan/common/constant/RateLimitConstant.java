@@ -39,6 +39,9 @@ public final class RateLimitConstant {
   /** Default partition fallback key. */
   public static final String DEFAULT_PARTITION_KEY = "anonymous-client";
 
+  /** Partition key identifier for client IP (uppercase shorthand from annotation default). */
+  public static final String PARTITION_IP = "IP";
+
   /** Partition key identifier for client IP. */
   public static final String PARTITION_CLIENT_IP = "clientIp";
 
@@ -50,5 +53,14 @@ public final class RateLimitConstant {
 
   /** Comma delimiter. */
   public static final String DELIMITER_COMMA = ",";
+
+  /** Maximum bounded bucket entries held in memory for declarative rate limiting. */
+  public static final long MAX_BUCKET_CACHE_ENTRIES = 100_000L;
+
+  /** Expiration duration in minutes after last bucket access. */
+  public static final long BUCKET_CACHE_EXPIRE_MINUTES = 60L;
+
+  /** Milliseconds per second conversion factor. */
+  public static final long MILLIS_PER_SECOND = 1000L;
 }
 

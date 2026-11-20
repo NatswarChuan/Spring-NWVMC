@@ -214,7 +214,8 @@ public final class EntityDiffComparisonHelper {
       log.warn(
           CommonConstant.STR_CANNOT_ACCESS_FIELD_DURING_ENTITY_DI,
           field.getName(),
-          ex.getMessage());
+          ex.getMessage(),
+          ex);
       return null;
     }
   }

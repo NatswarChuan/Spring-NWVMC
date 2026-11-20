@@ -5,6 +5,8 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.EntityCircuitBreaker;
 import io.github.natswarchuan.common.constant.CircuitBreakerConstant;
 import io.github.natswarchuan.exception.CircuitBreakerOpenException;
+import io.github.natswarchuan.module.metrics.constant.MetricConstant;
+import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -12,7 +14,6 @@ import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 
@@ -28,10 +29,26 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class DeclarativeCircuitBreakerHelper {
 
   private final ConcurrentHashMap<String, CircuitBreaker> circuitBreakers = new ConcurrentHashMap<>();
+  private final DynamicEntityMetricsHelper metricsHelper;
+
+  /**
+   * Initializes circuit breaker registry without Micrometer metrics for isolated tests.
+   */
+  public DeclarativeCircuitBreakerHelper() {
+    this(null);
+  }
+
+  /**
+   * Initializes circuit breaker registry with Micrometer state gauge reporting.
+   *
+   * @param metricsHelper observability metrics helper
+   */
+  public DeclarativeCircuitBreakerHelper(final DynamicEntityMetricsHelper metricsHelper) {
+    this.metricsHelper = metricsHelper;
+  }
 
   /**
    * Evaluates circuit breaker state before executing target method.
@@ -44,6 +61,7 @@ public final class DeclarativeCircuitBreakerHelper {
       return;
     }
     if (!circuitBreaker.tryAcquirePermission()) {
+      publishStateMetric(circuitBreaker);
       log.warn(
           CircuitBreakerConstant.LOG_CIRCUIT_BREAKER_TRIPPED,
           circuitBreaker.getName(),
@@ -52,6 +70,7 @@ public final class DeclarativeCircuitBreakerHelper {
       );
       throw new CircuitBreakerOpenException(circuitBreaker.getName());
     }
+    publishStateMetric(circuitBreaker);
   }
 
   /**
@@ -63,6 +82,7 @@ public final class DeclarativeCircuitBreakerHelper {
   public void recordSuccess(final CircuitBreaker circuitBreaker, final long durationNanos) {
     if (Objects.nonNull(circuitBreaker)) {
       circuitBreaker.onSuccess(durationNanos, java.util.concurrent.TimeUnit.NANOSECONDS);
+      publishStateMetric(circuitBreaker);
     }
   }
 
@@ -76,7 +96,37 @@ public final class DeclarativeCircuitBreakerHelper {
   public void recordFailure(final CircuitBreaker circuitBreaker, final long durationNanos, final Throwable throwable) {
     if (Objects.nonNull(circuitBreaker)) {
       circuitBreaker.onError(durationNanos, java.util.concurrent.TimeUnit.NANOSECONDS, throwable);
+      publishStateMetric(circuitBreaker);
     }
+  }
+
+  /**
+   * Publishes current circuit breaker state code to Micrometer gauge when configured.
+   *
+   * @param circuitBreaker active Resilience4j instance
+   */
+  public void publishStateMetric(final CircuitBreaker circuitBreaker) {
+    if (Objects.isNull(metricsHelper)) {
+      return;
+    }
+    metricsHelper.recordCircuitBreakerState(
+        circuitBreaker.getName(), resolveStateCode(circuitBreaker.getState()));
+  }
+
+  /**
+   * Maps Resilience4j state enum values to integer Micrometer gauge codes.
+   *
+   * @param state Resilience4j state
+   * @return integer gauge state code
+   */
+  public int resolveStateCode(final CircuitBreaker.State state) {
+    if (Objects.equals(state, CircuitBreaker.State.CLOSED)) {
+      return MetricConstant.CB_STATE_CLOSED;
+    }
+    if (Objects.equals(state, CircuitBreaker.State.HALF_OPEN)) {
+      return MetricConstant.CB_STATE_HALF_OPEN;
+    }
+    return MetricConstant.CB_STATE_OPEN;
   }
 
   /**

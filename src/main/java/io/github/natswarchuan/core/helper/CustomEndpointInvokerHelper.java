@@ -183,27 +183,37 @@ public final class CustomEndpointInvokerHelper {
    * @return raw invocation result
    */
   public Object executeReflectiveInvocation(final Object targetBean, final Method method, final Object[] args) {
+    final java.lang.invoke.MethodHandle handle =
+        io.github.natswarchuan.common.util.MethodHandleCacheUtil.resolveMethodHandle(
+            targetBean.getClass(), method.getName(), method.getParameterTypes());
+    if (Objects.isNull(handle)) {
+      throw new CustomEndpointInvocationException(
+          StandardHttpStatus.INTERNAL_SERVER_ERROR,
+          CustomEndpointConstant.ERR_DELEGATE_INVOCATION_FAILED,
+          CommonConstant.STR_ILLEGAL_ACCESS_EXECUTING_DELEGATE + method.getName()
+      );
+    }
     try {
       if (Objects.isNull(args)) {
-        return method.invoke(targetBean);
+        return handle.invoke(targetBean);
       }
-      return method.invoke(targetBean, args);
-    } catch (final InvocationTargetException ex) {
-      final Throwable cause = ex.getCause();
-      if (cause instanceof RuntimeException runtimeException) {
-        throw runtimeException;
+      if (args.length == CommonConstant.ZERO) {
+        return handle.invoke(targetBean);
       }
-      throw new CustomEndpointInvocationException(
-          StandardHttpStatus.INTERNAL_SERVER_ERROR,
-          CustomEndpointConstant.ERR_DELEGATE_INVOCATION_FAILED,
-          CommonConstant.STR_DELEGATE_EXECUTION_FAILED + ex.getMessage()
-      );
-    } catch (final IllegalAccessException ex) {
-      throw new CustomEndpointInvocationException(
-          StandardHttpStatus.INTERNAL_SERVER_ERROR,
-          CustomEndpointConstant.ERR_DELEGATE_INVOCATION_FAILED,
-          CommonConstant.STR_ILLEGAL_ACCESS_EXECUTING_DELEGATE + ex.getMessage()
-      );
+      return handle.asSpreader(Object[].class, args.length).invoke(targetBean, args);
+    } catch (final RuntimeException ex) {
+      throw ex;
+    } catch (final Error err) {
+      throw err;
+    } catch (final Throwable ex) {
+      final CustomEndpointInvocationException wrapped =
+          new CustomEndpointInvocationException(
+              StandardHttpStatus.INTERNAL_SERVER_ERROR,
+              CustomEndpointConstant.ERR_DELEGATE_INVOCATION_FAILED,
+              CommonConstant.STR_DELEGATE_EXECUTION_FAILED + ex.getMessage()
+          );
+      wrapped.initCause(ex);
+      throw wrapped;
     }
   }
 

@@ -10,6 +10,7 @@ import io.github.natswarchuan.module.event.EntityUpdatedEvent;
 import io.github.natswarchuan.module.event.helper.TransactionalOutboxHelper;
 import io.github.natswarchuan.module.realtime.listener.EntityEventSseBroadcasterListener;
 import io.github.natswarchuan.module.realtime.websocket.listener.EntityEventWebSocketBroadcasterListener;
+import io.github.natswarchuan.module.security.listener.DatabaseRbacCacheInvalidationListener;
 import io.github.natswarchuan.module.webhook.listener.EntityEventWebhookDispatcherListener;
 import java.lang.reflect.Method;
 import java.util.Objects;
@@ -51,7 +52,7 @@ public final class EntityDomainEventRoutingBridge {
         routeEntityDomainEvent(applicationContext, domainEvent);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_DOMAIN_EVENT_PAYLOAD_ROUTING_SKIPPED, ex.getMessage());
+      log.debug(CommonConstant.STR_DOMAIN_EVENT_PAYLOAD_ROUTING_SKIPPED, ex.getMessage(), ex);
     }
   }
 
@@ -67,6 +68,12 @@ public final class EntityDomainEventRoutingBridge {
         SpringRuntimeBridge.getBean(applicationContext, TransactionalOutboxHelper.class);
     if (Objects.nonNull(outbox)) {
       outbox.onDomainEvent(domainEvent);
+    }
+    final DatabaseRbacCacheInvalidationListener rbacCacheListener =
+        SpringRuntimeBridge.getBean(
+            applicationContext, DatabaseRbacCacheInvalidationListener.class);
+    if (Objects.nonNull(rbacCacheListener)) {
+      rbacCacheListener.onEntityDomainEvent(domainEvent);
     }
     if (domainEvent instanceof EntityCreatedEvent<?> created) {
       routeCreatedEvent(applicationContext, created);

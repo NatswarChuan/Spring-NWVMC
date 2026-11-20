@@ -149,7 +149,10 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
   /** {@inheritDoc} */
   @Override
   @Transactional(rollbackOn = Exception.class)
-  @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, allEntries = true)
+  @AutoCacheEvict(
+      value = CacheConstant.CACHE_ENTITY_BY_ID,
+      key = CacheConstant.SPEL_KEY_ENTITY_BY_ID,
+      allEntries = false)
   public <E> E transitionState(
       final Class<E> entityClass, final UUID id, final String targetState) {
     Objects.requireNonNull(entityClass);
@@ -170,7 +173,10 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
   /** {@inheritDoc} */
   @Override
   @Transactional(rollbackOn = Exception.class)
-  @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, allEntries = true)
+  @AutoCacheEvict(
+      value = CacheConstant.CACHE_ENTITY_BY_ID,
+      key = CacheConstant.SPEL_KEY_ENTITY_BY_ID,
+      allEntries = false)
   public <E> E adjustNumericField(
       final Class<E> entityClass, final UUID id, final Map<String, String> queryParams) {
     Objects.requireNonNull(entityClass);
@@ -213,7 +219,6 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
   /** {@inheritDoc} */
   @Override
   @Transactional(rollbackOn = Exception.class)
-  @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, allEntries = true)
   public <E> E cloneEntity(final Class<E> entityClass, final UUID sourceId) {
     Objects.requireNonNull(entityClass);
     Objects.requireNonNull(sourceId);

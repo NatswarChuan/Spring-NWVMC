@@ -1,10 +1,18 @@
 package io.github.natswarchuan.core.bridge;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.context.DynamicFilterChain;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.filter.TraceIdFilter;
+import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Objects;
+import org.slf4j.MDC;
 
 /**
  * Pure Java reflection bridge creating dynamic Spring Security {@code Customizer} proxies and
@@ -37,13 +45,30 @@ public final class SecurityCustomizerProxyBridge {
       final Class<?>[] paramTypes,
       final Object... args)
       throws Exception {
-    final Method method =
-        ReflectionMetadataCacheUtil.resolveMethod(target.getClass(), methodName, paramTypes);
-    if (Objects.nonNull(method)) {
-      method.trySetAccessible();
-      return method.invoke(target, args);
+    final java.lang.invoke.MethodHandle handle =
+        io.github.natswarchuan.common.util.MethodHandleCacheUtil.resolveMethodHandle(
+            target.getClass(), methodName, paramTypes);
+    if (Objects.isNull(handle)) {
+      return null;
     }
-    return null;
+    try {
+      if (Objects.isNull(args)) {
+        return handle.invoke(target);
+      }
+      if (args.length == io.github.natswarchuan.common.constant.CommonConstant.ZERO) {
+        return handle.invoke(target);
+      }
+      return handle.asFixedArity().asSpreader(Object[].class, args.length).invoke(target, args);
+    } catch (final Exception ex) {
+      throw ex;
+    } catch (final Error err) {
+      throw err;
+    } catch (final Throwable ex) {
+      final io.github.natswarchuan.exception.ProxyInvocationException wrapped =
+          new io.github.natswarchuan.exception.ProxyInvocationException(methodName, ex.getMessage());
+      wrapped.initCause(ex);
+      throw wrapped;
+    }
   }
 
   /**
@@ -89,6 +114,39 @@ public final class SecurityCustomizerProxyBridge {
           System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
     }
     return null;
+  }
+
+  /**
+   * Wraps TraceIdFilter initialization around JWT authentication filter execution if MDC is empty.
+   *
+   * @param traceIdFilter TraceIdFilter instance
+   * @param jwtFilter JwtAuthenticationFilter instance
+   * @param req ServletRequest
+   * @param res ServletResponse
+   * @param chain FilterChain
+   * @throws ServletException on checked non-runtime failure
+   */
+  public static void executeTraceAndJwtFilter(
+      final TraceIdFilter traceIdFilter,
+      final JwtAuthenticationFilter jwtFilter,
+      final ServletRequest req,
+      final ServletResponse res,
+      final FilterChain chain)
+      throws ServletException {
+    try {
+      if (Objects.isNull(MDC.get(CommonConstant.KEY_TRACE_ID))) {
+        traceIdFilter.doFilterInternal(
+            DynamicServletFilterBridge.wrapRequest(req),
+            DynamicServletFilterBridge.wrapResponse(res),
+            (DynamicFilterChain) (dReq, dRes) -> jwtFilter.doFilterInternal(req, res, chain));
+        return;
+      }
+      jwtFilter.doFilterInternal(req, res, chain);
+    } catch (final RuntimeException runtimeEx) {
+      throw runtimeEx;
+    } catch (final Exception ex) {
+      throw new ServletException(ex);
+    }
   }
 }
 

@@ -4,6 +4,7 @@ package io.github.natswarchuan.core.helper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.EntityRetry;
 import io.github.natswarchuan.common.constant.RetryConstant;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.exception.RetryExhaustedException;
 import io.github.resilience4j.core.IntervalFunction;
 import io.github.resilience4j.retry.Retry;
@@ -134,10 +135,25 @@ public final class DeclarativeRetryHelper {
     final RetryConfig config = RetryConfig.custom()
         .maxAttempts(annotation.maxAttempts())
         .intervalFunction(intervalFunction)
+        .retryOnException(this::isRetryableException)
         .build();
 
     final RetryRegistry registry = RetryRegistry.of(config);
     return registry.retry(name);
+  }
+
+  /**
+   * Excludes deterministic 4xx business exceptions from transient retries while permitting 5xx
+   * business faults and infrastructure runtime errors to retry.
+   *
+   * @param throwable exception raised during execution
+   * @return {@code true} if retry should be attempted
+   */
+  public boolean isRetryableException(final Throwable throwable) {
+    if (throwable instanceof BaseBusinessException bizException) {
+      return bizException.getHttpStatus().value() >= CommonConstant.HTTP_SERVER_ERROR_MIN;
+    }
+    return true;
   }
 }
 

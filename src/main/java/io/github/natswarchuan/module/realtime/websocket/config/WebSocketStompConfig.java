@@ -42,7 +42,7 @@ public class WebSocketStompConfig {
         setAllowed.invoke(registration, (Object) new String[]{CommonConstant.STR_SYMBOL_15});
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_STOMP_ENDPOINT_REGISTRATI, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_STOMP_ENDPOINT_REGISTRATI, ex.getMessage(), ex);
     }
   }
 
@@ -63,7 +63,7 @@ public class WebSocketStompConfig {
           registry.getClass(), CommonConstant.STR_SET_APPLICATION_DESTINATION_PREFIXES, String[].class);
       setPrefixes.invoke(registry, (Object) new String[]{WebSocketStompConstant.APP_PREFIX});
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_MESSAGE_BROKER_CONFIGURAT, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_MESSAGE_BROKER_CONFIGURAT, ex.getMessage(), ex);
     }
   }
 }

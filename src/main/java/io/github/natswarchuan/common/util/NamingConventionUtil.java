@@ -210,4 +210,21 @@ public final class NamingConventionUtil {
     ReflectionCacheConstant.REST_ENDPOINT_PATH_CACHE.putIfAbsent(name, fullPath);
     return fullPath;
   }
+
+  /**
+   * Decapitalizes a Java identifier following standard JavaBeans/Spring bean naming rules.
+   *
+   * @param value input identifier string (e.g., {@code ProductController})
+   * @return decapitalized identifier (e.g., {@code productController}), or empty string if null
+   */
+  public static String decapitalize(final String value) {
+    if (Objects.isNull(value)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    final String trimmed = value.trim();
+    if (trimmed.isEmpty()) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    return java.beans.Introspector.decapitalize(trimmed);
+  }
 }

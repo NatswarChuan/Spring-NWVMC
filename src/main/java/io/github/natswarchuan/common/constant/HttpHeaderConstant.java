@@ -54,4 +54,19 @@ public final class HttpHeaderConstant {
 
   /** Standard User-Agent header describing the requesting client application. */
   public static final String HEADER_USER_AGENT = "User-Agent";
+
+  /** Standard RFC/enterprise idempotency request header. */
+  public static final String HEADER_IDEMPOTENCY_KEY = "Idempotency-Key";
+
+  /** Custom prefixed idempotency request header supported by SPA clients. */
+  public static final String HEADER_X_IDEMPOTENCY_KEY = "X-Idempotency-Key";
+
+  /** Multi-tenant identifier header propagated by client applications. */
+  public static final String HEADER_TENANT_ID = "X-Tenant-ID";
+
+  /** Standard HTTP Origin header sent on CORS and browser fetch requests. */
+  public static final String HEADER_ORIGIN = "Origin";
+
+  /** Standard XMLHttpRequest/AJAX identification header. */
+  public static final String HEADER_REQUESTED_WITH = "X-Requested-With";
 }

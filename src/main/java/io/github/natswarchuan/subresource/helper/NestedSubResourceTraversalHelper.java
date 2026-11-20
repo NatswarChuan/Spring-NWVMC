@@ -120,7 +120,7 @@ public final class NestedSubResourceTraversalHelper {
             queryParams, ApiEndpointConstant.PARAM_SIZE, CommonConstant.DEFAULT_PAGE_SIZE);
     final DynamicQueryRequestDto queryDto =
         queryParserHelper.parseQueryRequest(page, size, queryParams);
-    final PageResponse<Object> paged =
+    final PageResponse<?> paged =
         collectionFilterHelper.filterAndPaginateCollection(col, queryDto);
     state.setCurrentTarget(paged);
     state.setTotalElements((int) paged.getTotalElements());

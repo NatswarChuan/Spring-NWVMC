@@ -53,6 +53,10 @@ public final class DevStudioI18nConstant {
 
   /** Message key for JSON Schema button on controller card. */
   public static final String KEY_CARD_JSON = "studio.card.btn.json";
+  /** Message key for Zod Schema button on controller card. */
+  public static final String KEY_CARD_ZOD = "studio.card.btn.zod";
+  /** Message key for Typed Fetch Client button on controller card. */
+  public static final String KEY_CARD_CLIENT = "studio.card.btn.client";
 
   /** Message key for tester section title. */
   public static final String KEY_TESTER_TITLE = "studio.tester.title";
@@ -134,7 +138,7 @@ public final class DevStudioI18nConstant {
   public static final String DEF_LANG_LABEL = "Language";
 
   /** Default English card endpoint badge. */
-  public static final String DEF_CARD_BADGE = "36 Endpoints";
+  public static final String DEF_CARD_BADGE = "38 Endpoints";
 
   /** Default English card Query Page button label. */
   public static final String DEF_CARD_QUERY = "Query Page";
@@ -147,6 +151,10 @@ public final class DevStudioI18nConstant {
 
   /** Default English card JSON Schema button label. */
   public static final String DEF_CARD_JSON = "JSON Schema";
+  /** Default English card Zod Schema button label. */
+  public static final String DEF_CARD_ZOD = "Zod Schema";
+  /** Default English card Typed Fetch Client button label. */
+  public static final String DEF_CARD_CLIENT = "Typed Client";
 
   /** Default English JWT generate button label. */
   public static final String DEF_TESTER_BTN_JWT = "1. Generate Admin JWT Token";

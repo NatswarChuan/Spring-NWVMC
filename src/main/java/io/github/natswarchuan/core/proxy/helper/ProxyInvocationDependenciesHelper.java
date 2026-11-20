@@ -72,4 +72,6 @@ public final class ProxyInvocationDependenciesHelper {
   private final io.github.natswarchuan.core.helper.JsonPatchEvaluatorHelper jsonPatchEvaluatorHelper;
   private final io.github.natswarchuan.core.helper.EntityDiffComparisonHelper entityDiffComparisonHelper;
   private final io.github.natswarchuan.subresource.helper.NestedSubResourceTraversalHelper nestedSubResourceTraversalHelper;
+  private final io.github.natswarchuan.core.helper.EscapeHatchDispatchHelper escapeHatchDispatchHelper;
+  private final ProxyIdempotencyGuardHelper proxyIdempotencyGuardHelper;
 }

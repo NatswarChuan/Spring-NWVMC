@@ -105,13 +105,14 @@ public final class SpringRuntimeBridge {
       return null;
     }
     try {
-      final Method getBeanMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          applicationContext.getClass(), CommonConstant.STR_GET_BEAN, String.class);
-      if (Objects.isNull(getBeanMethod)) {
+      final java.lang.invoke.MethodHandle getBeanHandle =
+          io.github.natswarchuan.common.util.MethodHandleCacheUtil.resolveMethodHandle(
+              applicationContext.getClass(), CommonConstant.STR_GET_BEAN, String.class);
+      if (Objects.isNull(getBeanHandle)) {
         return null;
       }
-      return getBeanMethod.invoke(applicationContext, beanName);
-    } catch (final Exception ex) {
+      return getBeanHandle.invoke(applicationContext, beanName);
+    } catch (final Throwable ex) {
       log.debug(
           CommonConstant.STR_REFLECTIVE_GET_BEAN_FAILED,
           beanName,
@@ -137,13 +138,14 @@ public final class SpringRuntimeBridge {
       return null;
     }
     try {
-      final Method getBeanMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          applicationContext.getClass(), CommonConstant.STR_GET_BEAN, Class.class);
-      if (Objects.isNull(getBeanMethod)) {
+      final java.lang.invoke.MethodHandle getBeanHandle =
+          io.github.natswarchuan.common.util.MethodHandleCacheUtil.resolveMethodHandle(
+              applicationContext.getClass(), CommonConstant.STR_GET_BEAN, Class.class);
+      if (Objects.isNull(getBeanHandle)) {
         return null;
       }
-      return (T) getBeanMethod.invoke(applicationContext, requiredType);
-    } catch (final Exception ex) {
+      return (T) getBeanHandle.invoke(applicationContext, requiredType);
+    } catch (final Throwable ex) {
       log.debug(
           CommonConstant.STR_REFLECTIVE_GET_BEAN_FAILED_2,
           requiredType.getSimpleName(),

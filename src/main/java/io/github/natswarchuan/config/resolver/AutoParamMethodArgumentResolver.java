@@ -9,7 +9,7 @@ import io.github.natswarchuan.common.util.MultipartFileReflectionUtil;
 import io.github.natswarchuan.common.util.ScalarTypeConversionUtil;
 import io.github.natswarchuan.common.util.WebRequestParameterUtil;
 import io.github.natswarchuan.core.annotation.AutoParam;
-import io.github.natswarchuan.core.bridge.DynamicMethodArgumentResolver;
+import io.github.natswarchuan.core.resolver.DynamicMethodArgumentResolver;
 import java.lang.annotation.Annotation;
 import java.util.Map;
 import java.util.Objects;
@@ -51,6 +51,9 @@ public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentRes
     for (final Annotation annotation : annotations) {
       final String simpleName = annotation.annotationType().getSimpleName();
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_AUTO_PARAM)) {
+        return true;
+      }
+      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_REQUEST_PARAM)) {
         return true;
       }
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_FRAMEWORK_PARAM)) {
@@ -154,6 +157,9 @@ public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentRes
     for (final Annotation annotation : annotations) {
       final String simpleName = annotation.annotationType().getSimpleName();
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_AUTO_PARAM)) {
+        return annotation;
+      }
+      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_REQUEST_PARAM)) {
         return annotation;
       }
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_FRAMEWORK_PARAM)) {

@@ -66,7 +66,7 @@ public class SpringContextAdapter implements RuntimeContext {
       }
       return Collections.emptyMap();
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_BEANS_OF_TYPE_FAILED, type.getSimpleName(), ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_BEANS_OF_TYPE_FAILED, type.getSimpleName(), ex.getMessage(), ex);
       return Collections.emptyMap();
     }
   }

@@ -112,6 +112,9 @@ public final class DevStudioHtmlBuilderHelper {
     final String telemetry =
         msgText(DevStudioI18nConstant.KEY_NAV_TELEMETRY, DevStudioConstant.BTN_OPEN_TELEMETRY);
     sb.append(CommonConstant.STR_DIV_STYLE_DISPLAY_FLEX_ALIGN_ITEMS_C);
+    sb.append(DevStudioHtmlMarkupConstant.CARD_BADGE_OPEN)
+        .append(DevStudioHeadUtil.escapeHtml(DevStudioConstant.STUDIO_VERSION_BADGE))
+        .append(DevStudioHtmlMarkupConstant.SPAN_CLOSE);
     sb.append(CommonConstant.STR_SPAN_CLASS_BADGE_ONLINE)
         .append(DevStudioHeadUtil.escapeHtml(status))
         .append(CommonConstant.STR_SPAN);

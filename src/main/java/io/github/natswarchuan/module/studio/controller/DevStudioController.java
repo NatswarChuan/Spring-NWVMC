@@ -1,6 +1,6 @@
 package io.github.natswarchuan.module.studio.controller;
 
-import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
+import io.github.natswarchuan.common.util.SurfaceAccessGuardrailUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
@@ -68,7 +68,7 @@ public class DevStudioController {
    */
   @AutoGet(DevStudioConstant.PATH_STUDIO)
   public String renderDevStudio() {
-    StartupDiagnosticsUtil.assertStudioEnabled(this.frameworkProperties);
+    SurfaceAccessGuardrailUtil.assertStudioAndAdminAccess(this.frameworkProperties);
     final Map<String, String> controllers = registryHelper.getRegisteredControllers();
     return htmlBuilderHelper.buildStudioHtml(controllers);
   }

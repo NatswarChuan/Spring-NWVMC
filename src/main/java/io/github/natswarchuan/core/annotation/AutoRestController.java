@@ -46,7 +46,8 @@ public @interface AutoRestController {
   String entityName() default CommonConstant.EMPTY_STRING;
 
   /**
-   * List of specific method names or categories to enable. If empty, all 26 endpoints are enabled by default.
+   * List of specific method names or categories to enable. If empty, all 40 contracts (38 visible
+   * in Swagger UI by default) are enabled unless disabled.
    *
    * @return array of enabled endpoint names or categories
    */
@@ -66,4 +67,25 @@ public @interface AutoRestController {
    * @return true if nested sub-resources should be enabled for this controller
    */
   boolean enableNestedSubResources() default false;
+
+  /**
+   * Optional DTO type used to decouple serialized read responses from JPA entity internals.
+   *
+   * @return optional read DTO class, defaulting to {@link Void}
+   */
+  Class<?> readDto() default Void.class;
+
+  /**
+   * Optional DTO type validating incoming creation request payloads cleanly.
+   *
+   * @return optional create DTO class, defaulting to {@link Void}
+   */
+  Class<?> createDto() default Void.class;
+
+  /**
+   * Optional DTO type validating incoming update request payloads cleanly.
+   *
+   * @return optional update DTO class, defaulting to {@link Void}
+   */
+  Class<?> updateDto() default Void.class;
 }

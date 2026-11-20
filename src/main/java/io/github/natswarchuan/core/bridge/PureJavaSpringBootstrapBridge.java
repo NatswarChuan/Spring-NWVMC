@@ -67,7 +67,7 @@ public final class PureJavaSpringBootstrapBridge {
         return ctxField.get(processor);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_EXTRACT_APPLICATION_CONTEX, ex.getMessage());
+      log.debug(CommonConstant.STR_FAILED_TO_EXTRACT_APPLICATION_CONTEX, ex.getMessage(), ex);
     }
     return null;
   }
@@ -115,7 +115,7 @@ public final class PureJavaSpringBootstrapBridge {
         addListener.invoke(applicationContext, listenerProxy);
       }
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_REGISTER_DYNAMIC_APPLICATI, ex.getMessage());
+      log.warn(CommonConstant.STR_FAILED_TO_REGISTER_DYNAMIC_APPLICATI, ex.getMessage(), ex);
     }
   }
 

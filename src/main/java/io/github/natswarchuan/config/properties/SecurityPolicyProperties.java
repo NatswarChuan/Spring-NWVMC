@@ -45,5 +45,29 @@ public class SecurityPolicyProperties {
    * 32 UTF-8 bytes (256 bits). Enabled by default.
    */
   private boolean failFastWeakJwtSecret = true;
+
+  /**
+   * Enables database-driven declarative RBAC introspection and runtime evaluation via
+   * {@code @SecurityRoleEntity}, {@code @SecurityPermissionEntity},
+   * {@code @SecurityUserRoleEntity}, and {@code @SecurityPolicyEntity}.
+   */
+  private boolean dynamicDatabaseRbacEnabled = true;
+
+  /**
+   * L1 Caffeine cache lifespan in seconds for loaded database RBAC mappings before expiry.
+   */
+  private long databaseRbacCacheTtlSeconds = SecurityConstant.DEFAULT_DB_RBAC_CACHE_TTL_SECONDS;
+
+  /**
+   * When {@code true}, denies access to entities lacking explicit {@code @EntitySecurity},
+   * {@code @HumanPolicy}, or database RBAC rules unless {@code permitAll} is declared.
+   */
+  private boolean defaultDenyUnannotatedEntities = false;
+
+  /**
+   * When {@code true}, removes blanket filter-layer {@code permitAll} from {@code /api/v1/**},
+   * delegating route-level authentication to Spring Security {@code HttpSecurity} and customizers.
+   */
+  private boolean requireAuthenticatedApiPaths = false;
 }
 

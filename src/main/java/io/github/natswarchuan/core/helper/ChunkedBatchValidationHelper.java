@@ -26,6 +26,7 @@ public final class ChunkedBatchValidationHelper {
 
   private final EntityBusinessRuleEngineHelper entityBusinessRuleEngineHelper;
   private final Validator validator;
+  private final DynamicJpaExecutionHelper dynamicJpaExecutionHelper;
 
   /**
    * Validates and prepares a single entity payload before batch merging.
@@ -44,6 +45,7 @@ public final class ChunkedBatchValidationHelper {
     Objects.requireNonNull(item);
 
     try {
+      dynamicJpaExecutionHelper.resolveSingularEntityReferences(entityClass, item);
       entityBusinessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, item);
     } catch (final Exception ex) {
       return Optional.of(BatchRowErrorDto.builder()

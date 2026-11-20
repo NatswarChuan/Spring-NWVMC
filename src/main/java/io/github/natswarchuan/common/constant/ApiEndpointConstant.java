@@ -129,6 +129,12 @@ public final class ApiEndpointConstant {
   /** Sub-path for exporting Draft-07 JSON Schema. */
   public static final String PATH_SCHEMA_JSON = "/schema/json";
 
+  /** Sub-path for exporting TypeScript Zod validation schema. */
+  public static final String PATH_SCHEMA_ZOD = "/schema/zod";
+
+  /** Sub-path for exporting typed zero-dependency TypeScript Fetch client. */
+  public static final String PATH_SCHEMA_CLIENT = "/schema/client";
+
   /** Sub-path for entity controller proxy live health inspection. */
   public static final String PATH_ENTITY_HEALTH = "/health";
 
@@ -252,6 +258,9 @@ public final class ApiEndpointConstant {
   /** Query parameter for sparse fieldsets projection. */
   public static final String PARAM_FIELDS = "fields";
 
+  /** Query parameter for selective association expansion via {@code ?expand=rel1,rel2}. */
+  public static final String PARAM_EXPAND = "expand";
+
   /** Query parameter name for chunk size in chunked batch processing. */
   public static final String PARAM_CHUNK_SIZE = "chunkSize";
 
@@ -276,5 +285,6 @@ public final class ApiEndpointConstant {
           PARAM_LIMIT,
           PARAM_GROUP_FIELD,
           PARAM_VALUE_FIELD,
-          PARAM_FIELDS);
+          PARAM_FIELDS,
+          PARAM_EXPAND);
 }

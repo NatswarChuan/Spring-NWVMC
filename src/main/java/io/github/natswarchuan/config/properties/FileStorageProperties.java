@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
 /**
  * Enterprise multi-provider storage configuration properties container.
@@ -35,12 +36,15 @@ public class FileStorageProperties {
   private List<String> allowedExtensions = new ArrayList<>();
 
   /** Configuration specifics for Local Disk storage. */
+  @NestedConfigurationProperty
   private LocalStorageProperties local = new LocalStorageProperties();
 
   /** Configuration specifics for AWS S3 and S3-compatible storage. */
+  @NestedConfigurationProperty
   private AwsS3StorageProperties s3 = new AwsS3StorageProperties();
 
   /** Configuration specifics for Google Cloud Storage. */
+  @NestedConfigurationProperty
   private GoogleCloudStorageProperties gcs = new GoogleCloudStorageProperties();
 }
 

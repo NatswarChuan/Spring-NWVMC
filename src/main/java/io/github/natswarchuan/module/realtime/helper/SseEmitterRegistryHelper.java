@@ -2,16 +2,18 @@ package io.github.natswarchuan.module.realtime.helper;
 
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.EventConstant;
-import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.constant.RateLimitConstant;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.config.properties.RealtimeStreamingProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
-import java.lang.reflect.Method;
+import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
+import io.github.natswarchuan.module.realtime.util.SseEmitterReflectionUtil;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -29,47 +31,137 @@ public final class SseEmitterRegistryHelper {
 
   private final ConcurrentHashMap<String, CopyOnWriteArrayList<Object>> emitterMap =
       new ConcurrentHashMap<>();
+  private final ControllerToApiProperties frameworkProperties;
+  private final DynamicEntityMetricsHelper metricsHelper;
+
+  /** Initializes standalone SSE registry without external properties or metrics wiring. */
+  public SseEmitterRegistryHelper() {
+    this(null, null);
+  }
+
+  /**
+   * Initializes SSE registry with runtime streaming properties and Micrometer metrics helper.
+   *
+   * @param frameworkProperties framework configuration properties
+   * @param metricsHelper observability metrics helper
+   */
+  public SseEmitterRegistryHelper(
+      final ControllerToApiProperties frameworkProperties,
+      final DynamicEntityMetricsHelper metricsHelper) {
+    this.frameworkProperties = frameworkProperties;
+    this.metricsHelper = metricsHelper;
+  }
+
+  /**
+   * Resolves configured streaming properties when available.
+   *
+   * @return streaming configuration or {@code null} in standalone mode
+   */
+  public RealtimeStreamingProperties resolveRealtimeProperties() {
+    if (Objects.isNull(frameworkProperties)) {
+      return null;
+    }
+    return frameworkProperties.getRealtime();
+  }
+
+  /**
+   * Checks whether SSE streaming is enabled by runtime configuration.
+   *
+   * @return {@code true} when SSE is enabled or running standalone
+   */
+  public boolean isSseStreamingEnabled() {
+    final RealtimeStreamingProperties realtime = resolveRealtimeProperties();
+    if (Objects.isNull(realtime)) {
+      return true;
+    }
+    return realtime.isSseEnabled();
+  }
+
+  /**
+   * Resolves configured maximum concurrent SSE emitters allowed per entity.
+   *
+   * @return positive emitter limit
+   */
+  public int resolveMaxEmittersLimit() {
+    final RealtimeStreamingProperties realtime = resolveRealtimeProperties();
+    if (Objects.isNull(realtime)) {
+      return EventConstant.DEFAULT_MAX_SSE_EMITTERS_PER_ENTITY;
+    }
+    final int configured = realtime.getMaxEmittersPerEntity();
+    if (configured <= CommonConstant.ZERO) {
+      return EventConstant.DEFAULT_MAX_SSE_EMITTERS_PER_ENTITY;
+    }
+    return configured;
+  }
+
+  /**
+   * Resolves emitter idle timeout scaled from configured heartbeat interval.
+   *
+   * @return emitter timeout in milliseconds
+   */
+  public long resolveSseTimeoutMillis() {
+    final RealtimeStreamingProperties realtime = resolveRealtimeProperties();
+    if (Objects.isNull(realtime)) {
+      return EventConstant.DEFAULT_SSE_TIMEOUT_MILLIS;
+    }
+    final long heartbeat = realtime.getHeartbeatSeconds();
+    if (heartbeat <= CommonConstant.ZERO_LONG) {
+      return EventConstant.DEFAULT_SSE_TIMEOUT_MILLIS;
+    }
+    return heartbeat * EventConstant.DEFAULT_SSE_TIMEOUT_MULTIPLIER * RateLimitConstant.MILLIS_PER_SECOND;
+  }
 
   /**
    * Registers a new SSE connection for target entity type reflectively.
    *
    * @param <T> emitter type
    * @param entityName name entity class
-   * @return initialized SseEmitter instance or null if runtime unavailable
+   * @return initialized SseEmitter instance or null if disabled or runtime unavailable
    */
   @SuppressWarnings("unchecked")
   public <T> T createEmitter(final String entityName) {
+    log.debug(LogConstant.START_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, entityName, entityName);
+    if (!isSseStreamingEnabled()) {
+      log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, entityName);
+      return null;
+    }
     final Object emitter = instantiateSseEmitter();
     if (Objects.isNull(emitter)) {
       return null;
     }
     final CopyOnWriteArrayList<Object> list = emitterMap.computeIfAbsent(
-        entityName,
-        k -> new CopyOnWriteArrayList<>()
-    );
+        entityName, k -> new CopyOnWriteArrayList<>());
+    evictOldestEmitterIfNeeded(list);
     list.add(emitter);
-
     registerCallbacks(entityName, emitter);
     sendHeartbeat(entityName, emitter);
-
+    syncRealtimeConnectionMetric();
+    log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, entityName);
     return (T) emitter;
   }
 
   /**
-   * Instantiates host SseEmitter reflectively.
+   * Evicts the oldest emitter when subscriber capacity reaches configured limit.
+   *
+   * @param list entity subscriber list
+   */
+  public void evictOldestEmitterIfNeeded(final CopyOnWriteArrayList<Object> list) {
+    if (list.size() < resolveMaxEmittersLimit()) {
+      return;
+    }
+    final java.util.Iterator<Object> iterator = list.iterator();
+    if (iterator.hasNext()) {
+      list.remove(iterator.next());
+    }
+  }
+
+  /**
+   * Instantiates host SseEmitter reflectively via {@link SseEmitterReflectionUtil}.
    *
    * @return SseEmitter instance or null
    */
   public Object instantiateSseEmitter() {
-    try {
-      final Class<?> clazz =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SSE_EMITTER);
-      return ReflectionMetadataCacheUtil.resolveConstructor(clazz, Long.class)
-          .newInstance(EventConstant.DEFAULT_SSE_TIMEOUT_MILLIS);
-    } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_SSE_EMITTER_CLASS_UNAVAILABLE, ex.getMessage());
-      return null;
-    }
+    return SseEmitterReflectionUtil.instantiateSseEmitter(resolveSseTimeoutMillis());
   }
 
   /**
@@ -79,25 +171,7 @@ public final class SseEmitterRegistryHelper {
    * @param emitter target SseEmitter instance
    */
   public void registerCallbacks(final String entityName, final Object emitter) {
-    if (Objects.isNull(emitter)) {
-      return;
-    }
-    try {
-      final Class<?> emitterClass = emitter.getClass();
-      final Method onCompletion = ReflectionMetadataCacheUtil.resolveMethod(
-          emitterClass, CommonConstant.STR_ON_COMPLETION, Runnable.class);
-      onCompletion.invoke(emitter, (Runnable) () -> removeEmitter(entityName, emitter));
-
-      final Method onTimeout = ReflectionMetadataCacheUtil.resolveMethod(
-          emitterClass, CommonConstant.STR_ON_TIMEOUT, Runnable.class);
-      onTimeout.invoke(emitter, (Runnable) () -> removeEmitter(entityName, emitter));
-
-      final Method onError = ReflectionMetadataCacheUtil.resolveMethod(
-          emitterClass, CommonConstant.STR_ON_ERROR, Consumer.class);
-      onError.invoke(emitter, (Consumer<?>) throwable -> removeEmitter(entityName, emitter));
-    } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_CALLBACK_REGISTRATION_FAILED_ON_SSE, ex.getMessage());
-    }
+    SseEmitterReflectionUtil.registerCallbacks(emitter, () -> removeEmitter(entityName, emitter));
   }
 
   /**
@@ -107,18 +181,9 @@ public final class SseEmitterRegistryHelper {
    * @param emitter target SseEmitter instance
    */
   public void sendHeartbeat(final String entityName, final Object emitter) {
-    if (Objects.isNull(emitter)) {
-      return;
-    }
-    try {
-      final Object eventObj = buildSseEvent(EventConstant.SSE_EVENT_NAME_HEARTBEAT, null, EventConstant.SSE_HEARTBEAT_DATA);
-      if (Objects.nonNull(eventObj)) {
-        final Method sendMethod = ReflectionMetadataCacheUtil.resolveMethod(
-            emitter.getClass(), CommonConstant.STR_SEND, Object.class);
-        sendMethod.invoke(emitter, eventObj);
-      }
-    } catch (final Exception ex) {
-      log.warn(EventConstant.LOG_SSE_ERROR, entityName, ex.getMessage());
+    final Object eventObj = buildSseEvent(
+        EventConstant.SSE_EVENT_NAME_HEARTBEAT, null, EventConstant.SSE_HEARTBEAT_DATA);
+    if (!SseEmitterReflectionUtil.sendEventObject(entityName, emitter, eventObj)) {
       removeEmitter(entityName, emitter);
     }
   }
@@ -131,27 +196,23 @@ public final class SseEmitterRegistryHelper {
    * @param data event payload data
    */
   public void broadcast(final String entityName, final String eventType, final Object data) {
+    log.debug(LogConstant.START_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, entityName, eventType);
     final List<Object> list = emitterMap.get(entityName);
     if (Objects.isNull(list)) {
+      log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, entityName);
       return;
     }
+    final Object eventObj = buildSseEvent(EventConstant.SSE_EVENT_NAME_CHANGE, eventType, data);
     for (final Object emitter : list) {
-      try {
-        final Object eventObj = buildSseEvent(EventConstant.SSE_EVENT_NAME_CHANGE, eventType, data);
-        if (Objects.nonNull(eventObj)) {
-          final Method sendMethod = ReflectionMetadataCacheUtil.resolveMethod(
-              emitter.getClass(), CommonConstant.STR_SEND, Object.class);
-          sendMethod.invoke(emitter, eventObj);
-        }
-      } catch (final Exception ex) {
-        log.warn(EventConstant.LOG_SSE_ERROR, entityName, ex.getMessage());
+      if (!SseEmitterReflectionUtil.sendEventObject(entityName, emitter, eventObj)) {
         removeEmitter(entityName, emitter);
       }
     }
+    log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, entityName);
   }
 
   /**
-   * Reflectively constructs SseEventBuilder object.
+   * Reflectively constructs SseEventBuilder object via {@link SseEmitterReflectionUtil}.
    *
    * @param name event name
    * @param id event id
@@ -159,32 +220,7 @@ public final class SseEmitterRegistryHelper {
    * @return configured event object or null
    */
   public Object buildSseEvent(final String name, final String id, final Object data) {
-    try {
-      final Class<?> sseEmitterClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SSE_EMITTER);
-      final Method eventMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(sseEmitterClass, CommonConstant.STR_EVENT);
-      Object builder = eventMethod.invoke(null);
-      if (Objects.nonNull(name)) {
-        final Method nameMethod = ReflectionMetadataCacheUtil.resolveMethod(
-            builder.getClass(), CommonConstant.STR_NAME, String.class);
-        builder = nameMethod.invoke(builder, name);
-      }
-      if (Objects.nonNull(id)) {
-        final Method idMethod = ReflectionMetadataCacheUtil.resolveMethod(
-            builder.getClass(), CommonConstant.FIELD_ID, String.class);
-        builder = idMethod.invoke(builder, id);
-      }
-      if (Objects.nonNull(data)) {
-        final Method dataMethod = ReflectionMetadataCacheUtil.resolveMethod(
-            builder.getClass(), CommonConstant.STR_DATA, Object.class);
-        builder = dataMethod.invoke(builder, data);
-      }
-      return builder;
-    } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_BUILD_SSE_EMITTER_EVENT, ex.getMessage());
-      return null;
-    }
+    return SseEmitterReflectionUtil.buildSseEvent(name, id, data);
   }
 
   /**
@@ -197,6 +233,7 @@ public final class SseEmitterRegistryHelper {
     final List<Object> list = emitterMap.get(entityName);
     if (Objects.nonNull(list)) {
       list.remove(emitter);
+      syncRealtimeConnectionMetric();
     }
   }
 
@@ -209,8 +246,28 @@ public final class SseEmitterRegistryHelper {
   public int getActiveCount(final String entityName) {
     final List<Object> list = emitterMap.get(entityName);
     if (Objects.isNull(list)) {
-      return 0;
+      return CommonConstant.ZERO;
     }
     return list.size();
+  }
+
+  /**
+   * Computes total active SSE connections across all registered entities.
+   *
+   * @return total active SSE connection count
+   */
+  public int computeTotalActiveCount() {
+    int total = CommonConstant.ZERO;
+    for (final CopyOnWriteArrayList<Object> subscribers : emitterMap.values()) {
+      total = total + subscribers.size();
+    }
+    return total;
+  }
+
+  /** Pushes updated active SSE connection totals to Micrometer gauge when wired. */
+  public void syncRealtimeConnectionMetric() {
+    if (Objects.nonNull(metricsHelper)) {
+      metricsHelper.updateRealtimeActiveConnections(computeTotalActiveCount());
+    }
   }
 }

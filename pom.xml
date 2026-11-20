@@ -12,8 +12,8 @@
   </parent>
 
   <groupId>io.github.natswarchuan</groupId>
-  <artifactId>controller-to-api-framework</artifactId>
-  <version>0.0.2</version>
+  <artifactId>spring-nwvmc</artifactId>
+  <version>0.0.3</version>
   <name>Spring-NWVMC Enterprise Framework (Next-Wave Virtual Multi-Controller)</name>
   <description>Zero-Boilerplate Declarative Java Dynamic Proxy RESTful API Framework for Spring Boot 3 &amp; Java 21 Virtual Threads</description>
   <url>https://github.com/NatswarChuan/Spring-NWVMC</url>
@@ -48,6 +48,7 @@
     <resilience4j.version>2.2.0</resilience4j.version>
     <commons-lang3.version>3.17.0</commons-lang3.version>
     <jjwt.version>0.12.6</jjwt.version>
+    <jmh.version>1.37</jmh.version>
     <gpg.executable>C:/Program Files/Git/usr/bin/gpg.exe</gpg.executable>
   </properties>
 
@@ -179,6 +180,18 @@
       <artifactId>spring-security-test</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.openjdk.jmh</groupId>
+      <artifactId>jmh-core</artifactId>
+      <version>${jmh.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.openjdk.jmh</groupId>
+      <artifactId>jmh-generator-annprocess</artifactId>
+      <version>${jmh.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -228,6 +241,11 @@
               <groupId>org.mapstruct</groupId>
               <artifactId>mapstruct-processor</artifactId>
               <version>${mapstruct.version}</version>
+            </path>
+            <path>
+              <groupId>org.openjdk.jmh</groupId>
+              <artifactId>jmh-generator-annprocess</artifactId>
+              <version>${jmh.version}</version>
             </path>
           </annotationProcessorPaths>
         </configuration>
@@ -333,6 +351,26 @@
               <publishingServerId>central</publishingServerId>
               <autoPublish>false</autoPublish>
               <waitUntil>uploaded</waitUntil>
+            </configuration>
+          </plugin>
+
+          <!-- CycloneDX SBOM Generation -->
+          <plugin>
+            <groupId>org.cyclonedx</groupId>
+            <artifactId>cyclonedx-maven-plugin</artifactId>
+            <version>2.9.1</version>
+            <executions>
+              <execution>
+                <id>generate-sbom</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>makeAggregateBom</goal>
+                </goals>
+              </execution>
+            </executions>
+            <configuration>
+              <outputFormat>json</outputFormat>
+              <outputName>bom</outputName>
             </configuration>
           </plugin>
         </plugins>

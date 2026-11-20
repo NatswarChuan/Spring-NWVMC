@@ -39,10 +39,11 @@ public final class EntityCloneSnapshotHelper {
     if (Objects.isNull(source)) {
       return null;
     }
-
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_CLONE_SNAPSHOT);
     final Class<E> entityClass = (Class<E>) source.getClass();
     final E copy = instantiateEmptyInstance(entityClass);
     copyAllDeclaredFields(entityClass, source, copy);
+    log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_CLONE_SNAPSHOT);
     return copy;
   }
 

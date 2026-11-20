@@ -21,7 +21,7 @@ public final class DevExConstant {
 
   /** Welcome title for Spring-NWVMC framework startup. */
   public static final String BANNER_TITLE =
-      "🚀 Spring-NWVMC Framework v0.0.2 (Enterprise) — Ready for Next-Wave Virtual APIs!";
+      "🚀 Spring-NWVMC Framework v0.0.3 (Enterprise) — Ready for Next-Wave Virtual APIs!";
 
   /** Documentation and Swagger UI URL template. */
   public static final String BANNER_DOCS =
@@ -37,7 +37,7 @@ public final class DevExConstant {
 
   /** Endpoint generation summary text. */
   public static final String BANNER_SUMMARY =
-      "✨ 28 Production-grade RESTful API endpoints auto-generated per registered entity!";
+      "✨ 38 Production-grade RESTful API endpoints auto-generated per registered entity!";
 
   /** Friendly developer advice banner. */
   public static final String BANNER_TIP =

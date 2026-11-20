@@ -54,7 +54,7 @@ public final class WebMvcExceptionResolverBridge {
               invokeHandlerExceptionResolverProxy(
                   exceptionHandler, objectMapper, mavClass, proxy, method, args));
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_EXCEPTION_R, ex.getMessage());
+      log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_EXCEPTION_R, ex.getMessage(), ex);
       return new Object();
     }
   }
@@ -126,7 +126,7 @@ public final class WebMvcExceptionResolverBridge {
       }
       return null;
     } catch (final Exception writeEx) {
-      log.warn(CommonConstant.STR_EXCEPTION_RESPONSE_SERIALIZATION_FAI, writeEx.getMessage());
+      log.warn(CommonConstant.STR_EXCEPTION_RESPONSE_SERIALIZATION_FAI, writeEx.getMessage(), writeEx);
       return null;
     }
   }

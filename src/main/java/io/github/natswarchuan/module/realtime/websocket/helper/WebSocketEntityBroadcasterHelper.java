@@ -98,7 +98,7 @@ public final class WebSocketEntityBroadcasterHelper {
         sendMethod.invoke(messagingTemplate, topicDestination, payload);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_WEB_SOCKET_BROADCAST_REFLECTION_SKIP, ex.getMessage());
+      log.debug(CommonConstant.STR_WEB_SOCKET_BROADCAST_REFLECTION_SKIP, ex.getMessage(), ex);
     }
     log.info(WebSocketStompConstant.LOG_FINISH_WS_BROADCAST, topicDestination);
   }

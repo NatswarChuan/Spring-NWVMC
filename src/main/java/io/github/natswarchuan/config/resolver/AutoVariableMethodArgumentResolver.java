@@ -8,7 +8,7 @@ import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.ScalarTypeConversionUtil;
 import io.github.natswarchuan.core.annotation.AutoVariable;
-import io.github.natswarchuan.core.bridge.DynamicMethodArgumentResolver;
+import io.github.natswarchuan.core.resolver.DynamicMethodArgumentResolver;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -51,6 +51,9 @@ public class AutoVariableMethodArgumentResolver implements DynamicMethodArgument
     for (final Annotation annotation : annotations) {
       final String simpleName = annotation.annotationType().getSimpleName();
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_AUTO_VARIABLE)) {
+        return true;
+      }
+      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_PATH_VARIABLE)) {
         return true;
       }
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_FRAMEWORK_VARIABLE)) {
@@ -132,6 +135,9 @@ public class AutoVariableMethodArgumentResolver implements DynamicMethodArgument
     for (final Annotation annotation : annotations) {
       final String simpleName = annotation.annotationType().getSimpleName();
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_AUTO_VARIABLE)) {
+        return annotation;
+      }
+      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_PATH_VARIABLE)) {
         return annotation;
       }
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_FRAMEWORK_VARIABLE)) {

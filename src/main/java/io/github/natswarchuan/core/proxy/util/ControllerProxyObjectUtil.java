@@ -2,6 +2,7 @@ package io.github.natswarchuan.core.proxy.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ProxyDispatchConstant;
+import io.github.natswarchuan.common.constant.ReflectionCacheConstant;
 import java.util.Objects;
 
 /**
@@ -76,6 +77,33 @@ public final class ControllerProxyObjectUtil {
       return false;
     }
     return ProxyDispatchConstant.READ_CONTROLLER_METHODS.contains(methodName);
+  }
+
+  /**
+   * Binds proxy method invocation arguments onto the active dispatch thread.
+   *
+   * @param args invocation argument array
+   */
+  public static void bindInvocationArgs(final Object[] args) {
+    ReflectionCacheConstant.ACTIVE_INVOCATION_ARGS.set(args);
+  }
+
+  /** Clears thread-local invocation arguments after proxy dispatch completes. */
+  public static void clearInvocationArgs() {
+    ReflectionCacheConstant.ACTIVE_INVOCATION_ARGS.remove();
+  }
+
+  /**
+   * Resolves active proxy invocation arguments or returns an empty object array when unbound.
+   *
+   * @return invocation arguments array
+   */
+  public static Object[] resolveInvocationArgs() {
+    final Object[] bound = ReflectionCacheConstant.ACTIVE_INVOCATION_ARGS.get();
+    if (Objects.isNull(bound)) {
+      return ReflectionCacheConstant.EMPTY_OBJECT_ARRAY;
+    }
+    return bound;
   }
 }
 

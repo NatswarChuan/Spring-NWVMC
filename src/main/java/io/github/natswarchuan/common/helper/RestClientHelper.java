@@ -68,7 +68,7 @@ public final class RestClientHelper {
         return deserializeResponseBody(response.body(), responseType);
       }
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_HTTP_GET_FAILED_FOR, uri, ex.getMessage());
+      log.warn(CommonConstant.STR_HTTP_GET_FAILED_FOR, uri, ex.getMessage(), ex);
     }
     return null;
   }
@@ -100,7 +100,7 @@ public final class RestClientHelper {
         return deserializeResponseBody(response.body(), responseType);
       }
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_HTTP_POST_FAILED_FOR, uri, ex.getMessage());
+      log.warn(CommonConstant.STR_HTTP_POST_FAILED_FOR, uri, ex.getMessage(), ex);
     }
     return null;
   }
@@ -153,7 +153,7 @@ public final class RestClientHelper {
       final HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
       return response.statusCode();
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_HTTP_DELETE_FAILED_FOR, uri, ex.getMessage());
+      log.warn(CommonConstant.STR_HTTP_DELETE_FAILED_FOR, uri, ex.getMessage(), ex);
       return StandardHttpStatus.INTERNAL_SERVER_ERROR.value();
     }
   }

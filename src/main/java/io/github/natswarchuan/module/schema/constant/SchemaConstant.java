@@ -21,6 +21,12 @@ public final class SchemaConstant {
   /** Sub-path for JSON Schema draft-07 export. */
   public static final String PATH_SCHEMA_JSON = "/schema/json";
 
+  /** Sub-path for Zod validation schema export. */
+  public static final String PATH_SCHEMA_ZOD = "/schema/zod";
+
+  /** Sub-path for typed Fetch REST API client export. */
+  public static final String PATH_SCHEMA_CLIENT = "/schema/client";
+
   /** TypeScript interface declaration prefix. */
   public static final String TS_INTERFACE_PREFIX = "export interface ";
 

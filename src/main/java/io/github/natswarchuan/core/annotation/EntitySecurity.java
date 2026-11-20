@@ -70,4 +70,12 @@ public @interface EntitySecurity {
    * @author NatswarChuan
    */
   String[] bypassOwnerRoles() default {"ROLE_ADMIN", "ROLE_SUPER_ADMIN"};
+
+  /**
+   * Fine-grained database-backed permission codes granting access alongside roles.
+   *
+   * @return array of permission codes (e.g. {@code PRODUCT:READ})
+   * @author NatswarChuan
+   */
+  String[] permissions() default {};
 }

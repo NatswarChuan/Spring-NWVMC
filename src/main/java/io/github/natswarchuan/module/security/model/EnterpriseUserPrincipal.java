@@ -21,7 +21,7 @@ import lombok.ToString;
  * @since 2026-11-06
  */
 @Getter
-@Builder
+@Builder(toBuilder = true)
 @ToString
 public class EnterpriseUserPrincipal implements Principal, Serializable {
 private final String userId;

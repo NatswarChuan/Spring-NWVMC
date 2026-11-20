@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import java.util.HashMap;
 import java.util.Map;
@@ -20,7 +21,8 @@ import org.junit.jupiter.api.Test;
  */
 class DynamicQueryParameterParserHelperTest {
 
-  private final DynamicQueryParameterParserHelper parser = new DynamicQueryParameterParserHelper();
+  private final DynamicQueryParameterParserHelper parser =
+      new DynamicQueryParameterParserHelper(new ControllerToApiProperties());
 
   @Test
   @DisplayName("Should normalize negative or zero page and size parameters to valid boundaries")

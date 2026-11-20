@@ -80,7 +80,7 @@ public final class SpringContextBeanLookupBridge {
       }
       return Collections.emptyMap();
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_GET_BEANS_WITH_ANNOTATION, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_BEANS_WITH_ANNOTATION, ex.getMessage(), ex);
       return Collections.emptyMap();
     }
   }
@@ -105,7 +105,7 @@ public final class SpringContextBeanLookupBridge {
         method.invoke(applicationContext, event);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_PUBLISH_EVENT_FAILED, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_PUBLISH_EVENT_FAILED, ex.getMessage(), ex);
     }
   }
 }

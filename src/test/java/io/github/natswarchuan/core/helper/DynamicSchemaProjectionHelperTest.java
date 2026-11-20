@@ -34,7 +34,8 @@ public class DynamicSchemaProjectionHelperTest {
   @BeforeEach
   public void setUp() {
     objectMapper = new ObjectMapper();
-    projectionHelper = new DynamicSchemaProjectionHelper(objectMapper);
+    projectionHelper =
+        new DynamicSchemaProjectionHelper(objectMapper, new EntityCloneSnapshotHelper());
   }
 
   @Test
@@ -92,19 +93,25 @@ public class DynamicSchemaProjectionHelperTest {
 
     projectionHelper.projectPageResponse(pageResponse, Set.of("id", "description"));
 
-    assertThat(item1.getId()).isEqualTo("ID-1");
-    assertThat(item1.getTitle()).isNull();
-    assertThat(item1.getDescription()).isEqualTo("Desc 1");
-    assertThat(item1.getInternalNotes()).isNull();
+    final SampleProjectedEntity projected1 = pageResponse.getContent().get(0);
+    assertThat(projected1).isNotSameAs(item1);
+    assertThat(projected1.getId()).isEqualTo("ID-1");
+    assertThat(projected1.getTitle()).isNull();
+    assertThat(projected1.getDescription()).isEqualTo("Desc 1");
+    assertThat(projected1.getInternalNotes()).isNull();
+    assertThat(item1.getTitle()).isEqualTo("Item 1");
 
-    assertThat(item2.getId()).isEqualTo("ID-2");
-    assertThat(item2.getTitle()).isNull();
-    assertThat(item2.getDescription()).isEqualTo("Desc 2");
-    assertThat(item2.getInternalNotes()).isNull();
+    final SampleProjectedEntity projected2 = pageResponse.getContent().get(1);
+    assertThat(projected2).isNotSameAs(item2);
+    assertThat(projected2.getId()).isEqualTo("ID-2");
+    assertThat(projected2.getTitle()).isNull();
+    assertThat(projected2.getDescription()).isEqualTo("Desc 2");
+    assertThat(projected2.getInternalNotes()).isNull();
+    assertThat(item2.getTitle()).isEqualTo("Item 2");
   }
 
   @Test
-  @DisplayName("applyProjection: Automatically includes ID in allowed fields")
+  @DisplayName("applyProjection: Automatically includes ID and projects copies without mutating cached entities")
   public void applyProjection_ApiResponseWithPage_AlwaysRetainsId() {
     final SampleProjectedEntity item = SampleProjectedEntity.builder()
         .id("ITEM-999")
@@ -124,10 +131,39 @@ public class DynamicSchemaProjectionHelperTest {
     final ApiResponse<PageResponse<SampleProjectedEntity>> apiResponse = ApiResponse.success(page);
     projectionHelper.applyProjection(apiResponse, List.of("title"));
 
-    assertThat(item.getId()).isEqualTo("ITEM-999");
-    assertThat(item.getTitle()).isEqualTo("Main Title");
-    assertThat(item.getDescription()).isNull();
-    assertThat(item.getInternalNotes()).isNull();
+    final SampleProjectedEntity projected = apiResponse.getData().getContent().get(0);
+    assertThat(projected).isNotSameAs(item);
+    assertThat(projected.getId()).isEqualTo("ITEM-999");
+    assertThat(projected.getTitle()).isEqualTo("Main Title");
+    assertThat(projected.getDescription()).isNull();
+    assertThat(projected.getInternalNotes()).isNull();
+    assertThat(item.getDescription()).isEqualTo("Main Description");
+    assertThat(item.getInternalNotes()).isEqualTo("Secret");
+  }
+
+  @Test
+  @DisplayName("applyProjection: Supports single entity and List payloads without mutating cached originals")
+  public void applyProjection_SingleEntityAndList_NonMutating() {
+    final SampleProjectedEntity item = SampleProjectedEntity.builder()
+        .id("SINGLE-1")
+        .title("Alpha")
+        .description("Hidden Desc")
+        .internalNotes("Top Secret")
+        .build();
+
+    final ApiResponse<SampleProjectedEntity> singleResp = ApiResponse.success(item);
+    projectionHelper.applyProjection(singleResp, List.of("title"));
+    assertThat(singleResp.getData()).isNotSameAs(item);
+    assertThat(singleResp.getData().getTitle()).isEqualTo("Alpha");
+    assertThat(singleResp.getData().getDescription()).isNull();
+    assertThat(item.getDescription()).isEqualTo("Hidden Desc");
+
+    final ApiResponse<List<SampleProjectedEntity>> listResp = ApiResponse.success(List.of(item));
+    projectionHelper.applyProjection(listResp, List.of("description"));
+    assertThat(listResp.getData().get(0)).isNotSameAs(item);
+    assertThat(listResp.getData().get(0).getDescription()).isEqualTo("Hidden Desc");
+    assertThat(listResp.getData().get(0).getTitle()).isNull();
+    assertThat(item.getTitle()).isEqualTo("Alpha");
   }
 }
 

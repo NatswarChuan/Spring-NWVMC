@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.StandardMediaTypeConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.common.util.W3cTraceContextUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.integration.constant.ThirdPartyIntegrationConstant;
 import io.github.natswarchuan.module.integration.dto.ThirdPartyCallRequestDto;
@@ -125,15 +126,9 @@ public final class ThirdPartyRestClientHelper {
       final Method headerFn = ReflectionMetadataCacheUtil.resolveMethod(
           requestSpec.getClass(), CommonConstant.STR_HEADER, String.class, String[].class);
       headerFn.trySetAccessible();
-      final String traceId = MDC.get(CommonConstant.KEY_TRACE_ID);
-      if (Objects.nonNull(traceId)) {
-        headerFn.invoke(requestSpec, HttpHeaderConstant.HEADER_TRACE_ID, (Object) new String[]{traceId});
-      }
-
-      if (Objects.nonNull(request.getHeaders())) {
-        for (final Map.Entry<String, String> entry : request.getHeaders().entrySet()) {
-          headerFn.invoke(requestSpec, entry.getKey(), (Object) new String[]{entry.getValue()});
-        }
+      final Map<String, String> mergedHeaders = buildOutboundHeaders(request);
+      for (final Map.Entry<String, String> entry : mergedHeaders.entrySet()) {
+        headerFn.invoke(requestSpec, entry.getKey(), (Object) new String[] {entry.getValue()});
       }
 
       if (Objects.nonNull(request.getPayload())) {
@@ -156,7 +151,11 @@ public final class ThirdPartyRestClientHelper {
       exchangeMethod.trySetAccessible();
       return (ThirdPartyCallResponseDto) exchangeMethod.invoke(requestSpec, exchangeProxy);
     } catch (final Exception ex) {
-      log.error(ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_FAILURE, serviceName, ex.getMessage());
+      log.error(
+          ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_FAILURE,
+          serviceName,
+          ex.getMessage(),
+          ex);
       throw new ThirdPartyIntegrationException(serviceName, ex);
     }
   }
@@ -177,15 +176,9 @@ public final class ThirdPartyRestClientHelper {
           .timeout(Duration.ofSeconds(ThirdPartyIntegrationConstant.DEFAULT_READ_TIMEOUT_SECONDS))
           .header(HttpHeaderConstant.HEADER_CONTENT_TYPE, StandardMediaTypeConstant.APPLICATION_JSON);
 
-      final String traceId = MDC.get(CommonConstant.KEY_TRACE_ID);
-      if (Objects.nonNull(traceId)) {
-        builder.header(HttpHeaderConstant.HEADER_TRACE_ID, traceId);
-      }
-
-      if (Objects.nonNull(request.getHeaders())) {
-        for (final Map.Entry<String, String> entry : request.getHeaders().entrySet()) {
-          builder.header(entry.getKey(), entry.getValue());
-        }
+      final Map<String, String> mergedHeaders = buildOutboundHeaders(request);
+      for (final Map.Entry<String, String> entry : mergedHeaders.entrySet()) {
+        builder.header(entry.getKey(), entry.getValue());
       }
 
       final HttpRequest.BodyPublisher publisher = resolveBodyPublisher(request.getPayload());
@@ -214,9 +207,40 @@ public final class ThirdPartyRestClientHelper {
           .executionTimeMs(durationMs)
           .build();
     } catch (final Exception ex) {
-      log.error(ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_FAILURE, serviceName, ex.getMessage());
+      log.error(
+          ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_FAILURE,
+          serviceName,
+          ex.getMessage(),
+          ex);
       throw new ThirdPartyIntegrationException(serviceName, ex);
     }
+  }
+
+  /**
+   * Builds outbound HTTP headers merging trace correlation ({@code X-Request-ID}, W3C {@code
+   * traceparent}, and {@code tracestate}) with caller-supplied headers.
+   *
+   * @param request outbound request descriptor
+   * @return merged HTTP header map
+   */
+  public Map<String, String> buildOutboundHeaders(final ThirdPartyCallRequestDto request) {
+    final Map<String, String> headers = new HashMap<>();
+    final String traceId = MDC.get(CommonConstant.KEY_TRACE_ID);
+    if (Objects.nonNull(traceId)) {
+      headers.put(HttpHeaderConstant.HEADER_TRACE_ID, traceId);
+    }
+    final String traceparent = W3cTraceContextUtil.buildTraceparentFromMdc();
+    if (Objects.nonNull(traceparent)) {
+      headers.put(HttpHeaderConstant.HEADER_W3C_TRACEPARENT, traceparent);
+    }
+    final String tracestate = MDC.get(HttpHeaderConstant.HEADER_W3C_TRACESTATE);
+    if (Objects.nonNull(tracestate)) {
+      headers.put(HttpHeaderConstant.HEADER_W3C_TRACESTATE, tracestate);
+    }
+    if (Objects.nonNull(request.getHeaders())) {
+      headers.putAll(request.getHeaders());
+    }
+    return headers;
   }
 
   /**

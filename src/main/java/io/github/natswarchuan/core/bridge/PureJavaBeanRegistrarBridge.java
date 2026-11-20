@@ -206,7 +206,7 @@ public final class PureJavaBeanRegistrarBridge {
               beanFactory.getClass(), CommonConstant.STR_REGISTER_SINGLETON, String.class, Object.class)
           .invoke(beanFactory, beanName, singletonObject);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REGISTER_SINGLETON_SKIPPED_FOR, beanName, ex.getMessage());
+      log.debug(CommonConstant.STR_REGISTER_SINGLETON_SKIPPED_FOR, beanName, ex.getMessage(), ex);
     }
   }
 

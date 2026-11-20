@@ -1,5 +1,7 @@
 package io.github.natswarchuan.core.proxy.helper;
 
+import io.github.natswarchuan.common.util.EntityBeanMergeUtil;
+import io.github.natswarchuan.common.util.EntityFailFastValidatorUtil;
 import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
 
 
@@ -54,6 +56,8 @@ public final class DynamicControllerProxyRegistrarHelper {
     final Class<?> entityClass = resolveTargetEntityClass(controllerInterface);
     StartupDiagnosticsUtil.assertEntityCompliant(
         entityClass, dependenciesHelper.getDiagnosticsHelper());
+    EntityFailFastValidatorUtil.validateControllerAnnotations(controllerInterface);
+    EntityFailFastValidatorUtil.validateEntityAnnotations(entityClass);
     final String basePath = resolveControllerBasePath(controllerInterface, entityClass);
 
     final ControllerProxyInvocationHandler<?> invocationHandler =
@@ -170,24 +174,15 @@ public final class DynamicControllerProxyRegistrarHelper {
   }
 
   /**
-   * Extracts generic entity type from controller interface hierarchy.
+   * Recursively extracts generic entity type from a controller interface and its extended
+   * capability interfaces (e.g. {@code AutoApiController<E>}, {@code AutoReadApi<E>}).
    *
    * @param <T> entity type
    * @param controllerInterface controller interface
-   * @return generic entity class or null
+   * @return generic entity class or {@code null}
    */
-  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <T> Class<T> extractGenericEntityType(final Class<?> controllerInterface) {
-    for (final Type genericInterface : controllerInterface.getGenericInterfaces()) {
-      if (!(genericInterface instanceof ParameterizedType parameterizedType)) {
-        continue;
-      }
-      final Class<T> resolved = extractFirstClassArgument(parameterizedType);
-      if (Objects.nonNull(resolved)) {
-        return resolved;
-      }
-    }
-    return null;
+    return EntityBeanMergeUtil.resolveGenericEntityFromHierarchy(controllerInterface);
   }
 
   /**
@@ -197,17 +192,8 @@ public final class DynamicControllerProxyRegistrarHelper {
    * @param parameterizedType generic interface descriptor
    * @return resolved {@link Class} or {@code null}
    */
-  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <T> Class<T> extractFirstClassArgument(final ParameterizedType parameterizedType) {
-    final Type[] actualTypeArguments = parameterizedType.getActualTypeArguments();
-    if (actualTypeArguments.length <= CommonConstant.ZERO) {
-      return null;
-    }
-    final Type firstArg = actualTypeArguments[CommonConstant.ZERO];
-    if (firstArg instanceof Class<?> clazz) {
-      return (Class<T>) clazz;
-    }
-    return null;
+    return EntityBeanMergeUtil.extractFirstClassArgumentFromType(parameterizedType);
   }
 
   /**

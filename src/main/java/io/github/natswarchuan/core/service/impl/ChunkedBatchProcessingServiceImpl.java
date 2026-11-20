@@ -1,9 +1,11 @@
 package io.github.natswarchuan.core.service.impl;
 
+import io.github.natswarchuan.common.constant.CacheConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.BatchExecutionResultDto;
 import io.github.natswarchuan.common.dto.BatchRowErrorDto;
+import io.github.natswarchuan.core.annotation.AutoCacheEvict;
 import io.github.natswarchuan.core.service.ChunkedBatchProcessingService;
 import io.github.natswarchuan.core.helper.ChunkedBatchValidationHelper;
 import jakarta.persistence.EntityManager;
@@ -37,6 +39,7 @@ public class ChunkedBatchProcessingServiceImpl implements ChunkedBatchProcessing
    * {@inheritDoc}
    */
   @Override
+  @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, allEntries = true)
     public <E> BatchExecutionResultDto executeChunkedBatch(
       final Class<E> entityClass,
       final List<E> items,

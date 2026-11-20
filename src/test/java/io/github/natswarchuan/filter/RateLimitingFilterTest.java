@@ -13,6 +13,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -41,7 +44,9 @@ public class RateLimitingFilterTest {
   public void setUp() {
     final ObjectMapper mapper = new ObjectMapper();
     mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
-    rateLimitingFilter = new RateLimitingFilter(mapper);
+    final Clock fixedClock =
+        Clock.fixed(Instant.ofEpochSecond(TestConstant.SAMPLE_EPOCH_SECOND_1000), ZoneOffset.UTC);
+    rateLimitingFilter = new RateLimitingFilter(mapper).withClock(fixedClock);
   }
 
   @Test
@@ -65,7 +70,7 @@ public class RateLimitingFilterTest {
     final String clientIp = TestConstant.DEFAULT_ATTACK_IP;
     final MockHttpServletRequest request = new MockHttpServletRequest();
     request.setRemoteAddr(clientIp);
-    request.setRequestURI("/api/v1/auth/login");
+    request.setRequestURI(TestConstant.ENDPOINT_AUTH_LOGIN);
 
     for (int i = 0; i < SecurityConstant.RATE_LIMIT_AUTH_PER_SECOND; i++) {
       rateLimitingFilter.checkRateLimit(clientIp, true);
@@ -108,5 +113,14 @@ public class RateLimitingFilterTest {
 
     assertThat(updatedCounter.getEpochSecond()).isEqualTo(TestConstant.SAMPLE_EPOCH_SECOND_1001);
     assertThat(updatedCounter.getCount().get()).isEqualTo(CommonConstant.ONE);
+  }
+
+  @Test
+  @DisplayName("withClock: falls back safely to UTC clock when null is supplied")
+  public void withClock_NullClock_RetainsSystemClockFallback() {
+    final ObjectMapper mapper = new ObjectMapper();
+    final RateLimitingFilter fallbackFilter = new RateLimitingFilter(mapper).withClock(null);
+
+    assertThat(fallbackFilter.checkRateLimit(TestConstant.DEFAULT_REMOTE_IP, false)).isTrue();
   }
 }

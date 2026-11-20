@@ -12,6 +12,8 @@ import io.github.natswarchuan.module.graphql.dto.GraphQLRequestDto;
 import io.github.natswarchuan.module.graphql.dto.GraphQLResponseDto;
 import io.github.natswarchuan.module.graphql.helper.DynamicGraphQLExecutionHelper;
 import io.github.natswarchuan.module.graphql.helper.DynamicGraphQLSchemaGeneratorHelper;
+import io.github.natswarchuan.module.graphql.helper.GraphQLOperationContextHelper;
+import io.github.natswarchuan.module.graphql.helper.GraphQLSecurityEnforcementHelper;
 import io.github.natswarchuan.core.service.DynamicEntityCrudService;
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -19,6 +21,10 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import io.github.natswarchuan.common.dto.EntityMetadataDto;
+import io.github.natswarchuan.module.graphql.dto.GraphQLSchemaIntrospectionDto;
+import io.github.natswarchuan.module.graphql.dto.GraphQLTypeDescriptorDto;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,9 +51,15 @@ public class DynamicGraphQLSubsystemTest {
   public void setUp() {
     introspectorHelper = mock(EntityMetadataIntrospectorHelper.class);
     crudService = mock(DynamicEntityCrudService.class);
-    projectionHelper = new DynamicSchemaProjectionHelper(new com.fasterxml.jackson.databind.ObjectMapper());
+    projectionHelper = new DynamicSchemaProjectionHelper(
+        new com.fasterxml.jackson.databind.ObjectMapper(),
+        new io.github.natswarchuan.core.helper.EntityCloneSnapshotHelper());
     schemaGenerator = new DynamicGraphQLSchemaGeneratorHelper(introspectorHelper);
-    executionHelper = new DynamicGraphQLExecutionHelper(introspectorHelper, crudService, projectionHelper);
+    final GraphQLOperationContextHelper contextHelper =
+        new GraphQLOperationContextHelper(introspectorHelper, crudService, projectionHelper);
+    final GraphQLSecurityEnforcementHelper securityHelper =
+        new GraphQLSecurityEnforcementHelper(null, null, null);
+    executionHelper = new DynamicGraphQLExecutionHelper(contextHelper, securityHelper);
     controller = new GraphQLDynamicApiController(executionHelper, schemaGenerator);
   }
 
@@ -114,6 +126,67 @@ public class DynamicGraphQLSubsystemTest {
 
     final Map<String, Object> dataMap = (Map<String, Object>) response.getData();
     assertThat(dataMap).containsKey("getMockItem");
+    assertThat(item.getPrice()).isEqualByComparingTo(new BigDecimal("1299.99"));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  @DisplayName("executeGraphQL should support variables, list projection without mutating cache, and introspection")
+  public void testExecuteGraphQLVariablesListAndIntrospection() {
+    final UUID targetId = UUID.fromString("01931888-0000-7000-8000-000000000002");
+    final MockItem cachedItem = new MockItem();
+    cachedItem.setId(targetId);
+    cachedItem.setName("Cached Mechanical Keyboard");
+    cachedItem.setPrice(new BigDecimal("199.00"));
+
+    when(introspectorHelper.resolveEntityClassByName("MockItem")).thenReturn((Class) MockItem.class);
+    when(crudService.findById(MockItem.class, targetId)).thenReturn(cachedItem);
+    when(crudService.findAllMatching(any(), any())).thenReturn(List.of(cachedItem));
+
+    final GraphQLRequestDto varReq =
+        GraphQLRequestDto.builder()
+            .query("query { getMockItem(id: $itemId) { id name } }")
+            .variables(Map.of("itemId", targetId.toString()))
+            .build();
+    final GraphQLResponseDto varResp = executionHelper.executeGraphQL(varReq);
+    assertThat(varResp.getErrors()).isEmpty();
+    final Map<String, Object> varData = (Map<String, Object>) varResp.getData();
+    final MockItem projectedSingle = (MockItem) varData.get("getMockItem");
+    assertThat(projectedSingle).isNotSameAs(cachedItem);
+    assertThat(projectedSingle.getName()).isEqualTo("Cached Mechanical Keyboard");
+    assertThat(projectedSingle.getPrice()).isNull();
+    assertThat(cachedItem.getPrice()).isEqualByComparingTo(new BigDecimal("199.00"));
+
+    final GraphQLRequestDto listReq =
+        GraphQLRequestDto.builder().query("{ listMockItems { id name } }").build();
+    final GraphQLResponseDto listResp = executionHelper.executeGraphQL(listReq);
+    final Map<String, Object> listData = (Map<String, Object>) listResp.getData();
+    final List<MockItem> projectedList = (List<MockItem>) listData.get("listMockItems");
+    assertThat(projectedList).hasSize(1);
+    assertThat(projectedList.get(0)).isNotSameAs(cachedItem);
+    assertThat(projectedList.get(0).getPrice()).isNull();
+    assertThat(cachedItem.getPrice()).isEqualByComparingTo(new BigDecimal("199.00"));
+
+    final Map<String, Class<?>> entityMap = new HashMap<>();
+    entityMap.put("MockItem", MockItem.class);
+    when(introspectorHelper.getAllRegisteredEntities()).thenReturn(entityMap);
+    when(introspectorHelper.extractEntityMetadata(MockItem.class))
+        .thenReturn(
+            EntityMetadataDto.builder()
+                .entityName("MockItem")
+                .endpointBasePath("/api/v1/mock-items")
+                .basicFields(List.of("id", "name", "price"))
+                .build());
+    final GraphQLResponseDto schemaIntrospectionResp =
+        executionHelper.executeGraphQL(
+            GraphQLRequestDto.builder().query("{ __schema { types } }").build());
+    final Map<String, Object> introMap = (Map<String, Object>) schemaIntrospectionResp.getData();
+    assertThat(introMap.get("__schema")).isInstanceOf(GraphQLSchemaIntrospectionDto.class);
+    final GraphQLResponseDto typeIntrospectionResp =
+        executionHelper.executeGraphQL(
+            GraphQLRequestDto.builder().query("{ __type(name: \"MockItem\") { name } }").build());
+    final Map<String, Object> typeMap = (Map<String, Object>) typeIntrospectionResp.getData();
+    assertThat(typeMap.get("__type")).isInstanceOf(GraphQLTypeDescriptorDto.class);
   }
 
   @Test

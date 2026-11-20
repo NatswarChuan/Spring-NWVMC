@@ -32,10 +32,20 @@ public final class ProxyDispatchConstant {
           CommonConstant.METHOD_GET_METADATA,
           CommonConstant.METHOD_GET_SCHEMA_TYPESCRIPT,
           CommonConstant.METHOD_GET_SCHEMA_JSON,
+          CommonConstant.METHOD_GET_SCHEMA_ZOD,
+          CommonConstant.METHOD_GET_SCHEMA_CLIENT,
           CommonConstant.METHOD_GET_ENTITY_HEALTH,
           CommonConstant.METHOD_COMPARE_ENTITY_DIFF,
           CommonConstant.METHOD_NAVIGATE_SUB_RESOURCES,
           CommonConstant.METHOD_GET_BY_ID);
+
+  /** Immutable O(1) set of entity schema and client generation method names. */
+  public static final Set<String> SCHEMA_METHODS =
+      Set.of(
+          CommonConstant.METHOD_GET_SCHEMA_TYPESCRIPT,
+          CommonConstant.METHOD_GET_SCHEMA_JSON,
+          CommonConstant.METHOD_GET_SCHEMA_ZOD,
+          CommonConstant.METHOD_GET_SCHEMA_CLIENT);
 
   /** Immutable O(1) set of {@link Object} standard method names handled natively by proxy. */
   public static final Set<String> OBJECT_STANDARD_METHODS =

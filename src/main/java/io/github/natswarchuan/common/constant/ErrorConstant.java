@@ -125,5 +125,26 @@ public final class ErrorConstant {
 
   /** message default when invalid parameter. */
   public static final String MSG_INVALID_PARAMETER = "Invalid request parameter provided";
+
+  /** Stack frame class prefix identifying JDK dynamic proxy synthetic frames to redact. */
+  public static final String FRAME_PREFIX_JDK_PROXY = "jdk.proxy";
+
+  /** Stack frame class prefix identifying legacy Sun dynamic proxy frames to redact. */
+  public static final String FRAME_PREFIX_COM_SUN_PROXY = "com.sun.proxy";
+
+  /** Stack frame class prefix identifying framework dynamic proxy internals to redact. */
+  public static final String FRAME_PREFIX_CONTROLLER_PROXY = "io.github.natswarchuan.core.proxy.";
+
+  /** Stack frame token identifying Spring CGLIB generated proxy frames to redact. */
+  public static final String FRAME_TOKEN_CGLIB = "$$SpringCGLIB$$";
+
+  /** Stack frame class prefix identifying internal JDK reflection invocation frames. */
+  public static final String FRAME_PREFIX_REFLECT = "jdk.internal.reflect.";
+
+  /** Maximum recursive unwrapping depth for nested reflective invocation wrapper exceptions. */
+  public static final int MAX_CAUSE_UNWRAP_DEPTH = 10;
+
+  /** Diagnostic format delimiter joining sanitized stack trace summary lines. */
+  public static final String STACK_FRAME_SEPARATOR = "\n\tat ";
 }
 

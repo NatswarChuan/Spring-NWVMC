@@ -90,7 +90,8 @@ public final class PureJavaPropertiesBinderBridge {
       log.debug(
           CommonConstant.STR_REFLECTIVE_BINDER_FALLBACK_FOR,
           targetClass.getSimpleName(),
-          ex.getMessage());
+          ex.getMessage(),
+          ex);
     }
     return instantiateQuietly(targetClass);
   }
@@ -183,7 +184,7 @@ public final class PureJavaPropertiesBinderBridge {
       PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
           beanFactory, BridgeConstant.BEAN_TRACE_ID_FILTER_REGISTRATION, registration);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_FILTER_REGISTRATION_BEAN, ex.getMessage());
+      log.debug(CommonConstant.STR_REFLECTIVE_FILTER_REGISTRATION_BEAN, ex.getMessage(), ex);
     }
   }
 }

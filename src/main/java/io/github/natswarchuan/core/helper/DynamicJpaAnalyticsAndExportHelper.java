@@ -75,7 +75,11 @@ public final class DynamicJpaAnalyticsAndExportHelper {
         .where(predicates.toArray(new Predicate[CommonConstant.ZERO]))
         .orderBy(cb.asc(targetPath));
 
-    final List<Tuple> tuples = entityManager.createQuery(cq).getResultList();
+    final List<Tuple> tuples =
+        entityManager
+            .createQuery(cq)
+            .setMaxResults(predicateBuilderHelper.resolveMaxUnpagedFetchLimit())
+            .getResultList();
     final List<String> distinctValues = new ArrayList<>();
     for (final Tuple tuple : tuples) {
       distinctValues.add(Objects.toString(tuple.get(CommonConstant.ZERO), CommonConstant.EMPTY_STRING));
@@ -173,7 +177,11 @@ public final class DynamicJpaAnalyticsAndExportHelper {
     ).where(predicates.toArray(new Predicate[CommonConstant.ZERO]))
         .groupBy(groupPath);
 
-    final List<Tuple> tuples = entityManager.createQuery(cq).getResultList();
+    final List<Tuple> tuples =
+        entityManager
+            .createQuery(cq)
+            .setMaxResults(predicateBuilderHelper.resolveMaxUnpagedFetchLimit())
+            .getResultList();
     return mapTuplesToGroupByDtos(groupField.trim(), valueField.trim(), tuples);
   }
 
@@ -236,7 +244,7 @@ public final class DynamicJpaAnalyticsAndExportHelper {
   public <E> String executeCsvExport(
       final Class<E> entityClass, final DynamicQueryRequestDto queryRequest) {
     final List<E> records =
-        jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, true);
+        jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
     final List<Field> exportFields = CsvExportFormattingUtil.collectExportableFields(entityClass);
     final StringBuilder csvBuilder = new StringBuilder();
 

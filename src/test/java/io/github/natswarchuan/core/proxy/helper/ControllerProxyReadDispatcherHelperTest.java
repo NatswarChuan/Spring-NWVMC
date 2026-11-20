@@ -9,6 +9,7 @@ import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.core.helper.EndpointFeatureFilterHelper;
 import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
+import io.github.natswarchuan.module.schema.constant.ZodAndClientTestConstant;
 import io.github.natswarchuan.module.schema.dto.EntityJsonSchemaDto;
 import io.github.natswarchuan.module.schema.helper.SampleStudentEntity;
 import io.github.natswarchuan.module.schema.helper.TypeScriptSchemaGeneratorHelper;
@@ -72,13 +73,18 @@ public class ControllerProxyReadDispatcherHelperTest {
     when(dependenciesHelper.getSchemaGeneratorHelper()).thenReturn(schemaGeneratorHelper);
 
     final String[] emptyArgs = new String[CommonConstant.ZERO];
-    final ApiResponse<?> response =
-        (ApiResponse<?>)
-            dispatcherHelper.dispatchRead(
-                SampleStudentEntity.class,
-                CommonConstant.METHOD_GET_SCHEMA_TYPESCRIPT,
-                emptyArgs,
-                dependenciesHelper);
+    ControllerProxyObjectUtil.bindInvocationArgs(emptyArgs);
+    final ApiResponse<?> response;
+    try {
+      response =
+          (ApiResponse<?>)
+              dispatcherHelper.dispatchRead(
+                  SampleStudentEntity.class,
+                  CommonConstant.METHOD_GET_SCHEMA_TYPESCRIPT,
+                  dependenciesHelper);
+    } finally {
+      ControllerProxyObjectUtil.clearInvocationArgs();
+    }
 
     assertThat(response).isNotNull();
     assertThat(response.getData()).isInstanceOf(String.class);
@@ -92,18 +98,59 @@ public class ControllerProxyReadDispatcherHelperTest {
     when(dependenciesHelper.getSchemaGeneratorHelper()).thenReturn(schemaGeneratorHelper);
 
     final String[] emptyArgs = new String[CommonConstant.ZERO];
-    final ApiResponse<?> response =
-        (ApiResponse<?>)
-            dispatcherHelper.dispatchRead(
-                SampleStudentEntity.class,
-                CommonConstant.METHOD_GET_SCHEMA_JSON,
-                emptyArgs,
-                dependenciesHelper);
+    ControllerProxyObjectUtil.bindInvocationArgs(emptyArgs);
+    final ApiResponse<?> response;
+    try {
+      response =
+          (ApiResponse<?>)
+              dispatcherHelper.dispatchRead(
+                  SampleStudentEntity.class,
+                  CommonConstant.METHOD_GET_SCHEMA_JSON,
+                  dependenciesHelper);
+    } finally {
+      ControllerProxyObjectUtil.clearInvocationArgs();
+    }
 
     assertThat(response).isNotNull();
     assertThat(response.getData()).isInstanceOf(EntityJsonSchemaDto.class);
     final EntityJsonSchemaDto dto = (EntityJsonSchemaDto) response.getData();
     assertThat(dto.getTitle()).isEqualTo("SampleStudentEntity");
     assertThat(dto.getProperties()).containsKey("studentName");
+  }
+
+  @Test
+  @DisplayName("Should classify and dispatch generateZodSchema and generateTypedApiClient")
+  public void shouldDispatchZodAndTypedClientEndpoints() {
+    when(dependenciesHelper.getSchemaGeneratorHelper()).thenReturn(schemaGeneratorHelper);
+    assertThat(featureFilterHelper.isSchemaMethod(CommonConstant.METHOD_GET_SCHEMA_TYPESCRIPT))
+        .isTrue();
+    assertThat(featureFilterHelper.isSchemaMethod(CommonConstant.METHOD_GET_SCHEMA_ZOD)).isTrue();
+    assertThat(featureFilterHelper.isSchemaMethod(CommonConstant.METHOD_GET_SCHEMA_CLIENT))
+        .isTrue();
+
+    final String[] emptyArgs = new String[CommonConstant.ZERO];
+    ControllerProxyObjectUtil.bindInvocationArgs(emptyArgs);
+    final ApiResponse<?> zodResponse;
+    final ApiResponse<?> clientResponse;
+    try {
+      zodResponse =
+          (ApiResponse<?>)
+              dispatcherHelper.dispatchRead(
+                  SampleStudentEntity.class,
+                  CommonConstant.METHOD_GET_SCHEMA_ZOD,
+                  dependenciesHelper);
+      clientResponse =
+          (ApiResponse<?>)
+              dispatcherHelper.dispatchRead(
+                  SampleStudentEntity.class,
+                  CommonConstant.METHOD_GET_SCHEMA_CLIENT,
+                  dependenciesHelper);
+    } finally {
+      ControllerProxyObjectUtil.clearInvocationArgs();
+    }
+    assertThat(String.valueOf(zodResponse.getData()))
+        .contains(ZodAndClientTestConstant.EXPECTED_STUDENT_ZOD_EXPORT);
+    assertThat(String.valueOf(clientResponse.getData()))
+        .contains(ZodAndClientTestConstant.EXPECTED_STUDENT_CLIENT_EXPORT);
   }
 }

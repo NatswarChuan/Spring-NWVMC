@@ -6,7 +6,9 @@ import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.context.DynamicFilterChain;
+import io.github.natswarchuan.common.util.MethodHandleCacheUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
 import io.github.natswarchuan.exception.ProxyInvocationException;
 import io.github.natswarchuan.filter.TraceIdFilter;
 import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
@@ -17,6 +19,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
@@ -48,14 +51,12 @@ public final class SecurityFilterChainBridge {
     try {
       final Class<?> corsConfigClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CORS_CONFIGURATION);
-      final Object config =
-          ReflectionMetadataCacheUtil.resolveConstructor(corsConfigClass).newInstance();
-      ReflectionMetadataCacheUtil
-          .resolveMethod(
+      final Object config = MethodHandleCacheUtil.resolveConstructorHandle(corsConfigClass).invoke();
+      MethodHandleCacheUtil.resolveMethodHandle(
               corsConfigClass, CommonConstant.STR_SET_ALLOWED_ORIGIN_PATTERNS, List.class)
-          .invoke(config, List.of(CommonConstant.SQL_LIKE_WILDCARD));
-      ReflectionMetadataCacheUtil
-          .resolveMethod(corsConfigClass, CommonConstant.STR_SET_ALLOWED_METHODS, List.class)
+          .invoke(config, List.of(SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL));
+      MethodHandleCacheUtil.resolveMethodHandle(
+              corsConfigClass, CommonConstant.STR_SET_ALLOWED_METHODS, List.class)
           .invoke(
               config,
               List.of(
@@ -65,8 +66,8 @@ public final class SecurityFilterChainBridge {
                   CommonConstant.HTTP_METHOD_PATCH,
                   CommonConstant.HTTP_METHOD_DELETE,
                   CommonConstant.HTTP_METHOD_OPTIONS));
-      ReflectionMetadataCacheUtil
-          .resolveMethod(corsConfigClass, CommonConstant.STR_SET_ALLOWED_HEADERS, List.class)
+      MethodHandleCacheUtil.resolveMethodHandle(
+              corsConfigClass, CommonConstant.STR_SET_ALLOWED_HEADERS, List.class)
           .invoke(
               config,
               List.of(
@@ -75,37 +76,48 @@ public final class SecurityFilterChainBridge {
                   HttpHeaderConstant.HEADER_USER_AGENT,
                   SecurityConstant.HEADER_RETRY_AFTER,
                   HttpHeaderConstant.HEADER_CONTENT_TYPE,
-                  HttpHeaderConstant.HEADER_AUTHORIZATION));
-      ReflectionMetadataCacheUtil
-          .resolveMethod(corsConfigClass, CommonConstant.STR_SET_EXPOSED_HEADERS, List.class)
+                  HttpHeaderConstant.HEADER_AUTHORIZATION,
+                  HttpHeaderConstant.HEADER_ACCEPT,
+                  HttpHeaderConstant.HEADER_ACCEPT_LANGUAGE,
+                  HttpHeaderConstant.HEADER_CUSTOM_LANGUAGE,
+                  HttpHeaderConstant.HEADER_ORIGIN,
+                  HttpHeaderConstant.HEADER_REQUESTED_WITH,
+                  HttpHeaderConstant.HEADER_IDEMPOTENCY_KEY,
+                  HttpHeaderConstant.HEADER_X_IDEMPOTENCY_KEY,
+                  HttpHeaderConstant.HEADER_TENANT_ID,
+                  HttpHeaderConstant.HEADER_W3C_TRACEPARENT,
+                  HttpHeaderConstant.HEADER_W3C_TRACESTATE));
+      MethodHandleCacheUtil.resolveMethodHandle(
+              corsConfigClass, CommonConstant.STR_SET_EXPOSED_HEADERS, List.class)
           .invoke(
               config,
-              List.of(HttpHeaderConstant.HEADER_TRACE_ID, SecurityConstant.HEADER_RETRY_AFTER));
-      ReflectionMetadataCacheUtil
-          .resolveMethod(corsConfigClass, CommonConstant.STR_SET_MAX_AGE, Long.class)
+              List.of(
+                  HttpHeaderConstant.HEADER_TRACE_ID,
+                  SecurityConstant.HEADER_RETRY_AFTER,
+                  HttpHeaderConstant.HEADER_W3C_TRACEPARENT));
+      MethodHandleCacheUtil.resolveMethodHandle(
+              corsConfigClass, CommonConstant.STR_SET_MAX_AGE, Long.class)
           .invoke(config, SecurityConstant.CORS_MAX_AGE_SECONDS);
 
       final Class<?> sourceClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_URL_BASED_CORS_SOURCE);
-      final Object source =
-          ReflectionMetadataCacheUtil.resolveConstructor(sourceClass).newInstance();
-      ReflectionMetadataCacheUtil
-          .resolveMethod(
+      final Object source = MethodHandleCacheUtil.resolveConstructorHandle(sourceClass).invoke();
+      MethodHandleCacheUtil.resolveMethodHandle(
               sourceClass,
               CommonConstant.STR_REGISTER_CORS_CONFIGURATION,
               String.class,
               corsConfigClass)
-          .invoke(source, SecurityConstant.PATH_API_V1_ALL, config);
+          .invoke(source, SecurityConstant.CORS_PATH_ALL, config);
       return source;
-    } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_REFLECTIVE_CREATE_CORS_CONFIGURATION, ex.getMessage());
+    } catch (final Throwable ex) {
+      log.warn(CommonConstant.STR_REFLECTIVE_CREATE_CORS_CONFIGURATION, ex.getMessage(), ex);
       return new Object();
     }
   }
 
   /**
    * Reflectively builds the stateless SecurityFilterChain with JWT authentication and OWASP
-   * headers.
+   * headers, invoking registered {@code SecurityIdentityCustomizer} filter-chain hooks prior to build.
    *
    * @param http HttpSecurity builder instance
    * @param corsConfigurationSource CORS configuration source instance
@@ -129,6 +141,7 @@ public final class SecurityFilterChainBridge {
       registerTraceAndJwtFilter(http, jwtAuthenticationFilter);
       SecurityHeadersPolicyBridge.configureSecurityHeadersReflectively(http, customizerClass);
       SecurityHeadersPolicyBridge.configureAuthorizedRequestsReflectively(http, customizerClass);
+      applyRegisteredSecurityCustomizers(http);
       return invokeAccessibleMethod(
           http, CommonConstant.STR_BUILD, new Class<?>[CommonConstant.ZERO]);
     } catch (final Exception ex) {
@@ -136,6 +149,26 @@ public final class SecurityFilterChainBridge {
       throw new ProxyInvocationException(
           CommonConstant.METHOD_SECURITY_FILTER_CHAIN, ex.getMessage());
     }
+  }
+
+  /**
+   * Resolves {@link SpringEcosystemCustomizerRegistryHelper} from HttpSecurity shared context and
+   * executes all registered {@code customizeSecurityFilterChain(http)} extensions.
+   *
+   * @param http Spring Security {@code HttpSecurity} builder instance
+   * @throws Exception if a customizer hook fails
+   */
+  public static void applyRegisteredSecurityCustomizers(final Object http) throws Exception {
+    final Object appCtx = SecurityExposurePolicyBridge.resolveApplicationContext(http);
+    if (Objects.isNull(appCtx)) {
+      return;
+    }
+    final SpringEcosystemCustomizerRegistryHelper registry =
+        SpringRuntimeBridge.getBean(appCtx, SpringEcosystemCustomizerRegistryHelper.class);
+    if (Objects.isNull(registry)) {
+      return;
+    }
+    registry.applySecurityFilterCustomizers(http);
   }
 
   /**
@@ -199,7 +232,8 @@ public final class SecurityFilterChainBridge {
     final TraceIdFilter traceIdFilter = new TraceIdFilter();
     final Filter servletJwtFilter =
         (ServletRequest req, ServletResponse res, FilterChain chain) ->
-            executeTraceAndJwtFilter(traceIdFilter, jwtAuthenticationFilter, req, res, chain);
+            SecurityCustomizerProxyBridge.executeTraceAndJwtFilter(
+                traceIdFilter, jwtAuthenticationFilter, req, res, chain);
     final Class<?> usernameFilterClass =
         ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_USERNAME_PASSWORD_AUTH_FILTER);
     invokeAccessibleMethod(
@@ -208,39 +242,6 @@ public final class SecurityFilterChainBridge {
         new Class<?>[] {Filter.class, Class.class},
         servletJwtFilter,
         usernameFilterClass);
-  }
-
-  /**
-   * Wraps TraceIdFilter initialization around JWT authentication filter execution if MDC is empty.
-   *
-   * @param traceIdFilter TraceIdFilter instance
-   * @param jwtFilter JwtAuthenticationFilter instance
-   * @param req ServletRequest
-   * @param res ServletResponse
-   * @param chain FilterChain
-   * @throws ServletException on checked non-runtime failure
-   */
-  public static void executeTraceAndJwtFilter(
-      final TraceIdFilter traceIdFilter,
-      final JwtAuthenticationFilter jwtFilter,
-      final ServletRequest req,
-      final ServletResponse res,
-      final FilterChain chain)
-      throws ServletException {
-    try {
-      if (Objects.isNull(MDC.get(CommonConstant.KEY_TRACE_ID))) {
-        traceIdFilter.doFilterInternal(
-            DynamicServletFilterBridge.wrapRequest(req),
-            DynamicServletFilterBridge.wrapResponse(res),
-            (DynamicFilterChain) (dReq, dRes) -> jwtFilter.doFilterInternal(req, res, chain));
-        return;
-      }
-      jwtFilter.doFilterInternal(req, res, chain);
-    } catch (final RuntimeException runtimeEx) {
-      throw runtimeEx;
-    } catch (final Exception ex) {
-      throw new ServletException(ex);
-    }
   }
 
   /**

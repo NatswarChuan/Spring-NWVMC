@@ -7,6 +7,10 @@ import static org.mockito.BDDMockito.then;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.RoleConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.constant.TestSecurityRbacConstant;
+import io.github.natswarchuan.module.security.constant.TenantConstant;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
+import io.github.natswarchuan.module.security.helper.DynamicDatabaseRbacProviderHelper;
 import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
 import io.github.natswarchuan.module.security.model.EnterpriseUserPrincipal;
 import jakarta.servlet.FilterChain;
@@ -91,6 +95,46 @@ public class JwtAuthenticationFilterTest {
     then(filterChain).should().doFilter(request, response);
     assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
     assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("john.doe");
+  }
+
+  @Test
+  @DisplayName("doFilterInternal resolves X-Tenant-ID header before DB RBAC lookup and clears context")
+  public void doFilterInternal_TenantHeaderPresent_BindsTenantBeforeRbacAndClearsAfter()
+      throws Exception {
+    final DynamicDatabaseRbacProviderHelper rbacHelper =
+        org.mockito.Mockito.mock(DynamicDatabaseRbacProviderHelper.class);
+    final JwtAuthenticationFilter tenantAwareFilter =
+        new JwtAuthenticationFilter(jwtTokenProviderHelper, rbacHelper, null);
+    final String tokenValue = "valid.tenant.jwt.token";
+    final MockHttpServletRequest request = new MockHttpServletRequest();
+    request.addHeader(
+        HttpHeaderConstant.HEADER_AUTHORIZATION,
+        SecurityConstant.TOKEN_PREFIX_BEARER + tokenValue);
+    request.addHeader(TenantConstant.HEADER_TENANT_ID, TestSecurityRbacConstant.TENANT_ALPHA);
+    final MockHttpServletResponse response = new MockHttpServletResponse();
+
+    final EnterpriseUserPrincipal principal = EnterpriseUserPrincipal.builder()
+        .username(TestSecurityRbacConstant.SUBJECT_ALICE)
+        .userId("01a1a409-7046-7ce5-be11-df758432c071")
+        .roles(Set.of(RoleConstant.ROLE_USER))
+        .authorities(Collections.emptyList())
+        .build();
+
+    given(jwtTokenProviderHelper.validateToken(tokenValue)).willReturn(true);
+    given(jwtTokenProviderHelper.extractPrincipal(tokenValue)).willReturn(principal);
+    given(rbacHelper.resolveAuthoritiesForSubject(
+        TestSecurityRbacConstant.SUBJECT_ALICE, TestSecurityRbacConstant.TENANT_ALPHA))
+        .willReturn(Set.of(TestSecurityRbacConstant.ROLE_FINANCE_MANAGER));
+
+    tenantAwareFilter.doFilterInternal(request, response, filterChain);
+
+    then(rbacHelper).should().resolveAuthoritiesForSubject(
+        TestSecurityRbacConstant.SUBJECT_ALICE, TestSecurityRbacConstant.TENANT_ALPHA);
+    assertThat(TenantContextHolder.isTenantBound()).isFalse();
+    assertThat(TenantContextHolder.getTenantId()).isEqualTo(TenantConstant.DEFAULT_TENANT_ID);
+    assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities())
+        .extracting(Object::toString)
+        .contains(TestSecurityRbacConstant.ROLE_FINANCE_MANAGER);
   }
 }
 

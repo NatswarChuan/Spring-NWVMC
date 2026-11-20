@@ -1,7 +1,9 @@
 package io.github.natswarchuan.module.security.helper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
@@ -107,8 +109,15 @@ public class TenantSecurityFilterHelperTest {
   }
 
   @Test
-  @DisplayName("injectTenantId: Preserves existing tenant identifier when already populated")
-  public void injectTenantId_ExistingTenantId_PreservesOriginalTenant() {
+  @DisplayName("injectTenantId: Overwrites client-supplied tenantId for non-bypass callers to block spoofing")
+  public void injectTenantId_StandardUserSpoofAttempt_OverwritesWithActiveTenant() {
+    final UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+        "alice_operator",
+        "N/A",
+        List.of(new SimpleGrantedAuthority("ROLE_USER"))
+    );
+    SecurityContextHolder.getContext().setAuthentication(auth);
+
     final SampleMultiTenantEntity entity = SampleMultiTenantEntity.builder()
         .id("ENT-002")
         .name("Tenant Asset 2")
@@ -117,7 +126,63 @@ public class TenantSecurityFilterHelperTest {
 
     tenantHelper.injectTenantId(entity);
 
+    assertThat(entity.getTenantId()).isEqualTo("TENANT-ACME-CORP");
+  }
+
+  @Test
+  @DisplayName("injectTenantId: Preserves explicit tenantId for bypass role SUPER_ADMIN")
+  public void injectTenantId_SuperAdminUser_PreservesExplicitTenant() {
+    final UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+        "super_admin",
+        "N/A",
+        List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"))
+    );
+    SecurityContextHolder.getContext().setAuthentication(auth);
+
+    final SampleMultiTenantEntity entity = SampleMultiTenantEntity.builder()
+        .id("ENT-003")
+        .name("Admin Provisioned Asset")
+        .tenantId("TENANT-LEGACY-007")
+        .build();
+
+    tenantHelper.injectTenantId(entity);
+
     assertThat(entity.getTenantId()).isEqualTo("TENANT-LEGACY-007");
+  }
+
+  @Test
+  @DisplayName("Fail-Closed & IDOR: Throws HTTP 403 AccessDeniedBusinessException on missing context or tenant mismatch")
+  public void failClosedAndCrossTenantOwnership_ThrowsAccessDenied() {
+    final UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+        "alice_operator",
+        "N/A",
+        List.of(new SimpleGrantedAuthority("ROLE_USER"))
+    );
+    SecurityContextHolder.getContext().setAuthentication(auth);
+
+    final SampleMultiTenantEntity sameTenant = SampleMultiTenantEntity.builder()
+        .id("ENT-004")
+        .tenantId("TENANT-ACME-CORP")
+        .build();
+    tenantHelper.assertTenantOwnership(sameTenant, SampleMultiTenantEntity.class);
+
+    final SampleMultiTenantEntity otherTenant = SampleMultiTenantEntity.builder()
+        .id("ENT-005")
+        .tenantId("TENANT-BETA")
+        .build();
+    assertThatThrownBy(
+            () -> tenantHelper.assertTenantOwnership(otherTenant, SampleMultiTenantEntity.class))
+        .isInstanceOf(AccessDeniedBusinessException.class);
+
+    TenantContextHolder.clear();
+    assertThatThrownBy(
+            () -> tenantHelper.applyTenantSecurity(SampleMultiTenantEntity.class, null))
+        .isInstanceOf(AccessDeniedBusinessException.class);
+    assertThatThrownBy(() -> tenantHelper.injectTenantId(sameTenant))
+        .isInstanceOf(AccessDeniedBusinessException.class);
+    assertThatThrownBy(
+            () -> tenantHelper.assertTenantOwnership(sameTenant, SampleMultiTenantEntity.class))
+        .isInstanceOf(AccessDeniedBusinessException.class);
   }
 }
 

@@ -197,7 +197,7 @@ public final class WebhookDispatcherHelper {
     try {
       serializedJson = objectMapper.writeValueAsString(payload);
     } catch (JsonProcessingException ex) {
-      log.error(CommonConstant.STR_FAILED_TO_SERIALIZE_WEBHOOK_PAYLOAD, ex.getMessage());
+      log.error(CommonConstant.STR_FAILED_TO_SERIALIZE_WEBHOOK_PAYLOAD, ex.getMessage(), ex);
       return buildFailedReceipt(deliveryId, subscription.getEndpointUrl(), 1, ex.getMessage(), startTime);
     }
 

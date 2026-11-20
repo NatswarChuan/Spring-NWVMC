@@ -1,12 +1,15 @@
 package io.github.natswarchuan.core.helper;
 
+import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.EntityMetadataDto;
 import io.github.natswarchuan.common.util.QueryFilterParameterUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.util.QueryGuardrailEnforcerUtil;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.From;
@@ -18,7 +21,6 @@ import jakarta.persistence.criteria.Root;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
  * Helper that manages table {@link Join}s, eager loading ({@code LEFT JOIN FETCH}) to prevent N+1
@@ -34,20 +36,92 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 public final class DynamicCriteriaJoinAndSortHelper {
 
   private final EntityMetadataIntrospectorHelper metadataIntrospectorHelper;
+  private final ControllerToApiProperties frameworkProperties;
 
   /**
    * Automatically eager-loads ({@code LEFT JOIN FETCH}) all singular relations ({@code @ManyToOne},
-   * {@code @OneToOne}) of the entity to eliminate N+1 queries entirely.
+   * {@code @OneToOne}) of the entity to eliminate N+1 queries when global eager loading is active.
    *
    * @param <E> the entity type
    * @param root the Criteria query root
    * @param entityClass the entity class
    */
   public <E> void applyEagerJoinFetches(final Root<E> root, final Class<E> entityClass) {
+    applyEagerJoinFetches(root, entityClass, null);
+  }
+
+  /**
+   * Eager-loads requested relations from {@code ?expand=} or all singular associations when
+   * configured via {@code app.framework.query-guardrails.eager-fetch-singular-relations}.
+   *
+   * @param <E> the entity type
+   * @param root the Criteria query root
+   * @param entityClass the entity class
+   * @param queryRequest optional dynamic query specification carrying {@code expandRelations}
+   */
+  public <E> void applyEagerJoinFetches(
+      final Root<E> root,
+      final Class<E> entityClass,
+      final DynamicQueryRequestDto queryRequest) {
     final EntityMetadataDto metadata = metadataIntrospectorHelper.extractEntityMetadata(entityClass);
+    final java.util.List<String> requestedExpand = extractRequestedExpand(queryRequest);
+    if (!requestedExpand.isEmpty()) {
+      applySelectiveRelationFetches(root, metadata, requestedExpand);
+      return;
+    }
+    if (!QueryGuardrailEnforcerUtil.isEagerFetchSingularRelationsEnabled(this.frameworkProperties)) {
+      return;
+    }
     for (final String relationName : metadata.getSingularEagerRelations()) {
       root.fetch(relationName, JoinType.LEFT);
     }
+  }
+
+  /**
+   * Resolves explicit {@code ?expand=} relation list or empty list safely.
+   *
+   * @param queryRequest query DTO (nullable)
+   * @return list of relation attribute names to expand
+   */
+  public java.util.List<String> extractRequestedExpand(final DynamicQueryRequestDto queryRequest) {
+    if (Objects.isNull(queryRequest)) {
+      return java.util.Collections.emptyList();
+    }
+    if (Objects.isNull(queryRequest.getExpandRelations())) {
+      return java.util.Collections.emptyList();
+    }
+    return queryRequest.getExpandRelations();
+  }
+
+  /**
+   * Performs {@code LEFT JOIN FETCH} strictly for validated entity singular relations listed in
+   * {@code ?expand=}.
+   *
+   * @param <E> entity type
+   * @param root criteria root
+   * @param metadata introspected entity metadata
+   * @param requestedExpand validated relation names from query parameter
+   */
+  public <E> void applySelectiveRelationFetches(
+      final Root<E> root,
+      final EntityMetadataDto metadata,
+      final java.util.List<String> requestedExpand) {
+    final java.util.List<String> knownRelations = metadata.getSingularEagerRelations();
+    for (final String relationName : requestedExpand) {
+      if (!knownRelations.contains(relationName)) {
+        throw new InvalidParameterException(ApiEndpointConstant.PARAM_EXPAND, relationName);
+      }
+      root.fetch(relationName, JoinType.LEFT);
+    }
+  }
+
+  /**
+   * Resolves configured unpaged fetch safety ceiling from framework properties.
+   *
+   * @return positive max record count permitted for unpaged {@code GET /all} queries
+   */
+  public int resolveMaxUnpagedFetchLimit() {
+    return QueryGuardrailEnforcerUtil.resolveMaxUnpagedFetchLimit(this.frameworkProperties);
   }
 
   /**
@@ -84,14 +158,12 @@ public final class DynamicCriteriaJoinAndSortHelper {
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <X> Path<X> resolveAttributePath(final Root<?> root, final String fieldPath) {
     validateSafeSortOrFilterPath(fieldPath);
+    QueryGuardrailEnforcerUtil.validateJoinDepth(fieldPath, this.frameworkProperties);
     try {
       if (!fieldPath.contains(CommonConstant.DOT_SEPARATOR)) {
         return (Path<X>) root.get(fieldPath);
       }
       final String[] segments = fieldPath.split(CommonConstant.DOT_REGEX);
-      if (segments.length > SecurityConstant.MAX_SORT_RELATION_DEPTH) {
-        throw new InvalidParameterException(fieldPath, ErrorConstant.MSG_INVALID_PARAMETER);
-      }
       From<?, ?> currentFrom = root;
       for (int i = CommonConstant.ZERO; i < segments.length - CommonConstant.ONE; i++) {
         currentFrom = getOrCreateJoin(currentFrom, segments[i]);
@@ -99,7 +171,7 @@ public final class DynamicCriteriaJoinAndSortHelper {
       final String finalAttribute = segments[segments.length - CommonConstant.ONE];
       return (Path<X>) currentFrom.get(finalAttribute);
     } catch (final IllegalArgumentException ex) {
-      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage());
+      log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
       throw new InvalidParameterException(fieldPath, ErrorConstant.MSG_INVALID_PARAMETER);
     }
   }

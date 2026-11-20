@@ -82,6 +82,116 @@ public final class MetricConstant {
    */
   public static final String DESCRIPTION_DURATION = "Execution latency of dynamic entity CRUD operations";
 
+  /**
+   * Stage 4 standardized timer tracking dynamic proxy controller request duration.
+   */
+  public static final String METRIC_PROXY_REQUEST_DURATION = "nwvmc.proxy.request.duration";
+
+  /**
+   * Description for {@link #METRIC_PROXY_REQUEST_DURATION}.
+   */
+  public static final String DESCRIPTION_PROXY_DURATION =
+      "Latency of dynamic proxy controller request execution";
+
+  /**
+   * Stage 4 counter tracking HTTP cache evaluation outcomes (HIT / MISS).
+   */
+  public static final String METRIC_CACHE_HTTP_REQUESTS = "nwvmc.cache.http.requests";
+
+  /**
+   * Description for {@link #METRIC_CACHE_HTTP_REQUESTS}.
+   */
+  public static final String DESCRIPTION_CACHE_HTTP_REQUESTS =
+      "Total HTTP conditional cache evaluations tagged by HIT or MISS outcome";
+
+  /**
+   * Metric tag key identifying HTTP cache outcome.
+   */
+  public static final String TAG_OUTCOME = "outcome";
+
+  /**
+   * Tag value recorded on HTTP 304 ETag cache hit.
+   */
+  public static final String OUTCOME_HIT = "HIT";
+
+  /**
+   * Tag value recorded on HTTP cache miss requiring full response emission.
+   */
+  public static final String OUTCOME_MISS = "MISS";
+
+  /**
+   * Stage 4 gauge tracking pending transactional outbox event count.
+   */
+  public static final String METRIC_OUTBOX_PENDING_EVENTS = "nwvmc.outbox.pending.events";
+
+  /**
+   * Description for {@link #METRIC_OUTBOX_PENDING_EVENTS}.
+   */
+  public static final String DESCRIPTION_OUTBOX_PENDING =
+      "Current number of pending transactional outbox events";
+
+  /**
+   * Stage 4 timer tracking transactional outbox batch dispatch latency.
+   */
+  public static final String METRIC_OUTBOX_DISPATCH_DURATION = "nwvmc.outbox.dispatch.duration";
+
+  /**
+   * Description for {@link #METRIC_OUTBOX_DISPATCH_DURATION}.
+   */
+  public static final String DESCRIPTION_OUTBOX_DISPATCH =
+      "Execution duration of transactional outbox event dispatch cycles";
+
+  /**
+   * Stage 4 gauge tracking Resilience4j circuit breaker state codes per circuit name.
+   */
+  public static final String METRIC_CIRCUIT_BREAKER_STATE =
+      "nwvmc.resilience.circuitbreaker.state";
+
+  /**
+   * Description for {@link #METRIC_CIRCUIT_BREAKER_STATE}.
+   */
+  public static final String DESCRIPTION_CIRCUIT_BREAKER_STATE =
+      "Resilience4j circuit breaker state code (0=CLOSED, 1=HALF_OPEN, 2=OPEN)";
+
+  /**
+   * Metric tag key identifying a named circuit breaker instance.
+   */
+  public static final String TAG_CIRCUIT_BREAKER = "circuit";
+
+  /**
+   * Stage 4 counter tracking rate limit rejections (HTTP 429).
+   */
+  public static final String METRIC_RATELIMIT_REJECTED_TOTAL = "nwvmc.ratelimit.rejected.total";
+
+  /**
+   * Description for {@link #METRIC_RATELIMIT_REJECTED_TOTAL}.
+   */
+  public static final String DESCRIPTION_RATELIMIT_REJECTED =
+      "Total requests rejected by sliding-window rate limiter quotas";
+
+  /**
+   * Metric tag key identifying rate limit partition dimension.
+   */
+  public static final String TAG_PARTITION = "partition";
+
+  /**
+   * Fallback tag value when rate limit partition key is null or blank.
+   */
+  public static final String PARTITION_DEFAULT = "default";
+
+  /** Numeric gauge code indicating CLOSED circuit breaker state. */
+  public static final int CB_STATE_CLOSED = 0;
+
+  /** Numeric gauge code indicating HALF_OPEN circuit breaker state. */
+  public static final int CB_STATE_HALF_OPEN = 1;
+
+  /** Numeric gauge code indicating OPEN / FORCED_OPEN / DISABLED circuit breaker state. */
+  public static final int CB_STATE_OPEN = 2;
+
+  /** Metric description for active real-time SSE and WebSocket streaming connections gauge. */
+  public static final String DESCRIPTION_REALTIME_ACTIVE_CONNECTIONS =
+      "Current number of active real-time SSE and WebSocket connections";
+
   private MetricConstant() {
     // Utility constant class
   }

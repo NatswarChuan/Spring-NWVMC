@@ -12,7 +12,7 @@ import io.github.natswarchuan.common.util.ResponsePayloadWriterUtil;
 import io.github.natswarchuan.common.util.WebRequestReflectionUtil;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoRestController;
-import io.github.natswarchuan.core.bridge.DynamicMethodReturnValueHandler;
+import io.github.natswarchuan.core.handler.DynamicMethodReturnValueHandler;
 import io.github.natswarchuan.core.controller.AutoApiController;
 import io.github.natswarchuan.module.storage.dto.FileDownloadDto;
 import jakarta.servlet.http.HttpServletResponse;

@@ -22,9 +22,11 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -39,15 +41,30 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @AutoComponent
-@OrderPriority(2)
+@OrderPriority(CommonConstant.TWO)
 @RequiredArgsConstructor
 public final class RateLimitingFilter implements HttpFilterHandler {
 
   private final ObjectMapper objectMapper;
+  private final AtomicReference<Clock> clockReference = new AtomicReference<>(Clock.systemUTC());
   private final Cache<String, RateLimitCounterDto> requestCounters = Caffeine.newBuilder()
       .maximumSize(SecurityConstant.RATE_LIMIT_CACHE_MAX_SIZE)
       .expireAfterWrite(SecurityConstant.RATE_LIMIT_CACHE_EXPIRE_SECONDS, TimeUnit.SECONDS)
       .build();
+
+  /**
+   * Creates an isolated filter instance pinned to a deterministic clock source.
+   *
+   * @param customClock deterministic clock instance
+   * @return configured rate limiting filter instance
+   */
+  public RateLimitingFilter withClock(final Clock customClock) {
+    final RateLimitingFilter configuredFilter = new RateLimitingFilter(objectMapper);
+    if (Objects.nonNull(customClock)) {
+      configuredFilter.clockReference.set(customClock);
+    }
+    return configuredFilter;
+  }
 
   @Override
   public void doFilterInternal(
@@ -136,7 +153,8 @@ public final class RateLimitingFilter implements HttpFilterHandler {
    * @return true if allowed
    */
   public boolean checkRateLimit(final String clientIp, final boolean isAuthEndpoint) {
-    final long currentSecond = System.currentTimeMillis() / SecurityConstant.MILLIS_PER_SECOND;
+    final long currentSecond =
+        clockReference.get().millis() / SecurityConstant.MILLIS_PER_SECOND;
     final RateLimitCounterDto counter = requestCounters.asMap().compute(
         clientIp,
         (key, existing) -> computeUpdatedCounter(existing, currentSecond)
