@@ -100,6 +100,10 @@ public final class DiagnosticsFailFastConstant {
   public static final String MSG_DB_RBAC_MISSING_POLICY_ROLES =
       "[Root Cause: @SecurityPolicyEntity misses @PolicyAllowedRoles marker] -> [Class: %s] -> [Sample Fix: @PolicyAllowedRoles private String allowedRoles;]";
 
+  /** DX remediation guide when a single-valued DB RBAC marker is duplicated on multiple properties. */
+  public static final String MSG_DB_RBAC_DUPLICATE_MARKER =
+      "[Root Cause: Duplicate @%s marker on multiple properties] -> [Class: %s] -> [Sample Fix: Keep only one field/getter annotated with @%s]";
+
   /** DX remediation guide when entity misses {@code @Id} annotation. */
   public static final String MSG_DX_MISSING_ID =
       "[Root Cause: Missing @Id primary key] -> [Class: %s] -> [Sample Fix: @Id private UUID id;]";

@@ -6,6 +6,9 @@ import io.github.natswarchuan.module.storage.dto.FileDownloadDto;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -84,5 +87,73 @@ public final class ResponsePayloadWriterUtil {
     }
     return ApiEndpointConstant.MEDIA_TYPE_TEXT_CSV_UTF8;
   }
-}
 
+  /**
+   * Reflectively copies all HTTP headers from a host {@code ResponseEntity} onto the active
+   * {@link HttpServletResponse} so headers such as {@code ETag} and {@code Cache-Control} are
+   * preserved when unwrapping dynamic proxy responses.
+   *
+   * @param response servlet HTTP response
+   * @param responseEntity host ResponseEntity instance
+   */
+  public static void copyResponseEntityHeaders(
+      final HttpServletResponse response, final Object responseEntity) {
+    if (Objects.isNull(response)) {
+      return;
+    }
+    if (Objects.isNull(responseEntity)) {
+      return;
+    }
+    try {
+      final Method headersMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          responseEntity.getClass(), CommonConstant.STR_GET_HEADERS);
+      if (Objects.isNull(headersMethod)) {
+        return;
+      }
+      final Object headersObj = headersMethod.invoke(responseEntity);
+      if (!(headersObj instanceof Map<?, ?> headersMap)) {
+        return;
+      }
+      copyHeaderMapEntries(response, headersMap);
+    } catch (final Exception ignored) {
+      // Preserve body streaming even if reflective header inspection fails
+    }
+  }
+
+  /**
+   * Copies string-keyed multi-value header entries onto the servlet response without nesting.
+   *
+   * @param response servlet HTTP response
+   * @param headersMap multi-value header map
+   */
+  public static void copyHeaderMapEntries(
+      final HttpServletResponse response, final Map<?, ?> headersMap) {
+    for (final Map.Entry<?, ?> entry : headersMap.entrySet()) {
+      if (!(entry.getKey() instanceof String headerName)) {
+        continue;
+      }
+      if (!(entry.getValue() instanceof List<?> headerValues)) {
+        continue;
+      }
+      applyHeaderValues(response, headerName, headerValues);
+    }
+  }
+
+  /**
+   * Appends non-null header values for a single header name onto the servlet response.
+   *
+   * @param response servlet HTTP response
+   * @param headerName HTTP header name
+   * @param headerValues list of header values
+   */
+  public static void applyHeaderValues(
+      final HttpServletResponse response,
+      final String headerName,
+      final List<?> headerValues) {
+    for (final Object rawVal : headerValues) {
+      if (Objects.nonNull(rawVal)) {
+        response.addHeader(headerName, String.valueOf(rawVal));
+      }
+    }
+  }
+}

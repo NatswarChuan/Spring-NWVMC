@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.natswarchuan.core.annotation.EntityCircuitBreaker;
 import io.github.natswarchuan.exception.CircuitBreakerOpenException;
+import io.github.natswarchuan.exception.ProxyInvocationException;
+import io.github.natswarchuan.exception.ResourceNotFoundException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.BeforeEach;
@@ -93,6 +95,25 @@ class DeclarativeCircuitBreakerHelperTest {
     assertThatThrownBy(() -> helper.acquirePermission(cb))
         .isInstanceOf(CircuitBreakerOpenException.class)
         .hasMessageContaining("CustomMethodCircuit");
+  }
+
+  @Test
+  @DisplayName("Should ignore 4xx client business errors while tripping on 5xx server failures")
+  void shouldIgnoreClient4xxAndTripOnServer5xx() throws NoSuchMethodException {
+    final Method method = SampleAnnotatedInterface.class.getMethod("customMethod");
+    final CircuitBreaker cb =
+        helper.resolveCircuitBreaker(SampleAnnotatedInterface.class, method, DummyEntity.class);
+
+    for (int i = 0; i < 6; i++) {
+      helper.recordFailure(cb, 1000L, new ResourceNotFoundException("Product", "missing-" + i));
+    }
+    assertThat(cb.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+    assertThat(cb.getMetrics().getNumberOfFailedCalls()).isZero();
+
+    for (int i = 0; i < 6; i++) {
+      helper.recordFailure(cb, 1000L, new ProxyInvocationException("customMethod", "db down"));
+    }
+    assertThat(cb.getState()).isEqualTo(CircuitBreaker.State.OPEN);
   }
 }
 

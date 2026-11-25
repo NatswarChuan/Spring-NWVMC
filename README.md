@@ -1,30 +1,34 @@
-# `spring-nwvmc` (`0.0.3`)
+# `spring-nwvmc` (`0.1.0`)
 
 [![Java 21](https://img.shields.io/badge/Java-21%20LTS-orange.svg)](https://openjdk.org/projects/jdk/21/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5%20%7C%203.3.5%20%7C%203.4.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Maven Central](https://img.shields.io/badge/Maven%20Central-io.github.natswarchuan%3Aspring--nwvmc%3A0.1.0-blue.svg)](https://central.sonatype.com/artifact/io.github.natswarchuan/spring-nwvmc)
+[![Official Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-teal.svg)](https://natswarchuan.github.io/Spring-NWVMC-document/)
 [![License](https://img.shields.io/badge/License-Apache--2.0-lightgrey.svg)](../LICENSE)
 
-Core starter artifact **`io.github.natswarchuan:spring-nwvmc:0.0.3`** (`591` main `.java` files, `251` test `.java` files, `569` verified Surefire tests, `60` annotations) turning empty `@AutoRestController` interfaces extending `AutoApiController<E>` into standardized Spring MVC, GraphQL, streaming, AI schema, and security endpoints via JDK Dynamic Proxies and `MethodHandle` dispatch.
+Core starter artifact **`io.github.natswarchuan:spring-nwvmc:0.1.0`** (`593` main `.java` files, `257` test `.java` files, `586` verified Surefire tests, `60` annotations) turning empty `@AutoRestController` interfaces extending `AutoApiController<E>` into standardized Spring MVC, GraphQL, streaming, AI schema, and security endpoints via JDK Dynamic Proxies and `MethodHandle` dispatch.
+
+> **Official Documentation & AI-Agent Kit:** [https://natswarchuan.github.io/Spring-NWVMC-document/](https://natswarchuan.github.io/Spring-NWVMC-document/) ([`llms.txt`](https://natswarchuan.github.io/Spring-NWVMC-document/llms.txt) · [`ai-agent-kit/`](https://github.com/NatswarChuan/Spring-NWVMC-document/tree/main/ai-agent-kit))
 
 ---
 
-## Maven & Gradle Coordinates
+## Maven Central & Gradle Coordinates
 
 ```xml
 <dependency>
   <groupId>io.github.natswarchuan</groupId>
   <artifactId>spring-nwvmc</artifactId>
-  <version>0.0.3</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
 ```kotlin
 dependencies {
-  implementation("io.github.natswarchuan:spring-nwvmc:0.0.3")
+  implementation("io.github.natswarchuan:spring-nwvmc:0.1.0")
 }
 ```
 
-When resolving directly from GitHub via [JitPack](https://jitpack.io):
+Optional GitHub mirror via [JitPack](https://jitpack.io):
 
 ```xml
 <repositories>
@@ -38,7 +42,7 @@ When resolving directly from GitHub via [JitPack](https://jitpack.io):
   <dependency>
     <groupId>com.github.NatswarChuan</groupId>
     <artifactId>Spring-NWVMC</artifactId>
-    <version>v0.0.3</version>
+    <version>v0.1.0</version>
   </dependency>
 </dependencies>
 ```

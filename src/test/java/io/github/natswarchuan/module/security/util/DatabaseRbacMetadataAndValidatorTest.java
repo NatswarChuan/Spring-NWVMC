@@ -135,4 +135,18 @@ public class DatabaseRbacMetadataAndValidatorTest {
         .hasFieldOrPropertyWithValue("errorCode", DiagnosticsFailFastConstant.ERR_DB_RBAC_MARKER)
         .hasMessageContaining(TestSecurityRbacConstant.DX_SAMPLE_FIX_PREFIX);
   }
+
+  @Test
+  @DisplayName("validateDatabaseRbacAnnotations rejects duplicate single-valued markers fail-fast")
+  public void validateDatabaseRbacAnnotations_ThrowsFailFastOnDuplicateMarkers() {
+    assertThatThrownBy(
+            () ->
+                DatabaseRbacFailFastValidatorUtil.validateDatabaseRbacAnnotations(
+                    InvalidDuplicateRoleCodeEntity.class))
+        .isInstanceOf(InvalidConfigurationException.class)
+        .hasFieldOrPropertyWithValue("errorCode", DiagnosticsFailFastConstant.ERR_DB_RBAC_MARKER)
+        .hasMessageContaining("Duplicate @RoleCode")
+        .hasMessageContaining(InvalidDuplicateRoleCodeEntity.class.getSimpleName())
+        .hasMessageContaining(TestSecurityRbacConstant.DX_SAMPLE_FIX_PREFIX);
+  }
 }

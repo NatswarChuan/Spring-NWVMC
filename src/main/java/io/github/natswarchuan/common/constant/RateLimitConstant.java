@@ -48,6 +48,18 @@ public final class RateLimitConstant {
   /** Partition key identifier for tenant. */
   public static final String PARTITION_TENANT = "tenant";
 
+  /** Partition key identifier for authenticated user principal. */
+  public static final String PARTITION_USER = "USER";
+
+  /** Partition key identifier for explicit global shared bucket. */
+  public static final String PARTITION_GLOBAL = "GLOBAL";
+
+  /** RFC 6585 HTTP response header advising retry delay in seconds. */
+  public static final String HEADER_RETRY_AFTER = "Retry-After";
+
+  /** Zero remaining tokens header value emitted on HTTP 429 rejection. */
+  public static final String ZERO_REMAINING = "0";
+
   /** Header key for forwarded IP address. */
   public static final String HEADER_X_FORWARDED_FOR = "X-Forwarded-For";
 

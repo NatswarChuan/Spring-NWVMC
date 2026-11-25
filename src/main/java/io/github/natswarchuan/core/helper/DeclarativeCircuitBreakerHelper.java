@@ -3,6 +3,7 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.EntityCircuitBreaker;
+import io.github.natswarchuan.core.util.CircuitBreakerErrorFilterUtil;
 import io.github.natswarchuan.common.constant.CircuitBreakerConstant;
 import io.github.natswarchuan.exception.CircuitBreakerOpenException;
 import io.github.natswarchuan.module.metrics.constant.MetricConstant;
@@ -214,6 +215,7 @@ public final class DeclarativeCircuitBreakerHelper {
         .waitDurationInOpenState(Duration.ofSeconds(annotation.waitDurationInOpenStateSeconds()))
         .slidingWindowSize(annotation.slidingWindowSize())
         .permittedNumberOfCallsInHalfOpenState(annotation.permittedNumberOfCallsInHalfOpenState())
+        .ignoreException(CircuitBreakerErrorFilterUtil::isClientBusinessError)
         .build();
 
     final CircuitBreakerRegistry registry = CircuitBreakerRegistry.of(config);

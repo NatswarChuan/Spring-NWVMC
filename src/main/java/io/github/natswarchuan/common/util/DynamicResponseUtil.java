@@ -35,12 +35,29 @@ public final class DynamicResponseUtil {
     if (isStringReturnType(method)) {
       return extractStringPayload(payload);
     }
+    if (isResponseEntityInstance(payload)) {
+      return payload;
+    }
 
     final Object normalizedData = normalizeToApiResponse(payload);
     if (isResponseEntityReturnType(method)) {
       return wrapInResponseEntityIfPresent(normalizedData);
     }
     return normalizedData;
+  }
+
+  /**
+   * Checks whether an already constructed payload is a host {@code ResponseEntity} instance so
+   * custom overrides are never double-wrapped inside {@link ApiResponse}.
+   *
+   * @param payload candidate return value
+   * @return {@code true} when payload is already a {@code ResponseEntity}
+   */
+  public static boolean isResponseEntityInstance(final Object payload) {
+    if (Objects.isNull(payload)) {
+      return false;
+    }
+    return payload.getClass().getName().contains(CommonConstant.STR_RESPONSE_ENTITY);
   }
 
   /**

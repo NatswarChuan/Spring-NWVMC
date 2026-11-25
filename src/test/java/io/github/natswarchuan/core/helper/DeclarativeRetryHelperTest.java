@@ -107,7 +107,7 @@ class DeclarativeRetryHelperTest {
   }
 
   @Test
-  @DisplayName("Should NOT retry deterministic 4xx BaseBusinessException failures")
+  @DisplayName("Should NOT retry or wrap deterministic 4xx BaseBusinessException failures")
   public void shouldSkipRetriesForDeterministic4xxBusinessException() throws NoSuchMethodException {
     final Method method = SampleRetryInterface.class.getMethod("defaultMethod");
     final Retry retry = retryHelper.resolveRetry(SampleRetryInterface.class, method, DummyEntity.class);
@@ -124,8 +124,7 @@ class DeclarativeRetryHelperTest {
                       attempts.incrementAndGet();
                       throw clientError;
                     }))
-        .isInstanceOf(RetryExhaustedException.class)
-        .hasCause(clientError);
+        .isSameAs(clientError);
     assertThat(attempts.get()).isEqualTo(1);
   }
 }

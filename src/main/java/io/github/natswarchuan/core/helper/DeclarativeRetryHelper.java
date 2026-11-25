@@ -2,10 +2,12 @@ package io.github.natswarchuan.core.helper;
 
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.core.annotation.EntityRetry;
 import io.github.natswarchuan.common.constant.RetryConstant;
-import io.github.natswarchuan.exception.BaseBusinessException;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.annotation.EntityRetry;
+import io.github.natswarchuan.core.util.CircuitBreakerErrorFilterUtil;
 import io.github.natswarchuan.exception.RetryExhaustedException;
+import io.github.natswarchuan.exception.util.ExceptionCauseUnwrapperUtil;
 import io.github.resilience4j.core.IntervalFunction;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
@@ -16,7 +18,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
  * High-performance Retry Helper integrating Resilience4j into Dynamic Controller Proxy invocations.
@@ -51,7 +52,11 @@ public final class DeclarativeRetryHelper {
     try {
       return Retry.decorateSupplier(retry, operation).get();
     } catch (final Throwable ex) {
-      log.error(RetryConstant.LOG_RETRY_EXHAUSTED, retry.getRetryConfig().getMaxAttempts(), retry.getName());
+      if (CircuitBreakerErrorFilterUtil.isClientBusinessError(ex)) {
+        throw ExceptionCauseUnwrapperUtil.unwrapReflectiveWrapper(ex);
+      }
+      log.error(
+          RetryConstant.LOG_RETRY_EXHAUSTED, retry.getRetryConfig().getMaxAttempts(), retry.getName());
       throw new RetryExhaustedException(RetryConstant.MSG_RETRY_EXHAUSTED, ex);
     }
   }
@@ -150,10 +155,7 @@ public final class DeclarativeRetryHelper {
    * @return {@code true} if retry should be attempted
    */
   public boolean isRetryableException(final Throwable throwable) {
-    if (throwable instanceof BaseBusinessException bizException) {
-      return bizException.getHttpStatus().value() >= CommonConstant.HTTP_SERVER_ERROR_MIN;
-    }
-    return true;
+    return !CircuitBreakerErrorFilterUtil.isClientBusinessError(throwable);
   }
 }
 

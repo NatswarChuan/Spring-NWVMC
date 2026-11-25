@@ -12,11 +12,11 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 
 /**
- * High-precedence AOP aspect intercepting {@link TargetDataSource} annotated methods
+ * High-precedence AOP aspect intercepting {@link TargetDataSource} annotated methods and classes
  * and managing thread-local datasource routing context.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.0.3
  * @since 2026-11-07
  */
 @Slf4j
@@ -26,15 +26,49 @@ import org.aspectj.lang.annotation.Aspect;
 public class DataSourceRoutingAspect {
 
   /**
-   * Intercepts execution of methods marked with {@link TargetDataSource}.
+   * Intercepts execution of methods directly marked with {@link TargetDataSource}.
    *
-   * @param joinPoint joint point descriptor
+   * @param joinPoint join point descriptor
+   * @param targetDataSource method-level annotation instance
+   * @return execution result
+   * @throws Throwable when underlying method invocation fails
+   */
+  @Around("@annotation(targetDataSource)")
+  public Object routeDataSource(
+      final ProceedingJoinPoint joinPoint, final TargetDataSource targetDataSource)
+      throws Throwable {
+    return executeWithTargetDataSource(joinPoint, targetDataSource);
+  }
+
+  /**
+   * Intercepts execution of methods inside classes marked with {@link TargetDataSource} when no
+   * method-level override annotation is declared.
+   *
+   * @param joinPoint join point descriptor
+   * @param targetDataSource class-level annotation instance
+   * @return execution result
+   * @throws Throwable when underlying method invocation fails
+   */
+  @Around(
+      "@within(targetDataSource) &&"
+          + " !@annotation(io.github.natswarchuan.module.datasource.annotation.TargetDataSource)")
+  public Object routeClassDataSource(
+      final ProceedingJoinPoint joinPoint, final TargetDataSource targetDataSource)
+      throws Throwable {
+    return executeWithTargetDataSource(joinPoint, targetDataSource);
+  }
+
+  /**
+   * Binds the resolved datasource routing key onto {@link DataSourceContextHolder} for the
+   * duration of the intercepted invocation and restores the previous key afterwards.
+   *
+   * @param joinPoint join point descriptor
    * @param targetDataSource annotation instance
    * @return execution result
    * @throws Throwable when underlying method invocation fails
    */
-  @Around("@annotation(targetDataSource) || @within(targetDataSource)")
-  public Object routeDataSource(final ProceedingJoinPoint joinPoint, final TargetDataSource targetDataSource)
+  public Object executeWithTargetDataSource(
+      final ProceedingJoinPoint joinPoint, final TargetDataSource targetDataSource)
       throws Throwable {
     final String previousKey = DataSourceContextHolder.getDataSourceKey();
     final String targetKey = resolveDataSourceKey(targetDataSource);
@@ -72,4 +106,3 @@ public class DataSourceRoutingAspect {
     DataSourceContextHolder.clear();
   }
 }
-

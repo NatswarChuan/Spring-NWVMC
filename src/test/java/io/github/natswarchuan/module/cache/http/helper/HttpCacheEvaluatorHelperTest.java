@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.module.cache.http.annotation.HttpCacheable;
 import io.github.natswarchuan.module.cache.http.constant.HttpCacheConstant;
 import io.github.natswarchuan.module.cache.http.dto.HttpCacheEvaluationResultDto;
@@ -127,6 +128,56 @@ class HttpCacheEvaluatorHelperTest {
       assertThat(result.getHeaders().getFirst(HttpCacheConstant.HEADER_ETAG)).isNotEmpty();
       assertThat(result.getHeaders().getFirst(HttpCacheConstant.HEADER_CACHE_CONTROL)).contains("max-age=60");
       assertThat(result.getBody()).isEqualTo(payload);
+    } finally {
+      RequestContextHolder.resetRequestAttributes();
+    }
+  }
+
+  @Test
+  @DisplayName("Should compute identical ETag for two ApiResponse envelopes with different traceIds")
+  public void shouldHashDeterministicApiResponseDataIgnoringTraceId() {
+    final HttpCacheable cacheable = mock(HttpCacheable.class);
+    when(cacheable.maxAgeSeconds()).thenReturn(60);
+    when(cacheable.isPrivate()).thenReturn(false);
+    when(cacheable.mustRevalidate()).thenReturn(true);
+
+    final ApiResponse<String> firstEnvelope =
+        ApiResponse.<String>builder()
+            .code("SUCCESS")
+            .data("stable-product-dto")
+            .traceId("01960000-0000-7000-8000-000000000001")
+            .build();
+    final ApiResponse<String> secondEnvelope =
+        ApiResponse.<String>builder()
+            .code("SUCCESS")
+            .data("stable-product-dto")
+            .traceId("01960000-0000-7000-8000-000000000002")
+            .build();
+
+    final MockHttpServletRequest firstReq = new MockHttpServletRequest();
+    firstReq.setRequestURI("/api/v1/public/products/cached/1");
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(firstReq));
+    final String firstEtag;
+    try {
+      final ResponseEntity<?> firstRes =
+          helper.applyHttpCaching(cacheable, ResponseEntity.ok(firstEnvelope));
+      firstEtag = firstRes.getHeaders().getFirst(HttpCacheConstant.HEADER_ETAG);
+      assertThat(firstRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+      assertThat(firstEtag).isEqualTo(helper.computePayloadHash("stable-product-dto"));
+    } finally {
+      RequestContextHolder.resetRequestAttributes();
+    }
+
+    final MockHttpServletRequest secondReq = new MockHttpServletRequest();
+    secondReq.addHeader(HttpCacheConstant.HEADER_IF_NONE_MATCH, firstEtag);
+    secondReq.setRequestURI("/api/v1/public/products/cached/1");
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(secondReq));
+    try {
+      final ResponseEntity<?> secondRes =
+          helper.applyHttpCaching(cacheable, ResponseEntity.ok(secondEnvelope));
+      assertThat(secondRes.getStatusCode()).isEqualTo(HttpStatus.NOT_MODIFIED);
+      assertThat(secondRes.getHeaders().getFirst(HttpCacheConstant.HEADER_ETAG))
+          .isEqualTo(firstEtag);
     } finally {
       RequestContextHolder.resetRequestAttributes();
     }

@@ -2,7 +2,9 @@ package io.github.natswarchuan.module.cache.http.helper;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.DynamicResponseUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.module.cache.http.annotation.HttpCacheable;
 import io.github.natswarchuan.module.cache.http.constant.HttpCacheConstant;
 import io.github.natswarchuan.module.cache.http.dto.HttpCacheEvaluationResultDto;
@@ -250,14 +252,38 @@ public final class HttpCacheEvaluatorHelper {
     if (Objects.isNull(result)) {
       return null;
     }
-    if (!result.getClass().getName().contains(CommonConstant.STR_RESPONSE_ENTITY)) {
-      return result;
-    }
     final HttpCacheable cacheable = resolveEffectiveHttpCacheable(controllerInterface, method);
     if (Objects.isNull(cacheable)) {
       return result;
     }
-    return applyHttpCaching(cacheable, result);
+    if (result.getClass().getName().contains(CommonConstant.STR_RESPONSE_ENTITY)) {
+      return applyHttpCaching(cacheable, result);
+    }
+    if (!isCacheableReadOperation(method)) {
+      return result;
+    }
+    final Object wrapped = DynamicResponseUtil.wrapInResponseEntityIfPresent(result);
+    if (!wrapped.getClass().getName().contains(CommonConstant.STR_RESPONSE_ENTITY)) {
+      return result;
+    }
+    return applyHttpCaching(cacheable, wrapped);
+  }
+
+  /**
+   * Checks whether an endpoint method qualifies for HTTP ETag caching (explicitly annotated or a
+   * standard read operation).
+   *
+   * @param method target controller method
+   * @return {@code true} if HTTP caching should wrap the response
+   */
+  public boolean isCacheableReadOperation(final Method method) {
+    if (Objects.isNull(method)) {
+      return false;
+    }
+    if (method.isAnnotationPresent(HttpCacheable.class)) {
+      return true;
+    }
+    return ControllerProxyObjectUtil.isReadMethod(method.getName());
   }
 
   /**

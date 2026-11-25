@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.cache.http.util;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
+import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.MethodHandleCacheUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
@@ -46,10 +47,24 @@ public final class HttpCacheResponseReflectionUtil {
       return response;
     }
     try {
-      return getBody.invoke(response);
+      return extractDeterministicHashTarget(getBody.invoke(response));
     } catch (final Throwable ex) {
-      return response;
+      return extractDeterministicHashTarget(response);
     }
+  }
+
+  /**
+   * Unwraps {@link ApiResponse} envelopes to their deterministic {@code data} payload so
+   * per-request random {@code traceId} and {@code timestamp} metadata never invalidate weak ETags.
+   *
+   * @param body extracted response body
+   * @return deterministic hash target
+   */
+  public static Object extractDeterministicHashTarget(final Object body) {
+    if (body instanceof ApiResponse<?> apiResponse) {
+      return apiResponse.getData();
+    }
+    return body;
   }
 
   /**

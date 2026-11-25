@@ -31,7 +31,7 @@ class DevStudioConstantTest {
   @DisplayName("Should verify constant values")
   void shouldVerifyConstantValues() {
     assertThat(DevStudioConstant.PATH_STUDIO).isEqualTo("/system/studio");
-    assertThat(DevStudioConstant.STUDIO_VERSION_BADGE).isEqualTo("v0.0.3 (Java 21 LTS)");
+    assertThat(DevStudioConstant.STUDIO_VERSION_BADGE).isEqualTo("v0.1.0 (Java 21 LTS)");
     assertThat(DevStudioConstant.URL_SWAGGER_UI).isEqualTo("/swagger-ui/index.html");
     assertThat(DevStudioConstant.URL_TELEMETRY).isEqualTo("/api/v1/system/customizers");
   }

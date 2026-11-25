@@ -195,6 +195,7 @@ public class AutoResponseBodyMethodReturnValueHandler implements DynamicMethodRe
         final int statusCode = (int) valueMethod.invoke(statusObj);
         response.setStatus(statusCode);
       }
+      ResponsePayloadWriterUtil.copyResponseEntityHeaders(response, returnValue);
       final Method bodyMethod = ReflectionMetadataCacheUtil.resolveMethod(
           returnValue.getClass(), CommonConstant.STR_GET_BODY);
       return bodyMethod.invoke(returnValue);

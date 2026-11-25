@@ -13,7 +13,7 @@
 
   <groupId>io.github.natswarchuan</groupId>
   <artifactId>spring-nwvmc</artifactId>
-  <version>0.0.3</version>
+  <version>0.1.0</version>
   <name>Spring-NWVMC Enterprise Framework (Next-Wave Virtual Multi-Controller)</name>
   <description>Zero-Boilerplate Declarative Java Dynamic Proxy RESTful API Framework for Spring Boot 3 &amp; Java 21 Virtual Threads</description>
   <url>https://github.com/NatswarChuan/Spring-NWVMC</url>
@@ -349,8 +349,8 @@
             <extensions>true</extensions>
             <configuration>
               <publishingServerId>central</publishingServerId>
-              <autoPublish>false</autoPublish>
-              <waitUntil>uploaded</waitUntil>
+              <autoPublish>true</autoPublish>
+              <waitUntil>validated</waitUntil>
             </configuration>
           </plugin>
 

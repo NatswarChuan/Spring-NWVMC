@@ -8,6 +8,7 @@ import io.github.natswarchuan.common.util.SpelExpressionEvaluationUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.RateLimit;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
+import io.github.natswarchuan.core.util.RateLimitPartitionUtil;
 import io.github.natswarchuan.exception.RateLimitExceededException;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
@@ -54,12 +55,6 @@ public final class ControllerRateLimitEvaluatorHelper {
   }
 
   /**
-   * Evaluates rate limiting quota for the invoked controller method.
-   *
-   * @param controllerInterface controller interface class
-   * @param method invoked method descriptor
-   */
-  /**
    * Evaluates rate limiting quota for the invoked controller method without runtime arguments.
    *
    * @param controllerInterface controller interface class
@@ -83,11 +78,13 @@ public final class ControllerRateLimitEvaluatorHelper {
       return;
     }
     final String partitionKey = resolvePartitionKey(rateLimit.partitionKey(), method, args);
+    final int windowSeconds = rateLimit.windowSeconds();
     try {
       final int remaining = rateLimiterHelper.checkAndConsume(
-          partitionKey, rateLimit.requests(), rateLimit.windowSeconds());
-      injectRateLimitHeader(remaining);
+          partitionKey, rateLimit.requests(), windowSeconds);
+      injectRateLimitHeaders(remaining, windowSeconds);
     } catch (final RateLimitExceededException rejectedEx) {
+      injectRejectedHeaders(windowSeconds);
       recordRateLimitRejectionMetric(rateLimit.partitionKey());
       throw rejectedEx;
     }
@@ -134,7 +131,8 @@ public final class ControllerRateLimitEvaluatorHelper {
   /**
    * Resolves partition key identity from policy, method signature, and runtime arguments.
    *
-   * @param partitionPolicy policy identifier ("IP", "clientIp", "tenant", "#expr", or literal)
+   * @param partitionPolicy policy identifier ("IP", "clientIp", "USER", "TENANT", "GLOBAL", "#expr",
+   *     or custom literal)
    * @param method invoked controller method (may be {@code null})
    * @param args invocation arguments (may be {@code null})
    * @return resolved partition key
@@ -144,22 +142,40 @@ public final class ControllerRateLimitEvaluatorHelper {
     if (Objects.isNull(partitionPolicy)) {
       return resolveClientIpOrDefaultPartitionKey();
     }
-    if (partitionPolicy.isBlank()) {
+    final String trimmed = partitionPolicy.trim();
+    if (trimmed.isEmpty()) {
       return resolveClientIpOrDefaultPartitionKey();
     }
-    if (Objects.equals(partitionPolicy, RateLimitConstant.PARTITION_TENANT)) {
+    if (RateLimitPartitionUtil.isTenantPolicy(trimmed)) {
       return resolveTenantOrFallbackPartitionKey();
     }
-    if (Objects.equals(partitionPolicy, RateLimitConstant.PARTITION_IP)) {
+    if (RateLimitPartitionUtil.isUserPolicy(trimmed)) {
+      return resolveUserOrFallbackPartitionKey();
+    }
+    if (RateLimitPartitionUtil.isIpPolicy(trimmed)) {
       return resolveClientIpOrDefaultPartitionKey();
     }
-    if (Objects.equals(partitionPolicy, RateLimitConstant.PARTITION_CLIENT_IP)) {
-      return resolveClientIpOrDefaultPartitionKey();
+    if (RateLimitPartitionUtil.isGlobalPolicy(trimmed)) {
+      return RateLimitConstant.PARTITION_GLOBAL;
     }
-    if (partitionPolicy.contains(CommonConstant.HASH_SYMBOL)) {
-      return resolveSpelPartitionKey(partitionPolicy, method, args);
+    if (trimmed.contains(CommonConstant.HASH_SYMBOL)) {
+      return resolveSpelPartitionKey(trimmed, method, args);
     }
-    return partitionPolicy;
+    return trimmed;
+  }
+
+  /**
+   * Resolves the authenticated principal username for {@code USER} policy or falls back to client
+   * IP when unauthenticated.
+   *
+   * @return resolved principal username or client IP fallback
+   */
+  public String resolveUserOrFallbackPartitionKey() {
+    final String principal = RateLimitPartitionUtil.resolveAuthenticatedPrincipalOrNull();
+    if (Objects.nonNull(principal)) {
+      return principal;
+    }
+    return resolveClientIpOrDefaultPartitionKey();
   }
 
   /**
@@ -179,7 +195,7 @@ public final class ControllerRateLimitEvaluatorHelper {
       return resolveHttpFallbackPartitionKey(partitionPolicy);
     }
     final String evaluated = SpelExpressionEvaluationUtil.evaluateKey(partitionPolicy, method, args);
-    if (!isPresentText(evaluated)) {
+    if (!RateLimitPartitionUtil.isPresentText(evaluated)) {
       return resolveHttpFallbackPartitionKey(partitionPolicy);
     }
     if (Objects.equals(evaluated, partitionPolicy)) {
@@ -202,27 +218,14 @@ public final class ControllerRateLimitEvaluatorHelper {
     final String lookupKey =
         partitionPolicy.trim().replace(CommonConstant.HASH_SYMBOL, CommonConstant.EMPTY_STRING);
     final String headerVal = request.getHeader(lookupKey);
-    if (isPresentText(headerVal)) {
+    if (RateLimitPartitionUtil.isPresentText(headerVal)) {
       return headerVal.trim();
     }
     final String paramVal = request.getParameter(lookupKey);
-    if (isPresentText(paramVal)) {
+    if (RateLimitPartitionUtil.isPresentText(paramVal)) {
       return paramVal.trim();
     }
     return resolveClientIpOrDefaultPartitionKey();
-  }
-
-  /**
-   * Checks whether a string is non-null and contains non-whitespace characters.
-   *
-   * @param value candidate string
-   * @return {@code true} when non-blank text is present
-   */
-  public boolean isPresentText(final String value) {
-    if (Objects.isNull(value)) {
-      return false;
-    }
-    return !value.isBlank();
   }
 
   /**
@@ -244,7 +247,8 @@ public final class ControllerRateLimitEvaluatorHelper {
    * @return resolved client IP or default key
    */
   public String resolveClientIpOrDefaultPartitionKey() {
-    final String clientIp = resolveClientIpPartitionKey();
+    final String clientIp =
+        RateLimitPartitionUtil.resolveClientIp(SpringRuntimeBridge.getCurrentHttpRequest());
     if (Objects.nonNull(clientIp)) {
       return clientIp;
     }
@@ -252,45 +256,23 @@ public final class ControllerRateLimitEvaluatorHelper {
   }
 
   /**
-   * Resolves the client IP partition key from {@code X-Forwarded-For} or remote address.
-   *
-   * @return resolved client IP or {@code null} if outside HTTP context
-   */
-  public String resolveClientIpPartitionKey() {
-    final DynamicHttpRequest request = SpringRuntimeBridge.getCurrentHttpRequest();
-    if (Objects.isNull(request)) {
-      return null;
-    }
-    final String forwardedFor = request.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR);
-    if (Objects.nonNull(forwardedFor)) {
-      return extractFirstForwardedIp(forwardedFor);
-    }
-    return request.getRemoteAddr();
-  }
-
-  /**
-   * Extracts the leading IP address from a comma-separated {@code X-Forwarded-For} header.
-   *
-   * @param forwardedFor raw header value
-   * @return trimmed first client IP
-   */
-  public String extractFirstForwardedIp(final String forwardedFor) {
-    final int commaIndex = forwardedFor.indexOf(RateLimitConstant.DELIMITER_COMMA);
-    if (commaIndex > 0) {
-      return forwardedFor.substring(0, commaIndex).trim();
-    }
-    return forwardedFor.trim();
-  }
-
-  /**
-   * Injects remaining token header into the current HTTP response.
+   * Injects remaining token and reset timestamp headers into the current HTTP response.
    *
    * @param remaining remaining allowed token count
+   * @param windowSeconds configured window duration in seconds
    */
-  public void injectRateLimitHeader(final int remaining) {
+  public void injectRateLimitHeaders(final int remaining, final int windowSeconds) {
     final DynamicHttpResponse response = SpringRuntimeBridge.getCurrentHttpResponse();
-    if (Objects.nonNull(response)) {
-      response.setHeader(RateLimitConstant.HEADER_RATE_LIMIT_REMAINING, String.valueOf(remaining));
-    }
+    RateLimitPartitionUtil.injectAllowedHeaders(response, remaining, windowSeconds);
+  }
+
+  /**
+   * Injects zero remaining, reset timestamp, and RFC 6585 {@code Retry-After} headers on rejection.
+   *
+   * @param windowSeconds configured window duration in seconds
+   */
+  public void injectRejectedHeaders(final int windowSeconds) {
+    final DynamicHttpResponse response = SpringRuntimeBridge.getCurrentHttpResponse();
+    RateLimitPartitionUtil.injectRejectedHeaders(response, windowSeconds);
   }
 }
