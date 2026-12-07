@@ -44,6 +44,16 @@ public final class DataSourceContextHolder {
   }
 
   /**
+   * Returns the raw thread-local datasource routing key without defaulting, so outer scopes can
+   * invoke {@link #clear()} cleanly upon unwind.
+   *
+   * @return explicitly bound routing key or {@code null} when unset
+   */
+  public static String peekDataSourceKey() {
+    return ReflectionCacheConstant.DATASOURCE_CONTEXT.get();
+  }
+
+  /**
    * Checks whether the current context is routed to a read-replica datasource.
    *
    * @return {@code true} if routed to read-replica

@@ -8,9 +8,11 @@ import io.github.natswarchuan.common.util.DerivedQueryTokenParserUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.exception.ProxyInvocationException;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
+import io.github.natswarchuan.module.security.helper.RowLevelSecurityFilterHelper;
+import io.github.natswarchuan.module.security.helper.TenantSecurityFilterHelper;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
+import java.util.Objects;
 
 /**
  * Helper resolving and executing dynamic derived query methods based on naming conventions.
@@ -21,10 +23,36 @@ import lombok.RequiredArgsConstructor;
  * @author NatswarChuan
  */
 @AutoComponent
-@RequiredArgsConstructor
 public final class DynamicDerivedQueryHelper {
 
   private final DynamicJpaExecutionHelper jpaExecutionHelper;
+  private final TenantSecurityFilterHelper tenantSecurityFilterHelper;
+  private final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper;
+
+  /**
+   * Backward-compatible constructor for tests without security filter helpers.
+   *
+   * @param jpaExecutionHelper JPA execution helper
+   */
+  public DynamicDerivedQueryHelper(final DynamicJpaExecutionHelper jpaExecutionHelper) {
+    this(jpaExecutionHelper, null, null);
+  }
+
+  /**
+   * Primary DI constructor enforcing tenant and row-level security filters on derived queries.
+   *
+   * @param jpaExecutionHelper JPA execution helper
+   * @param tenantSecurityFilterHelper multi-tenant filter helper
+   * @param rowLevelSecurityFilterHelper row-level ownership filter helper
+   */
+  public DynamicDerivedQueryHelper(
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final TenantSecurityFilterHelper tenantSecurityFilterHelper,
+      final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper) {
+    this.jpaExecutionHelper = jpaExecutionHelper;
+    this.tenantSecurityFilterHelper = tenantSecurityFilterHelper;
+    this.rowLevelSecurityFilterHelper = rowLevelSecurityFilterHelper;
+  }
 
   /**
    * Executes a derived controller query method supporting logical {@code And}, comparison operators,
@@ -153,10 +181,31 @@ public final class DynamicDerivedQueryHelper {
           DerivedQueryTokenParserUtil.parseSingleDerivedToken(
               entityClass, tokens[i], DerivedQueryTokenParserUtil.extractArgAt(normalizedArgs, i)));
     }
-    return DynamicQueryRequestDto.builder()
-        .filters(filters)
-        .sortField(sortField)
-        .sortDirection(sortDir)
-        .build();
+    final DynamicQueryRequestDto rawQuery =
+        DynamicQueryRequestDto.builder()
+            .filters(filters)
+            .sortField(sortField)
+            .sortDirection(sortDir)
+            .build();
+    return applySecurityFilters(entityClass, rawQuery);
+  }
+
+  /**
+   * Appends active multi-tenant and Row-Level Security filters onto a derived query request.
+   *
+   * @param entityClass target domain entity class
+   * @param queryDto parsed derived query criteria DTO
+   * @return secured query request DTO
+   */
+  public DynamicQueryRequestDto applySecurityFilters(
+      final Class<?> entityClass, final DynamicQueryRequestDto queryDto) {
+    DynamicQueryRequestDto secured = queryDto;
+    if (Objects.nonNull(tenantSecurityFilterHelper)) {
+      secured = tenantSecurityFilterHelper.applyTenantSecurity(entityClass, secured);
+    }
+    if (Objects.nonNull(rowLevelSecurityFilterHelper)) {
+      secured = rowLevelSecurityFilterHelper.applyRowLevelSecurity(entityClass, secured);
+    }
+    return secured;
   }
 }

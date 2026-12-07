@@ -1,7 +1,5 @@
 package io.github.natswarchuan.config.resolver;
 
-import io.github.natswarchuan.common.constant.I18nConstant;
-import io.github.natswarchuan.common.constant.I18nContextConstant;
 import io.github.natswarchuan.common.util.LocaleResolutionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 
@@ -60,17 +58,7 @@ public class HeaderLocaleResolver {
    * @return non-null list of supported language tags
    */
   public List<String> resolveConfiguredTagsList() {
-    if (Objects.isNull(frameworkProperties)) {
-      return I18nContextConstant.DEFAULT_SUPPORTED_LOCALES;
-    }
-    if (Objects.isNull(frameworkProperties.getI18n())) {
-      return I18nContextConstant.DEFAULT_SUPPORTED_LOCALES;
-    }
-    final List<String> configured = frameworkProperties.getI18n().getSupportedLocales();
-    if (Objects.isNull(configured)) {
-      return I18nContextConstant.DEFAULT_SUPPORTED_LOCALES;
-    }
-    return configured;
+    return LocaleResolutionUtil.resolveConfiguredSupportedTags(frameworkProperties);
   }
 
   /**
@@ -79,13 +67,7 @@ public class HeaderLocaleResolver {
    * @return BCP-47 default language tag
    */
   public String resolveConfiguredDefaultTag() {
-    if (Objects.isNull(frameworkProperties)) {
-      return I18nConstant.DEFAULT_LOCALE_TAG;
-    }
-    if (Objects.isNull(frameworkProperties.getI18n())) {
-      return I18nConstant.DEFAULT_LOCALE_TAG;
-    }
-    return frameworkProperties.getI18n().getDefaultLocale();
+    return LocaleResolutionUtil.resolveConfiguredDefaultTag(frameworkProperties);
   }
 
   /**

@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.ai.helper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -14,6 +15,7 @@ import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.EntityMetadataDto;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.core.service.DynamicEntityCrudService;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -87,6 +89,24 @@ public class AiNaturalLanguageQueryParserHelperTest {
     assertThat(result).isNotNull();
     assertThat(result.getInterpretedQuery()).contains("SamplePostEntity");
     assertThat(result.getPageData().getTotalElements()).isEqualTo(1L);
+  }
+
+  @Test
+  @DisplayName("translatePromptToDynamicQuery rejects oversized prompt and clamps page size bounds")
+  public void translatePromptToDynamicQuery_OversizedPromptAndSize_EnforcesGuardrails() {
+    final AiQueryRequestDto hugeSizeReq =
+        AiQueryRequestDto.builder().prompt("status equals ACTIVE").page(-3).size(50_000).build();
+    final DynamicQueryRequestDto clamped =
+        parserHelper.translatePromptToDynamicQuery(SamplePostEntity.class, hugeSizeReq);
+    assertThat(clamped.getPage()).isZero();
+    assertThat(clamped.getSize()).isLessThanOrEqualTo(200);
+
+    final String oversizedPrompt = "a".repeat(1001);
+    final AiQueryRequestDto invalidReq =
+        AiQueryRequestDto.builder().prompt(oversizedPrompt).build();
+    assertThatThrownBy(
+            () -> parserHelper.translatePromptToDynamicQuery(SamplePostEntity.class, invalidReq))
+        .isInstanceOf(InvalidParameterException.class);
   }
 }
 

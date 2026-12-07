@@ -36,28 +36,181 @@ public final class ValidationErrorExtractorUtil {
     if (Objects.isNull(ex)) {
       return details;
     }
+    if (collectBindingResultFieldErrors(ex, details)) {
+      return details;
+    }
+    collectConstraintViolationErrors(ex, details);
+    collectHandlerMethodValidationErrors(ex, details);
+    return details;
+  }
+
+  /**
+   * Reflectively extracts Spring {@code BindingResult} field errors when available.
+   *
+   * @param ex validation exception instance
+   * @param details accumulator list of {@link ValidationErrorDetail}
+   * @return {@code true} if binding result errors were inspected
+   */
+  public static boolean collectBindingResultFieldErrors(
+      final Object ex, final List<ValidationErrorDetail> details) {
+    final Method getBindingResult =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            ex.getClass(), ReflectionBridgeConstant.METHOD_GET_BINDING_RESULT);
+    if (Objects.isNull(getBindingResult)) {
+      return false;
+    }
     try {
-      final Method getBindingResult =
-          ReflectionMetadataCacheUtil.resolveMethod(
-              ex.getClass(), ReflectionBridgeConstant.METHOD_GET_BINDING_RESULT);
-      if (Objects.isNull(getBindingResult)) {
-        return details;
-      }
       final Object bindingResult = getBindingResult.invoke(ex);
       if (Objects.isNull(bindingResult)) {
-        return details;
+        return false;
       }
       final Method getFieldErrors =
           ReflectionMetadataCacheUtil.resolveMethod(
               bindingResult.getClass(), ReflectionBridgeConstant.METHOD_GET_FIELD_ERRORS);
       if (Objects.isNull(getFieldErrors)) {
-        return details;
+        return false;
       }
       collectFieldErrorsFromBinding(getFieldErrors.invoke(bindingResult), details);
+      return true;
+    } catch (final Exception ignored) {
+      log.debug(CommonConstant.STR_REFLECTIVE_BINDING_RESULT_INSPECTION);
+      return false;
+    }
+  }
+
+  /**
+   * Reflectively extracts field errors from Jakarta {@code ConstraintViolationException}.
+   *
+   * @param ex candidate constraint violation exception
+   * @param details accumulator list of {@link ValidationErrorDetail}
+   */
+  public static void collectConstraintViolationErrors(
+      final Object ex, final List<ValidationErrorDetail> details) {
+    final Method getViolations =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            ex.getClass(), ReflectionBridgeConstant.METHOD_GET_CONSTRAINT_VIOLATIONS);
+    if (Objects.isNull(getViolations)) {
+      return;
+    }
+    try {
+      final Object rawSet = getViolations.invoke(ex);
+      if (!(rawSet instanceof Iterable<?> iterable)) {
+        return;
+      }
+      for (final Object violation : iterable) {
+        details.add(extractSingleConstraintViolation(violation));
+      }
     } catch (final Exception ignored) {
       log.debug(CommonConstant.STR_REFLECTIVE_BINDING_RESULT_INSPECTION);
     }
-    return details;
+  }
+
+  /**
+   * Builds a {@link ValidationErrorDetail} from a Jakarta {@code ConstraintViolation}.
+   *
+   * @param violation constraint violation instance
+   * @return populated {@link ValidationErrorDetail}
+   */
+  public static ValidationErrorDetail extractSingleConstraintViolation(final Object violation) {
+    final Method getPath =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            violation.getClass(), ReflectionBridgeConstant.METHOD_GET_PROPERTY_PATH);
+    final Method getInvalid =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            violation.getClass(), ReflectionBridgeConstant.METHOD_GET_INVALID_VALUE);
+    final Method getMsg =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            violation.getClass(), ReflectionBridgeConstant.METHOD_GET_MESSAGE);
+    return ValidationErrorDetail.builder()
+        .field(invokeGetterAsString(getPath, violation))
+        .rejectedValue(invokeGetterAsString(getInvalid, violation))
+        .message(invokeGetterAsString(getMsg, violation))
+        .build();
+  }
+
+  /**
+   * Reflectively extracts parameter validation errors from Spring 6.1+ {@code
+   * HandlerMethodValidationException}.
+   *
+   * @param ex candidate handler method validation exception
+   * @param details accumulator list of {@link ValidationErrorDetail}
+   */
+  public static void collectHandlerMethodValidationErrors(
+      final Object ex, final List<ValidationErrorDetail> details) {
+    final Method getAllResults =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            ex.getClass(), ReflectionBridgeConstant.METHOD_GET_ALL_VALIDATION_RESULTS);
+    if (Objects.isNull(getAllResults)) {
+      return;
+    }
+    try {
+      final Object rawResults = getAllResults.invoke(ex);
+      if (!(rawResults instanceof Iterable<?> parameterResults)) {
+        return;
+      }
+      for (final Object paramResult : parameterResults) {
+        appendParameterValidationResult(paramResult, details);
+      }
+    } catch (final Exception ignored) {
+      log.debug(CommonConstant.STR_REFLECTIVE_BINDING_RESULT_INSPECTION);
+    }
+  }
+
+  /**
+   * Appends resolvable errors for one {@code ParameterValidationResult} element.
+   *
+   * @param paramResult host parameter validation result object
+   * @param details target accumulator list
+   */
+  public static void appendParameterValidationResult(
+      final Object paramResult, final List<ValidationErrorDetail> details) {
+    final Method getParam =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            paramResult.getClass(), ReflectionBridgeConstant.METHOD_GET_METHOD_PARAMETER);
+    final Object methodParam = invokeRawMethod(getParam, paramResult);
+    String paramName = CommonConstant.EMPTY_STRING;
+    if (Objects.nonNull(methodParam)) {
+      final Method getName =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              methodParam.getClass(), ReflectionBridgeConstant.METHOD_GET_PARAMETER_NAME);
+      paramName = invokeGetterAsString(getName, methodParam);
+    }
+    final Method getResolvable =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            paramResult.getClass(), ReflectionBridgeConstant.METHOD_GET_RESOLVABLE_ERRORS);
+    final Object errorsObj = invokeRawMethod(getResolvable, paramResult);
+    if (!(errorsObj instanceof Iterable<?> resolvableList)) {
+      return;
+    }
+    for (final Object err : resolvableList) {
+      final Method getMsg =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              err.getClass(), ReflectionBridgeConstant.METHOD_GET_DEFAULT_MESSAGE);
+      details.add(
+          ValidationErrorDetail.builder()
+              .field(paramName)
+              .message(invokeGetterAsString(getMsg, err))
+              .build());
+    }
+  }
+
+  /**
+   * Invokes a reflective zero-arg method safely returning raw object or {@code null}.
+   *
+   * @param method target method
+   * @param target receiver instance
+   * @return invocation result or {@code null}
+   */
+  public static Object invokeRawMethod(final Method method, final Object target) {
+    if (Objects.isNull(method)) {
+      return null;
+    }
+    try {
+      return method.invoke(target);
+    } catch (final Exception ignored) {
+      log.debug(CommonConstant.STR_REFLECTIVE_BINDING_RESULT_INSPECTION);
+      return null;
+    }
   }
 
   /**

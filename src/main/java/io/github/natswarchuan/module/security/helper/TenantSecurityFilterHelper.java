@@ -45,7 +45,7 @@ public final class TenantSecurityFilterHelper {
    */
   public boolean isBypassTenantAllowed(final MultiTenant multiTenant) {
     final Set<String> roles = maskingHelper.extractUserRoles();
-    return maskingHelper.hasAnyRole(roles, multiTenant.bypassTenantRoles());
+    return maskingHelper.hasAnyBypassRole(roles, multiTenant.bypassTenantRoles());
   }
 
   /**

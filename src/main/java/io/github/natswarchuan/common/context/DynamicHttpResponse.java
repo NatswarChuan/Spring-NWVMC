@@ -73,6 +73,15 @@ public interface DynamicHttpResponse {
   PrintWriter getWriter() throws Exception;
 
   /**
+   * Checks whether response status or headers have already been committed to the client stream.
+   *
+   * @return {@code true} if response has already been committed
+   */
+  default boolean isCommitted() {
+    return false;
+  }
+
+  /**
    * Unwraps underlying raw native servlet response object (jakarta or javax).
    *
    * @return raw response instance

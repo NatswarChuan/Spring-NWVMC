@@ -2,6 +2,7 @@ package io.github.natswarchuan.filter;
 
 import io.github.natswarchuan.common.util.LocaleContextUtil;
 import io.github.natswarchuan.common.util.LocaleResolutionUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import java.util.Locale;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
@@ -33,12 +34,13 @@ import org.slf4j.MDC;
 public class TraceIdFilter implements HttpFilterHandler {
 
   private final W3cTraceContextPropagatorHelper propagatorHelper;
+  private final ControllerToApiProperties frameworkProperties;
 
   /**
    * Default public constructor initializing default helper instance.
    */
   public TraceIdFilter() {
-    this.propagatorHelper = new W3cTraceContextPropagatorHelper();
+    this(new W3cTraceContextPropagatorHelper(), null);
   }
 
   /**
@@ -47,11 +49,24 @@ public class TraceIdFilter implements HttpFilterHandler {
    * @param propagatorHelper injected W3C TraceContext propagator helper
    */
   public TraceIdFilter(final W3cTraceContextPropagatorHelper propagatorHelper) {
+    this(propagatorHelper, null);
+  }
+
+  /**
+   * Constructor injecting trace propagator and configured framework i18n properties.
+   *
+   * @param propagatorHelper injected W3C TraceContext propagator helper
+   * @param frameworkProperties bound framework configuration properties
+   */
+  public TraceIdFilter(
+      final W3cTraceContextPropagatorHelper propagatorHelper,
+      final ControllerToApiProperties frameworkProperties) {
     if (Objects.isNull(propagatorHelper)) {
       this.propagatorHelper = new W3cTraceContextPropagatorHelper();
     } else {
       this.propagatorHelper = propagatorHelper;
     }
+    this.frameworkProperties = frameworkProperties;
   }
 
   @Override
@@ -69,7 +84,8 @@ public class TraceIdFilter implements HttpFilterHandler {
         incomingRequestId
     );
 
-    final Locale requestLocale = LocaleResolutionUtil.resolveDefaultSupportedLocale(request);
+    final Locale requestLocale =
+        LocaleResolutionUtil.resolveConfiguredRequestLocale(request, this.frameworkProperties);
     LocaleContextUtil.setLocale(requestLocale);
 
     MDC.put(CommonConstant.KEY_TRACE_ID, context.getTraceId());

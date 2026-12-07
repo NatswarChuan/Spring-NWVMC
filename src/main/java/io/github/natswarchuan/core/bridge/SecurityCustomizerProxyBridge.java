@@ -2,13 +2,17 @@ package io.github.natswarchuan.core.bridge;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.context.DynamicFilterChain;
+import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.filter.TraceIdFilter;
 import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
+import io.github.natswarchuan.module.security.util.SecurityErrorResponseUtil;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Objects;
@@ -138,14 +142,61 @@ public final class SecurityCustomizerProxyBridge {
         traceIdFilter.doFilterInternal(
             DynamicServletFilterBridge.wrapRequest(req),
             DynamicServletFilterBridge.wrapResponse(res),
-            (DynamicFilterChain) (dReq, dRes) -> jwtFilter.doFilterInternal(req, res, chain));
+            (DynamicFilterChain)
+                (dReq, dRes) -> invokeJwtFilterSafely(jwtFilter, req, res, chain));
         return;
       }
-      jwtFilter.doFilterInternal(req, res, chain);
+      invokeJwtFilterSafely(jwtFilter, req, res, chain);
     } catch (final RuntimeException runtimeEx) {
       throw runtimeEx;
     } catch (final Exception ex) {
       throw new ServletException(ex);
+    }
+  }
+
+  /**
+   * Invokes {@link JwtAuthenticationFilter} and translates filter-stage {@link
+   * BaseBusinessException} denials into localized standardized JSON error envelopes while active
+   * MDC correlation headers remain intact.
+   *
+   * @param jwtFilter JWT authentication filter
+   * @param req servlet request
+   * @param res servlet response
+   * @param chain filter chain
+   * @throws Exception if downstream execution fails
+   */
+  public static void invokeJwtFilterSafely(
+      final JwtAuthenticationFilter jwtFilter,
+      final ServletRequest req,
+      final ServletResponse res,
+      final FilterChain chain)
+      throws Exception {
+    try {
+      jwtFilter.doFilterInternal(req, res, chain);
+    } catch (final BaseBusinessException businessEx) {
+      handleBusinessExceptionResponse(res, businessEx);
+    }
+  }
+
+  /**
+   * Serializes a filter-layer {@link BaseBusinessException} into a localized standardized JSON
+   * {@link ApiResponse} error envelope.
+   *
+   * @param res servlet response
+   * @param businessEx caught business exception
+   * @throws ServletException if response serialization fails
+   */
+  public static void handleBusinessExceptionResponse(
+      final ServletResponse res, final BaseBusinessException businessEx) throws ServletException {
+    try {
+      final ApiResponse<Void> seedEnvelope =
+          ApiResponse.error(businessEx.getErrorCode(), businessEx.getMessage());
+      final String jsonBody =
+          SecurityErrorResponseUtil.serializeLocalizedError(null, null, seedEnvelope);
+      SecurityErrorResponseUtil.writeSerializedErrorResponse(
+          res, businessEx.getHttpStatus().value(), jsonBody);
+    } catch (final IOException ioEx) {
+      throw new ServletException(ioEx);
     }
   }
 }

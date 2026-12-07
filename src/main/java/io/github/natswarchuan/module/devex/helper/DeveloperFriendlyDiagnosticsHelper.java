@@ -165,7 +165,7 @@ public final class DeveloperFriendlyDiagnosticsHelper {
           .hasIdAnnotation(false)
           .hasDefaultConstructor(hasDefaultCtor)
           .fullyCompliant(false)
-          .recommendedFix(DevExConstant.MSG_MISSING_ID_FIX)
+          .recommendedFix(formatDiagnosticFix(DevExConstant.MSG_MISSING_ID_FIX, name))
           .build();
     }
 
@@ -177,7 +177,7 @@ public final class DeveloperFriendlyDiagnosticsHelper {
           .hasDefaultConstructor(false)
           .primaryKeyFieldName(idField.getName())
           .fullyCompliant(false)
-          .recommendedFix(DevExConstant.MSG_MISSING_CONSTRUCTOR_FIX)
+          .recommendedFix(formatDiagnosticFix(DevExConstant.MSG_MISSING_CONSTRUCTOR_FIX, name))
           .build();
     }
 
@@ -232,6 +232,24 @@ public final class DeveloperFriendlyDiagnosticsHelper {
       }
     }
     return false;
+  }
+
+  /**
+   * Formats a diagnostic template by substituting the SLF4J {@code {}} placeholder with the
+   * inspected entity simple name.
+   *
+   * @param template diagnostic template containing {@code {}}
+   * @param entityName target entity simple class name
+   * @return human-readable formatted fix suggestion without raw placeholders
+   */
+  public String formatDiagnosticFix(final String template, final String entityName) {
+    if (Objects.isNull(template)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    if (Objects.isNull(entityName)) {
+      return template;
+    }
+    return template.replace(CommonConstant.PLACEHOLDER_BRACES, entityName);
   }
 }
 

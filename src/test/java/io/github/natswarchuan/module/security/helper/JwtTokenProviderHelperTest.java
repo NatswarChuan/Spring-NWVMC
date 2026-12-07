@@ -74,5 +74,20 @@ public class JwtTokenProviderHelperTest {
     assertThat(customHelper.resolveExpirationMillis()).isEqualTo(120_000L);
     assertThat(jwtTokenProviderHelper.validateToken(token)).isFalse();
   }
+
+  @Test
+  @DisplayName("generateToken: embeds tenantId claim and defaults expiration to 3600s")
+  public void generateToken_WithTenantClaim_ExtractsTenantAndDefaultTtl() {
+    final String userId = UuidUtil.generateUuidV7().toString();
+    final String token =
+        jwtTokenProviderHelper.generateToken(
+            "merchant.user", userId, Set.of(RoleConstant.ROLE_USER), "TENANT-ALPHA");
+
+    final EnterpriseUserPrincipal principal = jwtTokenProviderHelper.extractPrincipalIfValid(token);
+
+    assertThat(jwtTokenProviderHelper.resolveExpirationMillis()).isEqualTo(3_600_000L);
+    assertThat(principal).isNotNull();
+    assertThat(principal.getTenantId()).isEqualTo("TENANT-ALPHA");
+  }
 }
 

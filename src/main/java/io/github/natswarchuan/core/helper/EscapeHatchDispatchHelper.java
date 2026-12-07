@@ -3,17 +3,17 @@ package io.github.natswarchuan.core.helper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EscapeHatchConstant;
 import io.github.natswarchuan.common.util.DynamicResponseUtil;
-import io.github.natswarchuan.common.util.MethodHandleCacheUtil;
 import io.github.natswarchuan.common.util.NamingConventionUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.ServiceOverride;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
-import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
+import io.github.natswarchuan.core.util.EscapeHatchHandleUtil;
 import io.github.natswarchuan.core.util.EscapeHatchResolutionUtil;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -82,11 +82,7 @@ public final class EscapeHatchDispatchHelper {
         EscapeHatchConstant.LOG_START_ESCAPE_HATCH,
         declaringClass.getSimpleName(),
         defaultMethod.getName());
-    final MethodHandles.Lookup lookup =
-        MethodHandles.privateLookupIn(declaringClass, MethodHandles.lookup());
-    final MethodHandle boundHandle =
-        lookup.unreflectSpecial(defaultMethod, declaringClass).bindTo(proxy);
-    final Object rawResult = executeBoundHandle(boundHandle, args);
+    final Object rawResult = executeCachedDefaultHandle(proxy, defaultMethod, args);
     log.debug(
         EscapeHatchConstant.LOG_DEFAULT_OVERRIDE_INVOKED,
         declaringClass.getSimpleName(),
@@ -95,22 +91,22 @@ public final class EscapeHatchDispatchHelper {
   }
 
   /**
-   * Invokes a pre-bound {@link MethodHandle} handling null and zero-length argument arrays cleanly.
+   * Executes a cached unbound special {@link MethodHandle} bound to {@code proxy}, falling back to
+   * {@link InvocationHandler#invokeDefault} if lookup caching fails.
    *
-   * @param boundHandle bound method handle
+   * @param proxy dynamic proxy instance
+   * @param defaultMethod resolved default interface method
    * @param args invocation arguments
    * @return raw invocation return value
-   * @throws Throwable propagated directly from target implementation
+   * @throws Throwable propagated directly from target default method
    */
-  public Object executeBoundHandle(final MethodHandle boundHandle, final Object[] args)
-      throws Throwable {
-    if (Objects.isNull(args)) {
-      return boundHandle.invokeWithArguments();
+  public Object executeCachedDefaultHandle(
+      final Object proxy, final Method defaultMethod, final Object[] args) throws Throwable {
+    final MethodHandle unbound = EscapeHatchHandleUtil.resolveDefaultMethodHandle(defaultMethod);
+    if (Objects.isNull(unbound)) {
+      return InvocationHandler.invokeDefault(proxy, defaultMethod, args);
     }
-    if (args.length == CommonConstant.ZERO) {
-      return boundHandle.invokeWithArguments();
-    }
-    return boundHandle.invokeWithArguments(args);
+    return EscapeHatchHandleUtil.executeBoundHandle(unbound.bindTo(proxy), args);
   }
 
   /**
@@ -134,35 +130,13 @@ public final class EscapeHatchDispatchHelper {
     final String targetMethodName =
         EscapeHatchResolutionUtil.resolveTargetMethodName(override, method);
     final MethodHandle handle = resolveOverrideMethodHandle(targetBean, targetMethodName, method);
-    final Object rawResult = invokeTargetMethodHandle(handle, targetBean, args);
+    final Object rawResult =
+        EscapeHatchHandleUtil.invokeTargetMethodHandle(handle, targetBean, args);
     log.debug(
         EscapeHatchConstant.LOG_SERVICE_OVERRIDE_INVOKED,
         targetBean.getClass().getSimpleName(),
         targetMethodName);
     return DynamicResponseUtil.packageResponse(method, rawResult);
-  }
-
-  /**
-   * Executes an unreflected instance {@link MethodHandle} against {@code targetBean} safely.
-   *
-   * @param handle cached instance method handle
-   * @param targetBean resolved Spring service bean instance
-   * @param args invocation arguments
-   * @return raw return value
-   * @throws Throwable propagated directly from the custom service bean method
-   */
-  public Object invokeTargetMethodHandle(
-      final MethodHandle handle, final Object targetBean, final Object[] args) throws Throwable {
-    if (Objects.isNull(args)) {
-      return handle.invoke(targetBean);
-    }
-    if (args.length == CommonConstant.ZERO) {
-      return handle.invoke(targetBean);
-    }
-    if (args.length == CommonConstant.ONE) {
-      return handle.invoke(targetBean, args[CommonConstant.ZERO]);
-    }
-    return handle.asSpreader(Object[].class, args.length).invoke(targetBean, args);
   }
 
   /**
@@ -204,16 +178,16 @@ public final class EscapeHatchDispatchHelper {
       return null;
     }
     if (!Objects.equals(override.targetBean(), Void.class)) {
-      return this.runtimeContext.getBean(override.targetBean());
+      return rejectProxyCandidate(this.runtimeContext.getBean(override.targetBean()));
     }
     if (!override.beanName().isBlank()) {
-      return this.runtimeContext.getBean(override.beanName().trim());
+      return rejectProxyCandidate(this.runtimeContext.getBean(override.beanName().trim()));
     }
     final String controllerConventionalName =
         NamingConventionUtil.decapitalize(controllerInterface.getSimpleName())
             + EscapeHatchConstant.SUFFIX_SERVICE_OVERRIDE_BEAN;
     if (this.runtimeContext.containsBean(controllerConventionalName)) {
-      return this.runtimeContext.getBean(controllerConventionalName);
+      return rejectProxyCandidate(this.runtimeContext.getBean(controllerConventionalName));
     }
     final String entityBase =
         NamingConventionUtil.extractEntityBaseName(controllerInterface.getSimpleName());
@@ -221,9 +195,26 @@ public final class EscapeHatchDispatchHelper {
         NamingConventionUtil.decapitalize(entityBase)
             + EscapeHatchConstant.SUFFIX_SERVICE_OVERRIDE_BEAN;
     if (this.runtimeContext.containsBean(entityConventionalName)) {
-      return this.runtimeContext.getBean(entityConventionalName);
+      return rejectProxyCandidate(this.runtimeContext.getBean(entityConventionalName));
     }
-    return SpringRuntimeBridge.getBean(this.runtimeContext, controllerInterface);
+    return null;
+  }
+
+  /**
+   * Prevents accidental infinite recursion when a {@code @ServiceOverride} bean lookup resolves
+   * back to a JDK dynamic proxy instance itself.
+   *
+   * @param candidate resolved Spring bean candidate
+   * @return non-proxy target bean or {@code null}
+   */
+  public Object rejectProxyCandidate(final Object candidate) {
+    if (Objects.isNull(candidate)) {
+      return null;
+    }
+    if (Proxy.isProxyClass(candidate.getClass())) {
+      return null;
+    }
+    return candidate;
   }
 
   /**
@@ -237,14 +228,15 @@ public final class EscapeHatchDispatchHelper {
   public MethodHandle resolveOverrideMethodHandle(
       final Object targetBean, final String targetMethodName, final Method controllerMethod) {
     final MethodHandle exactHandle =
-        MethodHandleCacheUtil.resolveMethodHandle(
+        io.github.natswarchuan.common.util.MethodHandleCacheUtil.resolveMethodHandle(
             targetBean.getClass(), targetMethodName, controllerMethod.getParameterTypes());
     if (Objects.nonNull(exactHandle)) {
       return exactHandle;
     }
     final int arity = controllerMethod.getParameterCount();
     final MethodHandle compatibleHandle =
-        findCompatibleOverrideHandle(targetBean.getClass(), targetMethodName, arity);
+        EscapeHatchHandleUtil.findCompatibleOverrideHandle(
+            targetBean.getClass(), targetMethodName, arity);
     if (Objects.nonNull(compatibleHandle)) {
       return compatibleHandle;
     }
@@ -256,25 +248,5 @@ public final class EscapeHatchDispatchHelper {
             targetBean.getClass().getSimpleName());
     throw new InvalidConfigurationException(
         EscapeHatchConstant.ERR_SERVICE_OVERRIDE_METHOD_MISSING, detail);
-  }
-
-  /**
-   * Scans public methods on {@code targetClass} for the first non-static, non-bridge signature
-   * matching {@code targetMethodName} and {@code arity}.
-   *
-   * @param targetClass override bean class
-   * @param targetMethodName expected method name
-   * @param arity expected parameter count
-   * @return resolved {@link MethodHandle}, or {@code null} if not found
-   */
-  public MethodHandle findCompatibleOverrideHandle(
-      final Class<?> targetClass, final String targetMethodName, final int arity) {
-    for (final Method candidate : targetClass.getMethods()) {
-      if (EscapeHatchResolutionUtil.isCompatibleOverrideCandidate(
-          candidate, targetMethodName, arity)) {
-        return MethodHandleCacheUtil.createUnreflectedMethodHandle(candidate);
-      }
-    }
-    return null;
   }
 }

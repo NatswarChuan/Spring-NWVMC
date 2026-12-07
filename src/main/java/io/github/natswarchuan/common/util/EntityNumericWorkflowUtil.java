@@ -3,12 +3,17 @@ package io.github.natswarchuan.common.util;
 import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.core.annotation.BusinessAction;
 import io.github.natswarchuan.core.annotation.StateMachine;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.exception.BusinessRuleViolationException;
 import io.github.natswarchuan.exception.InvalidParameterException;
+import io.github.natswarchuan.exception.ProxyInvocationException;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
@@ -151,6 +156,55 @@ public final class EntityNumericWorkflowUtil {
     if (Objects.equals(type, Double.class)) {
       EntityAutoValueFormulaUtil.writeFieldValue(field, entity, value.doubleValue());
     }
+  }
+
+  /**
+   * Executes a parameterless domain method declared via {@link BusinessAction#entityMethod()} on
+   * the target managed entity.
+   *
+   * @param <E> entity type
+   * @param existing managed entity instance
+   * @param action declarative {@link BusinessAction} annotation
+   */
+  public static <E> void invokeDeclarativeEntityMethod(
+      final E existing, final BusinessAction action) {
+    if (Objects.isNull(action)) {
+      return;
+    }
+    if (!EntityAutoValueFormulaUtil.isNotBlankString(action.entityMethod())) {
+      return;
+    }
+    final String methodName = action.entityMethod().trim();
+    try {
+      final Method domainMethod = existing.getClass().getMethod(methodName);
+      domainMethod.invoke(existing);
+    } catch (final NoSuchMethodException ex) {
+      log.warn(LogConstant.LOG_VALIDATION_ERROR, methodName, ex);
+      throw new InvalidParameterException(CommonConstant.PARAM_ENTITY_METHOD, methodName);
+    } catch (final InvocationTargetException ex) {
+      propagateOrWrapEntityMethodException(ex, existing.getClass().getSimpleName(), methodName);
+    } catch (final IllegalAccessException ex) {
+      log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, methodName, ex);
+      throw new ProxyInvocationException(existing.getClass().getSimpleName(), methodName);
+    }
+  }
+
+  /**
+   * Unwraps domain exceptions thrown by reflective entity methods, preserving business exceptions
+   * directly and wrapping unexpected runtime failures with stack trace logging.
+   *
+   * @param ex reflective invocation exception
+   * @param entityName simple entity class name
+   * @param methodName invoked method name
+   */
+  public static void propagateOrWrapEntityMethodException(
+      final InvocationTargetException ex, final String entityName, final String methodName) {
+    final Throwable cause = ex.getCause();
+    if (cause instanceof BaseBusinessException businessException) {
+      throw businessException;
+    }
+    log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, methodName, ex);
+    throw new ProxyInvocationException(entityName, methodName);
   }
 }
 

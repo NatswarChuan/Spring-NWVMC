@@ -4,29 +4,60 @@ package io.github.natswarchuan.module.realtime.listener;
 import io.github.natswarchuan.module.realtime.helper.SseEmitterRegistryHelper;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.TransactionRuntimeBridge;
+import io.github.natswarchuan.core.helper.EntityCloneSnapshotHelper;
 import io.github.natswarchuan.module.event.EntityCreatedEvent;
 import io.github.natswarchuan.module.event.EntityDeletedEvent;
 import io.github.natswarchuan.module.event.EntityStateChangedEvent;
 import io.github.natswarchuan.module.event.EntityUpdatedEvent;
+import io.github.natswarchuan.module.realtime.helper.SseEmitterRegistryHelper;
+import io.github.natswarchuan.module.realtime.util.SseEmitterReflectionUtil;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
- * Pure Java domain event listener broadcasting real-time updates via Server-Sent Events after transaction commit.
+ * Pure Java domain event listener broadcasting tenant-isolated, field-masked real-time updates
+ * via Server-Sent Events after transaction commit.
  *
- * <p>Contains zero compile-time Spring imports, delegating after-commit synchronization to {@link TransactionRuntimeBridge}.
+ * <p>Contains zero compile-time Spring imports, delegating after-commit synchronization to {@link
+ * TransactionRuntimeBridge}.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.1
  * @since 2026-11-08
  */
-@Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public class EntityEventSseBroadcasterListener {
 
   private final SseEmitterRegistryHelper sseEmitterRegistryHelper;
+  private final EntityCloneSnapshotHelper entityCloneSnapshotHelper;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+
+  /**
+   * Backward-compatible constructor initializing broadcaster without masking helpers.
+   *
+   * @param sseEmitterRegistryHelper SSE registry helper
+   */
+  public EntityEventSseBroadcasterListener(
+      final SseEmitterRegistryHelper sseEmitterRegistryHelper) {
+    this(sseEmitterRegistryHelper, null, null);
+  }
+
+  /**
+   * Primary DI constructor cloning and masking sensitive fields prior to tenant-scoped SSE
+   * emission.
+   *
+   * @param sseEmitterRegistryHelper SSE registry helper
+   * @param entityCloneSnapshotHelper detached clone helper
+   * @param fieldSecurityMaskingHelper field-level masking helper
+   */
+  public EntityEventSseBroadcasterListener(
+      final SseEmitterRegistryHelper sseEmitterRegistryHelper,
+      final EntityCloneSnapshotHelper entityCloneSnapshotHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.sseEmitterRegistryHelper = sseEmitterRegistryHelper;
+    this.entityCloneSnapshotHelper = entityCloneSnapshotHelper;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
 
   /**
    * Listens for entity creation event and broadcasts SSE to clients after transaction commit.
@@ -37,10 +68,7 @@ public class EntityEventSseBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final String entityName = event.getEntityClass().getSimpleName();
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        sseEmitterRegistryHelper.broadcast(entityName, event.getEventType(), event.getEntity())
-    );
+    publishAfterCommit(event.getEntityClass(), event.getEventType(), event.getEntity());
   }
 
   /**
@@ -52,10 +80,7 @@ public class EntityEventSseBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final String entityName = event.getEntityClass().getSimpleName();
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        sseEmitterRegistryHelper.broadcast(entityName, event.getEventType(), event.getEntity())
-    );
+    publishAfterCommit(event.getEntityClass(), event.getEventType(), event.getEntity());
   }
 
   /**
@@ -67,14 +92,12 @@ public class EntityEventSseBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final String entityName = event.getEntityClass().getSimpleName();
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        sseEmitterRegistryHelper.broadcast(entityName, event.getEventType(), event.getEntity())
-    );
+    publishAfterCommit(event.getEntityClass(), event.getEventType(), event.getEntity());
   }
 
   /**
-   * Listens for entity state transition event and broadcasts SSE to clients after transaction commit.
+   * Listens for entity state transition event and broadcasts SSE to clients after transaction
+   * commit.
    *
    * @param event state change event descriptor
    */
@@ -82,9 +105,45 @@ public class EntityEventSseBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final String entityName = event.getEntityClass().getSimpleName();
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        sseEmitterRegistryHelper.broadcast(entityName, event.getEventType(), event.getEntity())
-    );
+    publishAfterCommit(event.getEntityClass(), event.getEventType(), event.getEntity());
+  }
+
+  /**
+   * Schedules a tenant-scoped, cloned, field-masked SSE broadcast immediately after TX commit.
+   *
+   * @param entityClass domain entity class
+   * @param eventType event type identifier
+   * @param rawEntity event payload entity
+   */
+  public void publishAfterCommit(
+      final Class<?> entityClass, final String eventType, final Object rawEntity) {
+    final String entityName = entityClass.getSimpleName();
+    final String activeTenant = SseEmitterReflectionUtil.captureActiveTenantId();
+    final Object sanitizedPayload = sanitizeBroadcastPayload(rawEntity);
+    TransactionRuntimeBridge.executeAfterCommit(
+        () ->
+            sseEmitterRegistryHelper.broadcastToTenant(
+                entityName, activeTenant, eventType, sanitizedPayload));
+  }
+
+  /**
+   * Creates a detached clone and masks sensitive fields using least-privilege authorities before
+   * sending over SSE.
+   *
+   * @param rawEntity original event entity payload
+   * @return detached, masked payload safe for shared SSE channels
+   */
+  public Object sanitizeBroadcastPayload(final Object rawEntity) {
+    if (Objects.isNull(rawEntity)) {
+      return null;
+    }
+    Object candidate = rawEntity;
+    if (Objects.nonNull(entityCloneSnapshotHelper)) {
+      candidate = entityCloneSnapshotHelper.createDetachedShallowCopy(rawEntity);
+    }
+    if (Objects.nonNull(fieldSecurityMaskingHelper)) {
+      candidate = fieldSecurityMaskingHelper.applyBroadcastMasking(candidate);
+    }
+    return candidate;
   }
 }

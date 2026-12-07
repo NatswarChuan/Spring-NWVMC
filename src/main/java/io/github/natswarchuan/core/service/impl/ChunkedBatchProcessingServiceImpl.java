@@ -15,7 +15,7 @@ import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import io.github.natswarchuan.core.annotation.AutoService;
 
 /**
@@ -29,7 +29,7 @@ import io.github.natswarchuan.core.annotation.AutoService;
 @Slf4j
 @AutoService
 @RequiredArgsConstructor
-@Transactional(rollbackOn = Exception.class)
+@Transactional(rollbackFor = Exception.class)
 public class ChunkedBatchProcessingServiceImpl implements ChunkedBatchProcessingService {
 
   private final EntityManager entityManager;
@@ -64,7 +64,7 @@ public class ChunkedBatchProcessingServiceImpl implements ChunkedBatchProcessing
         continue;
       }
 
-      entityManager.merge(item);
+      entityManager.persist(item);
       successCount++;
 
       if ((i + 1) % safeChunkSize == 0) {

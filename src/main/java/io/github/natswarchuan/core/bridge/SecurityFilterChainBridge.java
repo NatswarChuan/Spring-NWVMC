@@ -140,8 +140,8 @@ public final class SecurityFilterChainBridge {
           http, customizerClass, authenticationEntryPoint, accessDeniedHandler);
       registerTraceAndJwtFilter(http, jwtAuthenticationFilter);
       SecurityHeadersPolicyBridge.configureSecurityHeadersReflectively(http, customizerClass);
-      SecurityHeadersPolicyBridge.configureAuthorizedRequestsReflectively(http, customizerClass);
       applyRegisteredSecurityCustomizers(http);
+      SecurityHeadersPolicyBridge.configureAuthorizedRequestsReflectively(http, customizerClass);
       return invokeAccessibleMethod(
           http, CommonConstant.STR_BUILD, new Class<?>[CommonConstant.ZERO]);
     } catch (final Exception ex) {
@@ -179,7 +179,7 @@ public final class SecurityFilterChainBridge {
    * @param corsConfigurationSource CORS configuration source instance
    * @throws Exception if reflective configuration fails
    */
-  @SuppressWarnings({"unchecked", "rawtypes"})
+  @SuppressWarnings({CommonConstant.SUPPRESS_UNCHECKED, CommonConstant.SUPPRESS_RAWTYPES})
   public static void configureCsrfCorsAndSession(
       final Object http, final Class<?> customizerClass, final Object corsConfigurationSource)
       throws Exception {

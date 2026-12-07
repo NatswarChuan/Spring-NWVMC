@@ -3,14 +3,18 @@ package io.github.natswarchuan.common.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.constant.RoleConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
+import io.github.natswarchuan.core.annotation.EntitySecurity;
+import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -33,23 +37,57 @@ public final class CriteriaPredicateOperatorUtil {
   }
 
   /**
-   * Determines whether an automatic active-only filter ({@code deleted = false}) should apply.
+   * Determines whether an automatic active-only filter ({@code deleted = false}) should apply,
+   * restricting {@code ?deleted=...} overrides on {@link EntitySecurity} entities to administrators.
    *
    * @param root query root
    * @param queryRequest dynamic query request
-   * @return {@code true} when entity supports soft deletion and no explicit deleted filter exists
+   * @return {@code true} when {@code deleted = false} must be enforced
    */
   public static boolean shouldFilterActiveOnly(
       final Root<?> root, final DynamicQueryRequestDto queryRequest) {
     if (!BaseAuditEntity.class.isAssignableFrom(root.getJavaType())) {
       return false;
     }
+    if (!hasExplicitDeletedFilter(queryRequest)) {
+      return true;
+    }
+    if (!root.getJavaType().isAnnotationPresent(EntitySecurity.class)) {
+      return false;
+    }
+    return !isCallerAdminForSoftDeleteOverride();
+  }
+
+  /**
+   * Checks whether caller supplied an explicit filter targeting the {@code deleted} attribute.
+   *
+   * @param queryRequest dynamic query request
+   * @return {@code true} when {@code deleted} filter is present
+   */
+  public static boolean hasExplicitDeletedFilter(final DynamicQueryRequestDto queryRequest) {
     for (final FilterCriteriaDto filter : queryRequest.getFilters()) {
       if (Objects.equals(filter.getFieldPath(), CommonConstant.FIELD_DELETED)) {
-        return false;
+        return true;
       }
     }
-    return true;
+    return false;
+  }
+
+  /**
+   * Checks whether current security authorities include {@code ROLE_ADMIN} or {@code
+   * ROLE_SUPER_ADMIN}, permitting audited inspection of soft-deleted records.
+   *
+   * @return {@code true} if caller holds administrative authority
+   */
+  public static boolean isCallerAdminForSoftDeleteOverride() {
+    final Collection<String> authorities = SecurityRuntimeBridge.getCurrentAuthorities();
+    if (Objects.isNull(authorities)) {
+      return false;
+    }
+    if (authorities.contains(RoleConstant.ROLE_ADMIN)) {
+      return true;
+    }
+    return authorities.contains(RoleConstant.ROLE_SUPER_ADMIN);
   }
 
   /**

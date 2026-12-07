@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.natswarchuan.common.constant.RateLimitConstant;
 import io.github.natswarchuan.common.dto.RateLimitBucketDto;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.provider.RateLimiterProvider;
 import io.github.natswarchuan.exception.RateLimitExceededException;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -24,7 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AutoComponent
 @RequiredArgsConstructor
-public final class DeclarativeRateLimiterHelper {
+public final class DeclarativeRateLimiterHelper implements RateLimiterProvider {
 
   private final Cache<String, RateLimitBucketDto> rateBuckets =
       Caffeine.newBuilder()
@@ -32,15 +33,8 @@ public final class DeclarativeRateLimiterHelper {
           .expireAfterAccess(RateLimitConstant.BUCKET_CACHE_EXPIRE_MINUTES, TimeUnit.MINUTES)
           .build();
 
-  /**
-   * Evaluates if a request from the given partition key can proceed under the limit rules.
-   *
-   * @param partitionKey client or tenant identity key
-   * @param maxRequests max allowed requests per window
-   * @param windowSeconds length of sliding window in seconds
-   * @return remaining allowed request quota
-   * @throws RateLimitExceededException when quota is exhausted (HTTP 429)
-   */
+  /** {@inheritDoc} */
+  @Override
   public int checkAndConsume(
       final String partitionKey, final int maxRequests, final int windowSeconds) {
     final long currentTimeMs = System.currentTimeMillis();
@@ -80,11 +74,8 @@ public final class DeclarativeRateLimiterHelper {
     return existing;
   }
 
-  /**
-   * Resets the rate limiter bucket for testing or administrative clearing.
-   *
-   * @param partitionKey client key to reset
-   */
+  /** {@inheritDoc} */
+  @Override
   public void resetKey(final String partitionKey) {
     rateBuckets.invalidate(partitionKey);
   }

@@ -87,6 +87,33 @@ public final class GraphQLConstant {
   /** Regex pattern splitting requested GraphQL field names by whitespace or comma. */
   public static final String REGEX_SPLIT_FIELDS = "[\\s,]+";
 
+  /** Positive lookahead word-boundary suffix preventing partial GraphQL variable name collisions. */
+  public static final String REGEX_VARIABLE_BOUNDARY = "(?![A-Za-z0-9_])";
+
+  /** Raw backslash character literal escaped inside GraphQL string literals. */
+  public static final String CHAR_BACKSLASH = "\\";
+
+  /** Escaped backslash sequence inside serialized GraphQL string literals. */
+  public static final String ESCAPED_BACKSLASH = "\\\\";
+
+  /** Escaped double-quote sequence inside serialized GraphQL string literals. */
+  public static final String ESCAPED_QUOTE = "\\\"";
+
+  /** Escaped newline sequence inside serialized GraphQL string literals. */
+  public static final String ESCAPED_NEWLINE = "\\n";
+
+  /** Raw carriage-return literal escaped inside serialized GraphQL string literals. */
+  public static final String CHAR_CR = "\r";
+
+  /** Escaped carriage-return sequence inside serialized GraphQL string literals. */
+  public static final String ESCAPED_CR = "\\r";
+
+  /** Raw tab character literal escaped inside serialized GraphQL string literals. */
+  public static final String CHAR_TAB = "\t";
+
+  /** Escaped tab sequence inside serialized GraphQL string literals. */
+  public static final String ESCAPED_TAB = "\\t";
+
   /** Error message when GraphQL request DTO is null. */
   public static final String MSG_ERR_NULL_REQUEST = "GraphQL request cannot be null";
 

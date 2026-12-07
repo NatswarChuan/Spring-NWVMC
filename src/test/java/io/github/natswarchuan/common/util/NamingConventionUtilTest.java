@@ -56,4 +56,19 @@ public class NamingConventionUtilTest {
     assertThat(NamingConventionUtil.pluralize(null)).isEmpty();
     assertThat(NamingConventionUtil.pluralize(TestConstant.BLANK_SPACES)).isEmpty();
   }
+
+  @Test
+  @DisplayName("normalizeBasePathPrefix & buildRestEndpointPath honor custom base-path-prefix")
+  public void normalizeBasePathPrefixAndBuildRestEndpointPath_CustomPrefixes_ReturnNormalizedPaths() {
+    assertThat(NamingConventionUtil.normalizeBasePathPrefix(null)).isEqualTo("/api/v1");
+    assertThat(NamingConventionUtil.normalizeBasePathPrefix("  ")).isEqualTo("/api/v1");
+    assertThat(NamingConventionUtil.normalizeBasePathPrefix("/")).isEmpty();
+    assertThat(NamingConventionUtil.normalizeBasePathPrefix("api/v2/")).isEqualTo("/api/v2");
+    assertThat(NamingConventionUtil.normalizeBasePathPrefix("/custom-api/")).isEqualTo("/custom-api");
+
+    assertThat(NamingConventionUtil.buildRestEndpointPath("Product", "api/v2/"))
+        .isEqualTo("/api/v2/products");
+    assertThat(NamingConventionUtil.buildRestEndpointPath("Product", "/"))
+        .isEqualTo("/products");
+  }
 }

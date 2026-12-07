@@ -83,5 +83,33 @@ class EntityStateMachineUtilTest {
     assertThatCode(() -> EntityStateMachineUtil.initializeHumanPolicyFieldState(null, statusField, fixture))
         .doesNotThrowAnyException();
   }
+
+  @Test
+  @DisplayName("Should trim whitespace, evaluate all rules sharing source state, and block non-initial create")
+  void shouldSupportWhitespaceMultiRulesAndValidateCreateState() throws NoSuchFieldException {
+    final String[] multiRules =
+        new String[] {" PENDING : CONFIRMED ", "PENDING:CANCELLED, HOLD"};
+    assertThat(EntityStateMachineUtil.isTransitionAllowed(multiRules, "PENDING", "CANCELLED"))
+        .isTrue();
+    assertThat(EntityStateMachineUtil.isTransitionAllowed(multiRules, " PENDING ", " HOLD "))
+        .isTrue();
+    assertThat(EntityStateMachineUtil.isTransitionAllowed(multiRules, "PENDING", "PAID")).isFalse();
+
+    final Field statusField = StateMachineFixture.class.getDeclaredField("orderStatus");
+    final io.github.natswarchuan.core.annotation.StateMachine sm =
+        statusField.getAnnotation(io.github.natswarchuan.core.annotation.StateMachine.class);
+
+    final StateMachineFixture blankCreate = new StateMachineFixture();
+    EntityStateMachineUtil.validateOrInitializeCreateState(statusField, blankCreate, sm);
+    assertThat(blankCreate.getOrderStatus()).isEqualTo("PENDING");
+
+    final StateMachineFixture spoofedCreate = new StateMachineFixture();
+    spoofedCreate.setOrderStatus("PAID");
+    assertThatThrownBy(
+            () ->
+                EntityStateMachineUtil.validateOrInitializeCreateState(
+                    statusField, spoofedCreate, sm))
+        .isInstanceOf(BusinessRuleViolationException.class);
+  }
 }
 

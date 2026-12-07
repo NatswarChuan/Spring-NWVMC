@@ -2,7 +2,6 @@ package io.github.natswarchuan.module.ai.helper;
 
 import io.github.natswarchuan.common.constant.AiConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.response.PageResponse;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
@@ -13,13 +12,13 @@ import io.github.natswarchuan.common.dto.EntityMetadataDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.core.service.DynamicEntityCrudService;
+import io.github.natswarchuan.module.ai.util.AiRegexPatternCacheUtil;
+import io.github.natswarchuan.module.security.helper.RowLevelSecurityFilterHelper;
+import io.github.natswarchuan.module.security.helper.TenantSecurityFilterHelper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 
@@ -33,12 +32,35 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class AiNaturalLanguageQueryParserHelper {
 
   private final DynamicEntityCrudService crudService;
   private final EntityMetadataIntrospectorHelper metadataHelper;
   private final ControllerToApiProperties frameworkProperties;
+  private final TenantSecurityFilterHelper tenantSecurityFilterHelper;
+  private final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper;
+
+  /** Backward-compatible constructor for tests without security filter helpers. */
+  public AiNaturalLanguageQueryParserHelper(
+      final DynamicEntityCrudService crudService,
+      final EntityMetadataIntrospectorHelper metadataHelper,
+      final ControllerToApiProperties frameworkProperties) {
+    this(crudService, metadataHelper, frameworkProperties, null, null);
+  }
+
+  /** Primary DI constructor enforcing tenant and row-level isolation on AI queries. */
+  public AiNaturalLanguageQueryParserHelper(
+      final DynamicEntityCrudService crudService,
+      final EntityMetadataIntrospectorHelper metadataHelper,
+      final ControllerToApiProperties frameworkProperties,
+      final TenantSecurityFilterHelper tenantSecurityFilterHelper,
+      final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper) {
+    this.crudService = crudService;
+    this.metadataHelper = metadataHelper;
+    this.frameworkProperties = frameworkProperties;
+    this.tenantSecurityFilterHelper = tenantSecurityFilterHelper;
+    this.rowLevelSecurityFilterHelper = rowLevelSecurityFilterHelper;
+  }
 
   /**
    * Translates free-form natural language query prompt into dynamic criteria filters and executes query.
@@ -54,16 +76,30 @@ public final class AiNaturalLanguageQueryParserHelper {
     log.info(LogConstant.START_METHOD_WITH_PARAM, AiConstant.OP_AI_NL_QUERY, entityClass.getSimpleName());
 
     final DynamicQueryRequestDto queryDto = translatePromptToDynamicQuery(entityClass, requestDto);
-    final PageResponse<T> pageResponse = crudService.findPage(entityClass, queryDto);
+    final DynamicQueryRequestDto securedQuery = applySecurityFilters(entityClass, queryDto);
+    final PageResponse<T> pageResponse = crudService.findPage(entityClass, securedQuery);
 
-    final String interpretation = generateExplanation(entityClass, queryDto);
+    final String interpretation = generateExplanation(entityClass, securedQuery);
     log.info(LogConstant.FINISH_METHOD, AiConstant.OP_AI_NL_QUERY);
 
     return AiQueryExecutionResultDto.<T>builder()
         .interpretedQuery(interpretation)
-        .appliedFilters(queryDto.getFilters())
+        .appliedFilters(securedQuery.getFilters())
         .pageData(pageResponse)
         .build();
+  }
+
+  /** Applies active multi-tenant and Row-Level Security filters to AI query criteria. */
+  public DynamicQueryRequestDto applySecurityFilters(
+      final Class<?> entityClass, final DynamicQueryRequestDto queryDto) {
+    DynamicQueryRequestDto secured = queryDto;
+    if (Objects.nonNull(tenantSecurityFilterHelper)) {
+      secured = tenantSecurityFilterHelper.applyTenantSecurity(entityClass, secured);
+    }
+    if (Objects.nonNull(rowLevelSecurityFilterHelper)) {
+      secured = rowLevelSecurityFilterHelper.applyRowLevelSecurity(entityClass, secured);
+    }
+    return secured;
   }
 
   /**
@@ -76,6 +112,7 @@ public final class AiNaturalLanguageQueryParserHelper {
   public DynamicQueryRequestDto translatePromptToDynamicQuery(
       final Class<?> entityClass,
       final AiQueryRequestDto requestDto) {
+    AiRegexPatternCacheUtil.validatePromptLength(requestDto.getPrompt());
     final List<FilterCriteriaDto> filters = new ArrayList<>();
     final EntityMetadataDto metadata = metadataHelper.extractEntityMetadata(entityClass);
 
@@ -92,8 +129,8 @@ public final class AiNaturalLanguageQueryParserHelper {
     final String sortDirection = resolveSortDirection(requestDto.getDir());
 
     return DynamicQueryRequestDto.builder()
-        .page(requestDto.getPage())
-        .size(requestDto.getSize())
+        .page(AiRegexPatternCacheUtil.normalizePageNumber(requestDto.getPage()))
+        .size(AiRegexPatternCacheUtil.normalizePageSize(requestDto.getSize(), frameworkProperties))
         .sortField(sortField)
         .sortDirection(sortDirection)
         .filters(filters)
@@ -115,115 +152,7 @@ public final class AiNaturalLanguageQueryParserHelper {
     if (!prompt.contains(lowerField)) {
       return;
     }
-
-    detectGreaterThan(prompt, lowerField, field, filters);
-    detectLessThan(prompt, lowerField, field, filters);
-    detectEquals(prompt, lowerField, field, filters);
-    detectContains(prompt, lowerField, field, filters);
-  }
-
-  /**
-   * Detects greater-than expressions following a field keyword.
-   *
-   * @param prompt normalized prompt
-   * @param lowerField lowercase field name
-   * @param field original field name
-   * @param filters target criteria list
-   */
-  public void detectGreaterThan(
-      final String prompt,
-      final String lowerField,
-      final String field,
-      final List<FilterCriteriaDto> filters) {
-    final Pattern pattern = Pattern.compile(
-        lowerField + CommonConstant.STR_S_GREATER_THAN_MORE_THAN_ABOVE_LON_H
-    );
-    final Matcher matcher = pattern.matcher(prompt);
-    if (matcher.find()) {
-      filters.add(FilterCriteriaDto.builder()
-          .fieldPath(field)
-          .operator(FilterOperatorConstant.OP_GT)
-          .rawValue(matcher.group(CommonConstant.ONE))
-          .build());
-    }
-  }
-
-  /**
-   * Detects less-than expressions following a field keyword.
-   *
-   * @param prompt normalized prompt
-   * @param lowerField lowercase field name
-   * @param field original field name
-   * @param filters target criteria list
-   */
-  public void detectLessThan(
-      final String prompt,
-      final String lowerField,
-      final String field,
-      final List<FilterCriteriaDto> filters) {
-    final Pattern pattern = Pattern.compile(
-        lowerField + CommonConstant.STR_S_LESS_THAN_UNDER_BELOW_NHO_HON_DUOI
-    );
-    final Matcher matcher = pattern.matcher(prompt);
-    if (matcher.find()) {
-      filters.add(FilterCriteriaDto.builder()
-          .fieldPath(field)
-          .operator(FilterOperatorConstant.OP_LT)
-          .rawValue(matcher.group(CommonConstant.ONE))
-          .build());
-    }
-  }
-
-  /**
-   * Detects equality expressions following a field keyword.
-   *
-   * @param prompt normalized prompt
-   * @param lowerField lowercase field name
-   * @param field original field name
-   * @param filters target criteria list
-   */
-  public void detectEquals(
-      final String prompt,
-      final String lowerField,
-      final String field,
-      final List<FilterCriteriaDto> filters) {
-    final Pattern pattern = Pattern.compile(
-        lowerField + CommonConstant.STR_S_EQUALS_IS_BANG_LA_S_A_Z_A_Z0_9
-    );
-    final Matcher matcher = pattern.matcher(prompt);
-    if (matcher.find()) {
-      filters.add(FilterCriteriaDto.builder()
-          .fieldPath(field)
-          .operator(FilterOperatorConstant.OP_EQ)
-          .rawValue(matcher.group(CommonConstant.ONE))
-          .build());
-    }
-  }
-
-  /**
-   * Detects substring search expressions following a field keyword.
-   *
-   * @param prompt normalized prompt
-   * @param lowerField lowercase field name
-   * @param field original field name
-   * @param filters target criteria list
-   */
-  public void detectContains(
-      final String prompt,
-      final String lowerField,
-      final String field,
-      final List<FilterCriteriaDto> filters) {
-    final Pattern pattern = Pattern.compile(
-        lowerField + CommonConstant.STR_S_CONTAINS_CONTAINING_LIKE_CHUA_CO_S
-    );
-    final Matcher matcher = pattern.matcher(prompt);
-    if (matcher.find()) {
-      filters.add(FilterCriteriaDto.builder()
-          .fieldPath(field)
-          .operator(FilterOperatorConstant.OP_LIKE)
-          .rawValue(matcher.group(CommonConstant.ONE))
-          .build());
-    }
+    AiRegexPatternCacheUtil.detectFieldOperators(prompt, lowerField, field, filters);
   }
 
   /**

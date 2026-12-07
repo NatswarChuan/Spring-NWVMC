@@ -7,8 +7,11 @@ import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.util.CriteriaTupleMappingUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.util.AnalyticsExportSecurityUtil;
+import io.github.natswarchuan.core.util.EntityBusinessRuleUtil;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -22,20 +25,15 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Helper executing advanced enterprise operations for the framework.
- *
- * <p>Supports numeric KPI aggregations ({@code COUNT, SUM, AVG, MIN, MAX}), existence checks ({@code EXISTS}),
- * soft deletion and restoration, batch deletions, and derived query delegation.
+ * Helper executing numeric KPI aggregations, soft deletion/restoration, and derived queries.
  *
  * @author NatswarChuan
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class DynamicJpaEnterpriseOperationsHelper {
 
   private final EntityManager entityManager;
@@ -43,6 +41,39 @@ public final class DynamicJpaEnterpriseOperationsHelper {
   private final DynamicCriteriaPredicateBuilderHelper predicateBuilderHelper;
   private final EntityBusinessRuleEngineHelper businessRuleEngineHelper;
   private final DynamicDerivedQueryHelper derivedQueryHelper;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+
+  /** Backward-compatible constructor without field-security masking enforcement. */
+  public DynamicJpaEnterpriseOperationsHelper(
+      final EntityManager entityManager,
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final DynamicCriteriaPredicateBuilderHelper predicateBuilderHelper,
+      final EntityBusinessRuleEngineHelper businessRuleEngineHelper,
+      final DynamicDerivedQueryHelper derivedQueryHelper) {
+    this(
+        entityManager,
+        jpaExecutionHelper,
+        predicateBuilderHelper,
+        businessRuleEngineHelper,
+        derivedQueryHelper,
+        null);
+  }
+
+  /** Primary DI constructor enforcing field-level visibility before numeric KPI aggregation. */
+  public DynamicJpaEnterpriseOperationsHelper(
+      final EntityManager entityManager,
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final DynamicCriteriaPredicateBuilderHelper predicateBuilderHelper,
+      final EntityBusinessRuleEngineHelper businessRuleEngineHelper,
+      final DynamicDerivedQueryHelper derivedQueryHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.entityManager = entityManager;
+    this.jpaExecutionHelper = jpaExecutionHelper;
+    this.predicateBuilderHelper = predicateBuilderHelper;
+    this.businessRuleEngineHelper = businessRuleEngineHelper;
+    this.derivedQueryHelper = derivedQueryHelper;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
 
   /**
    * Checks whether at least one entity matches the dynamic query filter criteria.
@@ -80,6 +111,8 @@ public final class DynamicJpaEnterpriseOperationsHelper {
         fieldPath
     );
     validateFieldPathNotBlank(fieldPath);
+    AnalyticsExportSecurityUtil.assertCallerCanViewField(
+        entityClass, fieldPath.trim(), fieldSecurityMaskingHelper);
 
     final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
     final CriteriaQuery<Tuple> cq = cb.createTupleQuery();
@@ -203,29 +236,9 @@ public final class DynamicJpaEnterpriseOperationsHelper {
     return existing;
   }
 
-  /**
-   * Retrieves an entity by its UUIDv7 primary key including soft-deleted records.
-   *
-   * @param <E> the entity type
-   * @param entityClass the entity class
-   * @param id the UUIDv7 primary key
-   * @return an {@link Optional} containing the entity if found
-   */
+  /** Retrieves an entity by primary key including soft-deleted records. */
   public <E> Optional<E> findByIdIncludingDeleted(final Class<E> entityClass, final UUID id) {
-    final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
-    final CriteriaQuery<E> cq = cb.createQuery(entityClass);
-    final Root<E> root = cq.from(entityClass);
-
-    predicateBuilderHelper.applyEagerJoinFetches(root, entityClass);
-    cq.select(root)
-        .distinct(true)
-        .where(cb.equal(root.get(CommonConstant.FIELD_ID), id));
-
-    final List<E> results = entityManager.createQuery(cq).getResultList();
-    if (results.isEmpty()) {
-      return Optional.empty();
-    }
-    return Optional.of(results.get(CommonConstant.ZERO));
+    return EntityBusinessRuleUtil.findByIdIncludingDeleted(entityManager, entityClass, id);
   }
 
   /**
@@ -262,32 +275,17 @@ public final class DynamicJpaEnterpriseOperationsHelper {
     return derivedQueryHelper.buildDerivedQueryDto(entityClass, expression, argValues);
   }
 
-  /**
-   * Normalizes nullable numeric values into a primitive {@code long}.
-   *
-   * @param value candidate numeric value
-   * @return normalized long value or zero
-   */
+  /** Normalizes nullable numeric values into a primitive long. */
   public long normalizeLong(final Long value) {
     return CriteriaTupleMappingUtil.normalizeLong(value);
   }
 
-  /**
-   * Normalizes nullable {@link BigDecimal} values safely to zero.
-   *
-   * @param value candidate decimal value
-   * @return normalized {@link BigDecimal}
-   */
+  /** Normalizes nullable BigDecimal values safely to zero. */
   public BigDecimal normalizeBigDecimal(final BigDecimal value) {
     return CriteriaTupleMappingUtil.normalizeBigDecimal(value);
   }
 
-  /**
-   * Converts a nullable {@link Double} aggregation output into {@link BigDecimal}.
-   *
-   * @param value candidate double value
-   * @return converted {@link BigDecimal} or zero
-   */
+  /** Converts a nullable Double aggregation output into BigDecimal. */
   public BigDecimal convertDoubleToBigDecimal(final Double value) {
     return CriteriaTupleMappingUtil.convertDoubleToBigDecimal(value);
   }

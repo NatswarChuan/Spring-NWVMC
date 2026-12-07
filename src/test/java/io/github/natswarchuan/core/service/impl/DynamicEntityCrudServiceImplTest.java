@@ -117,7 +117,6 @@ public class DynamicEntityCrudServiceImplTest {
             .stockQuantity(CommonConstant.THREE)
             .status(CommonConstant.STATUS_ACTIVE)
             .build();
-    given(entityManager.merge(payload)).willReturn(payload);
     given(batchAndCloneHelper.executeUpsert(Product.class, payload)).willReturn(payload);
     given(batchAndCloneHelper.executeUpsertBatch(Product.class, List.of(payload)))
         .willReturn(List.of(payload));
@@ -125,6 +124,7 @@ public class DynamicEntityCrudServiceImplTest {
     final Product created = crudService.create(Product.class, payload);
     assertThat(created).isSameAs(payload);
     verify(businessRuleEngineHelper).prepareAndValidateBeforeCreate(Product.class, payload);
+    verify(entityManager).persist(payload);
 
     final Product upserted = crudService.upsert(Product.class, payload);
     assertThat(upserted).isSameAs(payload);
@@ -132,8 +132,16 @@ public class DynamicEntityCrudServiceImplTest {
     final List<Product> batchUpserted = crudService.upsertBatch(Product.class, List.of(payload));
     assertThat(batchUpserted).containsExactly(payload);
 
-    final List<Product> batchCreated = crudService.createBatch(Product.class, List.of(payload));
+    final Product batchItem =
+        Product.builder()
+            .sku(CommonConstant.STATUS_ACTIVE)
+            .price(BigDecimal.ONE)
+            .stockQuantity(CommonConstant.ONE)
+            .status(CommonConstant.STATUS_ACTIVE)
+            .build();
+    final List<Product> batchCreated = crudService.createBatch(Product.class, List.of(batchItem));
     assertThat(batchCreated).hasSize(CommonConstant.ONE);
+    verify(entityManager).persist(batchItem);
   }
 
   @Test

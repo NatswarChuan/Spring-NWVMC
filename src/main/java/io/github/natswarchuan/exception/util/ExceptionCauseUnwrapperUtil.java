@@ -63,6 +63,16 @@ public final class ExceptionCauseUnwrapperUtil {
     if (candidate instanceof UndeclaredThrowableException undeclaredEx) {
       return undeclaredEx.getUndeclaredThrowable();
     }
+    if (Objects.isNull(candidate.getCause())) {
+      return null;
+    }
+    final String simpleName = candidate.getClass().getSimpleName();
+    if (Objects.equals(simpleName, CommonConstant.STR_SERVLET_EXCEPTION)) {
+      return candidate.getCause();
+    }
+    if (Objects.equals(simpleName, CommonConstant.STR_MULTIPART_EXCEPTION)) {
+      return candidate.getCause();
+    }
     return null;
   }
 

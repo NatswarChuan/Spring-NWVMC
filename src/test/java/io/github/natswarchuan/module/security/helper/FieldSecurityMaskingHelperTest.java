@@ -75,5 +75,23 @@ public class FieldSecurityMaskingHelperTest {
     final SampleMaskTarget nullTarget = null;
     assertThat(maskingHelper.applyMasking(nullTarget)).isNull();
   }
+
+  @Test
+  @DisplayName("applyMasking resets primitive fields safely and canCallerViewField/hasAnyBypassRole fail closed")
+  public void applyMasking_PrimitiveFieldsAndBypassCheck_EnforcesFailClosedDefaults() {
+    final UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+        "regular-user", "N/A", List.of(new SimpleGrantedAuthority("ROLE_USER")));
+    SecurityContextHolder.getContext().setAuthentication(auth);
+
+    final SamplePrimitiveMaskTarget primitiveTarget = new SamplePrimitiveMaskTarget();
+    maskingHelper.applyMasking(primitiveTarget);
+
+    assertThat(primitiveTarget.secretCount).isZero();
+    assertThat(primitiveTarget.secretActive).isFalse();
+    assertThat(primitiveTarget.secretPoints).isZero();
+    assertThat(primitiveTarget.secretMargin).isZero();
+    assertThat(maskingHelper.hasAnyBypassRole(Set.of("ROLE_ADMIN"), new String[0])).isFalse();
+    assertThat(maskingHelper.canCallerViewField(SampleMaskTarget.class, "sensitiveField")).isFalse();
+  }
 }
 

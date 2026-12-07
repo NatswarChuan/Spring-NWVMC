@@ -8,17 +8,15 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
 import io.github.natswarchuan.module.security.model.EnterpriseUserPrincipal;
 import io.github.natswarchuan.module.security.model.SecurityGrantedAuthority;
+import io.github.natswarchuan.module.security.util.JwtClaimsUtil;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Date;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import javax.crypto.SecretKey;
@@ -115,50 +113,62 @@ public final class JwtTokenProviderHelper {
   }
 
   /**
-   * generates code authenticate JWT from info user and list role.
+   * Generates a signed JWT bearer token from user identity and role metadata.
    *
    * @param username login account username
-   * @param userId user UUIDv7 identifier UUIDv7
-   * @param roles tap hop the role user
+   * @param userId user UUIDv7 identifier
+   * @param roles assigned role authorities
+   * @return standard signed JWT token string
+   */
+  public String generateToken(
+      final String username, final String userId, final Set<String> roles) {
+    return generateToken(username, userId, roles, null);
+  }
+
+  /**
+   * Generates a signed JWT bearer token embedding an authoritative {@code tenantId} claim when
+   * supplied.
+   *
+   * @param username login account username
+   * @param userId user UUIDv7 identifier
+   * @param roles assigned role authorities
+   * @param tenantId optional authoritative multi-tenant identifier
    * @return standard signed JWT token string
    */
   public String generateToken(
       final String username,
       final String userId,
-      final Set<String> roles) {
+      final Set<String> roles,
+      final String tenantId) {
     log.info(LogConstant.START_METHOD_WITH_PARAM, LogConstant.OP_GENERATE_JWT, username);
     final long currentTimeMillis = System.currentTimeMillis();
     final Date issuedAt = new Date(currentTimeMillis);
     final Date expiration = new Date(currentTimeMillis + resolveExpirationMillis());
-
-    final List<String> roleList = new ArrayList<>();
-    if (Objects.nonNull(roles)) {
-      roleList.addAll(roles);
-    }
-
-    final String token = Jwts.builder()
-        .issuer(SecurityConstant.DEFAULT_JWT_ISSUER)
-        .subject(username)
-        .claim(SecurityConstant.CLAIM_USER_ID, userId)
-        .claim(SecurityConstant.CLAIM_ROLES, roleList)
-        .issuedAt(issuedAt)
-        .expiration(expiration)
-        .signWith(getSigningKey())
-        .compact();
-
+    final JwtBuilder builder =
+        Jwts.builder()
+            .issuer(SecurityConstant.DEFAULT_JWT_ISSUER)
+            .subject(username)
+            .claim(SecurityConstant.CLAIM_USER_ID, userId)
+            .claim(SecurityConstant.CLAIM_ROLES, JwtClaimsUtil.buildRoleList(roles))
+            .issuedAt(issuedAt)
+            .expiration(expiration);
+    JwtClaimsUtil.appendTenantClaimIfPresent(builder, tenantId);
+    final String token = builder.signWith(getSigningKey()).compact();
     log.info(LogConstant.FINISH_METHOD, LogConstant.OP_GENERATE_JWT);
     return token;
   }
 
   /**
-   * Phan tich and extract the info payload (Claims) from string JWT token.
+   * Parses and verifies signature, issuer identity, and clock skew tolerance from a JWT token.
    *
    * @param token JWT token string
-   * @return object {@link Claims} da giai code
+   * @return parsed {@link Claims} payload
    */
   public Claims parseTokenClaims(final String token) {
     return Jwts.parser()
         .verifyWith(getSigningKey())
+        .requireIssuer(SecurityConstant.DEFAULT_JWT_ISSUER)
+        .clockSkewSeconds(SecurityConstant.DEFAULT_JWT_CLOCK_SKEW_SECONDS)
         .build()
         .parseSignedClaims(token)
         .getPayload();
@@ -245,53 +255,28 @@ public final class JwtTokenProviderHelper {
   public EnterpriseUserPrincipal buildPrincipalFromClaims(final Claims claims) {
     final String username = claims.getSubject();
     final String userId = claims.get(SecurityConstant.CLAIM_USER_ID, String.class);
+    final String tenantId = claims.get(SecurityConstant.CLAIM_TENANT_ID, String.class);
 
-    final Set<String> roles = extractRolesFromClaim(claims.get(SecurityConstant.CLAIM_ROLES));
-    final Collection<SecurityGrantedAuthority> authorities = extractAuthorities(roles);
+    final Set<String> roles =
+        JwtClaimsUtil.extractRolesFromClaim(claims.get(SecurityConstant.CLAIM_ROLES));
+    final Collection<SecurityGrantedAuthority> authorities = JwtClaimsUtil.extractAuthorities(roles);
 
     return EnterpriseUserPrincipal.builder()
         .username(username)
         .userId(userId)
+        .tenantId(tenantId)
         .roles(roles)
         .authorities(authorities)
         .build();
   }
 
   /**
-   * Safely extracts assigned role strings from raw JWT claim values without nested conditionals.
+   * Converts assigned role strings to {@link SecurityGrantedAuthority} instances.
    *
-   * @param rawRoles raw claim value
-   * @return non-null set of role strings
-   */
-  public Set<String> extractRolesFromClaim(final Object rawRoles) {
-    if (!(rawRoles instanceof Collection<?> rawCollection)) {
-      return Collections.emptySet();
-    }
-    final Set<String> roles = new HashSet<>();
-    for (final Object roleItem : rawCollection) {
-      if (Objects.nonNull(roleItem)) {
-        roles.add(String.valueOf(roleItem));
-      }
-    }
-    return roles;
-  }
-
-  /**
-   * childvert tap hop the string role sang list the authority {@link GrantedAuthority}.
-   *
-   * @param roles tap hop name the role
-   * @return list the object {@link GrantedAuthority}
+   * @param roles collection of role identifiers
+   * @return list of {@link SecurityGrantedAuthority}
    */
   public Collection<SecurityGrantedAuthority> extractAuthorities(final Collection<String> roles) {
-    if (Objects.isNull(roles)) {
-      return Collections.emptyList();
-    }
-    final List<SecurityGrantedAuthority> authorities = new ArrayList<>();
-    for (final String role : roles) {
-      if (Objects.nonNull(role)) {
-        authorities.add(new SecurityGrantedAuthority(role));
-      }
-    }
-    return authorities;
+    return JwtClaimsUtil.extractAuthorities(roles);
   }
 }

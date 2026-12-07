@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.module.metrics.constant.MetricConstant;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,7 +24,13 @@ public class SseEmitterRegistryHelperTest {
 
   @BeforeEach
   public void setUp() {
+    TenantContextHolder.clear();
     sseRegistryHelper = new SseEmitterRegistryHelper();
+  }
+
+  @AfterEach
+  public void tearDown() {
+    TenantContextHolder.clear();
   }
 
   @Test
@@ -95,6 +103,21 @@ public class SseEmitterRegistryHelperTest {
     boundedHelper.removeEmitter("Order", second);
     assertThat(boundedHelper.getActiveCount("Order")).isEqualTo(1);
     assertThat(activeGauge.value()).isEqualTo(1.0d);
+  }
+
+  @Test
+  @DisplayName("createEmitter & broadcastToTenant isolate active emitter channels across tenants")
+  public void createEmitter_MultiTenantChannels_IsolatesTenants() {
+    TenantContextHolder.setTenantId("TENANT-ALPHA");
+    final SseEmitter alphaEmitter = sseRegistryHelper.createEmitter("Order");
+    assertThat(sseRegistryHelper.getActiveCount("Order")).isEqualTo(1);
+
+    TenantContextHolder.setTenantId("TENANT-BETA");
+    assertThat(sseRegistryHelper.getActiveCount("Order")).isZero();
+    final SseEmitter betaEmitter = sseRegistryHelper.createEmitter("Order");
+    assertThat(alphaEmitter).isNotSameAs(betaEmitter);
+    assertThat(sseRegistryHelper.getActiveCount("Order")).isEqualTo(1);
+    assertThat(sseRegistryHelper.computeTotalActiveCount()).isEqualTo(2);
   }
 }
 

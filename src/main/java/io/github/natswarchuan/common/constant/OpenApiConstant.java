@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code @Schema}, and {@code @Parameter} annotations.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.1
  * @since 2026-11-02
  */
 public final class OpenApiConstant {
@@ -24,7 +24,7 @@ public final class OpenApiConstant {
   public static final String API_TITLE = "Controller-To-API Dynamic Proxy Enterprise Framework";
 
   /** Specification version of the OpenAPI documentation. */
-  public static final String API_VERSION = "0.0.1";
+  public static final String API_VERSION = CommonConstant.FRAMEWORK_VERSION;
 
   /** Comprehensive system description displayed in Swagger UI. */
   public static final String API_DESCRIPTION =
@@ -257,6 +257,9 @@ public final class OpenApiConstant {
 
   /** OpenAPI summary for GraphQL execution endpoint. */
   public static final String OP_GRAPHQL_EXEC_SUMMARY = "Execute Dynamic GraphQL Query";
+
+  /** Regex matching non-alphanumeric characters when sanitizing OpenAPI operation identifiers. */
+  public static final String REGEX_NON_ALPHANUMERIC = "[^A-Za-z0-9_]";
 
   /** OpenAPI description for GraphQL execution endpoint. */
   public static final String OP_GRAPHQL_EXEC_DESC =

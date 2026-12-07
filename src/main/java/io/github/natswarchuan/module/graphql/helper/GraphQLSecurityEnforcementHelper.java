@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.helper.EntityCloneSnapshotHelper;
+import io.github.natswarchuan.module.security.helper.EntitySecurityEvaluatorHelper;
 import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import io.github.natswarchuan.module.security.helper.RowLevelSecurityFilterHelper;
 import io.github.natswarchuan.module.security.helper.TenantSecurityFilterHelper;
@@ -11,25 +12,64 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Helper component enforcing multi-tenant isolation, Row-Level Security (RLS), non-mutating
- * snapshot isolation, and field-level data masking across dynamic GraphQL query execution.
+ * Helper component enforcing RBAC entity security, multi-tenant isolation, Row-Level Security
+ * (RLS), non-mutating snapshot isolation, and field-level data masking across GraphQL queries.
  *
  * @author NatswarChuan
- * @version 0.0.3
+ * @version 0.1.1
  * @since 2026-11-20
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class GraphQLSecurityEnforcementHelper {
 
   private final TenantSecurityFilterHelper tenantSecurityFilterHelper;
   private final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper;
   private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+  private final EntitySecurityEvaluatorHelper entitySecurityEvaluatorHelper;
+
+  /** Backward-compatible constructor for tests without RBAC entity security evaluator wiring. */
+  public GraphQLSecurityEnforcementHelper(
+      final TenantSecurityFilterHelper tenantSecurityFilterHelper,
+      final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this(
+        tenantSecurityFilterHelper,
+        rowLevelSecurityFilterHelper,
+        fieldSecurityMaskingHelper,
+        null);
+  }
+
+  /** Primary DI constructor enforcing RBAC, tenant, RLS, and field-level masking. */
+  public GraphQLSecurityEnforcementHelper(
+      final TenantSecurityFilterHelper tenantSecurityFilterHelper,
+      final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper,
+      final EntitySecurityEvaluatorHelper entitySecurityEvaluatorHelper) {
+    this.tenantSecurityFilterHelper = tenantSecurityFilterHelper;
+    this.rowLevelSecurityFilterHelper = rowLevelSecurityFilterHelper;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+    this.entitySecurityEvaluatorHelper = entitySecurityEvaluatorHelper;
+  }
+
+  /**
+   * Evaluates RBAC and database policy access permissions before executing a GraphQL read operation.
+   *
+   * @param entityClass target domain entity class
+   * @param operationName mapped controller read operation name
+   */
+  public void evaluateReadAccess(final Class<?> entityClass, final String operationName) {
+    if (Objects.isNull(entityClass)) {
+      return;
+    }
+    if (Objects.isNull(entitySecurityEvaluatorHelper)) {
+      return;
+    }
+    entitySecurityEvaluatorHelper.evaluateSecurity(entityClass, operationName);
+  }
 
   /**
    * Injects Row-Level Security and Multi-Tenant criteria filters into GraphQL queries.

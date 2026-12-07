@@ -150,6 +150,46 @@ public final class StorageConstant {
   /** Default log message prefix for generating presigned URL. */
   public static final String LOG_GENERATING_PRESIGNED_URL = "Generating presigned URL for fileId: {}, method: {}";
 
+  /** Error log template when storage controller encounters an unexpected system failure. */
+  public static final String LOG_UNEXPECTED_STORAGE_FAILURE = "Unexpected failure while processing file upload target={}";
+
+  /** Plain HTTP scheme prefix used by local or test S3-compatible object storage endpoints. */
+  public static final String PROTOCOL_HTTP = "http://";
+
+  /** HTTPS scheme prefix used by TLS-enabled object storage endpoints. */
+  public static final String PROTOCOL_HTTPS = "https://";
+
+  /** Case-insensitive regex matching leading {@code http://} or {@code https://} schemes. */
+  public static final String REGEX_HTTP_OR_HTTPS_PREFIX = "(?i)^https?://";
+
+  /** Default AWS S3 regional service subdomain prefix for path-style requests. */
+  public static final String AWS_S3_HOST_PREFIX = "s3.";
+
+  /** HTTP HEAD request method used to probe S3 object existence and metadata. */
+  public static final String HTTP_METHOD_HEAD = "HEAD";
+
+  /** Configuration property name identifying GCS service account credentials path. */
+  public static final String CONFIG_GCS_CREDENTIALS = "app.framework.storage.gcs.credentialsPath";
+
+  /** Reason reported when the storage subsystem is explicitly disabled via configuration. */
+  public static final String ERR_STORAGE_DISABLED =
+      "File storage subsystem is disabled via app.framework.storage.enabled=false";
+
+  /** Reason reported when a resolved local disk path attempts to escape configured root dir. */
+  public static final String ERR_LOCAL_PATH_OUTSIDE_ROOT =
+      "Resolved storage path escapes configured base directory";
+
+  /** Reason reported when S3 remote endpoint returns a non-2xx HTTP status code. */
+  public static final String ERR_S3_HTTP_STATUS = "Remote S3 endpoint returned error HTTP status";
+
+  /** Reason reported when unconfigured GCS stub provider is invoked. */
+  public static final String ERR_GCS_UNCONFIGURED =
+      "Google Cloud Storage native REST/IAM signing requires configured credentials or custom FileStorageProvider bean";
+
+  /** Log message emitted when remote S3 HTTP transport fails. */
+  public static final String LOG_S3_HTTP_CALL_FAILED =
+      "S3 HTTP transport failed: operation={}, status={}, target={}";
+
   /** OpenAPI tag name for file storage operations. */
   public static final String OPENAPI_TAG_STORAGE = "File Storage Subsystem";
 

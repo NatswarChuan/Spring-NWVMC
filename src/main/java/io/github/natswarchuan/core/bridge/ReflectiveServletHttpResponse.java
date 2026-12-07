@@ -167,6 +167,25 @@ public class ReflectiveServletHttpResponse implements DynamicHttpResponse {
   }
 
   @Override
+  public boolean isCommitted() {
+    try {
+      final Method method =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              this.nativeResponse.getClass(), CommonConstant.STR_IS_COMMITTED);
+      if (Objects.isNull(method)) {
+        return false;
+      }
+      final Object result = method.invoke(this.nativeResponse);
+      if (result instanceof Boolean committed) {
+        return committed;
+      }
+    } catch (final Exception ex) {
+      log.debug(CommonConstant.STR_IS_COMMITTED, ex);
+    }
+    return false;
+  }
+
+  @Override
   public Object getNativeResponse() {
     return this.nativeResponse;
   }

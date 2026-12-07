@@ -265,6 +265,21 @@ public final class CommonConstant {
   /** Long integer value 0L. */
   public static final long ZERO_LONG = 0L;
 
+  /** Double value 0.0d used for primitive masking defaults. */
+  public static final double DOUBLE_ZERO = 0.0d;
+
+  /** Float value 0.0f used for primitive masking defaults. */
+  public static final float FLOAT_ZERO = 0.0f;
+
+  /** Short value 0 used for primitive masking defaults. */
+  public static final short SHORT_ZERO = 0;
+
+  /** Byte value 0 used for primitive masking defaults. */
+  public static final byte BYTE_ZERO = 0;
+
+  /** Null char literal '\0' used for primitive masking defaults. */
+  public static final char CHAR_NULL = '\0';
+
   /** Integer value 1. */
   public static final int ONE = 1;
 
@@ -2942,4 +2957,77 @@ public final class CommonConstant {
 
   /** Log operation identifier for declarative cache AOP interception. */
   public static final String OP_CACHE_ASPECT = "autoCacheAspect";
+
+  /** Simple class name suffix identifying Spring SseEmitter streaming responses. */
+  public static final String STR_SSE_EMITTER = "SseEmitter";
+
+  /** Reflection method name completing an active SseEmitter stream cleanly. */
+  public static final String STR_COMPLETE = "complete";
+
+  /** Audit entity field name identifying the creator principal. */
+  public static final String FIELD_CREATED_BY = "createdBy";
+
+  /** Audit entity field name identifying the last modifier principal. */
+  public static final String FIELD_UPDATED_BY = "updatedBy";
+
+  /** Audit entity field name recording the soft-deletion timestamp. */
+  public static final String FIELD_DELETED_AT = "deletedAt";
+
+  /** Audit entity field name identifying the deleting principal. */
+  public static final String FIELD_DELETED_BY = "deletedBy";
+
+  /** Parameter key identifying an entity method configured on {@code BusinessAction}. */
+  public static final String PARAM_ENTITY_METHOD = "entityMethod";
+
+  /** Exception class name fragment for Spring missing request parameter exceptions. */
+  public static final String STR_MISSING_SERVLET_REQUEST_PARAM_EX =
+      "MissingServletRequestParameterException";
+
+  /** Exception class name fragment for Spring argument type mismatch exceptions. */
+  public static final String STR_METHOD_ARGUMENT_TYPE_MISMATCH_EX =
+      "MethodArgumentTypeMismatchException";
+
+  /** Exception class name fragment for Spring 6.1+ handler method validation exceptions. */
+  public static final String STR_HANDLER_METHOD_VALIDATION_EX =
+      "HandlerMethodValidationException";
+
+  /** Exception class name fragment for JPA OptimisticLockException conflicts. */
+  public static final String STR_OPTIMISTIC_LOCK_EXCEPTION = "OptimisticLockException";
+
+  /** Exception class simple name matching Spring MultipartException container wrappers. */
+  public static final String STR_MULTIPART_EXCEPTION = "MultipartException";
+
+  /** Exception class name fragment for Commons/Tomcat SizeLimitExceededException 413 failures. */
+  public static final String STR_SIZE_LIMIT_EXCEEDED_EX = "SizeLimitExceededException";
+
+  /** Reflective HttpServletResponse method name checking whether response headers are committed. */
+  public static final String STR_IS_COMMITTED = "isCommitted";
+
+  /** Current release version string of the Spring-NWVMC Enterprise Framework. */
+  public static final String FRAMEWORK_VERSION = "0.1.1";
+
+  /** SLF4J message placeholder braces replaced when building user-facing diagnostic hints. */
+  public static final String PLACEHOLDER_BRACES = "{}";
+
+  /** Reflection method name probing builder factory method on JPA entities during code ejection. */
+  public static final String METHOD_BUILDER = "builder";
+
+  /** Configuration error code raised when Spring Boot property binding fails during bootstrap. */
+  public static final String ERR_PROPERTY_BINDING_FAILED = "error.configuration.binding";
+
+  /** Actionable failure message raised when YAML/environment property binding fails. */
+  public static final String MSG_PROPERTY_BINDING_FAILED =
+      "Failed to bind framework configuration properties [%s]: %s";
+
+  /** SLF4J log format template emitted when Spring Boot property binding fails during bootstrap. */
+  public static final String LOG_PROPERTY_BINDING_FAILED =
+      "Failed to bind framework configuration properties [{}]: {}";
+
+  /** Diagnostic log emitted when a default framework SPI implementation is skipped for a host bean. */
+  public static final String LOG_SPI_SUPERSEDED =
+      "Skipping default SPI implementation [{}] because custom bean for [{}] is already registered";
+
+  /** Fatal error log emitted when @AutoRestController discovery encounters a configuration error. */
+  public static final String LOG_SCAN_PROXY_EXCEPTION =
+      "Fatal configuration error during @AutoRestController discovery: {}";
 }

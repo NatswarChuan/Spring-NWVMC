@@ -89,6 +89,12 @@ public final class EnterpriseOperationConstant {
   /** Standard newline delimiter in CSV exports. */
   public static final String CSV_NEWLINE = "\n";
 
+  /** Single-quote neutralization prefix prepended to CSV cells starting with formula triggers. */
+  public static final String CSV_FORMULA_PREFIX = "'";
+
+  /** Spreadsheet formula-injection leading trigger characters neutralized on CSV export. */
+  public static final String CSV_FORMULA_TRIGGER_CHARS = "=+-@\t\r";
+
   /** Underscore delimiter character. */
   public static final String UNDERSCORE_SEPARATOR = "_";
 

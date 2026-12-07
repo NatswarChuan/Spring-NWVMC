@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.security.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
@@ -8,6 +9,7 @@ import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.RoleConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.constant.TestSecurityRbacConstant;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.module.security.constant.TenantConstant;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.github.natswarchuan.module.security.helper.DynamicDatabaseRbacProviderHelper;
@@ -87,8 +89,7 @@ public class JwtAuthenticationFilterTest {
         .authorities(Collections.emptyList())
         .build();
 
-    given(jwtTokenProviderHelper.validateToken(tokenValue)).willReturn(true);
-    given(jwtTokenProviderHelper.extractPrincipal(tokenValue)).willReturn(principal);
+    given(jwtTokenProviderHelper.extractPrincipalIfValid(tokenValue)).willReturn(principal);
 
     jwtAuthenticationFilter.doFilterInternal(request, response, filterChain);
 
@@ -120,8 +121,7 @@ public class JwtAuthenticationFilterTest {
         .authorities(Collections.emptyList())
         .build();
 
-    given(jwtTokenProviderHelper.validateToken(tokenValue)).willReturn(true);
-    given(jwtTokenProviderHelper.extractPrincipal(tokenValue)).willReturn(principal);
+    given(jwtTokenProviderHelper.extractPrincipalIfValid(tokenValue)).willReturn(principal);
     given(rbacHelper.resolveAuthoritiesForSubject(
         TestSecurityRbacConstant.SUBJECT_ALICE, TestSecurityRbacConstant.TENANT_ALPHA))
         .willReturn(Set.of(TestSecurityRbacConstant.ROLE_FINANCE_MANAGER));
@@ -135,6 +135,66 @@ public class JwtAuthenticationFilterTest {
     assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities())
         .extracting(Object::toString)
         .contains(TestSecurityRbacConstant.ROLE_FINANCE_MANAGER);
+  }
+
+  @Test
+  @DisplayName("doFilterInternal rejects mismatched X-Tenant-ID against signed JWT tenantId")
+  public void doFilterInternal_TenantClaimMismatch_ThrowsAccessDenied403() throws Exception {
+    final String tokenValue = "tenant-bound.jwt.token";
+    final MockHttpServletRequest request = new MockHttpServletRequest();
+    request.addHeader(
+        HttpHeaderConstant.HEADER_AUTHORIZATION,
+        SecurityConstant.TOKEN_PREFIX_BEARER + tokenValue);
+    request.addHeader(TenantConstant.HEADER_TENANT_ID, TestSecurityRbacConstant.TENANT_BETA);
+    final MockHttpServletResponse response = new MockHttpServletResponse();
+
+    final EnterpriseUserPrincipal principal = EnterpriseUserPrincipal.builder()
+        .username(TestSecurityRbacConstant.SUBJECT_ALICE)
+        .userId("01a1a409-7046-7ce5-be11-df758432c071")
+        .tenantId(TestSecurityRbacConstant.TENANT_ALPHA)
+        .roles(Set.of(RoleConstant.ROLE_USER))
+        .authorities(Collections.emptyList())
+        .build();
+
+    given(jwtTokenProviderHelper.extractPrincipalIfValid(tokenValue)).willReturn(principal);
+
+    assertThatThrownBy(() -> jwtAuthenticationFilter.doFilterInternal(request, response, filterChain))
+        .isInstanceOf(AccessDeniedBusinessException.class);
+    assertThat(TenantContextHolder.isTenantBound()).isFalse();
+  }
+
+  @Test
+  @DisplayName("doFilterInternal binds signed JWT tenantId when header omitted and allows SUPER_ADMIN switch")
+  public void doFilterInternal_JwtTenantBoundAndSuperAdminOverride_Works() throws Exception {
+    final DynamicDatabaseRbacProviderHelper rbacHelper =
+        org.mockito.Mockito.mock(DynamicDatabaseRbacProviderHelper.class);
+    final JwtAuthenticationFilter tenantAwareFilter =
+        new JwtAuthenticationFilter(jwtTokenProviderHelper, rbacHelper, null);
+    final String tokenValue = "super.admin.jwt.token";
+    final MockHttpServletRequest request = new MockHttpServletRequest();
+    request.addHeader(
+        HttpHeaderConstant.HEADER_AUTHORIZATION,
+        SecurityConstant.TOKEN_PREFIX_BEARER + tokenValue);
+    request.addHeader(TenantConstant.HEADER_TENANT_ID, TestSecurityRbacConstant.TENANT_BETA);
+    final MockHttpServletResponse response = new MockHttpServletResponse();
+
+    final EnterpriseUserPrincipal superAdmin = EnterpriseUserPrincipal.builder()
+        .username("super.admin")
+        .userId("01a1a409-7046-7ce5-be11-df758432c072")
+        .tenantId(TestSecurityRbacConstant.TENANT_ALPHA)
+        .roles(Set.of(RoleConstant.ROLE_SUPER_ADMIN))
+        .authorities(Collections.emptyList())
+        .build();
+
+    given(jwtTokenProviderHelper.extractPrincipalIfValid(tokenValue)).willReturn(superAdmin);
+    given(rbacHelper.resolveAuthoritiesForSubject("super.admin", TestSecurityRbacConstant.TENANT_BETA))
+        .willReturn(Collections.emptySet());
+
+    tenantAwareFilter.doFilterInternal(request, response, filterChain);
+
+    then(rbacHelper).should()
+        .resolveAuthoritiesForSubject("super.admin", TestSecurityRbacConstant.TENANT_BETA);
+    assertThat(TenantContextHolder.isTenantBound()).isFalse();
   }
 }
 

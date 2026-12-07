@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.lock.aspect;
 
 
+import io.github.natswarchuan.common.constant.AspectOrderConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.SpelExpressionEvaluationUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -13,6 +14,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.core.annotation.Order;
 
 /**
  * Aspect orchestrating declarative distributed lock acquisition around annotated methods.
@@ -27,6 +29,7 @@ import org.aspectj.lang.reflect.MethodSignature;
 @Slf4j
 @Aspect
 @AutoComponent
+@Order(AspectOrderConstant.ORDER_DISTRIBUTED_LOCK)
 @RequiredArgsConstructor
 public class DistributedLockAspect {
 

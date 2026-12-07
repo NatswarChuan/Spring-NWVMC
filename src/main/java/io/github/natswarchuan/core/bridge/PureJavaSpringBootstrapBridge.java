@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.ReflectionCacheConstant;
 import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.AutoControllerScannerConfig;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.event.BaseEntityEvent;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -85,7 +86,8 @@ public final class PureJavaSpringBootstrapBridge {
       if (Objects.nonNull(getBeanFactory)) {
         return getBeanFactory.invoke(applicationContext);
       }
-    } catch (final Exception ignored) {
+    } catch (final Exception ex) {
+      log.warn(CommonConstant.STR_FAILED_TO_EXTRACT_APPLICATION_CONTEX, ex.getMessage(), ex);
       return applicationContext;
     }
     return applicationContext;
@@ -209,6 +211,9 @@ public final class PureJavaSpringBootstrapBridge {
         scanner.scanAndRegisterAllProxyControllers(event);
       }
       OpenApiDynamicPathsUtil.synchronizeOpenApiBeanInContext(applicationContext);
+    } catch (final BaseBusinessException businessEx) {
+      log.error(CommonConstant.LOG_SCAN_PROXY_EXCEPTION, businessEx.getMessage(), businessEx);
+      throw businessEx;
     } catch (final Exception ex) {
       log.error(CommonConstant.STR_FAILED_TO_SCAN_AND_REGISTER_DYNAMIC, ex.getMessage(), ex);
     }

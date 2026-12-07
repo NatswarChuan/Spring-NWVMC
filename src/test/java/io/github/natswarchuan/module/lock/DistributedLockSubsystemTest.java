@@ -6,9 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.natswarchuan.module.lock.aspect.DistributedLockAspect;
 import io.github.natswarchuan.module.lock.exception.DistributedLockAcquisitionException;
 import io.github.natswarchuan.module.lock.helper.DistributedLockManagerHelper;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -91,6 +94,58 @@ public class DistributedLockSubsystemTest {
     final String injectedResult =
         aspect.evaluateSpelExpression(injectionPayload, new String[] {}, new Object[] {});
     assertThat(injectedResult).isEqualTo(injectionPayload);
+  }
+
+  @Test
+  @DisplayName("Concurrent unlock and re-acquire maintains strict mutual exclusion without eviction race")
+  public void testConcurrentAcquireAndReleasePreservesMutualExclusion() throws Exception {
+    final String lockKey = "RACE_STRESS_LOCK";
+    final int workerCount = 8;
+    final int iterationsPerWorker = 30;
+    final CountDownLatch readyLatch = new CountDownLatch(workerCount);
+    final CountDownLatch startLatch = new CountDownLatch(1);
+    final AtomicInteger activeHolders = new AtomicInteger(0);
+    final AtomicInteger maxConcurrentHolders = new AtomicInteger(0);
+    final AtomicInteger successfulAcquires = new AtomicInteger(0);
+    final List<Thread> workers = new ArrayList<>();
+
+    for (int t = 0; t < workerCount; t++) {
+      final Thread worker =
+          new Thread(
+              () -> {
+                readyLatch.countDown();
+                try {
+                  startLatch.await(5, TimeUnit.SECONDS);
+                } catch (final InterruptedException ex) {
+                  Thread.currentThread().interrupt();
+                  return;
+                }
+                for (int i = 0; i < iterationsPerWorker; i++) {
+                  if (lockManagerHelper.tryAcquireLock(lockKey, 2000L, 50L)) {
+                    try {
+                      final int current = activeHolders.incrementAndGet();
+                      maxConcurrentHolders.accumulateAndGet(current, Math::max);
+                      successfulAcquires.incrementAndGet();
+                      activeHolders.decrementAndGet();
+                    } finally {
+                      lockManagerHelper.releaseLock(lockKey);
+                    }
+                  }
+                }
+              });
+      workers.add(worker);
+      worker.start();
+    }
+
+    assertThat(readyLatch.await(5, TimeUnit.SECONDS)).isTrue();
+    startLatch.countDown();
+    for (final Thread worker : workers) {
+      worker.join(10_000L);
+    }
+
+    assertThat(successfulAcquires.get()).isEqualTo(workerCount * iterationsPerWorker);
+    assertThat(maxConcurrentHolders.get()).isEqualTo(1);
+    assertThat(lockManagerHelper.isLocked(lockKey)).isFalse();
   }
 }
 

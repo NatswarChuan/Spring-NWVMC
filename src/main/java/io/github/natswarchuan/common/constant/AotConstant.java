@@ -2,6 +2,8 @@ package io.github.natswarchuan.common.constant;
 
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.response.PageResponse;
+import io.github.natswarchuan.common.util.FrameworkVersionUtil;
+import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
 import io.github.natswarchuan.config.properties.AiEngineProperties;
 import io.github.natswarchuan.config.properties.AopAuditProperties;
 import io.github.natswarchuan.config.properties.AwsS3StorageProperties;
@@ -22,20 +24,38 @@ import io.github.natswarchuan.config.properties.RedisCacheProperties;
 import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
 import io.github.natswarchuan.config.properties.SubResourceRoutingProperties;
 import io.github.natswarchuan.core.bridge.EntityDomainEventRoutingBridge;
+import io.github.natswarchuan.core.bridge.PureJavaBeanRegistrarBridge;
+import io.github.natswarchuan.core.bridge.PureJavaPropertiesBinderBridge;
 import io.github.natswarchuan.core.bridge.PureJavaSpringBootstrapBridge;
 import io.github.natswarchuan.core.bridge.SecurityCustomizerProxyBridge;
 import io.github.natswarchuan.core.bridge.SecurityFilterChainBridge;
 import io.github.natswarchuan.core.bridge.SpringMvcEndpointBridge;
 import io.github.natswarchuan.core.controller.AutoApiController;
 import io.github.natswarchuan.core.controller.CustomContainerErrorController;
+import io.github.natswarchuan.core.helper.DynamicJpaAnalyticsAndExportHelper;
+import io.github.natswarchuan.core.helper.DynamicJpaExecutionHelper;
+import io.github.natswarchuan.core.helper.DynamicJpaWorkflowHelper;
 import io.github.natswarchuan.core.proxy.handler.ControllerProxyInvocationHandler;
+import io.github.natswarchuan.core.proxy.helper.DynamicControllerProxyRegistrarHelper;
 import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
 import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
 import io.github.natswarchuan.exception.handler.ServletFilterExceptionHandler;
+import io.github.natswarchuan.module.ai.helper.AiNaturalLanguageQueryParserHelper;
 import io.github.natswarchuan.module.devex.helper.DeveloperFriendlyDiagnosticsHelper;
+import io.github.natswarchuan.module.graphql.helper.DynamicGraphQLExecutionHelper;
+import io.github.natswarchuan.module.idempotent.helper.IdempotencyManagerHelper;
+import io.github.natswarchuan.module.lock.helper.DistributedLockManagerHelper;
+import io.github.natswarchuan.module.realtime.helper.SseEmitterRegistryHelper;
 import io.github.natswarchuan.module.security.helper.DatabaseRbacSnapshotLoaderHelper;
 import io.github.natswarchuan.module.security.helper.DynamicDatabaseRbacProviderHelper;
 import io.github.natswarchuan.module.security.listener.DatabaseRbacCacheInvalidationListener;
+import io.github.natswarchuan.module.storage.controller.FileStorageController;
+import io.github.natswarchuan.module.storage.provider.AwsS3StorageProvider;
+import io.github.natswarchuan.module.storage.provider.GoogleCloudStorageProvider;
+import io.github.natswarchuan.module.storage.provider.LocalDiskStorageProvider;
+import io.github.natswarchuan.module.studio.helper.ControllerEjectionHelper;
+import io.github.natswarchuan.module.studio.helper.DevStudioHtmlBuilderHelper;
+import io.github.natswarchuan.module.webhook.helper.WebhookDispatcherHelper;
 import java.util.List;
 import org.springframework.aot.hint.MemberCategory;
 
@@ -44,7 +64,7 @@ import org.springframework.aot.hint.MemberCategory;
  * registration.
  *
  * @author NatswarChuan
- * @version 0.0.3
+ * @version 0.1.1
  * @since 2026-11-15
  */
 public final class AotConstant {
@@ -135,7 +155,27 @@ public final class AotConstant {
           DatabaseRbacSnapshotLoaderHelper.class,
           DynamicDatabaseRbacProviderHelper.class,
           DatabaseRbacCacheInvalidationListener.class,
-          DeveloperFriendlyDiagnosticsHelper.class);
+          DeveloperFriendlyDiagnosticsHelper.class,
+          PureJavaBeanRegistrarBridge.class,
+          PureJavaPropertiesBinderBridge.class,
+          DynamicControllerProxyRegistrarHelper.class,
+          DynamicJpaExecutionHelper.class,
+          DynamicJpaAnalyticsAndExportHelper.class,
+          DynamicJpaWorkflowHelper.class,
+          DistributedLockManagerHelper.class,
+          IdempotencyManagerHelper.class,
+          DynamicGraphQLExecutionHelper.class,
+          SseEmitterRegistryHelper.class,
+          WebhookDispatcherHelper.class,
+          FileStorageController.class,
+          LocalDiskStorageProvider.class,
+          AwsS3StorageProvider.class,
+          GoogleCloudStorageProvider.class,
+          AiNaturalLanguageQueryParserHelper.class,
+          DevStudioHtmlBuilderHelper.class,
+          ControllerEjectionHelper.class,
+          OpenApiDynamicPathsUtil.class,
+          FrameworkVersionUtil.class);
 
   /** Log message when starting AOT runtime hints registration. */
   public static final String LOG_START_REGISTER_HINTS =

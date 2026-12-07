@@ -3,9 +3,11 @@ package io.github.natswarchuan.common.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.core.annotation.AutoParam;
+import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.Parameter;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -109,6 +111,64 @@ public final class OpenApiParameterSchemaUtil {
             .schema(new StringSchema());
     OpenApiAnnotationExtractorUtil.applyParameterMetadata(queryParam, param);
     operation.addParametersItem(queryParam);
+  }
+
+  /**
+   * Synthesizes a sanitized, overflow-safe, HTTP-verb-unique OpenAPI operation identifier.
+   *
+   * @param tag controller group tag
+   * @param fullPath endpoint URI path
+   * @param method controller method
+   * @param httpVerb HTTP verb string
+   * @return unique sanitized operationId
+   */
+  public static String buildUniqueOperationId(
+      final String tag, final String fullPath, final Method method, final String httpVerb) {
+    final String safeTag =
+        tag.replaceAll(OpenApiConstant.REGEX_NON_ALPHANUMERIC, OpenApiConstant.UNDERSCORE_TOKEN);
+    final String unsignedHash = Integer.toUnsignedString(fullPath.hashCode());
+    if (Objects.isNull(httpVerb)) {
+      return safeTag
+          + OpenApiConstant.UNDERSCORE_TOKEN
+          + method.getName()
+          + OpenApiConstant.UNDERSCORE_TOKEN
+          + unsignedHash;
+    }
+    if (httpVerb.isBlank()) {
+      return safeTag
+          + OpenApiConstant.UNDERSCORE_TOKEN
+          + method.getName()
+          + OpenApiConstant.UNDERSCORE_TOKEN
+          + unsignedHash;
+    }
+    return safeTag
+        + OpenApiConstant.UNDERSCORE_TOKEN
+        + httpVerb.toLowerCase()
+        + OpenApiConstant.UNDERSCORE_TOKEN
+        + method.getName()
+        + OpenApiConstant.UNDERSCORE_TOKEN
+        + unsignedHash;
+  }
+
+  /**
+   * Checks whether {@link OpenAPI} already defines a security requirement referencing {@code
+   * schemeName}.
+   *
+   * @param openApi target specification bean
+   * @param schemeName security scheme name
+   * @return {@code true} when requirement already present
+   */
+  public static boolean hasSecurityRequirement(final OpenAPI openApi, final String schemeName) {
+    final List<SecurityRequirement> existing = openApi.getSecurity();
+    if (Objects.isNull(existing)) {
+      return false;
+    }
+    for (final SecurityRequirement requirement : existing) {
+      if (requirement.containsKey(schemeName)) {
+        return true;
+      }
+    }
+    return false;
   }
 }
 

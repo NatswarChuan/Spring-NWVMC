@@ -1,13 +1,14 @@
 package io.github.natswarchuan.module.security.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.proxy.util.ControllerDtoContractUtil;
 import io.github.natswarchuan.module.security.constant.DatabaseRbacConstant;
 import io.github.natswarchuan.module.security.dto.DatabasePermissionDefinitionDto;
 import io.github.natswarchuan.module.security.dto.DatabasePolicyRuleDto;
 import io.github.natswarchuan.module.security.dto.DatabaseRbacSnapshotDto;
 import io.github.natswarchuan.module.security.dto.DatabaseRbacTargetDto;
+import io.github.natswarchuan.module.security.util.ControllerOperationVerbUtil;
 import io.github.natswarchuan.module.security.util.DatabaseRbacPropertyUtil;
 import java.util.Collection;
 import java.util.Locale;
@@ -232,12 +233,7 @@ public final class DatabaseRbacRuleMatcherHelper {
    * @return normalized action category
    */
   public String resolveActionCategory(final String methodName) {
-    if (SecurityConstant.DELETE_OPERATIONS.contains(methodName)) {
-      return DatabaseRbacConstant.ACTION_DELETE;
-    }
-    if (SecurityConstant.READ_OPERATIONS.contains(methodName)) {
-      return DatabaseRbacConstant.ACTION_READ;
-    }
-    return DatabaseRbacConstant.ACTION_WRITE;
+    return ControllerOperationVerbUtil.resolveActionCategory(
+        ControllerDtoContractUtil.resolveActiveInvokedMethod(), methodName);
   }
 }

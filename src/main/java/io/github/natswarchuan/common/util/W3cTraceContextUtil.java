@@ -138,13 +138,23 @@ public final class W3cTraceContextUtil {
    * @return non-zero 16-char lowercase hex span ID
    */
   public static String resolveOrGenerate16HexSpanId(final String rawSpanId) {
-    if (Objects.nonNull(rawSpanId)) {
-      final String trimmed = rawSpanId.trim().toLowerCase();
-      if (isValidHexSegment(
-          trimmed, CommonConstant.W3C_SPAN_ID_LENGTH, CommonConstant.ALL_ZEROS_16)) {
-        return trimmed;
-      }
+    if (Objects.isNull(rawSpanId)) {
+      return generate16HexSpanId();
     }
+    final String trimmed = rawSpanId.trim().toLowerCase();
+    if (isValidHexSegment(
+        trimmed, CommonConstant.W3C_SPAN_ID_LENGTH, CommonConstant.ALL_ZEROS_16)) {
+      return trimmed;
+    }
+    return generate16HexSpanId();
+  }
+
+  /**
+   * Generates a fresh 16-character lowercase hex span identifier backed by UUIDv7.
+   *
+   * @return 16-char lowercase hex span ID
+   */
+  public static String generate16HexSpanId() {
     return UuidUtil.generateUuidV7String()
         .replace(CommonConstant.HYPHEN_SEPARATOR, CommonConstant.EMPTY_STRING)
         .substring(CommonConstant.ZERO, CommonConstant.W3C_SPAN_ID_LENGTH);

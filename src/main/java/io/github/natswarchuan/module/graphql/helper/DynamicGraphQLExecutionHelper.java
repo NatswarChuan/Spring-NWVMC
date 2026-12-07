@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.graphql.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
+import io.github.natswarchuan.common.response.PageResponse;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.module.graphql.constant.GraphQLConstant;
@@ -140,6 +141,7 @@ public final class DynamicGraphQLExecutionHelper {
     if (Objects.isNull(entityClass)) {
       return null;
     }
+    securityEnforcementHelper.evaluateReadAccess(entityClass, CommonConstant.METHOD_GET_BY_ID);
     final UUID targetId = extractIdArgument(argsString);
     if (Objects.isNull(targetId)) {
       return null;
@@ -173,23 +175,27 @@ public final class DynamicGraphQLExecutionHelper {
     if (Objects.isNull(entityClass)) {
       return Collections.emptyList();
     }
-    final DynamicQueryRequestDto requestDto = DynamicQueryRequestDto.builder().build();
+    securityEnforcementHelper.evaluateReadAccess(entityClass, CommonConstant.METHOD_GET_ALL);
+    final DynamicQueryRequestDto requestDto =
+        DynamicQueryRequestDto.builder()
+            .page(CommonConstant.DEFAULT_PAGE_NUMBER)
+            .size(CommonConstant.MAX_PAGE_SIZE)
+            .build();
     final DynamicQueryRequestDto securedDto =
         securityEnforcementHelper.secureQueryRequest(entityClass, requestDto);
-    final List<Object> records =
-        operationContextHelper.getCrudService().findAllMatching(entityClass, securedDto);
+    final PageResponse<Object> pageResponse =
+        operationContextHelper.getCrudService().findPage(entityClass, securedDto);
+    if (Objects.isNull(pageResponse)) {
+      return Collections.emptyList();
+    }
     final List<Object> sanitizedRecords =
         securityEnforcementHelper.sanitizeEntityList(
-            records, operationContextHelper.getProjectionHelper().getCloneSnapshotHelper());
+            pageResponse.getContent(),
+            operationContextHelper.getProjectionHelper().getCloneSnapshotHelper());
     return projectListFields(sanitizedRecords, fieldsString);
   }
 
-  /**
-   * Executes a {@code count*} GraphQL query operation constrained by tenant and RLS policies.
-   *
-   * @param opName operation name
-   * @return matching record count
-   */
+  /** Executes a count* GraphQL query operation constrained by RBAC, tenant and RLS policies. */
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public Object executeCountOperation(final String opName) {
     final String entityName = resolvePluralEntityName(opName, GraphQLConstant.PREFIX_QUERY_COUNT);
@@ -199,6 +205,7 @@ public final class DynamicGraphQLExecutionHelper {
     if (Objects.isNull(entityClass)) {
       return CommonConstant.ZERO;
     }
+    securityEnforcementHelper.evaluateReadAccess(entityClass, CommonConstant.METHOD_COUNT);
     final DynamicQueryRequestDto requestDto = DynamicQueryRequestDto.builder().build();
     final DynamicQueryRequestDto securedDto =
         securityEnforcementHelper.secureQueryRequest(entityClass, requestDto);

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.roadmap.constant.RoadmapUnitTestConstant;
@@ -18,6 +19,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.proxy.HibernateProxy;
+import org.hibernate.proxy.LazyInitializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -86,5 +89,30 @@ public class JpaAssociationReferenceUtilTest {
 
     verify(entityManager).getReference(Category.class, stubCategoryId);
     assertThat(payload.getCategory()).isSameAs(managedProxy);
+  }
+
+  @Test
+  @DisplayName("Initializes HibernateProxy references safely inside open transactional session")
+  public void initializesHibernateProxyReferenceSafely() {
+    final EntityManager entityManager = mock(EntityManager.class);
+    final UUID stubCategoryId = UuidUtil.generateUuidV7();
+    final Category stubCategory = Category.builder().id(stubCategoryId).build();
+    final LazyInitializer lazyInitializer = mock(LazyInitializer.class);
+    when(lazyInitializer.isUninitialized()).thenReturn(true);
+    final Category hibernateProxy =
+        mock(Category.class, withSettings().extraInterfaces(HibernateProxy.class));
+    when(((HibernateProxy) hibernateProxy).asHibernateProxy())
+        .thenReturn((HibernateProxy) hibernateProxy);
+    when(((HibernateProxy) hibernateProxy).getHibernateLazyInitializer())
+        .thenReturn(lazyInitializer);
+    when(entityManager.getReference(Category.class, stubCategoryId)).thenReturn(hibernateProxy);
+
+    final Product payload =
+        Product.builder().sku(RoadmapUnitTestConstant.SAMPLE_SKU).category(stubCategory).build();
+    JpaAssociationReferenceUtil.resolveSingularEntityReferences(
+        entityManager, Product.class, payload);
+
+    verify(lazyInitializer).initialize();
+    assertThat(payload.getCategory()).isSameAs(hibernateProxy);
   }
 }

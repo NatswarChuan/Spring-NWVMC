@@ -8,6 +8,10 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.core.annotation.AutoService;
+import io.github.natswarchuan.core.provider.RateLimiterProvider;
+import io.github.natswarchuan.module.idempotent.provider.IdempotencyStoreProvider;
+import io.github.natswarchuan.module.lock.provider.DistributedLockProvider;
+import io.github.natswarchuan.module.webhook.provider.WebhookHttpTransportProvider;
 import java.beans.Introspector;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -122,11 +126,60 @@ public final class PureJavaBeanRegistrarBridge {
     if (Objects.equals(simpleName, CommonConstant.STR_FILE_STORAGE_PROPERTIES_2)) {
       return;
     }
+    if (isDefaultSpiSupersededByHostBean(beanFactory, candidate)) {
+      return;
+    }
     final String beanName = Introspector.decapitalize(simpleName);
     if (!isBeanAlreadyPresent(beanFactory, beanName)) {
       registerClassBeanDefinition(beanFactory, beanName, candidate);
     }
     BeanDefinitionReflectionBridge.registerAutoBeanFactoryMethods(beanFactory, beanName, candidate);
+  }
+
+  /**
+   * Returns {@code true} when {@code candidate} is a default SPI implementation and the host
+   * application has already declared its own custom bean implementing that SPI contract.
+   *
+   * @param beanFactory host BeanFactory
+   * @param candidate discovered framework class
+   * @return {@code true} to defer to the host-provided custom SPI bean
+   */
+  public static boolean isDefaultSpiSupersededByHostBean(
+      final Object beanFactory, final Class<?> candidate) {
+    if (isSpiSuperseded(beanFactory, candidate, DistributedLockProvider.class)) {
+      return true;
+    }
+    if (isSpiSuperseded(beanFactory, candidate, IdempotencyStoreProvider.class)) {
+      return true;
+    }
+    if (isSpiSuperseded(beanFactory, candidate, WebhookHttpTransportProvider.class)) {
+      return true;
+    }
+    return isSpiSuperseded(beanFactory, candidate, RateLimiterProvider.class);
+  }
+
+  /**
+   * Evaluates whether {@code candidate} implements {@code spiInterface} while the host BeanFactory
+   * already provides another bean implementing that SPI contract.
+   *
+   * @param beanFactory host BeanFactory
+   * @param candidate discovered framework class
+   * @param spiInterface SPI contract interface
+   * @return {@code true} if host already supplies a bean for {@code spiInterface}
+   */
+  public static boolean isSpiSuperseded(
+      final Object beanFactory, final Class<?> candidate, final Class<?> spiInterface) {
+    if (!spiInterface.isAssignableFrom(candidate)) {
+      return false;
+    }
+    if (!BeanDefinitionReflectionBridge.hasExistingBeanForType(beanFactory, spiInterface)) {
+      return false;
+    }
+    log.info(
+        CommonConstant.LOG_SPI_SUPERSEDED,
+        candidate.getSimpleName(),
+        spiInterface.getSimpleName());
+    return true;
   }
 
   /**

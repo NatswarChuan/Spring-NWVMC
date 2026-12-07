@@ -22,8 +22,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import io.github.natswarchuan.common.dto.EntityMetadataDto;
+import io.github.natswarchuan.common.response.PageResponse;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.module.graphql.dto.GraphQLSchemaIntrospectionDto;
 import io.github.natswarchuan.module.graphql.dto.GraphQLTypeDescriptorDto;
+import io.github.natswarchuan.module.graphql.util.GraphQLQueryIntrospectionUtil;
+import io.github.natswarchuan.module.security.helper.EntitySecurityEvaluatorHelper;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -141,7 +145,10 @@ public class DynamicGraphQLSubsystemTest {
 
     when(introspectorHelper.resolveEntityClassByName("MockItem")).thenReturn((Class) MockItem.class);
     when(crudService.findById(MockItem.class, targetId)).thenReturn(cachedItem);
-    when(crudService.findAllMatching(any(), any())).thenReturn(List.of(cachedItem));
+    org.mockito.Mockito.doReturn(
+            PageResponse.<MockItem>builder().content(List.of(cachedItem)).build())
+        .when(crudService)
+        .findPage(any(), any());
 
     final GraphQLRequestDto varReq =
         GraphQLRequestDto.builder()
@@ -201,4 +208,41 @@ public class DynamicGraphQLSubsystemTest {
     assertThat(explorerResp).contains("Spring-NWVMC GraphQL Explorer");
   }
 
+  @Test
+  @DisplayName("substituteVariables preserves variable boundaries and escapes quotes safely")
+  public void testVariableBoundaryAndEscaping() {
+    final Map<String, Object> vars = new HashMap<>();
+    vars.put("id", "123\" } evil { id: \"999");
+    vars.put("idempotencyKey", "key-abc");
+
+    final String resolved =
+        GraphQLQueryIntrospectionUtil.substituteVariables(
+            "query { getMockItem(id: $id, token: $idempotencyKey) { id } }", vars);
+
+    assertThat(resolved).contains("token: \"key-abc\"");
+    assertThat(resolved).contains("\\\"");
+    assertThat(resolved).doesNotContain("123emp");
+  }
+
+  @Test
+  @DisplayName("executeGraphQL enforces EntitySecurityEvaluatorHelper on get and list routes")
+  public void testExecuteGraphQLEnforcesEntitySecurity() {
+    final EntitySecurityEvaluatorHelper evaluator = mock(EntitySecurityEvaluatorHelper.class);
+    org.mockito.Mockito.doThrow(new AccessDeniedBusinessException("MockItem", "getAll"))
+        .when(evaluator)
+        .evaluateSecurity(MockItem.class, "getAll");
+    when(introspectorHelper.resolveEntityClassByName("MockItem")).thenReturn((Class) MockItem.class);
+
+    final GraphQLOperationContextHelper ctx =
+        new GraphQLOperationContextHelper(introspectorHelper, crudService, projectionHelper);
+    final GraphQLSecurityEnforcementHelper sec =
+        new GraphQLSecurityEnforcementHelper(null, null, null, evaluator);
+    final DynamicGraphQLExecutionHelper securedExec = new DynamicGraphQLExecutionHelper(ctx, sec);
+
+    final GraphQLResponseDto denied =
+        securedExec.executeGraphQL(
+            GraphQLRequestDto.builder().query("{ listMockItems { id } }").build());
+
+    assertThat(denied.getErrors()).isNotEmpty();
+  }
 }

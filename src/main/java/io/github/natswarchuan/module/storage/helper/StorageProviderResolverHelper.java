@@ -49,6 +49,7 @@ public final class StorageProviderResolverHelper {
    * @return active storage provider instance
    */
   public FileStorageProvider resolveActiveProvider() {
+    assertStorageEnabled();
     final StorageCustomizerContextDto contextDto = StorageCustomizerContextDto.builder()
         .providerType(properties.getProvider())
         .maxFileSizeBytes(properties.getMaxFileSize())
@@ -60,6 +61,20 @@ public final class StorageProviderResolverHelper {
 
     final String selectedType = resolveSelectedProviderType(contextDto);
     return findProviderByType(selectedType);
+  }
+
+  /**
+   * Enforces the master {@code app.framework.storage.enabled} kill-switch before dispatching
+   * storage operations.
+   */
+  public void assertStorageEnabled() {
+    if (Objects.isNull(properties)) {
+      return;
+    }
+    if (!properties.isEnabled()) {
+      throw new StorageConfigurationException(
+          StorageConstant.CONFIG_PREFIX_STORAGE, StorageConstant.ERR_STORAGE_DISABLED);
+    }
   }
 
   /**

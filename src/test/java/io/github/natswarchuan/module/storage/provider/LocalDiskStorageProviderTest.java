@@ -11,6 +11,7 @@ import io.github.natswarchuan.module.storage.dto.FileUploadRequestDto;
 import io.github.natswarchuan.module.storage.dto.FileUploadResultDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlRequestDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto;
+import io.github.natswarchuan.module.storage.exception.StorageConfigurationException;
 import io.github.natswarchuan.module.storage.exception.StorageException;
 import io.github.natswarchuan.module.storage.exception.StorageFileNotFoundException;
 import io.github.natswarchuan.module.storage.helper.StorageChecksumHelper;
@@ -111,6 +112,43 @@ class LocalDiskStorageProviderTest {
   void testUploadNullGuard() {
     assertThatThrownBy(() -> provider.upload(null))
         .isInstanceOf(StorageException.class);
+  }
+
+  @Test
+  @DisplayName("CWE-22 blocks path traversal, absolute paths, and prevents substring file deletion")
+  void testPathConfinementAndExactIdentifierMatch() {
+    final byte[] payload = "secret".getBytes(StandardCharsets.UTF_8);
+    assertThatThrownBy(
+            () ->
+                provider.upload(
+                    FileUploadRequestDto.builder()
+                        .originalFileName("doc.txt")
+                        .contentBytes(payload)
+                        .folderPath("../../etc")
+                        .build()))
+        .isInstanceOf(StorageConfigurationException.class);
+    assertThatThrownBy(
+            () ->
+                provider.upload(
+                    FileUploadRequestDto.builder()
+                        .originalFileName("doc.txt")
+                        .contentBytes(payload)
+                        .folderPath("/absolute/root")
+                        .build()))
+        .isInstanceOf(StorageConfigurationException.class);
+    assertThatThrownBy(() -> provider.download("../escape.txt"))
+        .isInstanceOf(StorageConfigurationException.class);
+    assertThatThrownBy(() -> provider.delete("sub/nested.txt"))
+        .isInstanceOf(StorageConfigurationException.class);
+
+    final FileUploadResultDto uploaded =
+        provider.upload(
+            FileUploadRequestDto.builder()
+                .originalFileName("unique-invoice.txt")
+                .contentBytes(payload)
+                .build());
+    assertThat(provider.delete("invoice").isDeleted()).isFalse();
+    assertThat(provider.exists(uploaded.getFileId())).isTrue();
   }
 }
 

@@ -54,6 +54,9 @@ public class TenantResolutionFilter implements Filter {
    * @param request servlet request
    */
   public void bindTenantIdIfPresent(final ServletRequest request) {
+    if (TenantContextHolder.isTenantBound()) {
+      return;
+    }
     if (!(request instanceof HttpServletRequest httpRequest)) {
       return;
     }

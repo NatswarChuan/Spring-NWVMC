@@ -91,12 +91,14 @@ public class ControllerRateLimitPartitionKeyTest {
 
     final Method spelMethod =
         SamplePartitionedRateLimitController.class.getMethod("spelLimited", String.class);
-    when(this.rateLimiterHelper.checkAndConsume("query-tenant", 5, 60)).thenReturn(4);
+    final String expectedBucket =
+        SamplePartitionedRateLimitController.class.getName() + ":spelLimited:query-tenant";
+    when(this.rateLimiterHelper.checkAndConsume(expectedBucket, 5, 60)).thenReturn(4);
 
     this.evaluatorHelper.evaluateRateLimit(
         SamplePartitionedRateLimitController.class, spelMethod, new Object[] {null});
 
-    verify(this.rateLimiterHelper).checkAndConsume("query-tenant", 5, 60);
+    verify(this.rateLimiterHelper).checkAndConsume(expectedBucket, 5, 60);
     assertThat(response.getHeader(RateLimitConstant.HEADER_RATE_LIMIT_REMAINING)).isEqualTo("4");
     assertThat(response.getHeader(RateLimitConstant.HEADER_RATE_LIMIT_RESET)).isNotBlank();
   }
@@ -135,7 +137,9 @@ public class ControllerRateLimitPartitionKeyTest {
 
     final Method spelMethod =
         SamplePartitionedRateLimitController.class.getMethod("spelLimited", String.class);
-    when(this.rateLimiterHelper.checkAndConsume("throttled-tenant", 5, 60))
+    final String expectedBucket =
+        SamplePartitionedRateLimitController.class.getName() + ":spelLimited:throttled-tenant";
+    when(this.rateLimiterHelper.checkAndConsume(expectedBucket, 5, 60))
         .thenThrow(new RateLimitExceededException("Quota exhausted"));
 
     assertThatThrownBy(

@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.aop.aspect;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import io.github.natswarchuan.common.constant.AspectOrderConstant;
 import io.github.natswarchuan.common.constant.CacheConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
@@ -23,6 +24,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.core.annotation.Order;
 
 /**
  * Runtime AOP aspect activating declarative {@link AutoCacheable} and {@link AutoCacheEvict}
@@ -35,6 +37,7 @@ import org.aspectj.lang.reflect.MethodSignature;
 @Slf4j
 @Aspect
 @AutoComponent
+@Order(AspectOrderConstant.ORDER_AUTO_CACHE)
 @RequiredArgsConstructor
 public class AutoCacheAspect {
 

@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.idempotent.provider;
 
 import io.github.natswarchuan.module.idempotent.dto.IdempotentRecordDto;
 import io.github.natswarchuan.module.idempotent.dto.IdempotentSaveRequestDto;
+import java.util.Objects;
 
 /**
  * Service Provider Interface (SPI) abstracting atomic idempotency token persistence and payload
@@ -41,7 +42,7 @@ public interface IdempotencyStoreProvider {
    * @return {@code true} when claimed exclusively by the caller
    */
   default boolean claimInFlightKey(final String key, final long ttlSeconds) {
-    return false;
+    return Objects.isNull(evaluateIdempotency(key, key, ttlSeconds));
   }
 
   /**

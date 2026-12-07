@@ -1,20 +1,19 @@
 package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.common.response.ApiResponse;
-import io.github.natswarchuan.core.annotation.CustomEndpoint;
 import io.github.natswarchuan.common.constant.CustomEndpointConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
+import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.util.DynamicResponseUtil;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.annotation.CustomEndpoint;
+import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.exception.CustomEndpointInvocationException;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.common.constant.StandardHttpStatus;
-import io.github.natswarchuan.core.annotation.AutoComponent;
-import io.github.natswarchuan.core.bridge.RuntimeContext;
-import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 
 /**
  * Helper component executing declarative custom endpoint invocations dynamically.
@@ -53,8 +52,7 @@ public final class CustomEndpointInvokerHelper {
 
     final Object targetBean = resolveDelegateBean(annotation.delegateBean());
     final String targetMethodName = resolveTargetMethodName(method, annotation);
-    final int argumentCount = resolveArgumentCount(args);
-    final Method targetMethod = findMatchingMethod(targetBean, targetMethodName, argumentCount);
+    final Method targetMethod = findMatchingMethod(targetBean, targetMethodName, method);
 
     log.info(
         CustomEndpointConstant.LOG_START_CUSTOM_ENDPOINT,
@@ -66,7 +64,7 @@ public final class CustomEndpointInvokerHelper {
 
     final Object rawResult = executeReflectiveInvocation(targetBean, targetMethod, args);
     log.info(CustomEndpointConstant.LOG_FINISH_CUSTOM_ENDPOINT, annotation.path(), targetMethodName);
-    return packageInvocationResult(rawResult);
+    return DynamicResponseUtil.packageResponse(method, rawResult);
   }
 
   /**
@@ -134,6 +132,27 @@ public final class CustomEndpointInvokerHelper {
       return CommonConstant.ZERO;
     }
     return args.length;
+  }
+
+  /**
+   * Locates a matching public method preferring exact parameter types before falling back to
+   * parameter arity matching.
+   *
+   * @param targetBean target Spring bean instance
+   * @param methodName target method name
+   * @param controllerMethod declared controller interface method descriptor
+   * @return matching method descriptor
+   */
+  public Method findMatchingMethod(
+      final Object targetBean, final String methodName, final Method controllerMethod) {
+    Objects.requireNonNull(targetBean);
+    final Method exactMethod =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            targetBean.getClass(), methodName, controllerMethod.getParameterTypes());
+    if (Objects.nonNull(exactMethod)) {
+      return exactMethod;
+    }
+    return findMatchingMethod(targetBean, methodName, controllerMethod.getParameterCount());
   }
 
   /**
@@ -224,6 +243,9 @@ public final class CustomEndpointInvokerHelper {
    * @return normalized ApiResponse
    */
   public Object packageInvocationResult(final Object rawResult) {
+    if (DynamicResponseUtil.isResponseEntityInstance(rawResult)) {
+      return rawResult;
+    }
     if (rawResult instanceof ApiResponse<?> apiResponse) {
       return apiResponse;
     }

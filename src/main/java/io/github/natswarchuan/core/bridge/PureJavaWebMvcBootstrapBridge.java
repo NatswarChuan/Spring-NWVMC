@@ -9,9 +9,11 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.resolver.AutoBodyMethodArgumentResolver;
 import io.github.natswarchuan.config.resolver.AutoParamMethodArgumentResolver;
 import io.github.natswarchuan.config.handler.AutoResponseBodyMethodReturnValueHandler;
+import io.github.natswarchuan.config.properties.FileStorageProperties;
 import io.github.natswarchuan.config.resolver.AutoVariableMethodArgumentResolver;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
+import io.github.natswarchuan.module.storage.controller.FileStorageController;
 import java.beans.Introspector;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -185,6 +187,9 @@ public final class PureJavaWebMvcBootstrapBridge {
         AutoRestController.class
     );
     for (final Class<?> controllerClass : controllerClasses) {
+      if (!shouldRegisterControllerClass(applicationContext, controllerClass)) {
+        continue;
+      }
       final String beanName = Introspector.decapitalize(controllerClass.getSimpleName());
       Object bean = SpringRuntimeBridge.getBean(applicationContext, beanName);
       if (Objects.isNull(bean)) {
@@ -194,6 +199,37 @@ public final class PureJavaWebMvcBootstrapBridge {
         SpringMvcEndpointBridge.registerConcreteControllerEndpoints(mappingHandler, bean);
       }
     }
+  }
+
+  /**
+   * Determines whether a discovered framework controller class should register HTTP routes based on
+   * active feature switches.
+   *
+   * @param applicationContext host ApplicationContext
+   * @param controllerClass discovered {@link AutoRestController} concrete class
+   * @return {@code true} to bind endpoints into {@code RequestMappingHandlerMapping}
+   */
+  public static boolean shouldRegisterControllerClass(
+      final Object applicationContext, final Class<?> controllerClass) {
+    if (Objects.equals(controllerClass, FileStorageController.class)) {
+      return isStorageEnabled(applicationContext);
+    }
+    return true;
+  }
+
+  /**
+   * Resolves whether the storage subsystem is enabled from bound {@link FileStorageProperties}.
+   *
+   * @param applicationContext host ApplicationContext
+   * @return {@code true} when enabled or when properties bean is absent
+   */
+  public static boolean isStorageEnabled(final Object applicationContext) {
+    final FileStorageProperties props =
+        SpringRuntimeBridge.getBean(applicationContext, FileStorageProperties.class);
+    if (Objects.isNull(props)) {
+      return true;
+    }
+    return props.isEnabled();
   }
 
   /**

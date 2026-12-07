@@ -12,15 +12,14 @@ import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.core.bridge.handler.HttpFilterHandler;
 import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
-import io.github.natswarchuan.module.security.constant.TenantConstant;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.github.natswarchuan.module.security.helper.DynamicDatabaseRbacProviderHelper;
 import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
 import io.github.natswarchuan.module.security.model.EnterpriseUserPrincipal;
 import io.github.natswarchuan.module.security.model.SecurityGrantedAuthority;
+import io.github.natswarchuan.module.security.util.JwtTenantClaimUtil;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -75,56 +74,32 @@ public class JwtAuthenticationFilter implements HttpFilterHandler {
       final DynamicFilterChain filterChain)
       throws Exception {
     final boolean alreadyBound = TenantContextHolder.isTenantBound();
-    final String effectiveTenant = resolveEffectiveTenantId(request);
-    final boolean boundHere = bindTenantIfMissing(alreadyBound, effectiveTenant);
+    final String previousTenant = JwtTenantClaimUtil.captureBoundTenant(alreadyBound);
+    final String headerTenant = JwtTenantClaimUtil.resolveEffectiveTenantId(request);
     try {
       final String token = extractBearerToken(request);
-      if (Objects.nonNull(token)) {
-        authenticateUserWithToken(token);
-      }
+      authenticateOrBindHeaderTenant(token, alreadyBound, headerTenant);
       filterChain.doFilter(request, response);
     } finally {
-      restoreTenantIfBound(boundHere);
+      JwtTenantClaimUtil.restorePreviousTenant(alreadyBound, previousTenant);
     }
   }
 
-  /** Resolves active tenant ID from bound context or fallback {@code X-Tenant-ID} header. */
-  public String resolveEffectiveTenantId(final DynamicHttpRequest request) {
-    if (TenantContextHolder.isTenantBound()) {
-      return TenantContextHolder.getTenantId();
-    }
-    if (Objects.isNull(request)) {
-      return null;
-    }
-    final String headerTenant = request.getHeader(TenantConstant.HEADER_TENANT_ID);
-    if (Objects.isNull(headerTenant)) {
-      return null;
-    }
-    final String trimmedTenant = headerTenant.trim();
-    if (trimmedTenant.isEmpty()) {
-      return null;
-    }
-    return trimmedTenant;
-  }
-
-  /** Binds effective tenant into {@link TenantContextHolder} only when unbound upstream. */
-  public boolean bindTenantIfMissing(final boolean alreadyBound, final String effectiveTenant) {
-    if (alreadyBound) {
-      return false;
-    }
-    if (Objects.isNull(effectiveTenant)) {
-      return false;
-    }
-    TenantContextHolder.setTenantId(effectiveTenant);
-    return true;
-  }
-
-  /** Clears {@link TenantContextHolder} when bound dynamically inside this filter invocation. */
-  public void restoreTenantIfBound(final boolean boundHere) {
-    if (!boundHere) {
+  /**
+   * Authenticates the Bearer JWT (enforcing claim-level tenant binding) or falls back to binding
+   * the request header tenant when unauthenticated.
+   *
+   * @param token Bearer token string or {@code null}
+   * @param alreadyBound whether {@link TenantContextHolder} was already bound upstream
+   * @param headerTenant normalized {@code X-Tenant-ID} header value or {@code null}
+   */
+  public void authenticateOrBindHeaderTenant(
+      final String token, final boolean alreadyBound, final String headerTenant) {
+    if (Objects.nonNull(token)) {
+      authenticateUserWithTokenAndTenant(token, alreadyBound, headerTenant);
       return;
     }
-    TenantContextHolder.clear();
+    JwtTenantClaimUtil.bindTenantIfMissing(alreadyBound, headerTenant);
   }
 
   /**
@@ -182,11 +157,26 @@ public class JwtAuthenticationFilter implements HttpFilterHandler {
    * @param token JWT token string
    */
   public void authenticateUserWithToken(final String token) {
+    authenticateUserWithTokenAndTenant(token, TenantContextHolder.isTenantBound(), null);
+  }
+
+  /**
+   * Authenticates caller with token, enforces signed {@code tenantId} claim alignment before DB
+   * RBAC resolution, and populates security context.
+   *
+   * @param token JWT token string
+   * @param alreadyBound whether upstream tenant context was already set
+   * @param headerTenant optional {@code X-Tenant-ID} request header value
+   */
+  public void authenticateUserWithTokenAndTenant(
+      final String token, final boolean alreadyBound, final String headerTenant) {
     final EnterpriseUserPrincipal principal = resolveValidPrincipal(token);
     if (Objects.isNull(principal)) {
       log.warn(CommonConstant.STR_INVALID_OR_EXPIRED_JWT_TOKEN_DETECTE);
+      JwtTenantClaimUtil.bindTenantIfMissing(alreadyBound, headerTenant);
       return;
     }
+    JwtTenantClaimUtil.enforceAndBindTenantClaim(principal, alreadyBound, headerTenant);
     final EnterpriseUserPrincipal enriched = enrichPrincipalAuthorities(principal);
     SecurityRuntimeBridge.setAuthentication(enriched, null, enriched.getAuthorities());
     log.info(
@@ -206,7 +196,7 @@ public class JwtAuthenticationFilter implements HttpFilterHandler {
     if (isAuthorityEnrichmentDisabled()) {
       return basePrincipal;
     }
-    final Set<String> merged = collectExistingAuthorities(basePrincipal);
+    final Set<String> merged = JwtTenantClaimUtil.collectExistingAuthorities(basePrincipal);
     if (Objects.nonNull(this.databaseRbacProviderHelper)) {
       merged.addAll(
           this.databaseRbacProviderHelper.resolveAuthoritiesForSubject(
@@ -236,26 +226,6 @@ public class JwtAuthenticationFilter implements HttpFilterHandler {
   }
 
   /**
-   * Collects existing roles and granted authority strings from the decoded JWT principal.
-   *
-   * @param basePrincipal decoded JWT principal
-   * @return mutable set of authority tokens
-   */
-  public Set<String> collectExistingAuthorities(final EnterpriseUserPrincipal basePrincipal) {
-    final Set<String> collected = new LinkedHashSet<>();
-    if (Objects.nonNull(basePrincipal.getRoles())) {
-      collected.addAll(basePrincipal.getRoles());
-    }
-    for (final Object authority : basePrincipal.getAuthorities()) {
-      final String text = SecurityRuntimeBridge.extractAuthorityString(authority);
-      if (Objects.nonNull(text)) {
-        collected.add(text);
-      }
-    }
-    return collected;
-  }
-
-  /**
    * Runs authority augmentation hooks across registered customizers when available.
    *
    * @param basePrincipal decoded principal
@@ -272,21 +242,13 @@ public class JwtAuthenticationFilter implements HttpFilterHandler {
   }
 
   /**
-   * Resolves a validated {@link EnterpriseUserPrincipal} from the JWT token, or returns {@code
-   * null}.
+   * Resolves a validated {@link EnterpriseUserPrincipal} from the JWT token via single-pass
+   * signature and expiration parsing, or returns {@code null}.
    *
    * @param token JWT token string
    * @return resolved principal or {@code null}
    */
   public EnterpriseUserPrincipal resolveValidPrincipal(final String token) {
-    final EnterpriseUserPrincipal fastPrincipal =
-        jwtTokenProviderHelper.extractPrincipalIfValid(token);
-    if (Objects.nonNull(fastPrincipal)) {
-      return fastPrincipal;
-    }
-    if (jwtTokenProviderHelper.validateToken(token)) {
-      return jwtTokenProviderHelper.extractPrincipal(token);
-    }
-    return null;
+    return jwtTokenProviderHelper.extractPrincipalIfValid(token);
   }
 }

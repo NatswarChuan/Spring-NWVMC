@@ -3,22 +3,19 @@ package io.github.natswarchuan.module.studio.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EscapeHatchConstant;
 import io.github.natswarchuan.common.constant.EscapeHatchTemplateConstant;
-import io.github.natswarchuan.common.util.LambdaAccessorUtil;
-import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.module.studio.dto.EjectedCodeBundleDto;
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Pure static Code Ejection engine generating standalone, enterprise-compliant Spring Boot 3
+ * Pure static Code Ejection orchestrator synthesizing standalone, compilable Spring Boot 3
  * Controller, Service, ServiceImpl, Repository, and DTO Java files from any
  * {@code @AutoRestController} entity graph.
  *
  * @author NatswarChuan
- * @version 0.0.3
+ * @version 0.1.1
  * @since 2026-11-15
  */
 public final class ControllerEjectionGeneratorUtil {
@@ -41,44 +38,30 @@ public final class ControllerEjectionGeneratorUtil {
     final String safePackage = resolveBasePackage(entityClass, basePackage);
     final String entityName = entityClass.getSimpleName();
     final String entityPkg = resolveEntityPackage(entityClass);
-    final String controllerPkg = safePackage + EscapeHatchConstant.PKG_SUFFIX_CONTROLLER;
-    final String servicePkg = safePackage + EscapeHatchConstant.PKG_SUFFIX_SERVICE;
-    final String serviceImplPkg = safePackage + EscapeHatchConstant.PKG_SUFFIX_SERVICE_IMPL;
-    final String repositoryPkg = safePackage + EscapeHatchConstant.PKG_SUFFIX_REPOSITORY;
-    final String dtoPkg = safePackage + EscapeHatchConstant.PKG_SUFFIX_DTO;
-
     final Map<String, String> files = new LinkedHashMap<>();
     files.put(
         entityName + EscapeHatchConstant.SUFFIX_EJECTED_DTO_FILE,
-        buildDtoSource(entityClass, dtoPkg, entityPkg));
+        buildDtoSource(entityClass, safePackage + EscapeHatchConstant.PKG_SUFFIX_DTO, entityPkg));
     files.put(
         entityName + EscapeHatchConstant.SUFFIX_EJECTED_REPOSITORY_FILE,
         String.format(
-            EscapeHatchTemplateConstant.TEMPLATE_REPOSITORY, repositoryPkg, entityPkg, entityName));
+            EscapeHatchTemplateConstant.TEMPLATE_REPOSITORY,
+            safePackage + EscapeHatchConstant.PKG_SUFFIX_REPOSITORY,
+            entityPkg,
+            entityName));
     files.put(
         entityName + EscapeHatchConstant.SUFFIX_EJECTED_SERVICE_FILE,
         String.format(
-            EscapeHatchTemplateConstant.TEMPLATE_SERVICE, servicePkg, dtoPkg, entityName));
+            EscapeHatchTemplateConstant.TEMPLATE_SERVICE,
+            safePackage + EscapeHatchConstant.PKG_SUFFIX_SERVICE,
+            safePackage + EscapeHatchConstant.PKG_SUFFIX_DTO,
+            entityName));
     files.put(
         entityName + EscapeHatchConstant.SUFFIX_EJECTED_SERVICE_IMPL_FILE,
-        String.format(
-            EscapeHatchTemplateConstant.TEMPLATE_SERVICE_IMPL,
-            serviceImplPkg,
-            dtoPkg,
-            entityName,
-            entityPkg,
-            repositoryPkg,
-            servicePkg));
+        formatServiceImplSource(safePackage, entityPkg, entityName));
     files.put(
         entityName + EscapeHatchConstant.SUFFIX_EJECTED_CONTROLLER_FILE,
-        String.format(
-            EscapeHatchTemplateConstant.TEMPLATE_CONTROLLER,
-            controllerPkg,
-            dtoPkg,
-            entityName,
-            servicePkg,
-            basePath));
-
+        formatControllerSource(safePackage, entityName, basePath));
     return EjectedCodeBundleDto.builder()
         .entityName(entityName)
         .basePath(basePath)
@@ -88,8 +71,46 @@ public final class ControllerEjectionGeneratorUtil {
   }
 
   /**
-   * Builds standalone DTO source code complete with Builder-based {@code fromEntity} and {@code
-   * toEntity} conversions.
+   * Formats ejected transactional Spring {@code @Service} implementation source code.
+   *
+   * @param basePkg root Java package
+   * @param entityPkg declaring entity package
+   * @param entityName entity simple class name
+   * @return formatted service implementation source code
+   */
+  public static String formatServiceImplSource(
+      final String basePkg, final String entityPkg, final String entityName) {
+    return String.format(
+        EscapeHatchTemplateConstant.TEMPLATE_SERVICE_IMPL,
+        basePkg + EscapeHatchConstant.PKG_SUFFIX_SERVICE_IMPL,
+        basePkg + EscapeHatchConstant.PKG_SUFFIX_DTO,
+        entityName,
+        entityPkg,
+        basePkg + EscapeHatchConstant.PKG_SUFFIX_REPOSITORY,
+        basePkg + EscapeHatchConstant.PKG_SUFFIX_SERVICE);
+  }
+
+  /**
+   * Formats ejected {@code @RestController} source code.
+   *
+   * @param basePkg root Java package
+   * @param entityName entity simple class name
+   * @param basePath normalized REST endpoint URI base path
+   * @return formatted controller source code
+   */
+  public static String formatControllerSource(
+      final String basePkg, final String entityName, final String basePath) {
+    return String.format(
+        EscapeHatchTemplateConstant.TEMPLATE_CONTROLLER,
+        basePkg + EscapeHatchConstant.PKG_SUFFIX_CONTROLLER,
+        basePkg + EscapeHatchConstant.PKG_SUFFIX_DTO,
+        entityName,
+        basePkg + EscapeHatchConstant.PKG_SUFFIX_SERVICE,
+        basePath);
+  }
+
+  /**
+   * Delegates DTO source generation to {@link ControllerEjectionDtoUtil}.
    *
    * @param entityClass target entity class
    * @param dtoPkg destination package for generated DTO
@@ -98,75 +119,7 @@ public final class ControllerEjectionGeneratorUtil {
    */
   public static String buildDtoSource(
       final Class<?> entityClass, final String dtoPkg, final String entityPkg) {
-    final String entityName = entityClass.getSimpleName();
-    final StringBuilder sb = new StringBuilder();
-    sb.append(
-        String.format(
-            EscapeHatchTemplateConstant.TEMPLATE_DTO_HEADER, dtoPkg, entityPkg, entityName));
-    final java.util.List<Field> fields =
-        ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass);
-    appendDtoFields(sb, fields);
-    appendFromEntityMapper(sb, entityName, fields);
-    appendToEntityMapper(sb, entityName, fields);
-    sb.append(EscapeHatchTemplateConstant.TEMPLATE_DTO_FOOTER);
-    return sb.toString();
-  }
-
-  /**
-   * Appends eligible entity fields to generated DTO body.
-   *
-   * @param sb target buffer
-   * @param fields entity hierarchy fields
-   */
-  public static void appendDtoFields(final StringBuilder sb, final java.util.List<Field> fields) {
-    for (final Field field : fields) {
-      if (isEligibleDtoField(field)) {
-        sb.append(
-            String.format(
-                EscapeHatchTemplateConstant.TEMPLATE_DTO_FIELD,
-                field.getType().getCanonicalName(),
-                field.getName()));
-      }
-    }
-  }
-
-  /**
-   * Appends Builder-based {@code fromEntity} mapper lines.
-   *
-   * @param sb target buffer
-   * @param entityName entity simple name
-   * @param fields entity hierarchy fields
-   */
-  public static void appendFromEntityMapper(
-      final StringBuilder sb, final String entityName, final java.util.List<Field> fields) {
-    sb.append(String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_MAPPERS_HEADER, entityName));
-    for (final Field field : fields) {
-      if (isEligibleDtoField(field)) {
-        sb.append(
-            String.format(
-                EscapeHatchTemplateConstant.TEMPLATE_DTO_FROM_LINE,
-                field.getName(),
-                LambdaAccessorUtil.capitalizePropertyName(field.getName())));
-      }
-    }
-  }
-
-  /**
-   * Appends Builder-based {@code toEntity} mapper lines.
-   *
-   * @param sb target buffer
-   * @param entityName entity simple name
-   * @param fields entity hierarchy fields
-   */
-  public static void appendToEntityMapper(
-      final StringBuilder sb, final String entityName, final java.util.List<Field> fields) {
-    sb.append(String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_HEADER, entityName));
-    for (final Field field : fields) {
-      if (isEligibleDtoField(field)) {
-        sb.append(
-            String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_LINE, field.getName()));
-      }
-    }
+    return ControllerEjectionDtoUtil.buildDtoSource(entityClass, dtoPkg, entityPkg);
   }
 
   /**
@@ -176,13 +129,7 @@ public final class ControllerEjectionGeneratorUtil {
    * @return {@code true} if non-static and non-synthetic
    */
   public static boolean isEligibleDtoField(final Field field) {
-    if (Modifier.isStatic(field.getModifiers())) {
-      return false;
-    }
-    if (field.getName().startsWith(EscapeHatchTemplateConstant.PREFIX_DOLLAR_SYNTHETIC)) {
-      return false;
-    }
-    return !Objects.equals(field.getName(), EscapeHatchTemplateConstant.FIELD_SERIAL_VERSION_UID);
+    return ControllerEjectionDtoUtil.isEligibleDtoField(field);
   }
 
   /**

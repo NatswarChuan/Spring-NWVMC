@@ -1,14 +1,19 @@
 package io.github.natswarchuan.exception.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
+import io.github.natswarchuan.common.constant.I18nContextConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.response.ValidationErrorDetail;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.security.util.SecurityErrorResponseUtil;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -47,6 +52,20 @@ public final class ExceptionResponseFactoryUtil {
   }
 
   /**
+   * Resolves a localized error message delegating to {@link SecurityErrorResponseUtil}.
+   *
+   * @param messageHelper i18n message helper
+   * @param errorCode i18n error code key
+   * @param fallbackMessage default message if translation is unavailable
+   * @return resolved non-null message string
+   */
+  public static String resolveLocalizedText(
+      final MessageHelper messageHelper, final String errorCode, final String fallbackMessage) {
+    return SecurityErrorResponseUtil.resolveLocalizedMessage(
+        messageHelper, errorCode, fallbackMessage);
+  }
+
+  /**
    * Builds a localized {@link ApiResponse} payload resolving via {@link SecurityErrorResponseUtil}.
    *
    * @param messageHelper i18n message helper
@@ -56,9 +75,64 @@ public final class ExceptionResponseFactoryUtil {
    */
   public static ApiResponse<Void> buildLocalizedErrorPayload(
       final MessageHelper messageHelper, final String errorCode, final String fallbackMessage) {
-    final String localized =
-        SecurityErrorResponseUtil.resolveLocalizedMessage(messageHelper, errorCode, fallbackMessage);
+    final String localized = resolveLocalizedText(messageHelper, errorCode, fallbackMessage);
     return ApiResponse.error(errorCode, localized);
+  }
+
+  /**
+   * Builds a localized HTTP error {@code ResponseEntity} with {@code X-Request-ID} trace header.
+   *
+   * @param messageHelper i18n message helper
+   * @param statusCode HTTP status code
+   * @param errorCode i18n error code key
+   * @param fallbackMessage default message if translation is unavailable
+   * @return bridged HTTP response entity
+   */
+  public static Object buildLocalizedErrorEntity(
+      final MessageHelper messageHelper,
+      final int statusCode,
+      final String errorCode,
+      final String fallbackMessage) {
+    final ApiResponse<Void> payload =
+        buildLocalizedErrorPayload(messageHelper, errorCode, fallbackMessage);
+    return SpringRuntimeBridge.createResponseEntity(statusCode, payload.getTraceId(), payload);
+  }
+
+  /**
+   * Builds a localized HTTP 400 validation error entity carrying extracted field details.
+   *
+   * @param messageHelper i18n message helper
+   * @param details extracted validation field errors
+   * @return bridged HTTP 400 response entity
+   */
+  public static Object buildLocalizedValidationEntity(
+      final MessageHelper messageHelper, final List<ValidationErrorDetail> details) {
+    final String msg =
+        resolveLocalizedText(
+            messageHelper, ErrorConstant.ERR_VALIDATION_FAILED, ErrorConstant.MSG_VALIDATION_FAILED);
+    final ApiResponse<List<ValidationErrorDetail>> payload =
+        ApiResponse.errorWithData(ErrorConstant.ERR_VALIDATION_FAILED, msg, details);
+    return SpringRuntimeBridge.createResponseEntity(
+        StandardHttpStatus.BAD_REQUEST.value(), payload.getTraceId(), payload);
+  }
+
+  /**
+   * Builds a localized HTTP 404 resource-not-found entity preserving {@code ERR_RESOURCE_NOT_FOUND}.
+   *
+   * @param messageHelper i18n message helper
+   * @return bridged HTTP 404 response entity
+   */
+  public static Object buildLocalizedNotFoundEntity(final MessageHelper messageHelper) {
+    final ApiResponse<Void> payload =
+        buildLocalizedErrorPayload(
+                messageHelper,
+                I18nContextConstant.KEY_ERR_CONTAINER_404,
+                ErrorConstant.MSG_RESOURCE_NOT_FOUND)
+            .toBuilder()
+            .code(ErrorConstant.ERR_RESOURCE_NOT_FOUND)
+            .build();
+    return SpringRuntimeBridge.createResponseEntity(
+        StandardHttpStatus.NOT_FOUND.value(), payload.getTraceId(), payload);
   }
 
   /**

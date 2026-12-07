@@ -51,7 +51,8 @@ public final class DevStudioHeadUtil {
         .replace(DevStudioHtmlMarkupConstant.RAW_AMP, DevStudioHtmlMarkupConstant.ESC_AMP)
         .replace(DevStudioHtmlMarkupConstant.RAW_LT, DevStudioHtmlMarkupConstant.ESC_LT)
         .replace(DevStudioHtmlMarkupConstant.RAW_GT, DevStudioHtmlMarkupConstant.ESC_GT)
-        .replace(DevStudioHtmlMarkupConstant.RAW_QUOT, DevStudioHtmlMarkupConstant.ESC_QUOT);
+        .replace(DevStudioHtmlMarkupConstant.RAW_QUOT, DevStudioHtmlMarkupConstant.ESC_QUOT)
+        .replace(DevStudioHtmlMarkupConstant.RAW_APOS, DevStudioHtmlMarkupConstant.ESC_HTML_APOS);
   }
 
   /**
@@ -68,7 +69,12 @@ public final class DevStudioHeadUtil {
         .replace(
             DevStudioHtmlMarkupConstant.RAW_BACKSLASH, DevStudioHtmlMarkupConstant.ESC_BACKSLASH)
         .replace(DevStudioHtmlMarkupConstant.RAW_APOS, DevStudioHtmlMarkupConstant.ESC_APOS)
-        .replace(DevStudioHtmlMarkupConstant.RAW_NEWLINE, DevStudioHtmlMarkupConstant.ESC_NEWLINE);
+        .replace(DevStudioHtmlMarkupConstant.RAW_QUOT, DevStudioHtmlMarkupConstant.ESC_JS_QUOT)
+        .replace(DevStudioHtmlMarkupConstant.RAW_CR, DevStudioHtmlMarkupConstant.ESC_CR)
+        .replace(DevStudioHtmlMarkupConstant.RAW_NEWLINE, DevStudioHtmlMarkupConstant.ESC_NEWLINE)
+        .replace(DevStudioHtmlMarkupConstant.RAW_LT, DevStudioHtmlMarkupConstant.ESC_JS_LT)
+        .replace(DevStudioHtmlMarkupConstant.RAW_GT, DevStudioHtmlMarkupConstant.ESC_JS_GT)
+        .replace(DevStudioHtmlMarkupConstant.RAW_AMP, DevStudioHtmlMarkupConstant.ESC_JS_AMP);
   }
 
   /**

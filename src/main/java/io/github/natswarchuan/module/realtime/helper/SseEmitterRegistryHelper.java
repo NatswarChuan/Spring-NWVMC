@@ -120,9 +120,12 @@ public final class SseEmitterRegistryHelper {
    */
   @SuppressWarnings("unchecked")
   public <T> T createEmitter(final String entityName) {
-    log.debug(LogConstant.START_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, entityName, entityName);
+    final String channelKey =
+        SseEmitterReflectionUtil.resolveScopedChannelKey(
+            entityName, SseEmitterReflectionUtil.captureActiveTenantId());
+    log.debug(LogConstant.START_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, entityName, channelKey);
     if (!isSseStreamingEnabled()) {
-      log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, entityName);
+      log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, channelKey);
       return null;
     }
     final Object emitter = instantiateSseEmitter();
@@ -130,20 +133,20 @@ public final class SseEmitterRegistryHelper {
       return null;
     }
     final CopyOnWriteArrayList<Object> list = emitterMap.computeIfAbsent(
-        entityName, k -> new CopyOnWriteArrayList<>());
+        channelKey, k -> new CopyOnWriteArrayList<>());
     evictOldestEmitterIfNeeded(list);
     list.add(emitter);
-    registerCallbacks(entityName, emitter);
-    sendHeartbeat(entityName, emitter);
+    registerCallbacks(channelKey, emitter);
+    sendHeartbeat(channelKey, emitter);
     syncRealtimeConnectionMetric();
-    log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, entityName);
+    log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, channelKey);
     return (T) emitter;
   }
 
   /**
-   * Evicts the oldest emitter when subscriber capacity reaches configured limit.
+   * Evicts and closes the oldest emitter when subscriber capacity reaches configured limit.
    *
-   * @param list entity subscriber list
+   * @param list channel subscriber list
    */
   public void evictOldestEmitterIfNeeded(final CopyOnWriteArrayList<Object> list) {
     if (list.size() < resolveMaxEmittersLimit()) {
@@ -151,7 +154,9 @@ public final class SseEmitterRegistryHelper {
     }
     final java.util.Iterator<Object> iterator = list.iterator();
     if (iterator.hasNext()) {
-      list.remove(iterator.next());
+      final Object evicted = iterator.next();
+      list.remove(evicted);
+      SseEmitterReflectionUtil.completeEmitterSafely(evicted);
     }
   }
 
@@ -196,19 +201,39 @@ public final class SseEmitterRegistryHelper {
    * @param data event payload data
    */
   public void broadcast(final String entityName, final String eventType, final Object data) {
-    log.debug(LogConstant.START_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, entityName, eventType);
-    final List<Object> list = emitterMap.get(entityName);
+    broadcastToTenant(
+        entityName, SseEmitterReflectionUtil.captureActiveTenantId(), eventType, data);
+  }
+
+  /**
+   * Broadcasts entity change event exclusively to subscribers matching the target tenant channel.
+   *
+   * @param entityName entity class name
+   * @param tenantId target tenant identifier (nullable when global)
+   * @param eventType lifecycle event action identifier
+   * @param data sanitized event payload data
+   */
+  public void broadcastToTenant(
+      final String entityName,
+      final String tenantId,
+      final String eventType,
+      final Object data) {
+    final String channelKey =
+        SseEmitterReflectionUtil.resolveScopedChannelKey(entityName, tenantId);
+    log.debug(
+        LogConstant.START_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, channelKey, eventType);
+    final List<Object> list = emitterMap.get(channelKey);
     if (Objects.isNull(list)) {
-      log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, entityName);
+      log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, channelKey);
       return;
     }
     final Object eventObj = buildSseEvent(EventConstant.SSE_EVENT_NAME_CHANGE, eventType, data);
     for (final Object emitter : list) {
-      if (!SseEmitterReflectionUtil.sendEventObject(entityName, emitter, eventObj)) {
-        removeEmitter(entityName, emitter);
+      if (!SseEmitterReflectionUtil.sendEventObject(channelKey, emitter, eventObj)) {
+        removeEmitter(channelKey, emitter);
       }
     }
-    log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, entityName);
+    log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, channelKey);
   }
 
   /**
@@ -230,21 +255,22 @@ public final class SseEmitterRegistryHelper {
    * @param emitter target SseEmitter instance
    */
   public void removeEmitter(final String entityName, final Object emitter) {
-    final List<Object> list = emitterMap.get(entityName);
+    final String channelKey =
+        SseEmitterReflectionUtil.resolveScopedChannelKey(
+            entityName, SseEmitterReflectionUtil.captureActiveTenantId());
+    final List<Object> list = emitterMap.get(channelKey);
     if (Objects.nonNull(list)) {
       list.remove(emitter);
       syncRealtimeConnectionMetric();
     }
   }
 
-  /**
-   * Counts active SSE connections for target entity.
-   *
-   * @param entityName entity class name
-   * @return count of open connections
-   */
+  /** Counts active SSE connections for target entity within the active tenant channel. */
   public int getActiveCount(final String entityName) {
-    final List<Object> list = emitterMap.get(entityName);
+    final String channelKey =
+        SseEmitterReflectionUtil.resolveScopedChannelKey(
+            entityName, SseEmitterReflectionUtil.captureActiveTenantId());
+    final List<Object> list = emitterMap.get(channelKey);
     if (Objects.isNull(list)) {
       return CommonConstant.ZERO;
     }

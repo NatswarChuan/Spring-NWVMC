@@ -126,5 +126,61 @@ public final class WebhookConstant {
    * Log message on HMAC signature calculation finish.
    */
   public static final String LOG_SIGNATURE_FINISH = "Finished HMAC signature computation successfully";
+
+  /** Allowed outbound webhook URI scheme HTTP. */
+  public static final String SCHEME_HTTP = "http";
+
+  /** Allowed outbound webhook URI scheme HTTPS. */
+  public static final String SCHEME_HTTPS = "https";
+
+  /** Restricted loopback hostname blocked by SSRF guard. */
+  public static final String HOST_LOCALHOST = "localhost";
+
+  /** Error message when SSRF guard blocks internal, loopback, or metadata targets. */
+  public static final String ERR_SSRF_BLOCKED =
+      "Blocked outbound webhook URL targeting private, loopback, or restricted network space";
+
+  /** JSON Content-Type header value for outbound webhook deliveries. */
+  public static final String MEDIA_TYPE_JSON_UTF8 = "application/json; charset=UTF-8";
+
+  /** HTTP status code lower inclusive bound for successful webhook delivery. */
+  public static final int HTTP_STATUS_SUCCESS_MIN = 200;
+
+  /** HTTP status code upper inclusive bound for successful webhook delivery. */
+  public static final int HTTP_STATUS_SUCCESS_MAX = 299;
+
+  /** IPv6 byte count for ULA detection. */
+  public static final int IPV6_BYTE_LENGTH = 16;
+
+  /** Bitmask isolating top 7 bits of IPv6 ULA prefix fc00::/7. */
+  public static final int IPV6_ULA_MASK = 0xFE;
+
+  /** IPv6 ULA prefix byte value fc. */
+  public static final int IPV6_ULA_PREFIX = 0xFC;
+
+  /** IPv4 byte count for CGNAT detection. */
+  public static final int IPV4_BYTE_LENGTH = 4;
+
+  /** Unsigned byte bitmask for raw IP octet arithmetic. */
+  public static final int BYTE_UNSIGNED_MASK = 0xFF;
+
+  /** First octet of RFC 6598 Carrier-Grade NAT space (100.64.0.0/10). */
+  public static final int CGNAT_FIRST_OCTET = 100;
+
+  /** Bitmask isolating top 2 bits of RFC 6598 second octet. */
+  public static final int CGNAT_SECOND_MASK = 0xC0;
+
+  /** Masked second octet value for RFC 6598 (64). */
+  public static final int CGNAT_SECOND_PREFIX = 64;
+
+  /** Redirect disabled HTTP error code used in SSRF-safe transport telemetry. */
+  public static final String LOG_WEBHOOK_DISPATCH_ERROR =
+      "Webhook delivery failed cleanly without disrupting transaction: target={}, reason={}";
+
+  /** Single space delimiter separating HTTP method and status code in delivery diagnostics. */
+  public static final String SPACE_DELIMITER = " ";
+
+  /** Colon-space delimiter separating SSRF error message prefix from target URI. */
+  public static final String COLON_SPACE_DELIMITER = ": ";
 }
 

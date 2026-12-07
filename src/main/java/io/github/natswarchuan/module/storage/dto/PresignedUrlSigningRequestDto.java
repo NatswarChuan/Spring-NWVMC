@@ -40,5 +40,8 @@ public class PresignedUrlSigningRequestDto {
 
   /** Presigned URL expiration TTL duration in seconds. */
   private long expirationSeconds;
+
+  /** Optional explicit scheme prefix ({@code http://} or {@code https://}). */
+  private String scheme;
 }
 

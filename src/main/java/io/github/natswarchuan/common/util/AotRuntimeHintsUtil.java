@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -182,6 +183,15 @@ public final class AotRuntimeHintsUtil {
       registerTypeGraph(hints, parameterized.getRawType());
       for (final Type typeArg : parameterized.getActualTypeArguments()) {
         registerTypeGraph(hints, typeArg);
+      }
+      return;
+    }
+    if (type instanceof WildcardType wildcard) {
+      for (final Type upper : wildcard.getUpperBounds()) {
+        registerTypeGraph(hints, upper);
+      }
+      for (final Type lower : wildcard.getLowerBounds()) {
+        registerTypeGraph(hints, lower);
       }
     }
   }

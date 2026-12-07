@@ -47,7 +47,7 @@ class DevStudioHtmlBuilderHelperTest {
     assertThat(html).isNotNull();
     assertThat(html).contains("<!DOCTYPE html><html lang=\"en\" dir=\"ltr\">");
     assertThat(html).contains("Spring-NWVMC Developer Live Studio");
-    assertThat(html).contains("v0.1.0 (Java 21 LTS)");
+    assertThat(html).contains("v0.1.1 (Java 21 LTS)");
     assertThat(html).contains("ONLINE - READY");
     assertThat(html).contains("id=\"langSelector\"");
     assertThat(html).contains("/swagger-ui/index.html");
@@ -104,5 +104,20 @@ class DevStudioHtmlBuilderHelperTest {
     final String html = htmlBuilderHelper.buildStudioHtml(Map.of());
     assertThat(html).contains("Spring-NWVMC Developer Live Studio");
     assertThat(html).contains("Live In-Browser API Tester");
+  }
+
+  @Test
+  @DisplayName("Should neutralize script and attribute injection payloads inside controller cards")
+  void shouldNeutralizeXssPayloadsInControllerCards() {
+    final String xssHtml =
+        htmlBuilderHelper.buildStudioHtml(
+            Map.of(
+                "/api/v1/x'onmouseover='alert(1)",
+                "<img src=x onerror=\"alert(1)\"><script>bad()</script>"));
+
+    assertThat(xssHtml).doesNotContain("<script>bad()</script>");
+    assertThat(xssHtml).doesNotContain("<img src=x");
+    assertThat(xssHtml).doesNotContain("'onmouseover='");
+    assertThat(xssHtml).contains("&lt;img src=x").contains("&#39;onmouseover=&#39;");
   }
 }

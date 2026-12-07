@@ -25,11 +25,20 @@ public class AccessDeniedBusinessException extends BaseBusinessException {
    * @param operation target business operation being denied
    */
   public AccessDeniedBusinessException(final String entityName, final String operation) {
-    super(
-        StandardHttpStatus.FORBIDDEN,
-        SecurityConstant.ERR_FORBIDDEN,
-        List.of(entityName, operation)
-    );
+    this(entityName, operation, SecurityConstant.ERR_FORBIDDEN);
+  }
+
+  /**
+   * Initializes an access denied exception with entity context, operation detail, and explicit
+   * error code.
+   *
+   * @param entityName name of the protected entity or policy
+   * @param operation target business operation or denial explanation
+   * @param errorCode i18n error code key
+   */
+  public AccessDeniedBusinessException(
+      final String entityName, final String operation, final String errorCode) {
+    super(StandardHttpStatus.FORBIDDEN, errorCode, List.of(entityName, operation));
     this.entityName = entityName;
     this.operation = operation;
   }

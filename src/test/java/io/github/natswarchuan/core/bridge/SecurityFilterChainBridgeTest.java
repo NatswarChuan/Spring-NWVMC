@@ -1,12 +1,28 @@
 package io.github.natswarchuan.core.bridge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
+import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
+import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
+import io.github.natswarchuan.module.security.handler.CustomAuthenticationEntryPoint;
+import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
@@ -44,5 +60,44 @@ public class SecurityFilterChainBridgeTest {
             HttpHeaderConstant.HEADER_X_IDEMPOTENCY_KEY,
             HttpHeaderConstant.HEADER_IDEMPOTENCY_KEY,
             HttpHeaderConstant.HEADER_CUSTOM_LANGUAGE);
+  }
+
+  @Test
+  @DisplayName("SecurityIdentityCustomizer filter-chain hooks execute BEFORE .anyRequest().authenticated()")
+  public void buildSecurityFilterChain_RunsCustomizersBeforeAnyRequestCatchAll() throws Exception {
+    final OrderVerifyingSecurityCustomizerFixture fixture =
+        new OrderVerifyingSecurityCustomizerFixture();
+    final ControllerToApiProperties props = new ControllerToApiProperties();
+    final SpringEcosystemCustomizerRegistryHelper registry =
+        new SpringEcosystemCustomizerRegistryHelper(
+            List.of(), List.of(), List.of(fixture), List.of(), List.of(), List.of(), List.of());
+
+    try (GenericApplicationContext appCtx = new GenericApplicationContext()) {
+      appCtx.registerBean(ControllerToApiProperties.class, () -> props);
+      appCtx.registerBean(SpringEcosystemCustomizerRegistryHelper.class, () -> registry);
+      appCtx.refresh();
+
+      final TestPassthroughObjectPostProcessor postProcessor =
+          new TestPassthroughObjectPostProcessor();
+      final AuthenticationManagerBuilder authBuilder =
+          new AuthenticationManagerBuilder(postProcessor);
+      final Map<Class<?>, Object> sharedObjects = new HashMap<>();
+      sharedObjects.put(ApplicationContext.class, appCtx);
+      final HttpSecurity http = new HttpSecurity(postProcessor, authBuilder, sharedObjects);
+
+      final ObjectMapper mapper = new ObjectMapper();
+      final JwtAuthenticationFilter jwtFilter =
+          new JwtAuthenticationFilter(mock(JwtTokenProviderHelper.class), null, registry);
+      final Object chain =
+          SecurityFilterChainBridge.buildSecurityFilterChain(
+              http,
+              SecurityFilterChainBridge.createCorsConfigurationSource(),
+              jwtFilter,
+              new CustomAuthenticationEntryPoint(mapper),
+              new CustomAccessDeniedHandler(mapper));
+
+      assertThat(fixture.getCustomizerExecuted().get()).isTrue();
+      assertThat(chain).isInstanceOf(SecurityFilterChain.class);
+    }
   }
 }

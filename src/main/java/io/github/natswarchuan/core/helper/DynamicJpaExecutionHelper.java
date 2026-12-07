@@ -230,6 +230,12 @@ public final class DynamicJpaExecutionHelper {
     return findByIdWithEagerRelations(entityClass, id, Collections.emptyList());
   }
 
+  /** Looks up an entity by primary key including soft-deleted rows via persistence identity. */
+  public <E> Optional<E> findRawByIdIncludingSoftDeleted(
+      final Class<E> entityClass, final UUID id) {
+    return Optional.ofNullable(entityManager.find(entityClass, id));
+  }
+
   /** Retrieves an entity by UUIDv7 primary key honoring optional {@code ?expand=} relations. */
   public <E> Optional<E> findByIdWithEagerRelations(
       final Class<E> entityClass, final UUID id, final List<String> expandRelations) {

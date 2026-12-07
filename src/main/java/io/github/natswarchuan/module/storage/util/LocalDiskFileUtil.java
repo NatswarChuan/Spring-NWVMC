@@ -128,12 +128,23 @@ public final class LocalDiskFileUtil {
    * @return matching {@link Path} or {@code null} if absent
    */
   public static Path findFileByIdentifier(final Path baseDir, final String identifier) {
+    if (Objects.isNull(baseDir)) {
+      return null;
+    }
+    if (Objects.isNull(identifier)) {
+      return null;
+    }
+    if (identifier.isBlank()) {
+      return null;
+    }
     if (!Files.exists(baseDir)) {
       return null;
     }
-    try (final Stream<Path> stream = Files.walk(baseDir, CommonConstant.FIVE)) {
+    final Path normalizedBase = baseDir.toAbsolutePath().normalize();
+    try (final Stream<Path> stream = Files.walk(normalizedBase, CommonConstant.FIVE)) {
       return stream
           .filter(Files::isRegularFile)
+          .filter(candidate -> isPathConfinedWithinBase(normalizedBase, candidate))
           .filter(candidate -> matchesFileIdentifier(candidate, identifier))
           .findFirst()
           .orElse(null);
@@ -143,19 +154,44 @@ public final class LocalDiskFileUtil {
   }
 
   /**
-   * Checks whether candidate file path matches the requested file identifier.
+   * Ensures a discovered file path resides strictly inside {@code normalizedBase} and rejects
+   * symbolic links pointing outside base storage.
+   *
+   * @param normalizedBase canonical base storage directory
+   * @param candidatePath candidate file path
+   * @return {@code true} if strictly confined regular file
+   */
+  public static boolean isPathConfinedWithinBase(
+      final Path normalizedBase, final Path candidatePath) {
+    final Path normalizedCandidate = candidatePath.toAbsolutePath().normalize();
+    if (!normalizedCandidate.startsWith(normalizedBase)) {
+      return false;
+    }
+    if (Files.isSymbolicLink(candidatePath)) {
+      return false;
+    }
+    try {
+      return candidatePath.toRealPath().startsWith(normalizedBase.toRealPath());
+    } catch (final IOException ex) {
+      return false;
+    }
+  }
+
+  /**
+   * Checks whether candidate file name matches the exact stored file name or exact {@code
+   * fileId_} prefix (never loose substring matching).
    *
    * @param candidatePath file path on disk
    * @param identifier target file identifier
-   * @return {@code true} when file name starts with or contains identifier
+   * @return {@code true} when exact file name or {@code identifier + "_"} prefix matches
    */
   public static boolean matchesFileIdentifier(
       final Path candidatePath, final String identifier) {
     final String fileName = candidatePath.getFileName().toString();
-    if (fileName.startsWith(identifier)) {
+    if (Objects.equals(fileName, identifier)) {
       return true;
     }
-    return fileName.contains(identifier);
+    return fileName.startsWith(identifier + CommonConstant.UNDERSCORE_SEPARATOR);
   }
 
   /**

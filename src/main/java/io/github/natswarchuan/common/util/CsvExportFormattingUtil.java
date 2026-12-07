@@ -87,7 +87,8 @@ public final class CsvExportFormattingUtil {
   }
 
   /**
-   * Escapes and quotes special characters in a CSV cell value according to RFC-4180.
+   * Escapes special characters and neutralizes spreadsheet formula injection in a CSV cell value
+   * according to RFC-4180 and OWASP CSV injection hardening.
    *
    * @param rawValue unescaped raw string value
    * @return escaped and quoted CSV cell value
@@ -96,10 +97,47 @@ public final class CsvExportFormattingUtil {
     if (Objects.isNull(rawValue)) {
       return CommonConstant.EMPTY_STRING;
     }
+    final String neutralized = neutralizeFormulaInjection(rawValue);
     final String escaped =
-        rawValue.replace(
+        neutralized.replace(
             EnterpriseOperationConstant.CSV_QUOTE, EnterpriseOperationConstant.CSV_ESCAPED_QUOTE);
     return EnterpriseOperationConstant.CSV_QUOTE + escaped + EnterpriseOperationConstant.CSV_QUOTE;
+  }
+
+  /**
+   * Prepends a single-quote neutralizer when a raw CSV cell starts with a spreadsheet formula
+   * trigger character (either directly or after leading horizontal whitespace).
+   *
+   * @param rawValue unescaped raw cell value
+   * @return formula-safe cell text
+   */
+  public static String neutralizeFormulaInjection(final String rawValue) {
+    if (rawValue.isEmpty()) {
+      return rawValue;
+    }
+    if (isFormulaTriggerChar(rawValue.charAt(CommonConstant.ZERO))) {
+      return EnterpriseOperationConstant.CSV_FORMULA_PREFIX + rawValue;
+    }
+    final String trimmed = rawValue.trim();
+    if (trimmed.isEmpty()) {
+      return rawValue;
+    }
+    if (isFormulaTriggerChar(trimmed.charAt(CommonConstant.ZERO))) {
+      return EnterpriseOperationConstant.CSV_FORMULA_PREFIX + rawValue;
+    }
+    return rawValue;
+  }
+
+  /**
+   * Checks whether a leading character is in {@link
+   * EnterpriseOperationConstant#CSV_FORMULA_TRIGGER_CHARS}.
+   *
+   * @param candidate leading character
+   * @return {@code true} if potentially evaluated as a spreadsheet formula
+   */
+  public static boolean isFormulaTriggerChar(final char candidate) {
+    return EnterpriseOperationConstant.CSV_FORMULA_TRIGGER_CHARS.indexOf(candidate)
+        >= CommonConstant.ZERO;
   }
 }
 

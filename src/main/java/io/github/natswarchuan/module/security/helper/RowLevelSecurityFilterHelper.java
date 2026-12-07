@@ -64,7 +64,7 @@ public final class RowLevelSecurityFilterHelper {
 
     // resolved via SecurityRuntimeBridge
     final Set<String> roles = maskingHelper.extractUserRoles();
-    if (maskingHelper.hasAnyRole(roles, annotation.bypassOwnerRoles())) {
+    if (maskingHelper.hasAnyBypassRole(roles, annotation.bypassOwnerRoles())) {
       return queryDto;
     }
 
@@ -114,7 +114,7 @@ public final class RowLevelSecurityFilterHelper {
 
     // resolved via SecurityRuntimeBridge
     final Set<String> roles = maskingHelper.extractUserRoles();
-    if (maskingHelper.hasAnyRole(roles, annotation.bypassOwnerRoles())) {
+    if (maskingHelper.hasAnyBypassRole(roles, annotation.bypassOwnerRoles())) {
       return;
     }
 

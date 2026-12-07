@@ -7,10 +7,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.module.webhook.constant.WebhookConstant;
 import io.github.natswarchuan.module.webhook.dto.WebhookDeliveryReceiptDto;
+import io.github.natswarchuan.module.webhook.dto.WebhookDispatchRequestDto;
 import io.github.natswarchuan.module.webhook.dto.WebhookPayloadDto;
 import io.github.natswarchuan.module.webhook.dto.WebhookSubscriptionDto;
-import io.github.natswarchuan.module.webhook.exception.WebhookDeliveryException;
+import io.github.natswarchuan.module.webhook.provider.JavaHttpClientWebhookTransportProvider;
+import io.github.natswarchuan.module.webhook.provider.WebhookHttpTransportProvider;
 import io.github.natswarchuan.module.webhook.util.WebhookAuditDequeUtil;
+import io.github.natswarchuan.module.webhook.util.WebhookSsrfGuardUtil;
 import io.github.natswarchuan.module.webhook.util.WebhookSubscriptionMatcherUtil;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,9 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ConcurrentMap;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
@@ -33,15 +34,47 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
  * @author NatswarChuan
  */
 @AutoComponent
-@RequiredArgsConstructor
 @Slf4j
 public final class WebhookDispatcherHelper {
 
   private final WebhookHmacSignerHelper webhookHmacSignerHelper;
   private final ObjectMapper objectMapper;
+  private final WebhookHttpTransportProvider webhookHttpTransportProvider;
 
   private final ConcurrentMap<UUID, WebhookSubscriptionDto> subscriptionRegistry = new ConcurrentHashMap<>();
   private final Deque<WebhookDeliveryReceiptDto> deliveryAuditHistory = new ConcurrentLinkedDeque<>();
+
+  /**
+   * Backward-compatible two-argument constructor wiring the default JDK HTTP transport provider.
+   *
+   * @param webhookHmacSignerHelper HMAC signature signer helper
+   * @param objectMapper JSON object mapper
+   */
+  public WebhookDispatcherHelper(
+      final WebhookHmacSignerHelper webhookHmacSignerHelper, final ObjectMapper objectMapper) {
+    this(webhookHmacSignerHelper, objectMapper, new JavaHttpClientWebhookTransportProvider());
+  }
+
+  /**
+   * Primary dependency-injection constructor injecting the pluggable {@link
+   * WebhookHttpTransportProvider} SPI.
+   *
+   * @param webhookHmacSignerHelper HMAC signature signer helper
+   * @param objectMapper JSON object mapper
+   * @param webhookHttpTransportProvider outbound HTTP transport provider
+   */
+  public WebhookDispatcherHelper(
+      final WebhookHmacSignerHelper webhookHmacSignerHelper,
+      final ObjectMapper objectMapper,
+      final WebhookHttpTransportProvider webhookHttpTransportProvider) {
+    this.webhookHmacSignerHelper = webhookHmacSignerHelper;
+    this.objectMapper = objectMapper;
+    if (Objects.isNull(webhookHttpTransportProvider)) {
+      this.webhookHttpTransportProvider = new JavaHttpClientWebhookTransportProvider();
+    } else {
+      this.webhookHttpTransportProvider = webhookHttpTransportProvider;
+    }
+  }
 
   /**
    * Registers a new webhook subscription in the thread-safe registry.
@@ -50,29 +83,8 @@ public final class WebhookDispatcherHelper {
    * @return the saved subscription with an assigned UUIDv7 ID
    */
   public WebhookSubscriptionDto registerSubscription(final WebhookSubscriptionDto subscription) {
-    if (Objects.isNull(subscription)) {
-      throw new WebhookDeliveryException(
-          StandardHttpStatus.BAD_REQUEST,
-          WebhookConstant.ERR_INVALID_ENDPOINT_URL,
-          CommonConstant.STR_SUBSCRIPTION_CANNOT_BE_NULL
-      );
-    }
-
-    if (Objects.isNull(subscription.getEndpointUrl())) {
-      throw new WebhookDeliveryException(
-          StandardHttpStatus.BAD_REQUEST,
-          WebhookConstant.ERR_INVALID_ENDPOINT_URL,
-          CommonConstant.STR_ENDPOINT_URL_CANNOT_BE_NULL
-      );
-    }
-
-    if (subscription.getEndpointUrl().isBlank()) {
-      throw new WebhookDeliveryException(
-          StandardHttpStatus.BAD_REQUEST,
-          WebhookConstant.ERR_INVALID_ENDPOINT_URL,
-          CommonConstant.STR_ENDPOINT_URL_CANNOT_BE_BLANK
-      );
-    }
+    WebhookSubscriptionMatcherUtil.validateSubscriptionPayload(subscription);
+    WebhookSsrfGuardUtil.validateRegistrationEndpoint(subscription.getEndpointUrl(), false);
 
     UUID subscriptionId = subscription.getSubscriptionId();
     if (Objects.isNull(subscriptionId)) {
@@ -198,7 +210,8 @@ public final class WebhookDispatcherHelper {
       serializedJson = objectMapper.writeValueAsString(payload);
     } catch (JsonProcessingException ex) {
       log.error(CommonConstant.STR_FAILED_TO_SERIALIZE_WEBHOOK_PAYLOAD, ex.getMessage(), ex);
-      return buildFailedReceipt(deliveryId, subscription.getEndpointUrl(), 1, ex.getMessage(), startTime);
+      return buildFailedReceipt(
+          deliveryId, subscription.getEndpointUrl(), CommonConstant.ONE, ex.getMessage(), startTime);
     }
 
     String signature = webhookHmacSignerHelper.computeSignature(serializedJson, subscription.getSecretKey());
@@ -235,17 +248,17 @@ public final class WebhookDispatcherHelper {
       final WebhookPayloadDto<?> payload,
       final UUID deliveryId,
       final long startTime) {
-    long latency = System.currentTimeMillis() - startTime;
-
-    return WebhookDeliveryReceiptDto.builder()
-        .deliveryId(deliveryId)
-        .endpointUrl(endpointUrl)
-        .status(WebhookConstant.DELIVERY_STATUS_SUCCESS)
-        .httpStatusCode(StandardHttpStatus.OK.value())
-        .latencyMs(latency)
-        .attemptCount(1)
-        .completedAt(Instant.now())
-        .build();
+    final WebhookDispatchRequestDto requestDto =
+        WebhookDispatchRequestDto.builder()
+            .deliveryId(deliveryId)
+            .endpointUrl(endpointUrl)
+            .eventAction(payload.getEventAction())
+            .timestamp(payload.getTimestamp())
+            .serializedJson(jsonBody)
+            .signature(signature)
+            .startTimeMs(startTime)
+            .build();
+    return webhookHttpTransportProvider.dispatchPost(requestDto);
   }
 
   /**
@@ -264,18 +277,8 @@ public final class WebhookDispatcherHelper {
       final int attempt,
       final String errorMessage,
       final long startTime) {
-    long latency = System.currentTimeMillis() - startTime;
-
-    return WebhookDeliveryReceiptDto.builder()
-        .deliveryId(deliveryId)
-        .endpointUrl(endpointUrl)
-        .status(WebhookConstant.DELIVERY_STATUS_FAILED)
-        .httpStatusCode(StandardHttpStatus.INTERNAL_SERVER_ERROR.value())
-        .latencyMs(latency)
-        .attemptCount(attempt)
-        .errorMessage(errorMessage)
-        .completedAt(Instant.now())
-        .build();
+    return WebhookSubscriptionMatcherUtil.buildFailedReceipt(
+        deliveryId, endpointUrl, attempt, errorMessage, startTime);
   }
 
   /**

@@ -1,17 +1,28 @@
 package io.github.natswarchuan.core.bridge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.natswarchuan.config.JacksonConfig;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoBean;
+import io.github.natswarchuan.core.helper.ControllerRateLimitEvaluatorHelper;
+import io.github.natswarchuan.core.helper.DeclarativeRateLimiterHelper;
+import io.github.natswarchuan.core.provider.RateLimiterProvider;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.filter.TraceIdFilter;
+import io.github.natswarchuan.module.idempotent.helper.IdempotencyManagerHelper;
+import io.github.natswarchuan.module.lock.helper.DistributedLockManagerHelper;
+import io.github.natswarchuan.module.webhook.provider.JavaHttpClientWebhookTransportProvider;
+import io.github.natswarchuan.module.webhook.provider.WebhookHttpTransportProvider;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.mock.env.MockEnvironment;
 
 /**
  * Unit tests for {@link PureJavaBeanRegistrarBridge}.
@@ -134,6 +145,61 @@ public class PureJavaBeanRegistrarBridgeHelperTest {
         "nonExistentFieldXYZ"
     );
     assertThat(missing).isNull();
+  }
+
+  @Test
+  @DisplayName(
+      "Custom DistributedLock, Idempotency, WebhookTransport, and RateLimiter beans supersede defaults")
+  public void customSpiBeansSupersedeDefaultFrameworkImplementations() {
+    final DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
+    beanFactory.registerBeanDefinition(
+        "customLockProvider", new RootBeanDefinition(CustomSpiLockProviderStub.class));
+    beanFactory.registerBeanDefinition(
+        "customIdempotencyProvider", new RootBeanDefinition(CustomSpiIdempotencyProviderStub.class));
+    beanFactory.registerBeanDefinition(
+        "customWebhookTransportProvider",
+        new RootBeanDefinition(CustomSpiWebhookTransportStub.class));
+    beanFactory.registerBeanDefinition(
+        "customRateLimiterProvider", new RootBeanDefinition(CustomSpiRateLimiterStub.class));
+
+    PureJavaBeanRegistrarBridge.registerSingleFrameworkClass(
+        beanFactory, DistributedLockManagerHelper.class);
+    PureJavaBeanRegistrarBridge.registerSingleFrameworkClass(
+        beanFactory, IdempotencyManagerHelper.class);
+    PureJavaBeanRegistrarBridge.registerSingleFrameworkClass(
+        beanFactory, JavaHttpClientWebhookTransportProvider.class);
+    PureJavaBeanRegistrarBridge.registerSingleFrameworkClass(
+        beanFactory, DeclarativeRateLimiterHelper.class);
+    PureJavaBeanRegistrarBridge.registerSingleFrameworkClass(
+        beanFactory, ControllerRateLimitEvaluatorHelper.class);
+
+    assertThat(beanFactory.containsBeanDefinition("distributedLockManagerHelper")).isFalse();
+    assertThat(beanFactory.containsBeanDefinition("idempotencyManagerHelper")).isFalse();
+    assertThat(beanFactory.containsBeanDefinition("javaHttpClientWebhookTransportProvider"))
+        .isFalse();
+    assertThat(beanFactory.containsBeanDefinition("declarativeRateLimiterHelper")).isFalse();
+    assertThat(beanFactory.getBean(WebhookHttpTransportProvider.class))
+        .isInstanceOf(CustomSpiWebhookTransportStub.class);
+    assertThat(beanFactory.getBean(RateLimiterProvider.class))
+        .isInstanceOf(CustomSpiRateLimiterStub.class);
+    assertThat(beanFactory.getBean(ControllerRateLimitEvaluatorHelper.class)).isNotNull();
+  }
+
+  @Test
+  @DisplayName("Invalid Spring property values fail fast instead of silently swallowing BindException")
+  public void invalidEnvironmentPropertyThrowsInvalidConfigurationException() {
+    final GenericApplicationContext context = new GenericApplicationContext();
+    context.setEnvironment(
+        new MockEnvironment().withProperty("app.framework.default-page-size", "not-a-number"));
+    context.refresh();
+
+    assertThatThrownBy(
+            () ->
+                PureJavaBeanRegistrarBridge.bindPropertiesOrDefault(
+                    context, "app.framework", ControllerToApiProperties.class))
+        .isInstanceOf(InvalidConfigurationException.class)
+        .hasMessageContaining("app.framework");
+    context.close();
   }
 }
 

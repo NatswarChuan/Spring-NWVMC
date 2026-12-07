@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.storage.controller;
 
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.common.response.ApiResponse;
@@ -15,6 +16,7 @@ import io.github.natswarchuan.core.annotation.AutoPost;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.core.annotation.AutoVariable;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.storage.constant.StorageConstant;
 import io.github.natswarchuan.module.storage.dto.FileDeleteResultDto;
 import io.github.natswarchuan.module.storage.dto.FileDownloadDto;
@@ -99,8 +101,13 @@ public class FileStorageController {
         httpResponse.setStatus(StandardHttpStatus.CREATED.value());
       }
       return ApiResponse.success(result);
+    } catch (final BaseBusinessException businessEx) {
+      throw businessEx;
     } catch (final Exception ex) {
-      throw new StorageException(CommonConstant.STR_UPLOAD_FILE, extractOriginalFilename(file), ex.getMessage());
+      final String filename = extractOriginalFilename(file);
+      log.error(StorageConstant.LOG_UNEXPECTED_STORAGE_FAILURE, filename, ex);
+      throw new StorageException(
+          CommonConstant.STR_UPLOAD_FILE, filename, ErrorConstant.MSG_INTERNAL_SERVER);
     }
   }
 

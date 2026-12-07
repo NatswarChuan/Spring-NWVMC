@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.entity.EntityBusinessLifecycle;
 import io.github.natswarchuan.common.util.EntityNumericWorkflowUtil;
+import io.github.natswarchuan.common.util.EntityStateMachineUtil;
 import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -193,6 +194,7 @@ public final class DynamicJpaWorkflowHelper {
         );
     applyDeclarativeNumericAdjustment(existing, action, args);
     applyDeclarativeStateUpdate(entityClass, existing, action);
+    EntityNumericWorkflowUtil.invokeDeclarativeEntityMethod(existing, action);
     return triggerBeforeUpdateAndMerge(existing);
   }
 
@@ -245,9 +247,16 @@ public final class DynamicJpaWorkflowHelper {
         entityClass,
         action.targetStateField().trim()
     );
-    if (Objects.nonNull(stateField)) {
-      businessRuleEngineHelper.writeFieldValue(stateField, existing, action.targetStateValue());
+    if (Objects.isNull(stateField)) {
+      return;
     }
+    final String currentState = businessRuleEngineHelper.readFieldAsString(stateField, existing);
+    final String targetState = action.targetStateValue();
+    if (!Objects.equals(currentState, targetState)) {
+      EntityStateMachineUtil.verifyStateMachineAnnotationTransition(
+          stateField, currentState, targetState);
+    }
+    businessRuleEngineHelper.writeFieldValue(stateField, existing, targetState);
   }
 
   /**

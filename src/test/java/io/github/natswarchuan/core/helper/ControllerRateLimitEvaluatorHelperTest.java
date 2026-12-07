@@ -105,12 +105,13 @@ class ControllerRateLimitEvaluatorHelperTest {
     final MockHttpServletResponse response = new MockHttpServletResponse();
     RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, response));
 
-    when(rateLimiterHelper.checkAndConsume("127.0.0.1", 100, 60)).thenReturn(99);
-
     final Method method = AnnotatedInterface.class.getMethod("defaultMethod");
+    final String expectedKey = AnnotatedInterface.class.getName() + ":defaultMethod:127.0.0.1";
+    when(rateLimiterHelper.checkAndConsume(expectedKey, 100, 60)).thenReturn(99);
+
     evaluatorHelper.evaluateRateLimit(AnnotatedInterface.class, method);
 
-    verify(rateLimiterHelper).checkAndConsume("127.0.0.1", 100, 60);
+    verify(rateLimiterHelper).checkAndConsume(expectedKey, 100, 60);
     assertThat(response.getHeader(RateLimitConstant.HEADER_RATE_LIMIT_REMAINING)).isEqualTo("99");
   }
 }

@@ -1,9 +1,12 @@
 package io.github.natswarchuan.module.storage.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import io.github.natswarchuan.common.constant.ErrorConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.module.storage.dto.FileDeleteResultDto;
 import io.github.natswarchuan.module.storage.dto.FileDownloadDto;
@@ -12,6 +15,8 @@ import io.github.natswarchuan.module.storage.dto.FileUploadRequestDto;
 import io.github.natswarchuan.module.storage.dto.FileUploadResultDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlRequestDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto;
+import io.github.natswarchuan.module.storage.exception.StorageException;
+import io.github.natswarchuan.module.storage.exception.StoragePayloadLimitExceededException;
 import io.github.natswarchuan.module.storage.service.FileStorageService;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
@@ -142,5 +147,34 @@ class FileStorageControllerTest {
 
     assertThat(response).isNotNull();
     assertThat(response.getData()).isTrue();
+  }
+
+  @Test
+  @DisplayName("uploadFile rethrows 413 business exception directly and masks unexpected error details")
+  void uploadFile_PreservesBusinessExceptionAndMasksUnexpectedFailure() {
+    final MockMultipartFile file = new MockMultipartFile(
+        "file",
+        "huge.zip",
+        "application/zip",
+        "payload".getBytes(StandardCharsets.UTF_8)
+    );
+    when(storageService.uploadFile(any(FileUploadRequestDto.class)))
+        .thenThrow(new StoragePayloadLimitExceededException(99_999_999L, 52_428_800L));
+
+    assertThatThrownBy(() -> controller.uploadFile(file, "uploads"))
+        .isInstanceOf(StoragePayloadLimitExceededException.class)
+        .extracting("httpStatus")
+        .isEqualTo(StandardHttpStatus.PAYLOAD_TOO_LARGE);
+
+    when(storageService.uploadFile(any(FileUploadRequestDto.class)))
+        .thenThrow(new IllegalStateException("secret-s3-key-leaked"));
+
+    assertThatThrownBy(() -> controller.uploadFile(file, "uploads"))
+        .isInstanceOf(StorageException.class)
+        .satisfies(ex -> {
+          final StorageException storageEx = (StorageException) ex;
+          assertThat(storageEx.getMessageArgs()).doesNotContain("secret-s3-key-leaked");
+          assertThat(storageEx.getMessageArgs()).contains(ErrorConstant.MSG_INTERNAL_SERVER);
+        });
   }
 }

@@ -5,9 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import java.util.List;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 
@@ -23,11 +23,42 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class JsonlDataExportHelper {
 
   private final ObjectMapper objectMapper;
   private final DynamicJpaExecutionHelper jpaExecutionHelper;
+  private final EntityCloneSnapshotHelper cloneSnapshotHelper;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+
+  /**
+   * Backward-compatible constructor for tests without clone/masking wiring.
+   *
+   * @param objectMapper host JSON serializer
+   * @param jpaExecutionHelper JPA execution helper
+   */
+  public JsonlDataExportHelper(
+      final ObjectMapper objectMapper, final DynamicJpaExecutionHelper jpaExecutionHelper) {
+    this(objectMapper, jpaExecutionHelper, null, null);
+  }
+
+  /**
+   * Primary DI constructor cloning and applying field-level masking before JSONL streaming.
+   *
+   * @param objectMapper host JSON serializer
+   * @param jpaExecutionHelper JPA execution helper
+   * @param cloneSnapshotHelper detached shallow-clone helper
+   * @param fieldSecurityMaskingHelper field-level security masking helper
+   */
+  public JsonlDataExportHelper(
+      final ObjectMapper objectMapper,
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final EntityCloneSnapshotHelper cloneSnapshotHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.objectMapper = objectMapper;
+    this.jpaExecutionHelper = jpaExecutionHelper;
+    this.cloneSnapshotHelper = cloneSnapshotHelper;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
 
   /**
    * Executes streaming JSON Lines export for all entities matching dynamic query filter criteria.
@@ -88,11 +119,31 @@ public final class JsonlDataExportHelper {
     if (Objects.isNull(record)) {
       return;
     }
-    final String jsonString = serializeObjectToJson(record);
+    final E safeRecord = sanitizeRecordForExport(record);
+    final String jsonString = serializeObjectToJson(safeRecord);
     if (jsonString.isEmpty()) {
       return;
     }
     jsonlBuilder.append(jsonString).append(CommonConstant.NEW_LINE);
+  }
+
+  /**
+   * Detaches/clones and masks sensitive attributes before JSON serialization so live entities are
+   * never mutated in memory or database.
+   *
+   * @param <E> entity type
+   * @param record raw entity record
+   * @return sanitized clone ready for serialization
+   */
+  public <E> E sanitizeRecordForExport(final E record) {
+    E candidate = record;
+    if (Objects.nonNull(cloneSnapshotHelper)) {
+      candidate = cloneSnapshotHelper.createDetachedShallowCopy(record);
+    }
+    if (Objects.nonNull(fieldSecurityMaskingHelper)) {
+      candidate = fieldSecurityMaskingHelper.applyMasking(candidate);
+    }
+    return candidate;
   }
 
   /**

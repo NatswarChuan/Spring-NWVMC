@@ -2,10 +2,10 @@ package io.github.natswarchuan.module.aop.aspect;
 
 
 import io.github.natswarchuan.common.constant.AopConstant;
+import io.github.natswarchuan.common.constant.AspectOrderConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
-import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.Idempotent;
@@ -13,14 +13,14 @@ import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.github.natswarchuan.exception.ConflictBusinessException;
 import io.github.natswarchuan.module.idempotent.helper.IdempotencyManagerHelper;
 import io.github.natswarchuan.module.idempotent.provider.IdempotencyStoreProvider;
-import java.lang.reflect.Method;
+import io.github.natswarchuan.module.idempotent.util.IdempotencyAspectUtil;
+import io.github.natswarchuan.module.idempotent.util.IdempotencyKeyResolutionUtil;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
-import org.aspectj.lang.Signature;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
-import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.core.annotation.Order;
 
 /**
  * Aspect enforcing distributed idempotency semantics using HTTP {@code X-Idempotency-Key} backed
@@ -35,6 +35,7 @@ import org.aspectj.lang.reflect.MethodSignature;
 @Slf4j
 @Aspect
 @AutoComponent
+@Order(AspectOrderConstant.ORDER_IDEMPOTENCY)
 public class IdempotencyAspect {
 
   private final ControllerToApiProperties frameworkProperties;
@@ -76,7 +77,7 @@ public class IdempotencyAspect {
    */
   @Around(AopConstant.POINTCUT_IDEMPOTENT)
   public Object enforceAnnotatedIdempotency(final ProceedingJoinPoint joinPoint) throws Throwable {
-    final Idempotent effective = resolveEffectiveIdempotent(joinPoint);
+    final Idempotent effective = IdempotencyAspectUtil.resolveEffectiveIdempotent(joinPoint);
     return enforceIdempotency(joinPoint, effective);
   }
 
@@ -93,7 +94,7 @@ public class IdempotencyAspect {
     if (!isIdempotencyActive()) {
       return joinPoint.proceed();
     }
-    final String headerName = resolveHeaderName(idempotent);
+    final String headerName = IdempotencyAspectUtil.resolveHeaderName(idempotent);
     final String key = extractIdempotencyKey(headerName);
     if (Objects.isNull(key)) {
       return joinPoint.proceed();
@@ -102,13 +103,16 @@ public class IdempotencyAspect {
       return joinPoint.proceed();
     }
     final long effectiveTtl = resolveEffectiveTtlSeconds(idempotent);
-    checkAndRegisterKey(key, effectiveTtl);
+    final String scopedKey =
+        IdempotencyKeyResolutionUtil.buildScopedKey(
+            IdempotencyAspectUtil.resolveJoinPointScope(joinPoint), key);
+    checkAndRegisterKey(scopedKey, effectiveTtl);
     try {
       final Object result = joinPoint.proceed();
-      idempotencyStoreProvider.markInFlightKeyCompleted(key, effectiveTtl);
+      idempotencyStoreProvider.markInFlightKeyCompleted(scopedKey, effectiveTtl);
       return result;
     } catch (final Throwable throwable) {
-      removeKeyOnFailure(key);
+      removeKeyOnFailure(scopedKey);
       throw throwable;
     }
   }
@@ -142,14 +146,29 @@ public class IdempotencyAspect {
   }
 
   /**
-   * Marks in-flight request completed and updates timestamp for TTL window tracking.
+   * Marks in-flight request completed and updates timestamp using default TTL window tracking.
    *
    * @param key idempotency key token
    */
   public void markKeyCompleted(final String key) {
-    if (Objects.nonNull(key)) {
-      idempotencyStoreProvider.markInFlightKeyCompleted(key, resolveTtlSeconds());
+    markKeyCompleted(key, resolveTtlSeconds());
+  }
+
+  /**
+   * Marks in-flight request completed using explicit effective TTL duration.
+   *
+   * @param key idempotency key token
+   * @param ttlSeconds configured TTL duration in seconds
+   */
+  public void markKeyCompleted(final String key, final long ttlSeconds) {
+    if (Objects.isNull(key)) {
+      return;
     }
+    long effectiveTtl = ttlSeconds;
+    if (effectiveTtl <= CommonConstant.ZERO_LONG) {
+      effectiveTtl = resolveTtlSeconds();
+    }
+    idempotencyStoreProvider.markInFlightKeyCompleted(key, effectiveTtl);
   }
 
   /**
@@ -170,22 +189,7 @@ public class IdempotencyAspect {
    * @return resolved {@link Idempotent} annotation or {@code null}
    */
   public Idempotent resolveEffectiveIdempotent(final ProceedingJoinPoint joinPoint) {
-    if (Objects.isNull(joinPoint)) {
-      return null;
-    }
-    final Signature signature = joinPoint.getSignature();
-    if (signature instanceof MethodSignature methodSignature) {
-      final Idempotent onMethod =
-          AnnotationReflectionUtil.findAnnotation(methodSignature.getMethod(), Idempotent.class);
-      if (Objects.nonNull(onMethod)) {
-        return onMethod;
-      }
-    }
-    final Object target = joinPoint.getTarget();
-    if (Objects.isNull(target)) {
-      return null;
-    }
-    return AnnotationReflectionUtil.findAnnotation(target.getClass(), Idempotent.class);
+    return IdempotencyAspectUtil.resolveEffectiveIdempotent(joinPoint);
   }
 
   /**
@@ -195,17 +199,7 @@ public class IdempotencyAspect {
    * @return HTTP header name containing the idempotency token
    */
   public String resolveHeaderName(final Idempotent idempotent) {
-    if (Objects.isNull(idempotent)) {
-      return AopConstant.HEADER_IDEMPOTENCY_KEY;
-    }
-    final String configuredHeader = idempotent.headerName();
-    if (Objects.isNull(configuredHeader)) {
-      return AopConstant.HEADER_IDEMPOTENCY_KEY;
-    }
-    if (configuredHeader.isBlank()) {
-      return AopConstant.HEADER_IDEMPOTENCY_KEY;
-    }
-    return configuredHeader;
+    return IdempotencyAspectUtil.resolveHeaderName(idempotent);
   }
 
   /**
@@ -241,10 +235,7 @@ public class IdempotencyAspect {
    */
   public String extractIdempotencyKey(final String headerName) {
     final DynamicHttpRequest request = SpringRuntimeBridge.getCurrentHttpRequest();
-    if (Objects.isNull(request)) {
-      return null;
-    }
-    return request.getHeader(headerName);
+    return IdempotencyKeyResolutionUtil.extractIdempotencyKey(request, headerName);
   }
 
   /**

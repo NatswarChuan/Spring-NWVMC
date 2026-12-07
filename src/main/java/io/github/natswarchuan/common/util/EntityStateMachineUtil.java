@@ -9,7 +9,6 @@ import io.github.natswarchuan.core.policy.helper.HumanPolicyRegistryHelper;
 import io.github.natswarchuan.exception.BusinessRuleViolationException;
 import java.lang.reflect.Field;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -67,6 +66,36 @@ public final class EntityStateMachineUtil {
   }
 
   /**
+   * Validates incoming initial state on entity creation or populates the default initial state when
+   * omitted or blank.
+   *
+   * @param <E> entity type
+   * @param field state machine field descriptor
+   * @param payload incoming creation entity payload
+   * @param stateMachine resolved {@link StateMachine} metadata
+   * @throws BusinessRuleViolationException if a transition-guarded entity starts in a non-initial state
+   */
+  public static <E> void validateOrInitializeCreateState(
+      final Field field, final E payload, final StateMachine stateMachine) {
+    final String expectedInitial = stateMachine.initial().trim();
+    final String current = EntityAutoValueFormulaUtil.readFieldAsString(field, payload);
+    if (!EntityAutoValueFormulaUtil.isNotBlankString(current)) {
+      EntityAutoValueFormulaUtil.writeFieldValue(field, payload, expectedInitial);
+      return;
+    }
+    if (stateMachine.transitions().length == CommonConstant.ZERO) {
+      return;
+    }
+    if (!EntityAutoValueFormulaUtil.isNotBlankString(expectedInitial)) {
+      return;
+    }
+    final String trimmedCurrent = current.trim();
+    if (!Objects.equals(trimmedCurrent, expectedInitial)) {
+      throw new BusinessRuleViolationException(field.getName(), trimmedCurrent);
+    }
+  }
+
+  /**
    * Validates transition rules declared via {@link StateMachine} annotation on the target field.
    *
    * @param field state field
@@ -95,16 +124,54 @@ public final class EntityStateMachineUtil {
    */
   public static boolean isTransitionAllowed(
       final String[] rules, final String oldState, final String newState) {
+    if (Objects.isNull(rules)) {
+      return true;
+    }
     if (rules.length == CommonConstant.ZERO) {
       return true;
     }
-    final String prefix = oldState + EnterpriseOperationConstant.COLON_SEPARATOR;
+    if (Objects.isNull(oldState)) {
+      return false;
+    }
+    if (Objects.isNull(newState)) {
+      return false;
+    }
+    final String trimmedSource = oldState.trim();
+    final String trimmedTarget = newState.trim();
     for (final String rule : rules) {
-      if (rule.startsWith(prefix)) {
-        final String targetsPart = rule.substring(prefix.length());
-        final List<String> allowedTargets =
-            Arrays.asList(targetsPart.split(CommonConstant.COMMA_SEPARATOR));
-        return allowedTargets.contains(newState);
+      if (matchesRuleTransition(rule, trimmedSource, trimmedTarget)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Matches a single trimmed {@code FROM:TO1,TO2} transition declaration against trimmed source and
+   * target states.
+   *
+   * @param rule raw rule entry
+   * @param sourceState trimmed current state
+   * @param targetState trimmed destination state
+   * @return {@code true} when rule grants transition
+   */
+  public static boolean matchesRuleTransition(
+      final String rule, final String sourceState, final String targetState) {
+    if (Objects.isNull(rule)) {
+      return false;
+    }
+    final int colonIndex = rule.indexOf(EnterpriseOperationConstant.COLON_SEPARATOR);
+    if (colonIndex <= CommonConstant.ZERO) {
+      return false;
+    }
+    final String ruleSource = rule.substring(CommonConstant.ZERO, colonIndex).trim();
+    if (!Objects.equals(ruleSource, sourceState)) {
+      return false;
+    }
+    final String targetsPart = rule.substring(colonIndex + CommonConstant.ONE);
+    for (final String candidate : targetsPart.split(CommonConstant.COMMA_SEPARATOR)) {
+      if (Objects.equals(candidate.trim(), targetState)) {
+        return true;
       }
     }
     return false;

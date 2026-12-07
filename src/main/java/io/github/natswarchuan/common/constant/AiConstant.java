@@ -1,5 +1,9 @@
 package io.github.natswarchuan.common.constant;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import java.util.regex.Pattern;
+
 /**
  * Constants governing Spring AI integration, Natural Language Query capabilities,
  * and real-time Server-Sent Events (SSE) streaming within the enterprise framework.
@@ -62,4 +66,21 @@ public final class AiConstant {
   /** Default system prompt prefix instructing LLMs on query translation. */
   public static final String DEFAULT_SYSTEM_PROMPT_PREFIX =
       "You are an enterprise AI database query assistant. Map user natural language queries into dynamic filters.";
+
+  /** Maximum allowed character length for natural language AI query prompts preventing ReDoS/DoS. */
+  public static final int MAX_PROMPT_LENGTH = 1000;
+
+  /** Bounded Caffeine cache entry limit for compiled AI field regex patterns. */
+  public static final long PATTERN_CACHE_MAX_SIZE = 512L;
+
+  /** Error code emitted when natural language AI prompt exceeds {@link #MAX_PROMPT_LENGTH}. */
+  public static final String ERR_PROMPT_TOO_LONG = "error.ai.prompt.too.long";
+
+  /** Validation message returned when AI query prompt length exceeds allowed maximum. */
+  public static final String MSG_PROMPT_TOO_LONG =
+      "Natural language prompt exceeds maximum allowed length of 1000 characters";
+
+  /** Bounded compiled regex cache keyed by expression pattern avoiding per-request compilation. */
+  public static final Cache<String, Pattern> AI_PATTERN_CACHE =
+      Caffeine.newBuilder().maximumSize(PATTERN_CACHE_MAX_SIZE).build();
 }

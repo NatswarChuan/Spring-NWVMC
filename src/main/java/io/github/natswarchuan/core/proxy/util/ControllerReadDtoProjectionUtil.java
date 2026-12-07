@@ -94,13 +94,7 @@ public final class ControllerReadDtoProjectionUtil {
     if (candidate instanceof BaseAuditEntity) {
       return true;
     }
-    if (candidate.getClass().isAnnotationPresent(Entity.class)) {
-      return true;
-    }
-    if (isScalarPayload(candidate)) {
-      return false;
-    }
-    return !candidate.getClass().getPackageName().startsWith(CommonConstant.BASE_SCAN_PACKAGE);
+    return candidate.getClass().isAnnotationPresent(Entity.class);
   }
 
   /**

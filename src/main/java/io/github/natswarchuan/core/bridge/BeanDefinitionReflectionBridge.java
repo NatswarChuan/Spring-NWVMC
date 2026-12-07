@@ -235,6 +235,47 @@ public final class BeanDefinitionReflectionBridge {
   }
 
   /**
+   * Checks whether at least one bean definition or singleton of the specified type already exists.
+   *
+   * @param beanFactory host ListableBeanFactory
+   * @param targetBeanClass target interface or class type
+   * @return {@code true} when a bean implementing {@code targetBeanClass} is already registered
+   */
+  public static boolean hasExistingBeanForType(
+      final Object beanFactory, final Class<?> targetBeanClass) {
+    if (Objects.isNull(beanFactory)) {
+      return false;
+    }
+    if (Objects.isNull(targetBeanClass)) {
+      return false;
+    }
+    try {
+      final Method getNames = ReflectionMetadataCacheUtil.resolveMethod(
+          beanFactory.getClass(),
+          CommonConstant.STR_GET_BEAN_NAMES_FOR_TYPE,
+          Class.class,
+          boolean.class,
+          boolean.class);
+      if (Objects.isNull(getNames)) {
+        return false;
+      }
+      final String[] names =
+          (String[]) getNames.invoke(beanFactory, targetBeanClass, true, false);
+      if (Objects.isNull(names)) {
+        return false;
+      }
+      return names.length > CommonConstant.ZERO;
+    } catch (final Exception ex) {
+      log.debug(
+          CommonConstant.STR_FAILED_TO_CLEAR_EXISTING_PRIMARY_BEA,
+          targetBeanClass.getSimpleName(),
+          ex.getMessage(),
+          ex);
+      return false;
+    }
+  }
+
+  /**
    * Resets AnnotationAwareAspectJAutoProxyCreator cached aspectBeanNames so newly registered
    * framework {@code @Aspect} beans are discovered and woven into target beans.
    *

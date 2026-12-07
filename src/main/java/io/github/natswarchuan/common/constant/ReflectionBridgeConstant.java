@@ -135,6 +135,27 @@ public final class ReflectionBridgeConstant {
   /** Proxy method label reported when wrapping non-Exception Throwables in GlobalExceptionHandler. */
   public static final String OP_THROWABLE_DISPATCH = "handleAnyThrowable";
 
+  /** Method name on ConstraintViolationException returning ConstraintViolation set. */
+  public static final String METHOD_GET_CONSTRAINT_VIOLATIONS = "getConstraintViolations";
+
+  /** Method name on ConstraintViolation returning offending property path. */
+  public static final String METHOD_GET_PROPERTY_PATH = "getPropertyPath";
+
+  /** Method name on ConstraintViolation returning invalid input value. */
+  public static final String METHOD_GET_INVALID_VALUE = "getInvalidValue";
+
+  /** Method name on ConstraintViolation returning interpolated message. */
+  public static final String METHOD_GET_MESSAGE = "getMessage";
+
+  /** Method name on HandlerMethodValidationException returning validation result blocks. */
+  public static final String METHOD_GET_ALL_VALIDATION_RESULTS = "getAllValidationResults";
+
+  /** Method name on ParameterValidationResult returning MessageSourceResolvable errors. */
+  public static final String METHOD_GET_RESOLVABLE_ERRORS = "getResolvableErrors";
+
+  /** Method name on ParameterValidationResult returning target MethodParameter. */
+  public static final String METHOD_GET_METHOD_PARAMETER = "getMethodParameter";
+
   /** Pre-built O(1) lookup table mapping scalar target classes to parsing functions. */
   public static final Map<Class<?>, Function<String, Object>> SCALAR_CONVERTERS =
       Map.ofEntries(

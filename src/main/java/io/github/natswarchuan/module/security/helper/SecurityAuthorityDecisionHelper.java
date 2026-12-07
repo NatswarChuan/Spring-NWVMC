@@ -2,14 +2,16 @@ package io.github.natswarchuan.module.security.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.dto.EntitySecurityMetadataDto;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
+import io.github.natswarchuan.core.proxy.util.ControllerDtoContractUtil;
 import io.github.natswarchuan.customization.dto.SecurityAuthorizationRequestDto;
 import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
 import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
+import io.github.natswarchuan.module.security.util.ControllerOperationVerbUtil;
+import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -113,8 +115,10 @@ public final class SecurityAuthorityDecisionHelper {
       final EntitySecurityMetadataDto metadata,
       final Class<?> entityClass,
       final String methodName) {
-    final boolean isDelete = SecurityConstant.DELETE_OPERATIONS.contains(methodName);
-    final boolean isRead = SecurityConstant.READ_OPERATIONS.contains(methodName);
+    final Method activeMethod = ControllerDtoContractUtil.resolveActiveInvokedMethod();
+    final boolean isDelete =
+        ControllerOperationVerbUtil.isDeleteOperation(activeMethod, methodName);
+    final boolean isRead = ControllerOperationVerbUtil.isReadOperation(activeMethod, methodName);
     final Set<String> required = new LinkedHashSet<>();
     addNonNullTokens(required, metadata.resolveRolesForMethod(methodName, isRead, isDelete));
     addNonNullTokens(required, metadata.getPermissions());

@@ -117,6 +117,11 @@ public final class WebMvcExceptionResolverBridge {
       final Throwable ex,
       final Class<?> mavClass) {
     try {
+      if (Objects.nonNull(response)) {
+        if (response.isCommitted()) {
+          return null;
+        }
+      }
       final Throwable targetEx = unwrapExceptionCauseIfPresent(ex);
       final Object responseEntity = exceptionHandler.handleAnyException(targetEx);
       writeResponseEntityIfPresent(responseEntity, response, objectMapper);
@@ -172,6 +177,9 @@ public final class WebMvcExceptionResolverBridge {
       return;
     }
     if (Objects.isNull(response)) {
+      return;
+    }
+    if (response.isCommitted()) {
       return;
     }
     final Method getStatusMethod = ReflectionMetadataCacheUtil.resolveMethod(

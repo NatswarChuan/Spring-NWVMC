@@ -19,9 +19,13 @@ import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Pure Java OpenAPI 3.0 synthesis utility populating Swagger UI with all dynamically registered
@@ -29,9 +33,10 @@ import java.util.Objects;
  * security schemes.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.1
  * @since 2026-11-08
  */
+@Slf4j
 public final class OpenApiDynamicPathsUtil {
 
   private OpenApiDynamicPathsUtil() {
@@ -64,7 +69,7 @@ public final class OpenApiDynamicPathsUtil {
     final PathItem pathItem =
         OpenApiConstant.DYNAMIC_OPENAPI_PATHS.computeIfAbsent(fullPath, k -> new PathItem());
     for (final String verb : httpMethods) {
-      final Operation operation = buildOperation(tag, fullPath, method);
+      final Operation operation = buildOperation(tag, fullPath, method, verb);
       configureOperationForVerb(pathItem, verb, operation);
     }
   }
@@ -92,6 +97,21 @@ public final class OpenApiDynamicPathsUtil {
    */
   public static Operation buildOperation(
       final String tag, final String fullPath, final Method method) {
+    return buildOperation(tag, fullPath, method, CommonConstant.EMPTY_STRING);
+  }
+
+  /**
+   * Builds an OpenAPI {@link Operation} descriptor honoring HTTP verb uniqueness and Swagger
+   * annotations as well as dynamic path and query parameters.
+   *
+   * @param tag controller group tag
+   * @param fullPath full URI path
+   * @param method controller method
+   * @param httpVerb resolved HTTP verb
+   * @return configured Operation instance
+   */
+  public static Operation buildOperation(
+      final String tag, final String fullPath, final Method method, final String httpVerb) {
     final Operation operation = new Operation();
     operation.setTags(List.of(tag));
     operation.setSummary(
@@ -100,11 +120,7 @@ public final class OpenApiDynamicPathsUtil {
             + fullPath
             + OpenApiConstant.SUMMARY_CLOSE_PAREN);
     operation.setOperationId(
-        tag.replace(OpenApiConstant.SPACE_TOKEN, OpenApiConstant.UNDERSCORE_TOKEN)
-            + OpenApiConstant.UNDERSCORE_TOKEN
-            + method.getName()
-            + OpenApiConstant.UNDERSCORE_TOKEN
-            + Math.abs(fullPath.hashCode()));
+        OpenApiParameterSchemaUtil.buildUniqueOperationId(tag, fullPath, method, httpVerb));
     OpenApiAnnotationExtractorUtil.applyOperationAnnotation(operation, method, fullPath);
     OpenApiParameterSchemaUtil.appendPathParameters(operation, fullPath);
     OpenApiParameterSchemaUtil.appendQueryParameters(operation, method);
@@ -180,7 +196,7 @@ public final class OpenApiDynamicPathsUtil {
       openApi.setInfo(
           new Info()
               .title(OpenApiConstant.API_TITLE)
-              .version(OpenApiConstant.API_VERSION)
+              .version(FrameworkVersionUtil.resolveVersion())
               .description(OpenApiConstant.API_DESCRIPTION));
     }
     final SecurityScheme bearerScheme =
@@ -194,8 +210,11 @@ public final class OpenApiDynamicPathsUtil {
       openApi.setComponents(components);
     }
     components.addSecuritySchemes(OpenApiConstant.SECURITY_SCHEME_BEARER, bearerScheme);
-    openApi.addSecurityItem(
-        new SecurityRequirement().addList(OpenApiConstant.SECURITY_SCHEME_BEARER));
+    if (!OpenApiParameterSchemaUtil.hasSecurityRequirement(
+        openApi, OpenApiConstant.SECURITY_SCHEME_BEARER)) {
+      openApi.addSecurityItem(
+          new SecurityRequirement().addList(OpenApiConstant.SECURITY_SCHEME_BEARER));
+    }
 
     Paths paths = openApi.getPaths();
     if (Objects.isNull(paths)) {
@@ -217,19 +236,33 @@ public final class OpenApiDynamicPathsUtil {
     if (Objects.isNull(applicationContext)) {
       return;
     }
+    final Set<OpenAPI> seenBeans = Collections.newSetFromMap(new IdentityHashMap<>());
     final OpenAPI openApi = SpringRuntimeBridge.getBean(applicationContext, OpenAPI.class);
-    if (Objects.nonNull(openApi)) {
-      enrichOpenApiSpecification(openApi);
-    }
+    enrichIfUnseen(seenBeans, openApi);
     try {
       final Map<String, OpenAPI> allBeans =
           SpringRuntimeBridge.createFrameworkContextAdapter(applicationContext)
               .getBeansOfType(OpenAPI.class);
       for (final OpenAPI bean : allBeans.values()) {
-        enrichOpenApiSpecification(bean);
+        enrichIfUnseen(seenBeans, bean);
       }
-    } catch (final Exception ignored) {
-      // Safe fallback when context does not support getBeansOfType
+    } catch (final Exception ex) {
+      log.debug(CommonConstant.STR_FAILED_TO_EXTRACT_APPLICATION_CONTEX, ex.getMessage(), ex);
+    }
+  }
+
+  /**
+   * Enriches a discovered {@link OpenAPI} specification instance at most once per identity.
+   *
+   * @param seenBeans identity tracking set
+   * @param openApi target {@link OpenAPI} bean (nullable)
+   */
+  public static void enrichIfUnseen(final Set<OpenAPI> seenBeans, final OpenAPI openApi) {
+    if (Objects.isNull(openApi)) {
+      return;
+    }
+    if (seenBeans.add(openApi)) {
+      enrichOpenApiSpecification(openApi);
     }
   }
 }

@@ -9,12 +9,8 @@ import io.github.natswarchuan.common.util.ControllerProxyWriteCoercionUtil;
 import io.github.natswarchuan.common.util.ObjectMapperFactoryUtil;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.ConstraintViolationException;
-import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.util.Objects;
-import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -45,6 +41,21 @@ public final class ControllerDtoContractUtil {
   /** Clears the thread-local controller interface binding after proxy dispatch finishes. */
   public static void clearControllerInterface() {
     ReflectionCacheConstant.ACTIVE_CONTROLLER_INTERFACE.remove();
+  }
+
+  /** Binds active invoked controller method onto the current dispatch thread. */
+  public static void bindInvokedMethod(final java.lang.reflect.Method method) {
+    ReflectionCacheConstant.ACTIVE_INVOKED_METHOD.set(method);
+  }
+
+  /** Clears thread-local invoked method binding after proxy dispatch completes. */
+  public static void clearInvokedMethod() {
+    ReflectionCacheConstant.ACTIVE_INVOKED_METHOD.remove();
+  }
+
+  /** Resolves the currently bound invoked controller method descriptor. */
+  public static java.lang.reflect.Method resolveActiveInvokedMethod() {
+    return ReflectionCacheConstant.ACTIVE_INVOKED_METHOD.get();
   }
 
   /**
@@ -216,36 +227,7 @@ public final class ControllerDtoContractUtil {
    * @param validator Jakarta validator or {@code null}
    */
   public static <D> void validateDtoPayload(final D dtoInstance, final Validator validator) {
-    if (Objects.isNull(dtoInstance)) {
-      return;
-    }
-    final Validator resolved = resolveValidator(validator);
-    if (Objects.isNull(resolved)) {
-      return;
-    }
-    final Set<ConstraintViolation<D>> violations = resolved.validate(dtoInstance);
-    if (!violations.isEmpty()) {
-      throw new ConstraintViolationException(violations);
-    }
-  }
-
-  /**
-   * Returns the explicit validator or lazily initializes the cached default validator.
-   *
-   * @param validator optional injected Spring validator
-   * @return active Jakarta validator
-   */
-  public static Validator resolveValidator(final Validator validator) {
-    if (Objects.nonNull(validator)) {
-      return validator;
-    }
-    final Validator cached = ReflectionCacheConstant.FALLBACK_VALIDATOR.get();
-    if (Objects.nonNull(cached)) {
-      return cached;
-    }
-    final Validator created = Validation.buildDefaultValidatorFactory().getValidator();
-    ReflectionCacheConstant.FALLBACK_VALIDATOR.compareAndSet(null, created);
-    return ReflectionCacheConstant.FALLBACK_VALIDATOR.get();
+    ControllerDtoBindingUtil.validateDtoPayload(dtoInstance, validator);
   }
 
   /**
@@ -264,7 +246,8 @@ public final class ControllerDtoContractUtil {
     if (Objects.isNull(readDtoClass)) {
       return;
     }
-    if (!(responseObj instanceof ApiResponse<?> apiResponse)) {
+    final ApiResponse<?> apiResponse = ControllerDtoBindingUtil.unwrapApiResponse(responseObj);
+    if (Objects.isNull(apiResponse)) {
       return;
     }
     if (Objects.isNull(apiResponse.getData())) {
@@ -272,7 +255,7 @@ public final class ControllerDtoContractUtil {
     }
     log.debug(LogConstant.START_METHOD_WITH_PARAM, CommonConstant.DTO_MODE_READ, readDtoClass.getSimpleName());
     ControllerReadDtoProjectionUtil.assignMappedReadPayload(
-        apiResponse, readDtoClass, resolveMapper(deps));
+        apiResponse, readDtoClass, ControllerDtoBindingUtil.resolveMapper(deps));
     log.debug(LogConstant.FINISH_METHOD, CommonConstant.DTO_MODE_READ);
   }
 
@@ -283,6 +266,6 @@ public final class ControllerDtoContractUtil {
    * @return active configured {@link ObjectMapper}
    */
   public static ObjectMapper resolveMapper(final ProxyInvocationDependenciesHelper deps) {
-    return ControllerReadDtoProjectionUtil.resolveMapper(deps);
+    return ControllerDtoBindingUtil.resolveMapper(deps);
   }
 }

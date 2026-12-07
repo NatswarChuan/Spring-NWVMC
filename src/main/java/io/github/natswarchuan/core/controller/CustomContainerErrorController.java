@@ -10,34 +10,60 @@ import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.annotation.AutoDelete;
 import io.github.natswarchuan.core.annotation.AutoGet;
+import io.github.natswarchuan.core.annotation.AutoPatch;
 import io.github.natswarchuan.core.annotation.AutoPost;
+import io.github.natswarchuan.core.annotation.AutoPut;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Objects;
 import org.slf4j.MDC;
+import org.springframework.boot.web.servlet.error.ErrorController;
 
 /**
  * Controller standardizing Servlet container and Tomcat low-level errors (400, 404, 405, 413, 500).
  *
  * <p>Hidden from Swagger UI via {@link Hidden} as this endpoint is only invoked internally by the servlet container.
- * Pure Java controller declaring zero compile-time Spring imports.
+ * Implements Spring Boot {@link ErrorController} so default Whitelabel/BasicErrorController beans yield cleanly.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.1
  * @since 2026-11-02
  */
 @Hidden
 @AutoComponent
 @AutoRestController(path = ContainerErrorConstant.ERROR_PATH)
-public class CustomContainerErrorController {
+public class CustomContainerErrorController implements ErrorController {
 
-  private final MessageHelper messageHelper = new MessageHelper();
+  private final MessageHelper messageHelper;
 
   /**
-   * Catches redirected container error requests from {@code /error} and packages them into standardized {@link ApiResponse}.
+   * Default zero-argument constructor initializing a standalone {@link MessageHelper} for direct
+   * unit testing.
+   */
+  public CustomContainerErrorController() {
+    this(new MessageHelper());
+  }
+
+  /**
+   * Primary dependency-injection constructor receiving the host-managed {@link MessageHelper}.
+   *
+   * @param messageHelper localized message helper bean
+   */
+  public CustomContainerErrorController(final MessageHelper messageHelper) {
+    if (Objects.isNull(messageHelper)) {
+      this.messageHelper = new MessageHelper();
+    } else {
+      this.messageHelper = messageHelper;
+    }
+  }
+
+  /**
+   * Catches redirected container error requests from {@code /error} across all HTTP verbs and
+   * packages them into standardized {@link ApiResponse}.
    *
    * @param request servlet request containing container error attributes
    * @param response servlet response
@@ -45,6 +71,9 @@ public class CustomContainerErrorController {
    */
   @AutoGet
   @AutoPost
+  @AutoPut
+  @AutoPatch
+  @AutoDelete
   public ApiResponse<Void> handleContainerError(
       final HttpServletRequest request,
       final HttpServletResponse response) {

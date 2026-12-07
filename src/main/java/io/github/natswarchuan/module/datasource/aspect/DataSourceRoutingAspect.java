@@ -1,5 +1,6 @@
 package io.github.natswarchuan.module.datasource.aspect;
 
+import io.github.natswarchuan.common.constant.AspectOrderConstant;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.OrderPriority;
 import io.github.natswarchuan.module.datasource.annotation.TargetDataSource;
@@ -10,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
+import org.springframework.core.annotation.Order;
 
 /**
  * High-precedence AOP aspect intercepting {@link TargetDataSource} annotated methods and classes
@@ -22,6 +24,7 @@ import org.aspectj.lang.annotation.Aspect;
 @Slf4j
 @Aspect
 @AutoComponent
+@Order(AspectOrderConstant.ORDER_DATASOURCE_ROUTING)
 @OrderPriority(1)
 public class DataSourceRoutingAspect {
 
@@ -70,7 +73,7 @@ public class DataSourceRoutingAspect {
   public Object executeWithTargetDataSource(
       final ProceedingJoinPoint joinPoint, final TargetDataSource targetDataSource)
       throws Throwable {
-    final String previousKey = DataSourceContextHolder.getDataSourceKey();
+    final String previousKey = DataSourceContextHolder.peekDataSourceKey();
     final String targetKey = resolveDataSourceKey(targetDataSource);
     DataSourceContextHolder.setDataSourceKey(targetKey);
     try {

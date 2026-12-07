@@ -9,6 +9,7 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.FieldSecurity;
 import io.github.natswarchuan.core.policy.helper.HumanPolicyRegistryHelper;
+import io.github.natswarchuan.module.security.util.FieldMaskingPrimitiveUtil;
 import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.Objects;
@@ -67,6 +68,15 @@ public final class FieldMaskingExecutionHelper {
       return false;
     }
     return this.humanPolicyRegistryHelper.resolvePolicy(targetClass).isPresent();
+  }
+
+  /** Resolves optional human-policy field mask rule for an entity attribute. */
+  public Optional<HumanFieldMaskPolicyDto> resolveHumanPolicyFieldMask(
+      final Class<?> targetClass, final String fieldName) {
+    if (Objects.isNull(this.humanPolicyRegistryHelper)) {
+      return Optional.empty();
+    }
+    return this.humanPolicyRegistryHelper.resolveFieldMask(targetClass, fieldName);
   }
 
   /**
@@ -218,7 +228,8 @@ public final class FieldMaskingExecutionHelper {
   }
 
   /**
-   * Safely sets field accessibility and replaces or nullifies its value.
+   * Safely sets field accessibility and replaces or nullifies its value, assigning typed zero
+   * defaults when the declared field type is a Java primitive.
    *
    * @param target object instance
    * @param field target field
@@ -228,6 +239,10 @@ public final class FieldMaskingExecutionHelper {
       final Object target, final Field field, final String maskPattern) {
     try {
       field.trySetAccessible();
+      if (field.getType().isPrimitive()) {
+        FieldMaskingPrimitiveUtil.maskPrimitiveField(target, field);
+        return;
+      }
       if (Objects.isNull(maskPattern)) {
         field.set(target, null);
         return;
@@ -256,12 +271,19 @@ public final class FieldMaskingExecutionHelper {
     if (requiredRoles.length == CommonConstant.ZERO) {
       return true;
     }
-    for (final String role : requiredRoles) {
-      if (userRoles.contains(role)) {
-        return true;
-      }
-    }
-    return false;
+    return FieldMaskingPrimitiveUtil.hasMatchingRole(userRoles, requiredRoles);
+  }
+
+  /**
+   * Checks whether caller holds an explicitly configured security bypass role, returning {@code
+   * false} whenever the bypass list or caller role set is null or empty (fail-closed).
+   *
+   * @param userRoles caller authority set
+   * @param bypassRoles configured bypass role names
+   * @return {@code true} only when caller holds an explicit bypass role
+   */
+  public boolean hasAnyBypassRole(final Set<String> userRoles, final String[] bypassRoles) {
+    return FieldMaskingPrimitiveUtil.hasAnyBypassRole(userRoles, bypassRoles);
   }
 
   /**
@@ -272,17 +294,6 @@ public final class FieldMaskingExecutionHelper {
    * @return {@code true} on overlap
    */
   public boolean hasAnyAuthorityInSet(final Set<String> userRoles, final Set<String> permissions) {
-    if (Objects.isNull(permissions)) {
-      return false;
-    }
-    if (permissions.isEmpty()) {
-      return false;
-    }
-    for (final String permission : permissions) {
-      if (userRoles.contains(permission)) {
-        return true;
-      }
-    }
-    return false;
+    return FieldMaskingPrimitiveUtil.hasAnyAuthorityInSet(userRoles, permissions);
   }
 }

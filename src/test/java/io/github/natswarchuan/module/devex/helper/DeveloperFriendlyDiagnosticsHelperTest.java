@@ -46,7 +46,9 @@ class DeveloperFriendlyDiagnosticsHelperTest {
     assertThat(diagnostic).isNotNull();
     assertThat(diagnostic.isFullyCompliant()).isFalse();
     assertThat(diagnostic.isHasIdAnnotation()).isFalse();
-    assertThat(diagnostic.getRecommendedFix()).isEqualTo(DevExConstant.MSG_MISSING_ID_FIX);
+    assertThat(diagnostic.getRecommendedFix())
+        .contains("SampleMissingIdDevExEntity")
+        .doesNotContain("{}");
   }
 
   @Test
@@ -58,7 +60,9 @@ class DeveloperFriendlyDiagnosticsHelperTest {
     assertThat(diagnostic).isNotNull();
     assertThat(diagnostic.isFullyCompliant()).isFalse();
     assertThat(diagnostic.isHasDefaultConstructor()).isFalse();
-    assertThat(diagnostic.getRecommendedFix()).isEqualTo(DevExConstant.MSG_MISSING_CONSTRUCTOR_FIX);
+    assertThat(diagnostic.getRecommendedFix())
+        .contains("SampleMissingCtorDevExEntity")
+        .doesNotContain("{}");
   }
 
   @Test

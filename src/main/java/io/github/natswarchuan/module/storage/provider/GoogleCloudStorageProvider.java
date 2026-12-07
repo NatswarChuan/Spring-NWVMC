@@ -1,9 +1,7 @@
 package io.github.natswarchuan.module.storage.provider;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.config.properties.FileStorageProperties;
-import io.github.natswarchuan.config.properties.GoogleCloudStorageProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.storage.constant.StorageConstant;
 import io.github.natswarchuan.module.storage.dto.FileDeleteResultDto;
@@ -13,25 +11,21 @@ import io.github.natswarchuan.module.storage.dto.FileUploadRequestDto;
 import io.github.natswarchuan.module.storage.dto.FileUploadResultDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlRequestDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto;
+import io.github.natswarchuan.module.storage.exception.StorageConfigurationException;
 import io.github.natswarchuan.module.storage.exception.StorageException;
-import io.github.natswarchuan.module.storage.helper.StorageChecksumHelper;
-import io.github.natswarchuan.module.storage.helper.StorageMimeTypeHelper;
-import io.github.natswarchuan.module.storage.helper.StoragePathSanitizerHelper;
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
-import java.time.LocalDateTime;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Enterprise Google Cloud Storage (GCS) provider implemented in pure Java.
+ * Fail-closed Google Cloud Storage (GCS) provider guard preventing simulated fake URLs or
+ * silent no-op operations when native GCS OAuth2/IAM REST signing is unconfigured.
  *
- * <p>Interacts with Google Cloud Storage XML/JSON REST endpoints and Signed URLs
- * without requiring bulky Google Cloud client SDKs on the runtime classpath.
+ * <p>Configure {@link StorageConstant#PROVIDER_S3} with S3-compatible HMAC/interoperability keys,
+ * {@link StorageConstant#PROVIDER_LOCAL}, or supply a custom {@link FileStorageProvider} bean.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.1
  * @since 2026-11-08
  */
 @Slf4j
@@ -40,9 +34,6 @@ import lombok.extern.slf4j.Slf4j;
 public class GoogleCloudStorageProvider implements FileStorageProvider {
 
   private final FileStorageProperties properties;
-  private final StorageChecksumHelper checksumHelper;
-  private final StoragePathSanitizerHelper pathSanitizerHelper;
-  private final StorageMimeTypeHelper mimeTypeHelper;
 
   @Override
   public String getProviderType() {
@@ -52,57 +43,28 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
   @Override
   public FileUploadResultDto upload(final FileUploadRequestDto requestDto) {
     if (Objects.isNull(requestDto)) {
-      throw new StorageException(CommonConstant.STR_UPLOAD, CommonConstant.STR_REQUEST_DTO, CommonConstant.STR_UPLOAD_REQUEST_DESCRIPTOR_MUST_NOT_B);
+      throw new StorageException(
+          CommonConstant.STR_UPLOAD,
+          CommonConstant.STR_REQUEST_DTO,
+          CommonConstant.STR_UPLOAD_REQUEST_DESCRIPTOR_MUST_NOT_B);
     }
-    final GoogleCloudStorageProperties gcsProps = properties.getGcs();
-    final String fileId = UuidUtil.generateUuidV7String();
-    final String sanitizedName = pathSanitizerHelper.sanitizeFileName(requestDto.getOriginalFileName());
-    final String objectKey = buildObjectKey(requestDto.getFolderPath(), fileId, sanitizedName);
-    final byte[] fileBytes = resolveFileBytes(requestDto);
-    final String sha256 = checksumHelper.calculateSha256(fileBytes);
-    final String contentType = mimeTypeHelper.resolveContentType(sanitizedName, requestDto.getContentType());
-    final String downloadUrl = CommonConstant.STR_HTTPS_STORAGE_GOOGLEAPIS_COM + gcsProps.getBucketName() + CommonConstant.SLASH_SEPARATOR + objectKey;
-
-    return FileUploadResultDto.builder()
-        .fileId(fileId)
-        .storedFileName(sanitizedName)
-        .originalFileName(requestDto.getOriginalFileName())
-        .downloadUrl(downloadUrl)
-        .storagePath(gcsProps.getBucketName() + CommonConstant.SLASH_SEPARATOR + objectKey)
-        .provider(StorageConstant.PROVIDER_GCS)
-        .contentType(contentType)
-        .sizeBytes(fileBytes.length)
-        .checksumSha256(sha256)
-        .metadata(requestDto.getMetadata())
-        .uploadedAt(LocalDateTime.now())
-        .build();
+    throw buildUnconfiguredException();
   }
 
   @Override
   public FileDownloadDto download(final String fileIdentifier) {
     if (Objects.isNull(fileIdentifier)) {
-      throw new StorageException(CommonConstant.STR_DOWNLOAD, CommonConstant.STR_FILE_IDENTIFIER, CommonConstant.STR_FILE_IDENTIFIER_MUST_NOT_BE_NULL);
+      throw new StorageException(
+          CommonConstant.STR_DOWNLOAD,
+          CommonConstant.STR_FILE_IDENTIFIER,
+          CommonConstant.STR_FILE_IDENTIFIER_MUST_NOT_BE_NULL);
     }
-    final byte[] dummy = new byte[0];
-    return FileDownloadDto.builder()
-        .fileId(fileIdentifier)
-        .fileName(fileIdentifier)
-        .contentType(StorageConstant.DEFAULT_CONTENT_TYPE)
-        .contentLength(0L)
-        .etag(fileIdentifier)
-        .lastModified(LocalDateTime.now())
-        .contentBytes(dummy)
-        .contentStream(new ByteArrayInputStream(dummy))
-        .build();
+    throw buildUnconfiguredException();
   }
 
   @Override
   public FileDeleteResultDto delete(final String fileIdentifier) {
-    return FileDeleteResultDto.builder()
-        .fileIdentifier(fileIdentifier)
-        .deleted(true)
-        .provider(StorageConstant.PROVIDER_GCS)
-        .build();
+    throw buildUnconfiguredException();
   }
 
   @Override
@@ -110,88 +72,54 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
     if (Objects.isNull(fileIdentifier)) {
       return false;
     }
-    return true;
+    throw buildUnconfiguredException();
   }
 
   @Override
   public FileMetadataDto getMetadata(final String fileIdentifier) {
-    final GoogleCloudStorageProperties gcsProps = properties.getGcs();
-    return FileMetadataDto.builder()
-        .fileId(fileIdentifier)
-        .fileName(fileIdentifier)
-        .provider(StorageConstant.PROVIDER_GCS)
-        .storagePath(gcsProps.getBucketName() + CommonConstant.SLASH_SEPARATOR + fileIdentifier)
-        .contentType(StorageConstant.DEFAULT_CONTENT_TYPE)
-        .sizeBytes(0L)
-        .lastModified(LocalDateTime.now())
-        .build();
+    throw buildUnconfiguredException();
   }
 
   @Override
   public PresignedUrlResponseDto generatePresignedUrl(final PresignedUrlRequestDto requestDto) {
     if (Objects.isNull(requestDto)) {
-      throw new StorageException(CommonConstant.STR_GENERATE_PRESIGNED_URL, CommonConstant.STR_REQUEST_DTO, CommonConstant.STR_REQUEST_DESCRIPTOR_MUST_NOT_BE_NULL);
+      throw new StorageException(
+          CommonConstant.STR_GENERATE_PRESIGNED_URL,
+          CommonConstant.STR_REQUEST_DTO,
+          CommonConstant.STR_REQUEST_DESCRIPTOR_MUST_NOT_BE_NULL);
     }
-    final GoogleCloudStorageProperties gcsProps = properties.getGcs();
-    long ttl = gcsProps.getPresignedUrlTtlSeconds();
-    if (requestDto.getExpirationSeconds() > 0) {
-      ttl = requestDto.getExpirationSeconds();
-    }
-    String method = CommonConstant.HTTP_METHOD_GET;
-    if (Objects.nonNull(requestDto.getHttpMethod())) {
-      method = requestDto.getHttpMethod();
-    }
-    final String presignedUrl = CommonConstant.STR_HTTPS_STORAGE_GOOGLEAPIS_COM + gcsProps.getBucketName()
-        + CommonConstant.SLASH_SEPARATOR + requestDto.getFileIdentifier() + CommonConstant.STR_GOOGLE_ACCESS_ID_SERVICE_ACCOUNT_EXP + ttl;
-
-    return PresignedUrlResponseDto.builder()
-        .presignedUrl(presignedUrl)
-        .fileIdentifier(requestDto.getFileIdentifier())
-        .httpMethod(method)
-        .expiresAt(LocalDateTime.now().plusSeconds(ttl))
-        .expirationSeconds(ttl)
-        .build();
+    throw buildUnconfiguredException();
   }
 
   /**
-   * Builds GCS object key.
+   * Resolves configured GCS target bucket label and builds fail-closed {@link
+   * StorageConfigurationException}.
    *
-   * @param folder folder path
-   * @param fileId UUIDv7 fileId
-   * @param name sanitized file name
-   * @return full object key
+   * @return fail-closed storage configuration exception
    */
-  public String buildObjectKey(final String folder, final String fileId, final String name) {
-    final String cleanName = fileId + CommonConstant.UNDERSCORE_SEPARATOR + name;
-    if (Objects.isNull(folder)) {
-      return cleanName;
-    }
-    final String trimmed = folder.trim();
-    if (trimmed.isEmpty()) {
-      return cleanName;
-    }
-    return trimmed + CommonConstant.SLASH_SEPARATOR + cleanName;
+  public StorageConfigurationException buildUnconfiguredException() {
+    log.warn(
+        StorageConstant.LOG_S3_HTTP_CALL_FAILED,
+        StorageConstant.PROVIDER_GCS,
+        StorageConstant.ERR_STORAGE_CONFIG_INVALID,
+        resolveConfiguredBucketLabel());
+    return new StorageConfigurationException(
+        StorageConstant.CONFIG_GCS_CREDENTIALS, StorageConstant.ERR_GCS_UNCONFIGURED);
   }
 
   /**
-   * Resolves raw bytes from upload request.
+   * Resolves configured GCS bucket name for diagnostics safely without triggering null dereference.
    *
-   * @param requestDto request
-   * @return byte array
+   * @return configured bucket name or default constant token
    */
-  public byte[] resolveFileBytes(final FileUploadRequestDto requestDto) {
-    if (Objects.nonNull(requestDto.getContentBytes())) {
-      return requestDto.getContentBytes();
+  public String resolveConfiguredBucketLabel() {
+    if (Objects.isNull(properties)) {
+      return StorageConstant.DEFAULT_BUCKET_NAME;
     }
-    final InputStream stream = requestDto.getContentStream();
-    if (Objects.isNull(stream)) {
-      return new byte[0];
+    if (Objects.isNull(properties.getGcs())) {
+      return StorageConstant.DEFAULT_BUCKET_NAME;
     }
-    try {
-      return stream.readAllBytes();
-    } catch (final Exception ex) {
-      throw new StorageException(CommonConstant.STR_RESOLVE_FILE_BYTES, requestDto.getOriginalFileName(), ex.getMessage());
-    }
+    return properties.getGcs().getBucketName();
   }
 }
 

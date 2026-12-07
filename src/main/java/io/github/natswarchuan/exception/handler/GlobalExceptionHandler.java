@@ -2,7 +2,6 @@ package io.github.natswarchuan.exception.handler;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
-import io.github.natswarchuan.common.constant.I18nContextConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
@@ -80,11 +79,11 @@ public class GlobalExceptionHandler {
    */
   public Object handleMissingServletRequestParameter(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
-    final int status = StandardHttpStatus.BAD_REQUEST.value();
-    return buildResponse(
-        status,
-        ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
-            messageHelper, ErrorConstant.ERR_INVALID_PARAMETER, ErrorConstant.MSG_INVALID_PARAMETER));
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper,
+        StandardHttpStatus.BAD_REQUEST.value(),
+        ErrorConstant.ERR_INVALID_PARAMETER,
+        ErrorConstant.MSG_INVALID_PARAMETER);
   }
 
   /**
@@ -95,11 +94,11 @@ public class GlobalExceptionHandler {
    */
   public Object handleMethodArgumentTypeMismatch(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
-    final int status = StandardHttpStatus.BAD_REQUEST.value();
-    return buildResponse(
-        status,
-        ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
-            messageHelper, ErrorConstant.ERR_INVALID_PARAMETER, ErrorConstant.MSG_INVALID_PARAMETER));
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper,
+        StandardHttpStatus.BAD_REQUEST.value(),
+        ErrorConstant.ERR_INVALID_PARAMETER,
+        ErrorConstant.MSG_INVALID_PARAMETER);
   }
 
   /**
@@ -111,8 +110,8 @@ public class GlobalExceptionHandler {
   public Object handleAccessDeniedException(final Exception ex) {
     final int status = StandardHttpStatus.FORBIDDEN.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, SecurityConstant.ERR_FORBIDDEN, ex.getMessage(), ex);
-    return buildResponse(status, ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
-        messageHelper, SecurityConstant.ERR_FORBIDDEN, SecurityConstant.MSG_FORBIDDEN));
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper, status, SecurityConstant.ERR_FORBIDDEN, SecurityConstant.MSG_FORBIDDEN);
   }
 
   /**
@@ -124,8 +123,8 @@ public class GlobalExceptionHandler {
   public Object handleAuthenticationException(final Exception ex) {
     final int status = StandardHttpStatus.UNAUTHORIZED.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, SecurityConstant.ERR_UNAUTHORIZED, ex.getMessage(), ex);
-    return buildResponse(status, ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
-        messageHelper, SecurityConstant.ERR_UNAUTHORIZED, SecurityConstant.MSG_UNAUTHORIZED));
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper, status, SecurityConstant.ERR_UNAUTHORIZED, SecurityConstant.MSG_UNAUTHORIZED);
   }
 
   /**
@@ -137,8 +136,8 @@ public class GlobalExceptionHandler {
   public Object handleHttpRequestMethodNotSupported(final Exception ex) {
     final int status = StandardHttpStatus.METHOD_NOT_ALLOWED.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ex.getMessage(), ex);
-    return buildResponse(status, ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
-        messageHelper, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ErrorConstant.MSG_METHOD_NOT_ALLOWED));
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper, status, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ErrorConstant.MSG_METHOD_NOT_ALLOWED);
   }
 
   /**
@@ -150,8 +149,8 @@ public class GlobalExceptionHandler {
   public Object handleHttpMediaTypeNotSupported(final Exception ex) {
     final int status = StandardHttpStatus.UNSUPPORTED_MEDIA_TYPE.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ex.getMessage(), ex);
-    return buildResponse(status, ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
-        messageHelper, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ErrorConstant.MSG_UNSUPPORTED_MEDIA_TYPE));
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper, status, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ErrorConstant.MSG_UNSUPPORTED_MEDIA_TYPE);
   }
 
   /**
@@ -162,7 +161,8 @@ public class GlobalExceptionHandler {
    */
   public Object handleHttpMessageNotReadable(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
-    return ExceptionResponseFactoryUtil.buildErrorEntity(
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper,
         StandardHttpStatus.BAD_REQUEST.value(),
         ErrorConstant.ERR_MALFORMED_JSON,
         ErrorConstant.MSG_MALFORMED_JSON);
@@ -177,8 +177,13 @@ public class GlobalExceptionHandler {
   public Object handleConcurrencyFailure(final Exception ex) {
     final int status = StandardHttpStatus.CONFLICT.value();
     log.warn(LogConstant.LOG_CONCURRENCY_CONFLICT, status, ex.getMessage(), ex);
+    final String msg =
+        ExceptionResponseFactoryUtil.resolveLocalizedText(
+            messageHelper,
+            ErrorConstant.ERR_CONCURRENCY_CONFLICT,
+            ErrorConstant.MSG_CONCURRENCY_CONFLICT);
     return ExceptionResponseFactoryUtil.buildRetryableErrorEntity(
-        status, ErrorConstant.ERR_CONCURRENCY_CONFLICT, ErrorConstant.MSG_CONCURRENCY_CONFLICT);
+        status, ErrorConstant.ERR_CONCURRENCY_CONFLICT, msg);
   }
 
   /**
@@ -190,8 +195,11 @@ public class GlobalExceptionHandler {
   public Object handleDataIntegrityViolation(final Exception ex) {
     final int status = StandardHttpStatus.CONFLICT.value();
     log.warn(LogConstant.LOG_DATA_INTEGRITY_VIOLATION, status, ex.getMessage(), ex);
-    return ExceptionResponseFactoryUtil.buildErrorEntity(
-        status, ErrorConstant.ERR_DATA_INTEGRITY_VIOLATION, ErrorConstant.MSG_DATA_INTEGRITY_VIOLATION);
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper,
+        status,
+        ErrorConstant.ERR_DATA_INTEGRITY_VIOLATION,
+        ErrorConstant.MSG_DATA_INTEGRITY_VIOLATION);
   }
 
   /**
@@ -203,10 +211,11 @@ public class GlobalExceptionHandler {
   public Object handleMaxUploadSizeExceeded(final Exception ex) {
     final int status = StandardHttpStatus.PAYLOAD_TOO_LARGE.value();
     log.warn(LogConstant.LOG_PAYLOAD_TOO_LARGE, status, ex.getMessage(), ex);
-    return buildResponse(
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper,
         status,
-        ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
-            messageHelper, ErrorConstant.ERR_PAYLOAD_TOO_LARGE, ErrorConstant.MSG_PAYLOAD_TOO_LARGE));
+        ErrorConstant.ERR_PAYLOAD_TOO_LARGE,
+        ErrorConstant.MSG_PAYLOAD_TOO_LARGE);
   }
 
   /**
@@ -218,8 +227,13 @@ public class GlobalExceptionHandler {
   public Object handleCallNotPermitted(final CallNotPermittedException ex) {
     final int status = StandardHttpStatus.SERVICE_UNAVAILABLE.value();
     log.warn(LogConstant.LOG_CIRCUIT_BREAKER_OPEN, status, ex.getMessage(), ex);
+    final String msg =
+        ExceptionResponseFactoryUtil.resolveLocalizedText(
+            messageHelper,
+            ErrorConstant.ERR_CIRCUIT_BREAKER_OPEN,
+            ErrorConstant.MSG_CIRCUIT_BREAKER_OPEN);
     return ExceptionResponseFactoryUtil.buildRetryableErrorEntity(
-        status, ErrorConstant.ERR_CIRCUIT_BREAKER_OPEN, ErrorConstant.MSG_CIRCUIT_BREAKER_OPEN);
+        status, ErrorConstant.ERR_CIRCUIT_BREAKER_OPEN, msg);
   }
 
   /**
@@ -230,10 +244,8 @@ public class GlobalExceptionHandler {
    */
   public Object handleHandlerMethodValidation(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
-    return ExceptionResponseFactoryUtil.buildErrorEntity(
-        StandardHttpStatus.BAD_REQUEST.value(),
-        ErrorConstant.ERR_VALIDATION_FAILED,
-        ErrorConstant.MSG_VALIDATION_FAILED);
+    return ExceptionResponseFactoryUtil.buildLocalizedValidationEntity(
+        messageHelper, ValidationErrorExtractorUtil.extractAllFieldErrors(ex));
   }
 
   /**
@@ -245,15 +257,7 @@ public class GlobalExceptionHandler {
   public Object handleNoResourceFound(final Exception ex) {
     final int status = StandardHttpStatus.NOT_FOUND.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_RESOURCE_NOT_FOUND, ex.getMessage(), ex);
-    final ApiResponse<Void> payload =
-        ExceptionResponseFactoryUtil.buildLocalizedErrorPayload(
-                messageHelper,
-                I18nContextConstant.KEY_ERR_CONTAINER_404,
-                ErrorConstant.MSG_RESOURCE_NOT_FOUND)
-            .toBuilder()
-            .code(ErrorConstant.ERR_RESOURCE_NOT_FOUND)
-            .build();
-    return buildResponse(status, payload);
+    return ExceptionResponseFactoryUtil.buildLocalizedNotFoundEntity(messageHelper);
   }
 
   /**
@@ -264,10 +268,11 @@ public class GlobalExceptionHandler {
    */
   public Object handleUnexpectedException(final Exception ex) {
     log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
-    final String msg =
-        messageHelper.getMessage(ErrorConstant.ERR_INTERNAL_SERVER, new String[CommonConstant.ZERO]);
-    return ExceptionResponseFactoryUtil.buildErrorEntity(
-        StandardHttpStatus.INTERNAL_SERVER_ERROR.value(), ErrorConstant.ERR_INTERNAL_SERVER, msg);
+    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
+        messageHelper,
+        StandardHttpStatus.INTERNAL_SERVER_ERROR.value(),
+        ErrorConstant.ERR_INTERNAL_SERVER,
+        ErrorConstant.MSG_INTERNAL_SERVER);
   }
 
   /**

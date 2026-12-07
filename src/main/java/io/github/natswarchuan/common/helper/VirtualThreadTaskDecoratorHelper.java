@@ -32,7 +32,7 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
 
     final Map<String, String> capturedMdc = MDC.getCopyOfContextMap();
     final Object capturedSecurityContext = SecurityRuntimeBridge.getContext();
-    final String capturedTenantId = TenantContextHolder.getTenantId();
+    final String capturedTenantId = captureBoundTenantId();
 
     return () -> executeWithPropagatedContext(
         runnable,
@@ -40,6 +40,19 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
         capturedSecurityContext,
         capturedTenantId
     );
+  }
+
+  /**
+   * Captures the currently bound tenant identifier when active, or returns {@code null} when
+   * unbound so virtual threads never spuriously receive the default tenant fallback.
+   *
+   * @return active tenant identifier or {@code null}
+   */
+  public String captureBoundTenantId() {
+    if (!TenantContextHolder.isTenantBound()) {
+      return null;
+    }
+    return TenantContextHolder.getTenantId();
   }
 
   /**

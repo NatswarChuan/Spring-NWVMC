@@ -158,5 +158,17 @@ public final class I18nContextConstant {
   /** Thread-safe bounded registry recording missing bundle keys surfaced to Studio Dev Diagnostics. */
   public static final java.util.Set<String> RECORDED_MISSING_I18N_KEYS =
       ConcurrentHashMap.newKeySet();
+
+  /** Prefix identifying quality factor parameter inside RFC 9110 Accept-Language weights. */
+  public static final String QUALITY_PARAM_PREFIX = "q=";
+
+  /** Minimum RFC 9110 Accept-Language quality weight indicating explicit rejection. */
+  public static final double MIN_QUALITY_WEIGHT = 0.0d;
+
+  /** Maximum RFC 9110 Accept-Language quality weight indicating default top preference. */
+  public static final double MAX_QUALITY_WEIGHT = 1.0d;
+
+  /** Sentinel quality value marking malformed or unmatched Accept-Language quality parameters. */
+  public static final double INVALID_QUALITY_WEIGHT = -1.0d;
 }
 

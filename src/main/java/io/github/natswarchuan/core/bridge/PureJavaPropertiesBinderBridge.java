@@ -8,14 +8,18 @@ import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.FileStorageProperties;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.filter.TraceIdFilter;
 import io.github.natswarchuan.module.event.helper.CloudEventPublisherHelper;
 import io.github.natswarchuan.module.event.helper.EntityEventPublisherHelper;
 import io.github.natswarchuan.module.integration.helper.ThirdPartyRestClientHelper;
 import io.github.natswarchuan.module.realtime.websocket.helper.WebSocketEntityBroadcasterHelper;
 import io.github.natswarchuan.module.storage.constant.StorageConstant;
+import io.github.natswarchuan.module.tracing.helper.W3cTraceContextPropagatorHelper;
 import jakarta.servlet.Filter;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 
@@ -69,31 +73,87 @@ public final class PureJavaPropertiesBinderBridge {
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T> T bindPropertiesOrDefault(
       final Object applicationContext, final String prefix, final Class<T> targetClass) {
+    if (Objects.isNull(applicationContext)) {
+      return instantiateQuietly(targetClass);
+    }
+    final Method getEnv = ReflectionMetadataCacheUtil.resolveMethod(
+        applicationContext.getClass(), CommonConstant.STR_GET_ENVIRONMENT);
+    if (Objects.isNull(getEnv)) {
+      return instantiateQuietly(targetClass);
+    }
+    final Class<?> binderClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_BINDER);
+    if (Objects.isNull(binderClass)) {
+      return instantiateQuietly(targetClass);
+    }
+    return invokeSpringBinderOrFailFast(
+        applicationContext, getEnv, binderClass, prefix, targetClass);
+  }
+
+  /**
+   * Executes Spring Boot property binding against the host environment and fails fast with
+   * {@link InvalidConfigurationException} when property coercion or validation rejects config.
+   *
+   * @param <T> properties type
+   * @param applicationContext host ApplicationContext
+   * @param getEnv resolved getEnvironment method
+   * @param binderClass resolved Binder class
+   * @param prefix property prefix
+   * @param targetClass target properties class
+   * @return bound or default properties instance
+   */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static <T> T invokeSpringBinderOrFailFast(
+      final Object applicationContext,
+      final Method getEnv,
+      final Class<?> binderClass,
+      final String prefix,
+      final Class<T> targetClass) {
     try {
-      final Object environment = ReflectionMetadataCacheUtil
-          .resolveMethod(applicationContext.getClass(), CommonConstant.STR_GET_ENVIRONMENT)
-          .invoke(applicationContext);
-      final Class<?> binderClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_BINDER);
+      final Object environment = getEnv.invoke(applicationContext);
+      if (Objects.isNull(environment)) {
+        return instantiateQuietly(targetClass);
+      }
       final Class<?> envClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_ENVIRONMENT);
-      final Object binder = ReflectionMetadataCacheUtil
-          .resolveMethod(binderClass, CommonConstant.GETTER_PREFIX, envClass)
-          .invoke(null, environment);
-      final Object bound = ReflectionMetadataCacheUtil
-          .resolveMethod(binderClass, CommonConstant.STR_BIND_OR_CREATE, String.class, Class.class)
-          .invoke(binder, prefix, targetClass);
+      final Object binder =
+          ReflectionMetadataCacheUtil.resolveMethod(binderClass, CommonConstant.GETTER_PREFIX, envClass)
+              .invoke(null, environment);
+      final Object bound =
+          ReflectionMetadataCacheUtil.resolveMethod(
+                  binderClass, CommonConstant.STR_BIND_OR_CREATE, String.class, Class.class)
+              .invoke(binder, prefix, targetClass);
       if (Objects.nonNull(bound)) {
         return (T) bound;
       }
+      return instantiateQuietly(targetClass);
+    } catch (final InvocationTargetException ex) {
+      final Throwable cause = resolveCauseOrSelf(ex);
+      log.error(CommonConstant.LOG_PROPERTY_BINDING_FAILED, prefix, cause.getMessage(), cause);
+      throw new InvalidConfigurationException(
+          CommonConstant.ERR_PROPERTY_BINDING_FAILED,
+          String.format(
+              CommonConstant.MSG_PROPERTY_BINDING_FAILED, prefix, cause.getMessage()));
     } catch (final Exception ex) {
-      log.debug(
-          CommonConstant.STR_REFLECTIVE_BINDER_FALLBACK_FOR,
-          targetClass.getSimpleName(),
-          ex.getMessage(),
-          ex);
+      log.error(CommonConstant.LOG_PROPERTY_BINDING_FAILED, prefix, ex.getMessage(), ex);
+      throw new InvalidConfigurationException(
+          CommonConstant.ERR_PROPERTY_BINDING_FAILED,
+          String.format(CommonConstant.MSG_PROPERTY_BINDING_FAILED, prefix, ex.getMessage()));
     }
-    return instantiateQuietly(targetClass);
+  }
+
+  /**
+   * Unwraps the target cause from an {@link InvocationTargetException} when present.
+   *
+   * @param ex invocation exception
+   * @return underlying cause or self
+   */
+  public static Throwable resolveCauseOrSelf(final InvocationTargetException ex) {
+    final Throwable target = ex.getTargetException();
+    if (Objects.nonNull(target)) {
+      return target;
+    }
+    return ex;
   }
 
   /**
@@ -149,10 +209,40 @@ public final class PureJavaPropertiesBinderBridge {
         CommonConstant.STR_WEB_SOCKET_ENTITY_BROADCASTER_HELPER,
         new WebSocketEntityBroadcasterHelper());
 
-    final TraceIdFilter traceIdFilter = new TraceIdFilter();
+    final ControllerToApiProperties boundProps = resolveFrameworkPropertiesOrNull(beanFactory);
+    final TraceIdFilter traceIdFilter =
+        new TraceIdFilter(new W3cTraceContextPropagatorHelper(), boundProps);
     PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
         beanFactory, BridgeConstant.FILTER_NAME_TRACE_ID, traceIdFilter);
     registerTraceFilterRegistrationBean(beanFactory, traceIdFilter);
+  }
+
+  /**
+   * Looks up bound {@link ControllerToApiProperties} from the host bean factory when available.
+   *
+   * @param beanFactory host ConfigurableListableBeanFactory
+   * @return registered properties bean or {@code null}
+   */
+  public static ControllerToApiProperties resolveFrameworkPropertiesOrNull(
+      final Object beanFactory) {
+    if (Objects.isNull(beanFactory)) {
+      return null;
+    }
+    try {
+      final Object found = ReflectionMetadataCacheUtil
+          .resolveMethod(beanFactory.getClass(), CommonConstant.STR_GET_BEAN, Class.class)
+          .invoke(beanFactory, ControllerToApiProperties.class);
+      if (found instanceof ControllerToApiProperties props) {
+        return props;
+      }
+    } catch (final Exception ex) {
+      log.debug(
+          CommonConstant.STR_REFLECTIVE_BINDER_FALLBACK_FOR,
+          ControllerToApiProperties.class.getSimpleName(),
+          ex.getMessage(),
+          ex);
+    }
+    return null;
   }
 
   /**

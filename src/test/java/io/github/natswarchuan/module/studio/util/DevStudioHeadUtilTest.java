@@ -43,10 +43,11 @@ class DevStudioHeadUtilTest {
   @Test
   @DisplayName("Should escape HTML and single-quoted JS strings safely and render 20 language options")
   void shouldEscapeMarkupAndRenderLanguageSelector() {
-    assertThat(DevStudioHeadUtil.escapeHtml("<a & \"b\">")).isEqualTo("&lt;a &amp; &quot;b&quot;&gt;");
+    assertThat(DevStudioHeadUtil.escapeHtml("<a & \"b\" 'c'>"))
+        .isEqualTo("&lt;a &amp; &quot;b&quot; &#39;c&#39;&gt;");
     assertThat(DevStudioHeadUtil.escapeHtml(null)).isEmpty();
-    assertThat(DevStudioHeadUtil.escapeJsSingleQuote("It's \\ ok\n"))
-        .isEqualTo("It\\'s \\\\ ok\\n");
+    assertThat(DevStudioHeadUtil.escapeJsSingleQuote("It's \\ ok\n\r\"</script>"))
+        .isEqualTo("It\\'s \\\\ ok\\n\\r\\\"\\u003c/script\\u003e");
     assertThat(DevStudioHeadUtil.escapeJsSingleQuote(null)).isEmpty();
 
     final StringBuilder sb = new StringBuilder();

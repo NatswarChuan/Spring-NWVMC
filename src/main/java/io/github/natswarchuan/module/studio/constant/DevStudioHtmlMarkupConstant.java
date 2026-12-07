@@ -252,6 +252,27 @@ public final class DevStudioHtmlMarkupConstant {
   /** Separator used between missing i18n keys rendered in diagnostics strip. */
   public static final String DIAG_BAR_COMMA_SPACE = ", ";
 
+  /** Escaped single quote HTML entity neutralizing single-quoted attribute breakout. */
+  public static final String ESC_HTML_APOS = "&#39;";
+
+  /** Carriage return raw character neutralized inside JS literals. */
+  public static final String RAW_CR = "\r";
+
+  /** Escaped carriage return sequence inside JS single-quoted string literals. */
+  public static final String ESC_CR = "\\r";
+
+  /** Escaped double quote inside JS single-quoted string literals. */
+  public static final String ESC_JS_QUOT = "\\\"";
+
+  /** Unicode-escaped less-than inside inline script blocks preventing script tag breakout. */
+  public static final String ESC_JS_LT = "\\u003c";
+
+  /** Unicode-escaped greater-than inside inline script blocks preventing script tag breakout. */
+  public static final String ESC_JS_GT = "\\u003e";
+
+  /** Unicode-escaped ampersand inside inline script blocks. */
+  public static final String ESC_JS_AMP = "\\u0026";
+
   /** Closing HTML div for Developer Studio i18n telemetry diagnostics strip. */
   public static final String DIAG_BAR_CLOSE = "</div>";
 }

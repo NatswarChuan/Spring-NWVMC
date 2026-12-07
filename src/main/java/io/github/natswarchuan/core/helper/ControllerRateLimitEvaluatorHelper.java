@@ -8,6 +8,7 @@ import io.github.natswarchuan.common.util.SpelExpressionEvaluationUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.RateLimit;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
+import io.github.natswarchuan.core.provider.RateLimiterProvider;
 import io.github.natswarchuan.core.util.RateLimitPartitionUtil;
 import io.github.natswarchuan.exception.RateLimitExceededException;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
@@ -29,26 +30,26 @@ import lombok.extern.slf4j.Slf4j;
 @AutoComponent
 public final class ControllerRateLimitEvaluatorHelper {
 
-  private final DeclarativeRateLimiterHelper rateLimiterHelper;
+  private final RateLimiterProvider rateLimiterHelper;
   private final DynamicEntityMetricsHelper metricsHelper;
 
   /**
    * Initializes rate limit evaluator without metrics recording for isolated unit tests.
    *
-   * @param rateLimiterHelper sliding window rate limiter helper
+   * @param rateLimiterHelper sliding window rate limiter provider
    */
-  public ControllerRateLimitEvaluatorHelper(final DeclarativeRateLimiterHelper rateLimiterHelper) {
+  public ControllerRateLimitEvaluatorHelper(final RateLimiterProvider rateLimiterHelper) {
     this(rateLimiterHelper, null);
   }
 
   /**
-   * Initializes rate limit evaluator with rate limiter and Micrometer rejection counter.
+   * Initializes rate limit evaluator with rate limiter provider and Micrometer rejection counter.
    *
-   * @param rateLimiterHelper sliding window rate limiter helper
+   * @param rateLimiterHelper sliding window rate limiter provider
    * @param metricsHelper observability metrics helper
    */
   public ControllerRateLimitEvaluatorHelper(
-      final DeclarativeRateLimiterHelper rateLimiterHelper,
+      final RateLimiterProvider rateLimiterHelper,
       final DynamicEntityMetricsHelper metricsHelper) {
     this.rateLimiterHelper = rateLimiterHelper;
     this.metricsHelper = metricsHelper;
@@ -77,17 +78,37 @@ public final class ControllerRateLimitEvaluatorHelper {
     if (Objects.isNull(rateLimit)) {
       return;
     }
-    final String partitionKey = resolvePartitionKey(rateLimit.partitionKey(), method, args);
+    final String rawPartitionKey = resolvePartitionKey(rateLimit.partitionKey(), method, args);
+    final String scopedBucketKey =
+        buildNamespacedBucketKey(controllerInterface, method, rawPartitionKey);
     final int windowSeconds = rateLimit.windowSeconds();
     try {
       final int remaining = rateLimiterHelper.checkAndConsume(
-          partitionKey, rateLimit.requests(), windowSeconds);
+          scopedBucketKey, rateLimit.requests(), windowSeconds);
       injectRateLimitHeaders(remaining, windowSeconds);
     } catch (final RateLimitExceededException rejectedEx) {
       injectRejectedHeaders(windowSeconds);
       recordRateLimitRejectionMetric(rateLimit.partitionKey());
       throw rejectedEx;
     }
+  }
+
+  /**
+   * Namespaces a resolved partition key by controller interface and method name to eliminate
+   * cross-endpoint quota bucket collisions.
+   *
+   * @param controllerInterface target controller interface class
+   * @param method invoked controller method descriptor
+   * @param partitionKey raw resolved client/tenant/user partition key
+   * @return endpoint-scoped rate-limit bucket key
+   */
+  public String buildNamespacedBucketKey(
+      final Class<?> controllerInterface, final Method method, final String partitionKey) {
+    return controllerInterface.getName()
+        + CommonConstant.COLON_SEPARATOR
+        + method.getName()
+        + CommonConstant.COLON_SEPARATOR
+        + partitionKey;
   }
 
   /**
@@ -234,9 +255,8 @@ public final class ControllerRateLimitEvaluatorHelper {
    * @return resolved partition key
    */
   public String resolveTenantOrFallbackPartitionKey() {
-    final String tenantId = TenantContextHolder.getTenantId();
-    if (Objects.nonNull(tenantId)) {
-      return tenantId;
+    if (TenantContextHolder.isTenantBound()) {
+      return TenantContextHolder.getTenantId();
     }
     return resolveClientIpOrDefaultPartitionKey();
   }

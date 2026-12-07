@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
+import io.github.natswarchuan.common.util.EntityPropertyGuardUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
@@ -12,8 +13,10 @@ import io.github.natswarchuan.exception.ResourceNotFoundException;
 import io.github.natswarchuan.core.annotation.AutoCode;
 import io.github.natswarchuan.core.annotation.StateMachine;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Id;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.Version;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.time.LocalDateTime;
@@ -99,9 +102,9 @@ public final class DynamicJpaBatchAndCloneHelper {
       return saved;
     }
     businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, payload);
-    final E created = entityManager.merge(payload);
+    entityManager.persist(payload);
     entityManager.flush();
-    return created;
+    return payload;
   }
 
   /**
@@ -139,12 +142,16 @@ public final class DynamicJpaBatchAndCloneHelper {
     if (clone instanceof BaseAuditEntity auditClone) {
       auditClone.setId(UuidUtil.generateUuidV7());
       auditClone.setCreatedAt(LocalDateTime.now());
+      auditClone.setUpdatedAt(null);
+      auditClone.setCreatedBy(null);
+      auditClone.setUpdatedBy(null);
       auditClone.setDeleted(Boolean.FALSE);
+      auditClone.setVersion(null);
     }
     businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, clone);
-    final E saved = entityManager.merge(clone);
+    entityManager.persist(clone);
     entityManager.flush();
-    return saved;
+    return clone;
   }
 
   /**
@@ -190,7 +197,7 @@ public final class DynamicJpaBatchAndCloneHelper {
     final String shortSuffix = UuidUtil.generateUuidV7().toString()
         .substring(CommonConstant.ZERO, CommonConstant.FOUR)
         .toLowerCase(Locale.ROOT);
-    for (final Field field : entityClass.getDeclaredFields()) {
+    for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass)) {
       copySingleFieldForClone(field, source, clone);
       adjustClonedFieldForUniquenessAndState(field, clone, shortSuffix);
     }
@@ -211,6 +218,15 @@ public final class DynamicJpaBatchAndCloneHelper {
     if (Modifier.isStatic(field.getModifiers())) {
       return;
     }
+    if (Modifier.isFinal(field.getModifiers())) {
+      return;
+    }
+    if (field.isAnnotationPresent(Id.class)) {
+      return;
+    }
+    if (field.isAnnotationPresent(Version.class)) {
+      return;
+    }
     if (field.isAnnotationPresent(OneToMany.class)) {
       return;
     }
@@ -218,6 +234,9 @@ public final class DynamicJpaBatchAndCloneHelper {
       return;
     }
     final String propName = field.getName();
+    if (EntityPropertyGuardUtil.isImmutableSystemProperty(propName)) {
+      return;
+    }
     if (!PureJavaBeanAccessorUtil.isReadableProperty(source, propName)) {
       return;
     }

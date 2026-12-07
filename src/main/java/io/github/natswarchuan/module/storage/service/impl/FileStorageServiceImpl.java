@@ -15,7 +15,6 @@ import io.github.natswarchuan.module.storage.provider.FileStorageProvider;
 import io.github.natswarchuan.module.storage.service.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import jakarta.transaction.Transactional;
 
 /**
  * Enterprise implementation of {@link FileStorageService} coordinating multi-provider persistence.
@@ -29,7 +28,6 @@ import jakarta.transaction.Transactional;
  */
 @Slf4j
 @AutoService
-@Transactional
 @RequiredArgsConstructor
 public class FileStorageServiceImpl implements FileStorageService {
 
@@ -37,7 +35,6 @@ public class FileStorageServiceImpl implements FileStorageService {
   private final StorageProviderResolverHelper providerResolverHelper;
 
   @Override
-  @Transactional(rollbackOn = Exception.class)
   public FileUploadResultDto uploadFile(final FileUploadRequestDto requestDto) {
     log.info(StorageConstant.LOG_STARTING_FILE_UPLOAD, requestDto.getOriginalFileName(), requestDto.getSizeBytes());
     validationHelper.validateUploadRequest(requestDto);
@@ -57,7 +54,6 @@ public class FileStorageServiceImpl implements FileStorageService {
   }
 
   @Override
-  @Transactional(rollbackOn = Exception.class)
   public FileDeleteResultDto deleteFile(final String fileIdentifier) {
     log.info(StorageConstant.LOG_STARTING_FILE_DELETE, fileIdentifier);
     final FileStorageProvider provider = providerResolverHelper.resolveActiveProvider();

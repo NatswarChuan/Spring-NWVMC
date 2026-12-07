@@ -24,8 +24,9 @@ import lombok.ToString;
 @Builder(toBuilder = true)
 @ToString
 public class EnterpriseUserPrincipal implements Principal, Serializable {
-private final String userId;
+  private final String userId;
   private final String username;
+  private final String tenantId;
   private final Set<String> roles;
   private final Collection<?> authorities;
 

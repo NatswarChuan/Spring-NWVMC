@@ -78,6 +78,15 @@ public final class ExceptionClassificationUtil {
     if (Objects.equals(exName, CommonConstant.STR_JAKARTA_CONSTRAINT_VIOLATION_EX)) {
       return handler.handleValidationException(ex);
     }
+    if (exName.contains(CommonConstant.STR_HANDLER_METHOD_VALIDATION_EX)) {
+      return handler.handleHandlerMethodValidation((Exception) ex);
+    }
+    if (exName.contains(CommonConstant.STR_MISSING_SERVLET_REQUEST_PARAM_EX)) {
+      return handler.handleMissingServletRequestParameter((Exception) ex);
+    }
+    if (exName.contains(CommonConstant.STR_METHOD_ARGUMENT_TYPE_MISMATCH_EX)) {
+      return handler.handleMethodArgumentTypeMismatch((Exception) ex);
+    }
     return null;
   }
 
@@ -106,6 +115,9 @@ public final class ExceptionClassificationUtil {
     if (exName.contains(CommonConstant.STR_OPTIMISTIC_LOCKING_FAILURE_EXCEPTION)) {
       return handler.handleConcurrencyFailure((Exception) ex);
     }
+    if (exName.contains(CommonConstant.STR_OPTIMISTIC_LOCK_EXCEPTION)) {
+      return handler.handleConcurrencyFailure((Exception) ex);
+    }
     if (exName.contains(CommonConstant.STR_DATA_INTEGRITY_VIOLATION_EXCEPTION)) {
       return handler.handleDataIntegrityViolation((Exception) ex);
     }
@@ -116,6 +128,9 @@ public final class ExceptionClassificationUtil {
       return handler.handleNoResourceFound((Exception) ex);
     }
     if (exName.contains(CommonConstant.STR_MAX_UPLOAD_SIZE_EXCEEDED_EXCEPTION)) {
+      return handler.handleMaxUploadSizeExceeded((Exception) ex);
+    }
+    if (exName.contains(CommonConstant.STR_SIZE_LIMIT_EXCEEDED_EX)) {
       return handler.handleMaxUploadSizeExceeded((Exception) ex);
     }
     if (exName.contains(CommonConstant.STR_NO_RESOURCE_FOUND_EXCEPTION)) {

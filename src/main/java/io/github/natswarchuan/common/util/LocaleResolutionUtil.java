@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.I18nConstant;
 import io.github.natswarchuan.common.constant.I18nContextConstant;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.bridge.ReflectiveServletHttpRequest;
 import java.util.List;
 import java.util.Locale;
@@ -35,6 +36,63 @@ public final class LocaleResolutionUtil {
   public static Locale resolveDefaultSupportedLocale(final DynamicHttpRequest request) {
     return resolveBestMatchLocale(
         request, I18nContextConstant.DEFAULT_SUPPORTED_LOCALES, I18nConstant.DEFAULT_LOCALE_TAG);
+  }
+
+  /**
+   * Resolves active locale using configured {@code supportedLocales} and {@code defaultLocale}
+   * from {@link ControllerToApiProperties}, falling back to default 20-language settings.
+   *
+   * @param request active HTTP request abstraction
+   * @param frameworkProperties bound framework configuration properties (nullable)
+   * @return resolved supported {@link Locale}
+   */
+  public static Locale resolveConfiguredRequestLocale(
+      final DynamicHttpRequest request, final ControllerToApiProperties frameworkProperties) {
+    return resolveBestMatchLocale(
+        request,
+        resolveConfiguredSupportedTags(frameworkProperties),
+        resolveConfiguredDefaultTag(frameworkProperties));
+  }
+
+  /**
+   * Resolves configured supported language tags with fallback to all 20 framework locales.
+   *
+   * @param frameworkProperties bound framework configuration properties (nullable)
+   * @return non-null list of supported BCP-47 tags
+   */
+  public static List<String> resolveConfiguredSupportedTags(
+      final ControllerToApiProperties frameworkProperties) {
+    if (Objects.isNull(frameworkProperties)) {
+      return I18nContextConstant.DEFAULT_SUPPORTED_LOCALES;
+    }
+    if (Objects.isNull(frameworkProperties.getI18n())) {
+      return I18nContextConstant.DEFAULT_SUPPORTED_LOCALES;
+    }
+    final List<String> configured = frameworkProperties.getI18n().getSupportedLocales();
+    if (Objects.isNull(configured)) {
+      return I18nContextConstant.DEFAULT_SUPPORTED_LOCALES;
+    }
+    if (configured.isEmpty()) {
+      return I18nContextConstant.DEFAULT_SUPPORTED_LOCALES;
+    }
+    return configured;
+  }
+
+  /**
+   * Resolves configured default locale BCP-47 tag with fallback to {@code en}.
+   *
+   * @param frameworkProperties bound framework configuration properties (nullable)
+   * @return default language tag
+   */
+  public static String resolveConfiguredDefaultTag(
+      final ControllerToApiProperties frameworkProperties) {
+    if (Objects.isNull(frameworkProperties)) {
+      return I18nConstant.DEFAULT_LOCALE_TAG;
+    }
+    if (Objects.isNull(frameworkProperties.getI18n())) {
+      return I18nConstant.DEFAULT_LOCALE_TAG;
+    }
+    return frameworkProperties.getI18n().getDefaultLocale();
   }
 
   /**
@@ -98,76 +156,16 @@ public final class LocaleResolutionUtil {
   }
 
   /**
-   * Parses and matches weighted HTTP {@code Accept-Language} header entries in declaration order.
+   * Parses and matches weighted HTTP {@code Accept-Language} header entries by RFC 9110 {@code q=}
+   * preference weight descending.
    *
    * @param headerValue raw {@code Accept-Language} header string
    * @param supportedTags supported BCP-47 language tags
-   * @return first matching {@link Locale} or null
+   * @return highest-weighted matching {@link Locale} or {@code null}
    */
   public static Locale resolveFromAcceptLanguage(
       final String headerValue, final List<String> supportedTags) {
-    if (Objects.isNull(headerValue)) {
-      return null;
-    }
-    if (headerValue.isBlank()) {
-      return null;
-    }
-    final int limit = Math.min(headerValue.length(), I18nContextConstant.MAX_ACCEPT_HEADER_LENGTH);
-    final String boundedHeader = headerValue.substring(CommonConstant.ZERO, limit);
-    int startIdx = CommonConstant.ZERO;
-    int scannedRanges = CommonConstant.ZERO;
-    while (startIdx < boundedHeader.length()) {
-      if (scannedRanges >= I18nContextConstant.MAX_ACCEPT_RANGES) {
-        return null;
-      }
-      final int commaIdx = boundedHeader.indexOf(I18nContextConstant.COMMA_DELIMITER, startIdx);
-      final int endIdx = resolveRangeEndIndex(boundedHeader, commaIdx);
-      final Locale matched =
-          resolveSingleAcceptRange(boundedHeader.substring(startIdx, endIdx), supportedTags);
-      if (Objects.nonNull(matched)) {
-        return matched;
-      }
-      startIdx = endIdx + CommonConstant.ONE;
-      scannedRanges = scannedRanges + CommonConstant.ONE;
-    }
-    return null;
-  }
-
-  /**
-   * Computes segment end index without ternary operators.
-   *
-   * @param boundedHeader capped Accept-Language header substring
-   * @param commaIdx next comma offset or -1
-   * @return end index for the current language range slice
-   */
-  public static int resolveRangeEndIndex(final String boundedHeader, final int commaIdx) {
-    if (commaIdx < CommonConstant.ZERO) {
-      return boundedHeader.length();
-    }
-    return commaIdx;
-  }
-
-  /**
-   * Strips optional quality weights from a single {@code Accept-Language} range and matches it.
-   *
-   * @param rawRange range token such as {@code vi-VN;q=0.9}
-   * @param supportedTags supported language tags
-   * @return matched {@link Locale} or null
-   */
-  public static Locale resolveSingleAcceptRange(
-      final String rawRange, final List<String> supportedTags) {
-    if (Objects.isNull(rawRange)) {
-      return null;
-    }
-    final String trimmed = rawRange.trim();
-    if (trimmed.isEmpty()) {
-      return null;
-    }
-    final int semicolonIdx = trimmed.indexOf(I18nContextConstant.QUALITY_DELIMITER);
-    if (semicolonIdx >= CommonConstant.ZERO) {
-      return resolveMatchTag(trimmed.substring(CommonConstant.ZERO, semicolonIdx), supportedTags);
-    }
-    return resolveMatchTag(trimmed, supportedTags);
+    return AcceptLanguageQualityUtil.resolveBestWeightedLocale(headerValue, supportedTags);
   }
 
   /**

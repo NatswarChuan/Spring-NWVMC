@@ -14,6 +14,7 @@ import io.github.natswarchuan.module.security.dto.DatabasePolicyRuleDto;
 import io.github.natswarchuan.module.security.dto.DatabaseRbacEntityDescriptorDto;
 import io.github.natswarchuan.module.security.dto.DatabaseRbacSnapshotDto;
 import io.github.natswarchuan.module.security.dto.DatabaseUserRoleAssignmentDto;
+import io.github.natswarchuan.module.security.exception.DatabaseRbacUnavailableException;
 import io.github.natswarchuan.module.security.util.DatabaseRbacMetadataUtil;
 import jakarta.persistence.EntityManager;
 import java.util.Collections;
@@ -40,6 +41,7 @@ public final class DatabaseRbacSnapshotLoaderHelper {
   private final DatabaseRbacRowMapperHelper rowMapperHelper;
   private final Cache<String, DatabaseRbacSnapshotDto> snapshotCache;
   private final AtomicReference<DatabaseRbacEntityDescriptorDto> cachedDescriptor;
+  private final AtomicReference<DatabaseRbacSnapshotDto> lastKnownGoodSnapshot;
 
   /**
    * Constructs loader helper with container EntityManager, properties, and row mapper.
@@ -58,6 +60,7 @@ public final class DatabaseRbacSnapshotLoaderHelper {
     this.snapshotCache =
         Caffeine.newBuilder().maximumSize(DatabaseRbacConstant.SNAPSHOT_CACHE_MAX_SIZE).build();
     this.cachedDescriptor = new AtomicReference<>();
+    this.lastKnownGoodSnapshot = new AtomicReference<>();
   }
 
   /**
@@ -214,6 +217,7 @@ public final class DatabaseRbacSnapshotLoaderHelper {
               .trackedClasses(descriptor.getTrackedClasses())
               .build();
       this.snapshotCache.put(DatabaseRbacConstant.CACHE_KEY_SNAPSHOT, snapshot);
+      this.lastKnownGoodSnapshot.set(snapshot);
       log.debug(
           DatabaseRbacConstant.LOG_SNAPSHOT_LOADED,
           rolePerms.size(),
@@ -222,8 +226,12 @@ public final class DatabaseRbacSnapshotLoaderHelper {
           policies.size());
       return snapshot;
     } catch (final Exception ex) {
-      log.warn(DatabaseRbacConstant.LOG_LOAD_FAILED, ex.getMessage(), ex);
-      return DatabaseRbacSnapshotDto.builder().build();
+      log.error(DatabaseRbacConstant.LOG_LOAD_FAILED, ex.getMessage(), ex);
+      final DatabaseRbacSnapshotDto fallback = this.lastKnownGoodSnapshot.get();
+      if (Objects.nonNull(fallback)) {
+        return fallback;
+      }
+      throw new DatabaseRbacUnavailableException();
     }
   }
 

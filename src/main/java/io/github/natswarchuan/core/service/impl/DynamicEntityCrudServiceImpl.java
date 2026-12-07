@@ -16,7 +16,7 @@ import io.github.natswarchuan.core.service.DynamicEntityCrudService;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
 import io.github.natswarchuan.module.event.helper.EntityEventPublisherHelper;
 import jakarta.persistence.EntityManager;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -36,7 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AutoService
 @RequiredArgsConstructor
-@Transactional
+@Transactional(readOnly = true)
 public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
 
   private final EntityManager entityManager;
@@ -145,7 +145,7 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(
       value = CacheConstant.CACHE_ENTITY_BY_ID,
       key = CacheConstant.SPEL_KEY_ENTITY_UPSERT,
@@ -158,17 +158,17 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
     lifecycleHookRegistryHelper.executeBeforeCreate(entityClass, payload);
     jpaExecutionHelper.resolveSingularEntityReferences(entityClass, payload);
     businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, payload);
-    final E merged = entityManager.merge(payload);
+    entityManager.persist(payload);
     entityManager.flush();
-    lifecycleHookRegistryHelper.executeAfterCreate(entityClass, merged);
-    eventPublisherHelper.publishCreated(merged, entityClass);
+    lifecycleHookRegistryHelper.executeAfterCreate(entityClass, payload);
+    eventPublisherHelper.publishCreated(payload, entityClass);
     log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_CREATE, entityClass.getSimpleName());
-    return merged;
+    return payload;
   }
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, allEntries = true)
   public <E> List<E> createBatch(final Class<E> entityClass, final List<E> payloads) {
     Objects.requireNonNull(entityClass);
@@ -179,7 +179,8 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
     for (final E item : payloads) {
       jpaExecutionHelper.resolveSingularEntityReferences(entityClass, item);
       businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, item);
-      savedRecords.add(entityManager.merge(item));
+      entityManager.persist(item);
+      savedRecords.add(item);
     }
     entityManager.flush();
     log.info(LogConstant.FINISH_ENTITY_OPERATION,
@@ -189,7 +190,7 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, key = CacheConstant.SPEL_KEY_ENTITY_UPSERT, allEntries = false)
   public <E> E upsert(final Class<E> entityClass, final E payload) {
     Objects.requireNonNull(entityClass);
@@ -202,7 +203,7 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, allEntries = true)
   public <E> List<E> upsertBatch(final Class<E> entityClass, final List<E> payloads) {
     Objects.requireNonNull(entityClass);
@@ -215,7 +216,7 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, key = CacheConstant.SPEL_KEY_ENTITY_BY_ID, allEntries = false)
   public <E> E update(final Class<E> entityClass, final UUID id, final E payload) {
     Objects.requireNonNull(entityClass);
@@ -237,7 +238,7 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, key = CacheConstant.SPEL_KEY_ENTITY_BY_ID, allEntries = false)
   public <E> void deleteById(final Class<E> entityClass, final UUID id) {
     Objects.requireNonNull(entityClass);
@@ -257,7 +258,7 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, allEntries = true)
   public <E> void deleteBatch(final Class<E> entityClass, final List<UUID> ids) {
     Objects.requireNonNull(entityClass);
@@ -269,7 +270,7 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, key = CacheConstant.SPEL_KEY_ENTITY_BY_ID, allEntries = false)
   public <E> E restoreById(final Class<E> entityClass, final UUID id) {
     Objects.requireNonNull(entityClass);

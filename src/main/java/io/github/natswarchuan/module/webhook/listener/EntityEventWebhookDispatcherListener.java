@@ -58,9 +58,7 @@ public class EntityEventWebhookDispatcherListener {
         .data(event.getEntity())
         .build();
 
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        webhookDispatcherHelper.dispatchToSubscribers(payload)
-    );
+    TransactionRuntimeBridge.executeAfterCommit(() -> dispatchSafely(payload));
   }
 
   /**
@@ -90,9 +88,7 @@ public class EntityEventWebhookDispatcherListener {
         .data(event.getEntity())
         .build();
 
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        webhookDispatcherHelper.dispatchToSubscribers(payload)
-    );
+    TransactionRuntimeBridge.executeAfterCommit(() -> dispatchSafely(payload));
   }
 
   /**
@@ -113,9 +109,7 @@ public class EntityEventWebhookDispatcherListener {
         .data(event)
         .build();
 
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        webhookDispatcherHelper.dispatchToSubscribers(payload)
-    );
+    TransactionRuntimeBridge.executeAfterCommit(() -> dispatchSafely(payload));
   }
 
   /**
@@ -136,8 +130,25 @@ public class EntityEventWebhookDispatcherListener {
         .data(event.getEntity())
         .build();
 
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        webhookDispatcherHelper.dispatchToSubscribers(payload)
-    );
+    TransactionRuntimeBridge.executeAfterCommit(() -> dispatchSafely(payload));
+  }
+
+  /**
+   * Isolates post-commit webhook network delivery failures so entity CRUD transactions never fail
+   * due to unreachable downstream webhooks or DNS failures.
+   *
+   * @param <T> payload entity type
+   * @param payload immutable webhook payload envelope
+   */
+  public <T> void dispatchSafely(final WebhookPayloadDto<T> payload) {
+    try {
+      webhookDispatcherHelper.dispatchToSubscribers(payload);
+    } catch (final Exception ex) {
+      log.error(
+          WebhookConstant.LOG_WEBHOOK_DISPATCH_ERROR,
+          payload.getEntityName(),
+          ex.getMessage(),
+          ex);
+    }
   }
 }

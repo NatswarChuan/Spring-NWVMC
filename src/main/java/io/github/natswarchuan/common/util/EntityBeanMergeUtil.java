@@ -5,7 +5,6 @@ import io.github.natswarchuan.common.constant.DatabaseSchemaConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.exception.ConflictBusinessException;
-import io.github.natswarchuan.module.security.constant.TenantConstant;
 import java.beans.PropertyDescriptor;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -125,6 +124,9 @@ public final class EntityBeanMergeUtil {
     if (isImmutableSystemProperty(propName)) {
       return;
     }
+    if (EntityPropertyGuardUtil.isProtectedByEntityAnnotation(target.getClass(), propName)) {
+      return;
+    }
     if (!PureJavaBeanAccessorUtil.isReadableProperty(source, propName)) {
       return;
     }
@@ -132,34 +134,23 @@ public final class EntityBeanMergeUtil {
       return;
     }
     final Object val = PureJavaBeanAccessorUtil.getPropertyValue(source, propName);
-    if (Objects.nonNull(val)) {
-      PureJavaBeanAccessorUtil.setPropertyValue(target, propName, val);
+    if (Objects.isNull(val)) {
+      return;
     }
+    if (EntityPropertyGuardUtil.isPrimitiveDefaultValue(target.getClass(), propName, val)) {
+      return;
+    }
+    PureJavaBeanAccessorUtil.setPropertyValue(target, propName, val);
   }
 
   /**
    * Checks whether a property name represents an immutable system attribute.
    *
    * @param propertyName attribute name
-   * @return {@code true} if the property is class, id, deleted, or createdAt
+   * @return {@code true} if the property is immutable or framework-managed
    */
   public static boolean isImmutableSystemProperty(final String propertyName) {
-    if (Objects.equals(propertyName, CommonConstant.PROPERTY_CLASS)) {
-      return true;
-    }
-    if (Objects.equals(propertyName, CommonConstant.FIELD_ID)) {
-      return true;
-    }
-    if (Objects.equals(propertyName, CommonConstant.FIELD_DELETED)) {
-      return true;
-    }
-    if (Objects.equals(propertyName, DatabaseSchemaConstant.COL_VERSION)) {
-      return true;
-    }
-    if (Objects.equals(propertyName, TenantConstant.DEFAULT_TENANT_FIELD)) {
-      return true;
-    }
-    return Objects.equals(propertyName, CommonConstant.FIELD_CREATED_AT);
+    return EntityPropertyGuardUtil.isImmutableSystemProperty(propertyName);
   }
 
   /**

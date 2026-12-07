@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EventConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import java.lang.reflect.Method;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -138,5 +139,62 @@ public final class SseEmitterReflectionUtil {
       log.debug(CommonConstant.STR_FAILED_TO_BUILD_SSE_EMITTER_EVENT, ex.getMessage(), ex);
       return null;
     }
+  }
+
+  /**
+   * Completes an evicted or terminating host {@code SseEmitter} reflectively so client connections
+   * close promptly instead of leaking sockets until container idle timeout.
+   *
+   * @param emitter target {@code SseEmitter} instance (nullable)
+   */
+  public static void completeEmitterSafely(final Object emitter) {
+    if (Objects.isNull(emitter)) {
+      return;
+    }
+    try {
+      final Method completeMethod =
+          ReflectionMetadataCacheUtil.resolveMethod(emitter.getClass(), CommonConstant.STR_COMPLETE);
+      if (Objects.nonNull(completeMethod)) {
+        completeMethod.invoke(emitter);
+      }
+    } catch (final Exception ex) {
+      log.debug(EventConstant.LOG_SSE_COMPLETED, emitter.getClass().getSimpleName(), ex);
+    }
+  }
+
+  /**
+   * Captures the currently bound tenant identifier when active, or {@code null} when unbound.
+   *
+   * @return bound tenant ID or {@code null}
+   */
+  public static String captureActiveTenantId() {
+    if (!TenantContextHolder.isTenantBound()) {
+      return null;
+    }
+    return TenantContextHolder.getTenantId();
+  }
+
+  /**
+   * Resolves the tenant-isolated SSE subscriber bucket key for an entity channel.
+   *
+   * @param entityName target entity simple name
+   * @param tenantId active tenant identifier (nullable)
+   * @return tenant-scoped channel key or base {@code entityName} when global/unbound
+   */
+  public static String resolveScopedChannelKey(final String entityName, final String tenantId) {
+    if (Objects.isNull(entityName)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    if (entityName.contains(CommonConstant.COLON_SEPARATOR)) {
+      return entityName;
+    }
+    if (Objects.isNull(tenantId)) {
+      return entityName;
+    }
+    final String trimmed = tenantId.trim();
+    if (trimmed.isEmpty()) {
+      return entityName;
+    }
+    return entityName + CommonConstant.COLON_SEPARATOR + trimmed;
   }
 }

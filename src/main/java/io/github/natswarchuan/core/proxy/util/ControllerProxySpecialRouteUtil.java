@@ -6,12 +6,10 @@ import io.github.natswarchuan.common.constant.PolicyConstant;
 import io.github.natswarchuan.common.dto.AiQueryRequestDto;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.DynamicResponseUtil;
-import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
 import io.github.natswarchuan.core.annotation.CustomEndpoint;
 import io.github.natswarchuan.core.annotation.CustomQuery;
-import io.github.natswarchuan.core.proxy.handler.ControllerProxyInvocationHandler;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
-import io.github.natswarchuan.module.datasource.context.DataSourceContextHolder;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import java.lang.reflect.Method;
 import java.util.Objects;
 
@@ -55,10 +53,10 @@ public final class ControllerProxySpecialRouteUtil {
       return packageAiContext(entityClass, method, deps);
     }
     if (Objects.equals(methodName, AiConstant.METHOD_AI_QUERY)) {
-      return executeAiQuery(entityClass, args, deps);
+      return executeAiQuery(entityClass, method, args, deps);
     }
     if (Objects.equals(methodName, CommonConstant.STR_QUERY_AI)) {
-      return executeAiQuery(entityClass, args, deps);
+      return executeAiQuery(entityClass, method, args, deps);
     }
     return tryDispatchPolicyAndCustomRoute(entityClass, method, args, deps);
   }
@@ -107,7 +105,7 @@ public final class ControllerProxySpecialRouteUtil {
   }
 
   /**
-   * Executes natural language AI query against entity data.
+   * Executes natural language AI query against entity data without preserving return type metadata.
    *
    * @param entityClass target entity class
    * @param args method arguments
@@ -116,11 +114,50 @@ public final class ControllerProxySpecialRouteUtil {
    */
   public static Object executeAiQuery(
       final Class<?> entityClass, final Object[] args, final ProxyInvocationDependenciesHelper deps) {
-    final AiQueryRequestDto requestDto = (AiQueryRequestDto) args[CommonConstant.ZERO];
+    return executeAiQuery(entityClass, null, args, deps);
+  }
+
+  /**
+   * Executes natural language AI query against entity data respecting declared return type.
+   *
+   * @param entityClass target entity class
+   * @param method invoked controller method descriptor (nullable)
+   * @param args method arguments
+   * @param deps bundled runtime dependencies
+   * @return wrapped AI query response
+   */
+  public static Object executeAiQuery(
+      final Class<?> entityClass,
+      final Method method,
+      final Object[] args,
+      final ProxyInvocationDependenciesHelper deps) {
+    final AiQueryRequestDto requestDto = extractAiQueryRequest(args);
     final Object result =
         deps.getAiNaturalLanguageQueryParserHelper()
             .executeNaturalLanguageQuery(entityClass, requestDto);
-    return DynamicResponseUtil.packageResponse(null, result);
+    return DynamicResponseUtil.packageResponse(method, result);
+  }
+
+  /**
+   * Validates and extracts the leading {@link AiQueryRequestDto} argument for AI query calls.
+   *
+   * @param args proxy invocation arguments
+   * @return non-null {@link AiQueryRequestDto}
+   */
+  public static AiQueryRequestDto extractAiQueryRequest(final Object[] args) {
+    if (Objects.isNull(args)) {
+      throw new InvalidParameterException(
+          AiConstant.METHOD_AI_QUERY, CommonConstant.EMPTY_STRING);
+    }
+    if (args.length == CommonConstant.ZERO) {
+      throw new InvalidParameterException(
+          AiConstant.METHOD_AI_QUERY, CommonConstant.EMPTY_STRING);
+    }
+    if (!(args[CommonConstant.ZERO] instanceof AiQueryRequestDto requestDto)) {
+      throw new InvalidParameterException(
+          AiConstant.METHOD_AI_QUERY, String.valueOf(args[CommonConstant.ZERO]));
+    }
+    return requestDto;
   }
 
   /**
@@ -153,114 +190,5 @@ public final class ControllerProxySpecialRouteUtil {
       return true;
     }
     return method.isAnnotationPresent(CustomEndpoint.class);
-  }
-
-  /**
-   * Restores previous datasource routing key into thread-local context.
-   *
-   * @param previousKey previous routing key
-   */
-  public static void restoreDataSourceContext(final String previousKey) {
-    if (Objects.nonNull(previousKey)) {
-      DataSourceContextHolder.setDataSourceKey(previousKey);
-      return;
-    }
-    DataSourceContextHolder.clear();
-  }
-
-  /**
-   * Inspects response entity and applies declarative field-level masking if payload is an {@link
-   * ApiResponse}.
-   *
-   * @param result invocation result
-   * @param deps bundled runtime dependencies
-   */
-  public static void applyDataMaskingToResult(
-      final Object result, final ProxyInvocationDependenciesHelper deps) {
-    if (Objects.isNull(result)) {
-      return;
-    }
-    if (Objects.isNull(deps)) {
-      return;
-    }
-    if (Objects.isNull(deps.getFieldSecurityMaskingHelper())) {
-      return;
-    }
-    if (result instanceof ApiResponse<?> apiResponse) {
-      deps.getFieldSecurityMaskingHelper().applyMasking(apiResponse.getData());
-      return;
-    }
-    final Object body = PureJavaBeanAccessorUtil.getPropertyValue(result, CommonConstant.STR_BODY);
-    if (body instanceof ApiResponse<?> apiResponse) {
-      deps.getFieldSecurityMaskingHelper().applyMasking(apiResponse.getData());
-    }
-  }
-
-  /**
-   * Binds datasource routing key into thread-local context based on target method metadata.
-   *
-   * @param method target method descriptor
-   * @param deps bundled runtime dependencies
-   */
-  public static void bindDataSourceContext(
-      final Method method, final ProxyInvocationDependenciesHelper deps) {
-    if (Objects.nonNull(deps.getDataSourceRoutingResolverHelper())) {
-      final boolean isRead = ControllerProxyObjectUtil.isReadMethod(method.getName());
-      final String targetKey =
-          deps.getDataSourceRoutingResolverHelper().resolveTargetDataSource(method, isRead);
-      DataSourceContextHolder.setDataSourceKey(targetKey);
-    }
-  }
-
-  /**
-   * Acquires execution permission from an active resilience circuit breaker if configured.
-   *
-   * @param circuitBreaker target circuit breaker instance
-   * @param deps bundled runtime dependencies
-   */
-  public static void acquireCircuitBreakerPermission(
-      final io.github.resilience4j.circuitbreaker.CircuitBreaker circuitBreaker,
-      final ProxyInvocationDependenciesHelper deps) {
-    if (Objects.isNull(deps.getCircuitBreakerHelper())) {
-      return;
-    }
-    if (Objects.isNull(circuitBreaker)) {
-      return;
-    }
-    deps.getCircuitBreakerHelper().acquirePermission(circuitBreaker);
-  }
-
-  /**
-   * Marks an active dynamic proxy idempotency token completed so duplicates are deduplicated.
-   *
-   * @param idempotencyKey acquired token (nullable)
-   * @param deps bundled runtime dependencies
-   */
-  public static void completeIdempotency(
-      final String idempotencyKey, final ProxyInvocationDependenciesHelper deps) {
-    if (Objects.isNull(idempotencyKey)) {
-      return;
-    }
-    if (Objects.isNull(deps.getProxyIdempotencyGuardHelper())) {
-      return;
-    }
-    deps.getProxyIdempotencyGuardHelper().completeSafely(idempotencyKey);
-  }
-
-  /**
-   * Releases an in-flight dynamic proxy idempotency token on execution failure.
-   *
-   * @param idempotencyKey acquired token (nullable)
-   * @param deps bundled runtime dependencies
-   */
-  public static void releaseIdempotency(
-      final String idempotencyKey, final ProxyInvocationDependenciesHelper deps) {
-    if (Objects.isNull(idempotencyKey)) {
-      return;
-    }
-    if (Objects.isNull(deps.getProxyIdempotencyGuardHelper())) {
-      return;
-    }
-    deps.getProxyIdempotencyGuardHelper().releaseSafely(idempotencyKey);
   }
 }

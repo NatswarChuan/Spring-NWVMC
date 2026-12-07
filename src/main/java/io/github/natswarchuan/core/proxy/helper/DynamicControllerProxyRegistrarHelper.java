@@ -3,14 +3,14 @@ package io.github.natswarchuan.core.proxy.helper;
 import io.github.natswarchuan.common.util.EntityBeanMergeUtil;
 import io.github.natswarchuan.common.util.EntityFailFastValidatorUtil;
 import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
-
-
 import io.github.natswarchuan.core.proxy.handler.ControllerProxyInvocationHandler;
+import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.util.NamingConventionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
@@ -19,7 +19,6 @@ import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Proxy;
-import java.lang.reflect.Type;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -61,28 +60,16 @@ public final class DynamicControllerProxyRegistrarHelper {
     final String basePath = resolveControllerBasePath(controllerInterface, entityClass);
 
     final ControllerProxyInvocationHandler<?> invocationHandler =
-        new ControllerProxyInvocationHandler(
-            controllerInterface,
-            entityClass,
-            dependenciesHelper
-        );
-
+        new ControllerProxyInvocationHandler(controllerInterface, entityClass, dependenciesHelper);
     final C proxyInstance = (C) Proxy.newProxyInstance(
-        controllerInterface.getClassLoader(),
-        new Class<?>[]{controllerInterface},
-        invocationHandler
-    );
+        controllerInterface.getClassLoader(), new Class<?>[]{controllerInterface}, invocationHandler);
 
     registerAllProxyEndpoints(controllerInterface, proxyInstance, basePath);
     if (Objects.nonNull(dependenciesHelper.getDevStudioRegistryHelper())) {
       dependenciesHelper.getDevStudioRegistryHelper().registerController(basePath, entityClass.getSimpleName());
     }
     log.info(
-        LogConstant.REGISTER_PROXY_CONTROLLER,
-        controllerInterface.getSimpleName(),
-        entityClass.getSimpleName(),
-        basePath
-    );
+        LogConstant.REGISTER_PROXY_CONTROLLER, controllerInterface.getSimpleName(), entityClass.getSimpleName(), basePath);
     return proxyInstance;
   }
 
@@ -136,9 +123,28 @@ public final class DynamicControllerProxyRegistrarHelper {
       final Class<?> entityClass) {
     final String customPath = extractCustomBasePath(controllerInterface);
     if (Objects.nonNull(customPath)) {
-      return customPath;
+      return NamingConventionUtil.normalizeBasePathPrefix(customPath);
     }
-    return NamingConventionUtil.toPluralKebabCase(entityClass.getSimpleName());
+    return NamingConventionUtil.buildRestEndpointPath(
+        entityClass.getSimpleName(), resolveConfiguredBasePathPrefix());
+  }
+
+  /**
+   * Resolves the global configured {@code base-path-prefix} property or falls back to {@code
+   * /api/v1}.
+   *
+   * @return configured base-path prefix
+   */
+  public String resolveConfiguredBasePathPrefix() {
+    if (Objects.isNull(this.frameworkContext)) {
+      return ApiEndpointConstant.API_V1_BASE;
+    }
+    final ControllerToApiProperties props =
+        this.frameworkContext.getBean(ControllerToApiProperties.class);
+    if (Objects.isNull(props)) {
+      return ApiEndpointConstant.API_V1_BASE;
+    }
+    return props.getBasePathPrefix();
   }
 
   /**
@@ -240,16 +246,9 @@ public final class DynamicControllerProxyRegistrarHelper {
    * @param method method descriptor
    */
   public <C> void registerSingleMethodMappingIfPresent(
-      final C proxyInstance,
-      final String basePath,
-      final Method method) {
+      final C proxyInstance, final String basePath, final Method method) {
     final Object mappingHandler = resolveMappingHandler(basePath);
-    SpringMvcEndpointBridge.registerEndpoint(
-        mappingHandler,
-        proxyInstance,
-        basePath,
-        method
-    );
+    SpringMvcEndpointBridge.registerEndpoint(mappingHandler, proxyInstance, basePath, method);
   }
 
   /**

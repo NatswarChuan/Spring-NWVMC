@@ -115,7 +115,7 @@ public final class StorageAwsSigV4Helper {
             credentialScope);
     final byte[] signingKey = deriveSigningKey(requestDto.getSecretKey(), scope);
     final String signature = checksumHelper.encodeHex(hmacSha256(signingKey, stringToSign));
-    final String protocol = resolveProtocolPrefix(requestDto.getHost());
+    final String protocol = resolveProtocolPrefixForRequest(requestDto);
     return protocol
         + requestDto.getHost()
         + canonicalUri
@@ -125,6 +125,22 @@ public final class StorageAwsSigV4Helper {
         + StorageConstant.PARAM_X_AMZ_SIGNATURE
         + CommonConstant.STR_SYMBOL_18
         + signature;
+  }
+
+  /**
+   * Resolves explicit scheme override on signing request or infers HTTPS when omitted.
+   *
+   * @param requestDto signing parameters
+   * @return URL scheme prefix or empty string when already embedded in host
+   */
+  public String resolveProtocolPrefixForRequest(final PresignedUrlSigningRequestDto requestDto) {
+    final String explicitScheme = requestDto.getScheme();
+    if (Objects.nonNull(explicitScheme)) {
+      if (!explicitScheme.isBlank()) {
+        return explicitScheme.trim();
+      }
+    }
+    return resolveProtocolPrefix(requestDto.getHost());
   }
 
   /**

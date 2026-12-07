@@ -1,6 +1,7 @@
 package io.github.natswarchuan.config;
 
 
+import io.github.natswarchuan.common.util.FrameworkVersionUtil;
 import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.core.annotation.AutoBean;
@@ -12,7 +13,7 @@ import io.swagger.v3.oas.models.info.Info;
  * Configuration for automated OpenAPI 3.0 specification and Swagger UI documentation.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.1
  * @since 2026-11-02
  */
 @AutoConfigurationBean
@@ -28,7 +29,7 @@ public class OpenApiConfig {
     final Info apiInfo =
         new Info()
             .title(OpenApiConstant.API_TITLE)
-            .version(OpenApiConstant.API_VERSION)
+            .version(FrameworkVersionUtil.resolveVersion())
             .description(OpenApiConstant.API_DESCRIPTION);
     final OpenAPI openApi = new OpenAPI().info(apiInfo);
     OpenApiDynamicPathsUtil.enrichOpenApiSpecification(openApi);

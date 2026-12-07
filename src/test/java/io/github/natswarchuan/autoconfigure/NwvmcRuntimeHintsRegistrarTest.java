@@ -6,7 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import io.github.natswarchuan.common.constant.AotConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.AotRuntimeHintsUtil;
+import io.github.natswarchuan.common.util.FrameworkVersionUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.module.lock.helper.DistributedLockManagerHelper;
+import io.github.natswarchuan.module.storage.controller.FileStorageController;
+import io.github.natswarchuan.module.webhook.helper.WebhookDispatcherHelper;
 import org.junit.jupiter.api.Test;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
@@ -39,6 +43,14 @@ public class NwvmcRuntimeHintsRegistrarTest {
         .accepts(hints);
     assertThat(RuntimeHintsPredicates.reflection().onType(ApiResponse.class)).accepts(hints);
     assertThat(RuntimeHintsPredicates.reflection().onType(ControllerToApiProperties.class))
+        .accepts(hints);
+    assertThat(RuntimeHintsPredicates.reflection().onType(DistributedLockManagerHelper.class))
+        .accepts(hints);
+    assertThat(RuntimeHintsPredicates.reflection().onType(WebhookDispatcherHelper.class))
+        .accepts(hints);
+    assertThat(RuntimeHintsPredicates.reflection().onType(FileStorageController.class))
+        .accepts(hints);
+    assertThat(RuntimeHintsPredicates.reflection().onType(FrameworkVersionUtil.class))
         .accepts(hints);
     assertThat(RuntimeHintsPredicates.resource().forResource(AotConstant.RESOURCE_ORM_XML))
         .accepts(hints);

@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.storage.provider;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.config.properties.FileStorageProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -66,10 +67,12 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     final String storedFileName = fileId + CommonConstant.UNDERSCORE_SEPARATOR + sanitizedName;
     final String subFolder = resolveSubFolder(requestDto.getFolderPath());
 
-    final Path targetDirectory = LocalDiskFileUtil.resolveBaseDirectory(properties).resolve(subFolder);
+    final Path baseDirectory = LocalDiskFileUtil.resolveBaseDirectory(properties);
+    final Path targetDirectory = pathSanitizerHelper.resolveConfinedPath(baseDirectory, subFolder);
     LocalDiskFileUtil.ensureDirectoryExists(targetDirectory);
 
-    final Path targetFilePath = targetDirectory.resolve(storedFileName);
+    final Path targetFilePath =
+        pathSanitizerHelper.resolveConfinedPath(targetDirectory, storedFileName);
     final byte[] fileBytes = LocalDiskFileUtil.resolveFileBytes(requestDto);
     log.debug(StorageConstant.LOG_STARTING_FILE_UPLOAD, sanitizedName, fileBytes.length);
     writeFileBytes(targetFilePath, fileBytes);
@@ -106,8 +109,11 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
           StandardOpenOption.CREATE,
           StandardOpenOption.TRUNCATE_EXISTING);
     } catch (final IOException ex) {
+      log.error(StorageConstant.LOG_UNEXPECTED_STORAGE_FAILURE, targetFilePath.getFileName(), ex);
       throw new StorageException(
-          CommonConstant.STR_UPLOAD, targetFilePath.toString(), ex.getMessage());
+          CommonConstant.STR_UPLOAD,
+          String.valueOf(targetFilePath.getFileName()),
+          ErrorConstant.MSG_INTERNAL_SERVER);
     }
   }
 
@@ -143,6 +149,7 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     if (Objects.isNull(fileIdentifier)) {
       return LocalDiskFileUtil.buildNotDeletedResult(CommonConstant.STR_NULL);
     }
+    pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
     log.debug(StorageConstant.LOG_STARTING_FILE_DELETE, fileIdentifier);
     final Path filePath =
         LocalDiskFileUtil.findFileByIdentifier(
@@ -168,6 +175,7 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     if (Objects.isNull(fileIdentifier)) {
       return false;
     }
+    pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
     final Path filePath =
         LocalDiskFileUtil.findFileByIdentifier(
             LocalDiskFileUtil.resolveBaseDirectory(properties), fileIdentifier);
@@ -261,6 +269,7 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     if (Objects.isNull(fileIdentifier)) {
       throw new StorageFileNotFoundException(CommonConstant.STR_NULL);
     }
+    pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
     final Path filePath =
         LocalDiskFileUtil.findFileByIdentifier(
             LocalDiskFileUtil.resolveBaseDirectory(properties), fileIdentifier);

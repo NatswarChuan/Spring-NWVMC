@@ -8,6 +8,7 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.service.DynamicEntityCrudService;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
 import java.lang.reflect.Field;
@@ -17,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -33,10 +33,32 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class EntityDiffComparisonHelper {
 
   private final DynamicEntityCrudService crudService;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+
+  /**
+   * Backward-compatible constructor for tests without field-security filtering.
+   *
+   * @param crudService dynamic CRUD service
+   */
+  public EntityDiffComparisonHelper(final DynamicEntityCrudService crudService) {
+    this(crudService, null);
+  }
+
+  /**
+   * Primary DI constructor suppressing confidential diff fields from unauthorized callers.
+   *
+   * @param crudService dynamic CRUD service
+   * @param fieldSecurityMaskingHelper field-level security masking helper
+   */
+  public EntityDiffComparisonHelper(
+      final DynamicEntityCrudService crudService,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.crudService = crudService;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
 
   /**
    * Evaluates differences between source entity and target entity by their UUIDv7 identifiers.
@@ -147,6 +169,9 @@ public final class EntityDiffComparisonHelper {
     if (!isComparableScalarField(field)) {
       return;
     }
+    if (!canExposeDiffField(source.getClass(), field.getName())) {
+      return;
+    }
     field.trySetAccessible();
     final Object sourceVal = readFieldValueSafely(field, source);
     final Object targetVal = readFieldValueSafely(field, target);
@@ -198,6 +223,14 @@ public final class EntityDiffComparisonHelper {
       return false;
     }
     return !field.isAnnotationPresent(ManyToMany.class);
+  }
+
+  /** Checks whether caller holds field-level visibility for comparing a given attribute. */
+  public boolean canExposeDiffField(final Class<?> entityClass, final String fieldName) {
+    if (Objects.isNull(fieldSecurityMaskingHelper)) {
+      return true;
+    }
+    return fieldSecurityMaskingHelper.canCallerViewField(entityClass, fieldName);
   }
 
   /**

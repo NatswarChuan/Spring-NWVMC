@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.aop.aspect;
 
 
+import io.github.natswarchuan.common.constant.AspectOrderConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.AopConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
@@ -13,6 +14,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import org.springframework.core.annotation.Order;
 
 /**
  * Aspect measuring execution latency of dynamic proxy controller actions
@@ -25,21 +27,53 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 @Slf4j
 @Aspect
 @AutoComponent
+@Order(AspectOrderConstant.ORDER_EXECUTION_PROFILING)
 @RequiredArgsConstructor
 public class ExecutionProfilingAspect {
 
   private final ControllerToApiProperties frameworkProperties;
 
   /**
-   * Around advice profiling duration of annotated method invocations.
+   * Around advice profiling duration of method-level {@link TrackExecutionTime} invocations.
    *
    * @param joinPoint join point context
    * @param annotation profiling metadata
    * @return invocation output
    * @throws Throwable if underlying method throws
    */
-  @Around("@within(annotation) || @annotation(annotation)")
+  @Around("@annotation(annotation)")
   public Object profileExecutionTime(
+      final ProceedingJoinPoint joinPoint,
+      final TrackExecutionTime annotation) throws Throwable {
+    return executeProfiledInvocation(joinPoint, annotation);
+  }
+
+  /**
+   * Around advice profiling class-level {@link TrackExecutionTime} types when the method itself
+   * carries no method-level annotation override.
+   *
+   * @param joinPoint join point context
+   * @param annotation class-level profiling metadata
+   * @return invocation output
+   * @throws Throwable if underlying method throws
+   */
+  @Around(
+      "@within(annotation) && !@annotation(io.github.natswarchuan.core.annotation.TrackExecutionTime)")
+  public Object profileClassExecutionTime(
+      final ProceedingJoinPoint joinPoint,
+      final TrackExecutionTime annotation) throws Throwable {
+    return executeProfiledInvocation(joinPoint, annotation);
+  }
+
+  /**
+   * Shared profiling execution envelope recording elapsed time and warning on SLA breach.
+   *
+   * @param joinPoint join point context
+   * @param annotation resolved profiling annotation
+   * @return invocation output
+   * @throws Throwable if underlying method throws
+   */
+  public Object executeProfiledInvocation(
       final ProceedingJoinPoint joinPoint,
       final TrackExecutionTime annotation) throws Throwable {
     if (!isProfilingActive()) {

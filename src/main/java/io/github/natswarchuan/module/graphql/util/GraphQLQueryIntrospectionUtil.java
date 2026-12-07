@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Pure Java stateless utility supporting GraphQL variable substitution, selection field parsing,
@@ -106,11 +107,12 @@ public final class GraphQLQueryIntrospectionUtil {
       return query;
     }
     final String formatted = formatVariableLiteral(rawValue);
-    return query.replace(token, formatted);
+    final String regex = Pattern.quote(token) + GraphQLConstant.REGEX_VARIABLE_BOUNDARY;
+    return query.replaceAll(regex, Matcher.quoteReplacement(formatted));
   }
 
   /**
-   * Formats a variable value as an inline GraphQL argument literal.
+   * Formats a variable value as an escaped inline GraphQL argument literal.
    *
    * @param <V> variable value type
    * @param rawValue variable value instance
@@ -127,8 +129,25 @@ public final class GraphQLQueryIntrospectionUtil {
       return String.valueOf(rawValue);
     }
     return GraphQLConstant.CHAR_DOUBLE_QUOTE
-        + String.valueOf(rawValue)
+        + escapeGraphQLString(String.valueOf(rawValue))
         + GraphQLConstant.CHAR_DOUBLE_QUOTE;
+  }
+
+  /**
+   * Escapes backslash, double-quote, newline, carriage-return, and tab characters in inline
+   * GraphQL string arguments to block structural query injection.
+   *
+   * @param value raw text value
+   * @return safely escaped GraphQL string content
+   */
+  public static String escapeGraphQLString(final String value) {
+    return value
+        .replace(GraphQLConstant.CHAR_BACKSLASH, GraphQLConstant.ESCAPED_BACKSLASH)
+        .replace(
+            String.valueOf(GraphQLConstant.CHAR_DOUBLE_QUOTE), GraphQLConstant.ESCAPED_QUOTE)
+        .replace(CommonConstant.NEW_LINE, GraphQLConstant.ESCAPED_NEWLINE)
+        .replace(GraphQLConstant.CHAR_CR, GraphQLConstant.ESCAPED_CR)
+        .replace(GraphQLConstant.CHAR_TAB, GraphQLConstant.ESCAPED_TAB);
   }
 
   /**

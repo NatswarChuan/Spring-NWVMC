@@ -79,6 +79,12 @@ public class ServletFilterExceptionHandler implements HttpFilterHandler {
   public void writeStandardizedErrorResponse(
       final DynamicHttpResponse response,
       final Exception ex) throws Exception {
+    if (Objects.isNull(response)) {
+      return;
+    }
+    if (response.isCommitted()) {
+      return;
+    }
     final String traceId = resolveOrGenerateTraceId();
     response.setStatus(StandardHttpStatus.INTERNAL_SERVER_ERROR.value());
     response.setContentType(StandardMediaTypeConstant.APPLICATION_JSON_VALUE);

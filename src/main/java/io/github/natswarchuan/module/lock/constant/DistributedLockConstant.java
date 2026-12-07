@@ -60,5 +60,9 @@ public final class DistributedLockConstant {
   /** Log message when an expired lock lease is evicted before re-acquisition. */
   public static final String LOG_EVICTED_EXPIRED_LEASE =
       "Evicting expired distributed lock lease for key={}";
+
+  /** Log message emitted when evicting idle lock entries upon reaching registry capacity limit. */
+  public static final String LOG_EVICTED_CAPACITY_LEASE =
+      "Evicting idle expired distributed lock lease under capacity bound for key={}";
 }
 

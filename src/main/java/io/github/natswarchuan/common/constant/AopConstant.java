@@ -70,5 +70,15 @@ public final class AopConstant {
   public static final String POINTCUT_IDEMPOTENT =
       "@within(io.github.natswarchuan.core.annotation.Idempotent)"
           + " || @annotation(io.github.natswarchuan.core.annotation.Idempotent)";
+
+  /** Message emitted when both Idempotency-Key and X-Idempotency-Key headers conflict. */
+  public static final String MSG_CONFLICTING_IDEMPOTENCY_HEADERS =
+      "Conflicting Idempotency-Key and X-Idempotency-Key header values supplied";
+
+  /** Default tenant namespace prefix when scoping idempotency keys without an active tenant. */
+  public static final String DEFAULT_TENANT_SCOPE = "default";
+
+  /** Default operation scope token when scoping AOP idempotency keys. */
+  public static final String DEFAULT_OPERATION_SCOPE = "aop";
 }
 

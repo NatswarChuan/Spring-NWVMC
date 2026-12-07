@@ -34,6 +34,7 @@ public class DataSourceRoutingAspectTest {
     final Object observedKey = aspect.routeDataSource(joinPoint, replicaAnnotation);
 
     assertThat(observedKey).isEqualTo(DataSourceConstant.DATASOURCE_REPLICA);
+    assertThat(DataSourceContextHolder.peekDataSourceKey()).isNull();
     assertThat(DataSourceContextHolder.getDataSourceKey())
         .isEqualTo(DataSourceConstant.DATASOURCE_PRIMARY);
   }
@@ -51,6 +52,7 @@ public class DataSourceRoutingAspectTest {
     final Object observedKey = aspect.routeClassDataSource(joinPoint, replicaAnnotation);
 
     assertThat(observedKey).isEqualTo(DataSourceConstant.DATASOURCE_REPLICA);
+    assertThat(DataSourceContextHolder.peekDataSourceKey()).isNull();
     assertThat(DataSourceContextHolder.getDataSourceKey())
         .isEqualTo(DataSourceConstant.DATASOURCE_PRIMARY);
   }

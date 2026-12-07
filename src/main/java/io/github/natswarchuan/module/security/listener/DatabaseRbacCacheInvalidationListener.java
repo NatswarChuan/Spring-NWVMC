@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.security.listener;
 
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.bridge.TransactionRuntimeBridge;
 import io.github.natswarchuan.module.event.BaseEntityEvent;
 import io.github.natswarchuan.module.security.helper.DynamicDatabaseRbacProviderHelper;
 import java.util.Objects;
@@ -30,6 +31,7 @@ public class DatabaseRbacCacheInvalidationListener {
     if (Objects.isNull(event)) {
       return;
     }
-    this.rbacProviderHelper.onEntityMutation(event.getEntityClass());
+    TransactionRuntimeBridge.executeAfterCommit(
+        () -> this.rbacProviderHelper.onEntityMutation(event.getEntityClass()));
   }
 }

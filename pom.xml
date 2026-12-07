@@ -4,16 +4,9 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <parent>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.3.5</version>
-    <relativePath/>
-  </parent>
-
   <groupId>io.github.natswarchuan</groupId>
   <artifactId>spring-nwvmc</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
   <name>Spring-NWVMC Enterprise Framework (Next-Wave Virtual Multi-Controller)</name>
   <description>Zero-Boilerplate Declarative Java Dynamic Proxy RESTful API Framework for Spring Boot 3 &amp; Java 21 Virtual Threads</description>
   <url>https://github.com/NatswarChuan/Spring-NWVMC</url>
@@ -42,15 +35,28 @@
     <java.version>21</java.version>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    <project.build.outputTimestamp>2026-12-03T00:00:00Z</project.build.outputTimestamp>
+    <spring-boot.version>3.3.5</spring-boot.version>
+    <lombok.version>1.18.34</lombok.version>
     <uuid-creator.version>6.0.0</uuid-creator.version>
-    <mapstruct.version>1.6.2</mapstruct.version>
     <springdoc.version>2.6.0</springdoc.version>
     <resilience4j.version>2.2.0</resilience4j.version>
-    <commons-lang3.version>3.17.0</commons-lang3.version>
     <jjwt.version>0.12.6</jjwt.version>
     <jmh.version>1.37</jmh.version>
-    <gpg.executable>C:/Program Files/Git/usr/bin/gpg.exe</gpg.executable>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <!-- Spring Boot Core & Web -->
@@ -61,6 +67,7 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-websocket</artifactId>
+      <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -127,20 +134,6 @@
       <version>${resilience4j.version}</version>
     </dependency>
 
-    <!-- Battle-Tested Libraries: Apache Commons Lang3 -->
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-lang3</artifactId>
-      <version>${commons-lang3.version}</version>
-    </dependency>
-
-    <!-- Battle-Tested Libraries: MapStruct -->
-    <dependency>
-      <groupId>org.mapstruct</groupId>
-      <artifactId>mapstruct</artifactId>
-      <version>${mapstruct.version}</version>
-    </dependency>
-
     <!-- OpenAPI 3.0 & Swagger UI -->
     <dependency>
       <groupId>org.springdoc</groupId>
@@ -166,6 +159,7 @@
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
+      <version>${lombok.version}</version>
       <optional>true</optional>
     </dependency>
 
@@ -195,6 +189,19 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>${project.basedir}</directory>
+        <includes>
+          <include>LICENSE</include>
+        </includes>
+        <targetPath>META-INF</targetPath>
+      </resource>
+    </resources>
+
     <plugins>
       <!-- Maven Enforcer Plugin strictly requiring Java 21+ -->
       <plugin>
@@ -221,7 +228,17 @@
 
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <version>3.3.1</version>
+        <configuration>
+          <encoding>UTF-8</encoding>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
         <configuration>
           <source>${java.version}</source>
           <target>${java.version}</target>
@@ -235,12 +252,7 @@
             <path>
               <groupId>org.springframework.boot</groupId>
               <artifactId>spring-boot-configuration-processor</artifactId>
-              <version>${project.parent.version}</version>
-            </path>
-            <path>
-              <groupId>org.mapstruct</groupId>
-              <artifactId>mapstruct-processor</artifactId>
-              <version>${mapstruct.version}</version>
+              <version>${spring-boot.version}</version>
             </path>
             <path>
               <groupId>org.openjdk.jmh</groupId>
@@ -248,6 +260,27 @@
               <version>${jmh.version}</version>
             </path>
           </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.2</version>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Automatic-Module-Name>io.github.natswarchuan.nwvmc</Automatic-Module-Name>
+              <Implementation-Version>${project.version}</Implementation-Version>
+              <Implementation-Title>${project.name}</Implementation-Title>
+            </manifestEntries>
+          </archive>
         </configuration>
       </plugin>
 
@@ -333,7 +366,6 @@
               </execution>
             </executions>
             <configuration>
-              <executable>${gpg.executable}</executable>
               <gpgArguments>
                 <arg>--pinentry-mode</arg>
                 <arg>loopback</arg>

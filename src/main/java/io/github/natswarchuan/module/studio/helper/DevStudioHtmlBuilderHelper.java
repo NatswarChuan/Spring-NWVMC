@@ -28,18 +28,30 @@ public final class DevStudioHtmlBuilderHelper {
   private final MessageHelper messageHelper;
   private final ControllerToApiProperties frameworkProperties;
 
-  /** Initializes Studio HTML builder helper with default configuration. */
+  /** Initializes Studio HTML builder helper with default dependencies. */
   public DevStudioHtmlBuilderHelper() {
-    this(new ControllerToApiProperties());
+    this(null, null);
   }
 
   /**
-   * Initializes Studio HTML builder helper backed by thread-local i18n and runtime configuration.
+   * Initializes Studio HTML builder helper with default MessageHelper and bound properties.
    *
    * @param frameworkProperties bound framework configuration properties
    */
   public DevStudioHtmlBuilderHelper(final ControllerToApiProperties frameworkProperties) {
-    this.messageHelper = new MessageHelper();
+    this(null, frameworkProperties);
+  }
+
+  /**
+   * Primary constructor injecting shared i18n {@link MessageHelper} and runtime configuration.
+   *
+   * @param messageHelper active message helper
+   * @param frameworkProperties bound framework configuration properties
+   */
+  public DevStudioHtmlBuilderHelper(
+      final MessageHelper messageHelper,
+      final ControllerToApiProperties frameworkProperties) {
+    this.messageHelper = Objects.requireNonNullElseGet(messageHelper, MessageHelper::new);
     this.frameworkProperties =
         Objects.requireNonNullElseGet(frameworkProperties, ControllerToApiProperties::new);
   }
@@ -133,7 +145,7 @@ public final class DevStudioHtmlBuilderHelper {
    */
   public void appendNavButton(final StringBuilder sb, final String href, final String label) {
     sb.append(CommonConstant.STR_A_HREF)
-        .append(href)
+        .append(DevStudioHeadUtil.escapeHtml(href))
         .append(CommonConstant.STR_CLASS_BTN_BTN_SECONDARY_TARGET_BLANK)
         .append(DevStudioHeadUtil.escapeHtml(label))
         .append(CommonConstant.STR_A);

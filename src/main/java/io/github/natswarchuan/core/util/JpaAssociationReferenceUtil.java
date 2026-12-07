@@ -15,6 +15,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.hibernate.Hibernate;
+import org.hibernate.proxy.HibernateProxy;
 
 /**
  * Pure JPA utility resolving detached {@code @ManyToOne}, {@code @OneToOne}, and
@@ -98,6 +100,7 @@ public final class JpaAssociationReferenceUtil {
     if (isDetachedStubReference(assoc)) {
       final BaseAuditEntity auditAssoc = (BaseAuditEntity) assoc;
       final Object managedRef = entityManager.getReference(field.getType(), auditAssoc.getId());
+      initializeProxySafely(managedRef);
       PureJavaBeanAccessorUtil.setPropertyValue(payload, fieldName, managedRef);
     }
   }
@@ -132,7 +135,10 @@ public final class JpaAssociationReferenceUtil {
     for (final Object element : collection) {
       if (isDetachedStubReference(element)) {
         final BaseAuditEntity auditElem = (BaseAuditEntity) element;
-        resolved.add(entityManager.getReference(element.getClass(), auditElem.getId()));
+        final Object managedElem =
+            entityManager.getReference(element.getClass(), auditElem.getId());
+        initializeProxySafely(managedElem);
+        resolved.add(managedElem);
         changed = true;
       } else {
         resolved.add(element);
@@ -140,6 +146,19 @@ public final class JpaAssociationReferenceUtil {
     }
     if (changed) {
       PureJavaBeanAccessorUtil.setPropertyValue(payload, fieldName, resolved);
+    }
+  }
+
+  /**
+   * Initializes a real {@link HibernateProxy} while the transactional session is still active so
+   * serialized JSON responses do not fail with {@code LazyInitializationException} under {@code
+   * open-in-view: false}.
+   *
+   * @param reference resolved entity reference or test stub
+   */
+  public static void initializeProxySafely(final Object reference) {
+    if (reference instanceof HibernateProxy) {
+      Hibernate.initialize(reference);
     }
   }
 

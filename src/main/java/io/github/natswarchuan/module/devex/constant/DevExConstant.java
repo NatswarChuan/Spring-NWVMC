@@ -21,7 +21,9 @@ public final class DevExConstant {
 
   /** Welcome title for Spring-NWVMC framework startup. */
   public static final String BANNER_TITLE =
-      "🚀 Spring-NWVMC Framework v0.1.0 (Enterprise) — Ready for Next-Wave Virtual APIs!";
+      "🚀 Spring-NWVMC Framework v"
+          + CommonConstant.FRAMEWORK_VERSION
+          + " (Enterprise) — Ready for Next-Wave Virtual APIs!";
 
   /** Documentation and Swagger UI URL template. */
   public static final String BANNER_DOCS =

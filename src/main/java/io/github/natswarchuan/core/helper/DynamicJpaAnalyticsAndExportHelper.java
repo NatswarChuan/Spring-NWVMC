@@ -7,7 +7,9 @@ import io.github.natswarchuan.common.dto.GroupByAnalyticsDto;
 import io.github.natswarchuan.common.util.CriteriaTupleMappingUtil;
 import io.github.natswarchuan.common.util.CsvExportFormattingUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.util.AnalyticsExportSecurityUtil;
 import io.github.natswarchuan.exception.InvalidParameterException;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -23,7 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Helper executing multi-dimensional aggregation analytics, distinct queries, Top-N ranking, and CSV exports.
@@ -34,24 +35,43 @@ import lombok.RequiredArgsConstructor;
  * @author NatswarChuan
  */
 @AutoComponent
-@RequiredArgsConstructor
 public final class DynamicJpaAnalyticsAndExportHelper {
 
   private final EntityManager entityManager;
   private final DynamicJpaExecutionHelper jpaExecutionHelper;
   private final DynamicCriteriaPredicateBuilderHelper predicateBuilderHelper;
   private final EntityBusinessRuleEngineHelper businessRuleEngineHelper;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
 
-  /**
-   * Queries distinct non-null values of an attribute or association path for dropdown filter navigation.
-   *
-   * @param <E> the entity type
-   * @param entityClass the entity class
-   * @param fieldPath the attribute or relationship path to extract
-   * @param queryRequest the dynamic query request
-   * @return the sorted list of distinct string values
-   * @throws InvalidParameterException if the field path is blank
-   */
+  /** Backward-compatible constructor without field-security masking enforcement. */
+  public DynamicJpaAnalyticsAndExportHelper(
+      final EntityManager entityManager,
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final DynamicCriteriaPredicateBuilderHelper predicateBuilderHelper,
+      final EntityBusinessRuleEngineHelper businessRuleEngineHelper) {
+    this(
+        entityManager,
+        jpaExecutionHelper,
+        predicateBuilderHelper,
+        businessRuleEngineHelper,
+        null);
+  }
+
+  /** Primary DI constructor enforcing field security across analytics, distinct, and CSV export. */
+  public DynamicJpaAnalyticsAndExportHelper(
+      final EntityManager entityManager,
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final DynamicCriteriaPredicateBuilderHelper predicateBuilderHelper,
+      final EntityBusinessRuleEngineHelper businessRuleEngineHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.entityManager = entityManager;
+    this.jpaExecutionHelper = jpaExecutionHelper;
+    this.predicateBuilderHelper = predicateBuilderHelper;
+    this.businessRuleEngineHelper = businessRuleEngineHelper;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
+
+  /** Queries distinct non-null values of an authorized attribute or association path. */
   public <E> List<String> executeDistinctValuesQuery(
       final Class<E> entityClass,
       final String fieldPath,
@@ -59,6 +79,8 @@ public final class DynamicJpaAnalyticsAndExportHelper {
     if (!businessRuleEngineHelper.isNotBlankString(fieldPath)) {
       throw new InvalidParameterException(ApiEndpointConstant.PARAM_FIELD, CommonConstant.EMPTY_STRING);
     }
+    AnalyticsExportSecurityUtil.assertCallerCanViewField(
+        entityClass, fieldPath.trim(), fieldSecurityMaskingHelper);
     final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
     final CriteriaQuery<Tuple> cq = cb.createTupleQuery();
     final Root<E> root = cq.from(entityClass);
@@ -128,30 +150,24 @@ public final class DynamicJpaAnalyticsAndExportHelper {
       final Map<String, String> queryParams) {
     if (Objects.isNull(queryParams)) {
       throw new InvalidParameterException(
-          ApiEndpointConstant.PARAM_GROUP_FIELD,
-          CommonConstant.EMPTY_STRING
-      );
+          ApiEndpointConstant.PARAM_GROUP_FIELD, CommonConstant.EMPTY_STRING);
     }
-    String groupField = queryParams.get(ApiEndpointConstant.PARAM_GROUP_FIELD);
-    if (!businessRuleEngineHelper.isNotBlankString(groupField)) {
-      groupField = queryParams.get(ApiEndpointConstant.PARAM_GROUP_BY);
-    }
-    String valueField = queryParams.get(ApiEndpointConstant.PARAM_VALUE_FIELD);
-    if (!businessRuleEngineHelper.isNotBlankString(valueField)) {
-      valueField = queryParams.get(ApiEndpointConstant.PARAM_FIELD);
-    }
+    final String groupField = AnalyticsExportSecurityUtil.resolveParamAlias(
+        queryParams, ApiEndpointConstant.PARAM_GROUP_FIELD, ApiEndpointConstant.PARAM_GROUP_BY);
+    final String valueField = AnalyticsExportSecurityUtil.resolveParamAlias(
+        queryParams, ApiEndpointConstant.PARAM_VALUE_FIELD, ApiEndpointConstant.PARAM_FIELD);
     if (!businessRuleEngineHelper.isNotBlankString(groupField)) {
       throw new InvalidParameterException(
-          ApiEndpointConstant.PARAM_GROUP_FIELD,
-          CommonConstant.EMPTY_STRING
-      );
+          ApiEndpointConstant.PARAM_GROUP_FIELD, CommonConstant.EMPTY_STRING);
     }
     if (!businessRuleEngineHelper.isNotBlankString(valueField)) {
       throw new InvalidParameterException(
-          ApiEndpointConstant.PARAM_VALUE_FIELD,
-          CommonConstant.EMPTY_STRING
-      );
+          ApiEndpointConstant.PARAM_VALUE_FIELD, CommonConstant.EMPTY_STRING);
     }
+    AnalyticsExportSecurityUtil.assertCallerCanViewField(
+        entityClass, groupField, fieldSecurityMaskingHelper);
+    AnalyticsExportSecurityUtil.assertCallerCanViewField(
+        entityClass, valueField, fieldSecurityMaskingHelper);
 
     final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
     final CriteriaQuery<Tuple> cq = cb.createTupleQuery();
@@ -233,18 +249,14 @@ public final class DynamicJpaAnalyticsAndExportHelper {
     return CriteriaTupleMappingUtil.convertDoubleToBigDecimal(avgVal);
   }
 
-  /**
-   * Exports matching entity records into an RFC-4180 compliant CSV formatted string.
-   *
-   * @param <E> the entity type
-   * @param entityClass the entity class
-   * @param queryRequest the dynamic query filter and sort request
-   * @return the CSV file content string
-   */
+  /** Exports detached, field-masked entity records into an RFC-4180 CSV string. */
   public <E> String executeCsvExport(
       final Class<E> entityClass, final DynamicQueryRequestDto queryRequest) {
-    final List<E> records =
+    final List<E> rawRecords =
         jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
+    final List<E> records =
+        AnalyticsExportSecurityUtil.detachAndMask(
+            entityManager, fieldSecurityMaskingHelper, rawRecords);
     final List<Field> exportFields = CsvExportFormattingUtil.collectExportableFields(entityClass);
     final StringBuilder csvBuilder = new StringBuilder();
 

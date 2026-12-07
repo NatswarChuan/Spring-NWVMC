@@ -1,14 +1,30 @@
 package io.github.natswarchuan.core.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import io.github.natswarchuan.common.constant.ContainerErrorConstant;
+import io.github.natswarchuan.common.constant.I18nContextConstant;
+import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.LocaleContextUtil;
+import io.github.natswarchuan.core.annotation.AutoDelete;
+import io.github.natswarchuan.core.annotation.AutoGet;
+import io.github.natswarchuan.core.annotation.AutoPatch;
+import io.github.natswarchuan.core.annotation.AutoPost;
+import io.github.natswarchuan.core.annotation.AutoPut;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.lang.reflect.Method;
 import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.web.servlet.error.ErrorController;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -61,5 +77,38 @@ class CustomContainerErrorControllerTest {
       assertThat(httpResp.getStatus()).isEqualTo(code);
       assertThat(apiResponse.getMessage()).isNotBlank();
     }
+  }
+
+  @Test
+  @DisplayName("Should implement ErrorController, support all HTTP verbs, and inject MessageHelper")
+  void shouldImplementErrorControllerSupportAllVerbsAndUseInjectedMessageHelper()
+      throws NoSuchMethodException {
+    final MessageHelper injectedHelper = mock(MessageHelper.class);
+    when(injectedHelper.getMessageOrDefault(anyString(), any(), anyString()))
+        .thenReturn("Localized container 404");
+    final CustomContainerErrorController controller =
+        new CustomContainerErrorController(injectedHelper);
+
+    assertThat(controller).isInstanceOf(ErrorController.class);
+    final Method handlerMethod =
+        CustomContainerErrorController.class.getMethod(
+            "handleContainerError", HttpServletRequest.class, HttpServletResponse.class);
+    assertThat(handlerMethod.isAnnotationPresent(AutoGet.class)).isTrue();
+    assertThat(handlerMethod.isAnnotationPresent(AutoPost.class)).isTrue();
+    assertThat(handlerMethod.isAnnotationPresent(AutoPut.class)).isTrue();
+    assertThat(handlerMethod.isAnnotationPresent(AutoPatch.class)).isTrue();
+    assertThat(handlerMethod.isAnnotationPresent(AutoDelete.class)).isTrue();
+
+    final MockHttpServletRequest req = new MockHttpServletRequest();
+    req.setAttribute(ContainerErrorConstant.ATTR_STATUS_CODE, 404);
+    final MockHttpServletResponse resp = new MockHttpServletResponse();
+    final ApiResponse<Void> result = controller.handleContainerError(req, resp);
+
+    assertThat(result.getMessage()).isEqualTo("Localized container 404");
+    verify(injectedHelper)
+        .getMessageOrDefault(
+            I18nContextConstant.KEY_ERR_CONTAINER_404,
+            new String[0],
+            ContainerErrorConstant.MSG_404);
   }
 }

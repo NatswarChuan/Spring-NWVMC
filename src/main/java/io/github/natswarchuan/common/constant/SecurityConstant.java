@@ -113,11 +113,17 @@ public final class SecurityConstant {
   /** JWT claim attribute name storing UUIDv7 user identifier. */
   public static final String CLAIM_USER_ID = "userId";
 
+  /** JWT claim attribute name storing authoritative multi-tenant identifier. */
+  public static final String CLAIM_TENANT_ID = "tenantId";
+
   /** Default issuer identifier embedded in generated JWT tokens. */
   public static final String DEFAULT_JWT_ISSUER = "enterprise-api";
 
-  /** Default JWT token validity period in seconds (10 years). */
-  public static final long DEFAULT_JWT_EXPIRATION_SECONDS = 315360000L;
+  /** Default JWT token validity period in seconds (1 hour). */
+  public static final long DEFAULT_JWT_EXPIRATION_SECONDS = 3600L;
+
+  /** Default allowed JWT clock skew tolerance in seconds across multi-pod deployments. */
+  public static final long DEFAULT_JWT_CLOCK_SKEW_SECONDS = 30L;
 
   /** Default secret key for HMAC-SHA512 token signing (at least 256 bits). */
   public static final String DEFAULT_JWT_SECRET =
@@ -243,7 +249,17 @@ public final class SecurityConstant {
           CommonConstant.METHOD_GET_SCHEMA_ZOD,
           CommonConstant.METHOD_GET_SCHEMA_CLIENT,
           CommonConstant.METHOD_GROUP_BY_ANALYTICS,
-          CommonConstant.METHOD_EXPORT_CSV);
+          CommonConstant.METHOD_EXPORT_CSV,
+          CommonConstant.METHOD_EXPORT_JSONL,
+          CommonConstant.METHOD_COMPARE_ENTITY_DIFF,
+          CommonConstant.METHOD_NAVIGATE_SUB_RESOURCES,
+          CommonConstant.METHOD_GET_ENTITY_HEALTH,
+          AiConstant.METHOD_STREAM_EVENTS,
+          AiConstant.METHOD_AI_QUERY,
+          CommonConstant.STR_QUERY_AI,
+          AiConstant.METHOD_GET_AI_CONTEXT,
+          CommonConstant.STR_GET_AI_CONTEXT,
+          PolicyConstant.METHOD_GET_POLICY_SUMMARY);
 
   /** Set of controller method names classified as delete operations. */
   public static final Set<String> DELETE_OPERATIONS =
@@ -285,4 +301,18 @@ public final class SecurityConstant {
 
   /** Default L1 Caffeine cache TTL in seconds for database-driven RBAC lookups. */
   public static final long DEFAULT_DB_RBAC_CACHE_TTL_SECONDS = 60L;
+
+  /** Error code emitted when X-Tenant-ID header mismatches the signed JWT tenantId claim. */
+  public static final String ERR_TENANT_CLAIM_MISMATCH = "error.security.tenant.mismatch";
+
+  /** Message returned when X-Tenant-ID header mismatches the signed JWT tenantId claim. */
+  public static final String MSG_TENANT_CLAIM_MISMATCH =
+      "Request X-Tenant-ID header does not match authenticated JWT tenantId claim";
+
+  /** Error code emitted when database RBAC store cannot be queried with no cached fallback. */
+  public static final String ERR_DB_RBAC_UNAVAILABLE = "error.security.rbac.unavailable";
+
+  /** Message returned when database RBAC snapshot cannot be loaded in fail-closed mode. */
+  public static final String MSG_DB_RBAC_UNAVAILABLE =
+      "Authorization policy store is temporarily unavailable";
 }

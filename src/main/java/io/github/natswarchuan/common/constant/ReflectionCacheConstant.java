@@ -110,6 +110,10 @@ public final class ReflectionCacheConstant {
   /** Thread-local storage for active proxy controller interface inside HTTP dispatch. */
   public static final ThreadLocal<Class<?>> ACTIVE_CONTROLLER_INTERFACE = new ThreadLocal<>();
 
+  /** Thread-local storage for active invoked controller method inside HTTP dispatch. */
+  public static final ThreadLocal<java.lang.reflect.Method> ACTIVE_INVOKED_METHOD =
+      new ThreadLocal<>();
+
   /** Thread-local storage for active proxy invocation arguments during dispatch. */
   public static final ThreadLocal<Object[]> ACTIVE_INVOCATION_ARGS = new ThreadLocal<>();
 

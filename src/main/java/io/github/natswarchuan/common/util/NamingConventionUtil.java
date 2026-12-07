@@ -189,26 +189,71 @@ public final class NamingConventionUtil {
   }
 
   /**
-   * Synthesizes a standardized RESTful API base path from an entity or controller name.
+   * Synthesizes a standardized RESTful API base path from an entity or controller name using the
+   * default {@link ApiEndpointConstant#API_V1_BASE} prefix.
    *
    * @param name controller name or entity simple name (e.g., {@code ProductController} or {@code Product})
    * @return standardized RESTful path (e.g., {@code /api/v1/products})
    */
   public static String buildRestEndpointPath(final String name) {
+    return buildRestEndpointPath(name, ApiEndpointConstant.API_V1_BASE);
+  }
+
+  /**
+   * Synthesizes a normalized RESTful API base path from an entity/controller name and configured
+   * global {@code base-path-prefix}.
+   *
+   * @param name controller name or entity simple name
+   * @param configuredPrefix configured API path prefix (e.g. {@code /api/v2}, {@code api/v2/})
+   * @return standardized RESTful path (e.g., {@code /api/v2/products})
+   */
+  public static String buildRestEndpointPath(final String name, final String configuredPrefix) {
+    final String normalizedPrefix = normalizeBasePathPrefix(configuredPrefix);
     if (Objects.isNull(name)) {
-      return ApiEndpointConstant.API_V1_BASE + CommonConstant.SLASH_SEPARATOR;
+      return normalizedPrefix + CommonConstant.SLASH_SEPARATOR;
     }
-    final String cached = ReflectionCacheConstant.REST_ENDPOINT_PATH_CACHE.get(name);
+    final String cacheKey = normalizedPrefix + ReflectionCacheConstant.CACHE_KEY_DELIMITER + name;
+    final String cached = ReflectionCacheConstant.REST_ENDPOINT_PATH_CACHE.get(cacheKey);
     if (Objects.nonNull(cached)) {
       return cached;
     }
     final String baseName = extractEntityBaseName(normalizeEntitySimpleName(name));
     final String kebab = toKebabCase(baseName);
     final String plural = pluralize(kebab);
-    final String fullPath =
-        ApiEndpointConstant.API_V1_BASE + CommonConstant.SLASH_SEPARATOR + plural;
-    ReflectionCacheConstant.REST_ENDPOINT_PATH_CACHE.putIfAbsent(name, fullPath);
+    final String fullPath = normalizedPrefix + CommonConstant.SLASH_SEPARATOR + plural;
+    ReflectionCacheConstant.REST_ENDPOINT_PATH_CACHE.putIfAbsent(cacheKey, fullPath);
     return fullPath;
+  }
+
+  /**
+   * Normalizes a configurable API base-path prefix so leading slash is present and trailing slash
+   * segments are stripped safely. Root {@code "/"} normalizes to empty string for clean joining.
+   *
+   * @param configuredPrefix raw prefix from configuration or annotations
+   * @return normalized URI prefix
+   */
+  public static String normalizeBasePathPrefix(final String configuredPrefix) {
+    if (Objects.isNull(configuredPrefix)) {
+      return ApiEndpointConstant.API_V1_BASE;
+    }
+    final String trimmed = configuredPrefix.trim();
+    if (trimmed.isEmpty()) {
+      return ApiEndpointConstant.API_V1_BASE;
+    }
+    if (Objects.equals(trimmed, CommonConstant.SLASH_SEPARATOR)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    String normalized = trimmed;
+    if (!normalized.startsWith(CommonConstant.SLASH_SEPARATOR)) {
+      normalized = CommonConstant.SLASH_SEPARATOR + normalized;
+    }
+    while (normalized.endsWith(CommonConstant.SLASH_SEPARATOR)) {
+      if (normalized.length() <= CommonConstant.ONE) {
+        return CommonConstant.EMPTY_STRING;
+      }
+      normalized = normalized.substring(CommonConstant.ZERO, normalized.length() - CommonConstant.ONE);
+    }
+    return normalized;
   }
 
   /**

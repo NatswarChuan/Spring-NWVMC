@@ -153,7 +153,7 @@ public final class EntityAutoFieldAndStateHelper {
   public <E> void initializeSingleFieldState(final Field field, final E payload) {
     final StateMachine stateMachine = field.getAnnotation(StateMachine.class);
     if (Objects.nonNull(stateMachine)) {
-      applyStateIfBlank(field, payload, stateMachine.initial());
+      EntityStateMachineUtil.validateOrInitializeCreateState(field, payload, stateMachine);
       return;
     }
     initializeHumanPolicyFieldState(field, payload);

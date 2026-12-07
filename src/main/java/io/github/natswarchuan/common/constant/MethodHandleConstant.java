@@ -1,5 +1,6 @@
 package io.github.natswarchuan.common.constant;
 
+import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodType;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,6 +32,10 @@ public final class MethodHandleConstant {
   public static final Map<String, BiConsumer<?, ?>> LAMBDA_SETTER_CACHE =
       new ConcurrentHashMap<>(1024);
 
+  /** L1 concurrent cache mapping default interface methods to unreflected special MethodHandles. */
+  public static final Map<String, MethodHandle> DEFAULT_METHOD_HANDLE_CACHE =
+      new ConcurrentHashMap<>(512);
+
   /** Functional interface method name for {@link Function}. */
   public static final String METHOD_APPLY = "apply";
 
@@ -60,6 +65,9 @@ public final class MethodHandleConstant {
 
   /** Cache key prefix differentiating LambdaMetafactory setter bindings. */
   public static final String KEY_PREFIX_LAMBDA_SET = "#lambdaSet";
+
+  /** Cache key prefix differentiating default interface MethodHandles. */
+  public static final String KEY_PREFIX_DEFAULT_METHOD = "#defaultMethod";
 
   /** Single-argument arity threshold for standard JavaBean setter methods. */
   public static final int SETTER_PARAM_COUNT = 1;

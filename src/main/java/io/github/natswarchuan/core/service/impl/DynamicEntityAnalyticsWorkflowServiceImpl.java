@@ -15,7 +15,7 @@ import io.github.natswarchuan.core.helper.DynamicJpaEnterpriseOperationsHelper;
 import io.github.natswarchuan.core.helper.DynamicJpaWorkflowHelper;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AutoService
 @RequiredArgsConstructor
-@Transactional
+@Transactional(readOnly = true)
 public class DynamicEntityAnalyticsWorkflowServiceImpl
     implements DynamicEntityAnalyticsWorkflowService {
 
@@ -127,7 +127,7 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, allEntries = true)
   public <E, A> E executeBusinessAction(
       final Class<E> entityClass, final Method method, final A[] args) {
@@ -148,7 +148,7 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(
       value = CacheConstant.CACHE_ENTITY_BY_ID,
       key = CacheConstant.SPEL_KEY_ENTITY_BY_ID,
@@ -172,7 +172,7 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(
       value = CacheConstant.CACHE_ENTITY_BY_ID,
       key = CacheConstant.SPEL_KEY_ENTITY_BY_ID,
@@ -196,7 +196,7 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, allEntries = true)
   public <E> List<E> updateBatchByFilter(
       final Class<E> entityClass, final DynamicQueryRequestDto queryRequest, final E patchPayload) {
@@ -218,7 +218,7 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
 
   /** {@inheritDoc} */
   @Override
-  @Transactional(rollbackOn = Exception.class)
+  @Transactional(rollbackFor = Exception.class)
   public <E> E cloneEntity(final Class<E> entityClass, final UUID sourceId) {
     Objects.requireNonNull(entityClass);
     Objects.requireNonNull(sourceId);

@@ -7,10 +7,12 @@ import io.github.natswarchuan.module.storage.dto.FileDownloadDto;
 import io.github.natswarchuan.module.storage.dto.FileUploadRequestDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlRequestDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlSigningRequestDto;
+import io.github.natswarchuan.module.storage.exception.StorageConfigurationException;
 import io.github.natswarchuan.module.storage.exception.StorageException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -33,6 +35,42 @@ public final class AwsS3RequestBuilderUtil {
    * @param s3Props S3 storage properties
    * @return resolved S3 host name
    */
+  /**
+   * Resolves URL protocol scheme ({@code http://} or {@code https://}) preserving plain HTTP
+   * configured on custom S3 endpoints (e.g., LocalStack or MinIO).
+   *
+   * @param s3Props S3 storage properties
+   * @return scheme prefix ending with {@code ://}
+   */
+  public static String resolveSchemePrefix(final AwsS3StorageProperties s3Props) {
+    final String rawEndpoint = s3Props.getEndpoint();
+    if (Objects.isNull(rawEndpoint)) {
+      return StorageConstant.PROTOCOL_HTTPS;
+    }
+    if (rawEndpoint.trim().toLowerCase(Locale.ROOT).startsWith(StorageConstant.PROTOCOL_HTTP)) {
+      return StorageConstant.PROTOCOL_HTTP;
+    }
+    return StorageConstant.PROTOCOL_HTTPS;
+  }
+
+  /**
+   * Validates that required S3 credentials and bucket properties are populated, failing fast on
+   * missing configuration.
+   *
+   * @param s3Props S3 storage properties
+   * @throws StorageConfigurationException when access key, secret key, or bucket name is absent
+   */
+  public static void assertActiveCredentials(final AwsS3StorageProperties s3Props) {
+    if (Objects.isNull(s3Props)) {
+      throw new StorageConfigurationException(
+          StorageConstant.PROVIDER_S3, CommonConstant.STR_REQUEST_DESCRIPTOR_MUST_NOT_BE_NULL);
+    }
+    if (!hasActiveCredentials(s3Props)) {
+      throw new StorageConfigurationException(
+          StorageConstant.PROVIDER_S3, StorageConstant.ERR_STORAGE_CONFIG_INVALID);
+    }
+  }
+
   public static String resolveHost(final AwsS3StorageProperties s3Props) {
     final String rawEndpoint = s3Props.getEndpoint();
     if (Objects.isNull(rawEndpoint)) {
@@ -42,18 +80,29 @@ public final class AwsS3RequestBuilderUtil {
     if (endpoint.isEmpty()) {
       return buildDefaultAwsHost(s3Props);
     }
-    return endpoint
-        .replace(CommonConstant.STR_HTTP_2, CommonConstant.EMPTY_STRING)
-        .replace(CommonConstant.STR_HTTPS, CommonConstant.EMPTY_STRING);
+    String withoutScheme =
+        endpoint.replaceFirst(
+            StorageConstant.REGEX_HTTP_OR_HTTPS_PREFIX, CommonConstant.EMPTY_STRING);
+    if (withoutScheme.endsWith(CommonConstant.SLASH_SEPARATOR)) {
+      withoutScheme =
+          withoutScheme.substring(CommonConstant.ZERO, withoutScheme.length() - CommonConstant.ONE);
+    }
+    return withoutScheme;
   }
 
   /**
-   * Constructs the standard regional AWS S3 endpoint host.
+   * Constructs the standard regional AWS S3 endpoint host matching path-style vs virtual-hosted
+   * configuration.
    *
    * @param s3Props S3 storage properties
-   * @return default regional S3 host
+   * @return default regional S3 host without duplicate bucket segment
    */
   public static String buildDefaultAwsHost(final AwsS3StorageProperties s3Props) {
+    if (s3Props.isPathStyleAccess()) {
+      return StorageConstant.AWS_S3_HOST_PREFIX
+          + s3Props.getRegion()
+          + CommonConstant.STR_AMAZONAWS_COM;
+    }
     return s3Props.getBucketName()
         + CommonConstant.STR_S3
         + s3Props.getRegion()
@@ -61,22 +110,19 @@ public final class AwsS3RequestBuilderUtil {
   }
 
   /**
-   * Checks whether non-blank AWS access and secret keys are configured.
+   * Checks whether non-blank S3 bucket name, AWS access key, and secret key are configured.
    *
    * @param s3Props S3 storage properties
-   * @return {@code true} if active credentials exist
+   * @return {@code true} if bucket and credentials are non-blank
    */
   public static boolean hasActiveCredentials(final AwsS3StorageProperties s3Props) {
-    if (Objects.isNull(s3Props.getAccessKey())) {
+    if (!hasNonBlankText(s3Props.getBucketName())) {
       return false;
     }
-    if (Objects.isNull(s3Props.getSecretKey())) {
+    if (!hasNonBlankText(s3Props.getAccessKey())) {
       return false;
     }
-    if (s3Props.getAccessKey().trim().isEmpty()) {
-      return false;
-    }
-    return !s3Props.getSecretKey().trim().isEmpty();
+    return hasNonBlankText(s3Props.getSecretKey());
   }
 
   /**
@@ -86,6 +132,39 @@ public final class AwsS3RequestBuilderUtil {
    * @param objectKey object key
    * @return URI resource path
    */
+  /**
+   * Builds canonical S3 URI resource path honoring custom endpoint or {@code pathStyleAccess}.
+   *
+   * @param s3Props S3 storage properties
+   * @param objectKey object key
+   * @return URI resource path
+   */
+  public static String buildResourcePath(
+      final AwsS3StorageProperties s3Props, final String objectKey) {
+    final String rawEndpoint = s3Props.getEndpoint();
+    final boolean hasEndpoint = hasNonBlankText(rawEndpoint);
+    if (hasEndpoint) {
+      return buildResourcePath(s3Props.getBucketName(), objectKey);
+    }
+    if (s3Props.isPathStyleAccess()) {
+      return buildResourcePath(s3Props.getBucketName(), objectKey);
+    }
+    return CommonConstant.SLASH_SEPARATOR + objectKey;
+  }
+
+  /**
+   * Checks whether candidate string is non-null and contains non-whitespace characters.
+   *
+   * @param value candidate string
+   * @return {@code true} if non-blank
+   */
+  public static boolean hasNonBlankText(final String value) {
+    if (Objects.isNull(value)) {
+      return false;
+    }
+    return !value.trim().isEmpty();
+  }
+
   public static String buildResourcePath(final String bucketName, final String objectKey) {
     return CommonConstant.SLASH_SEPARATOR + bucketName + CommonConstant.SLASH_SEPARATOR + objectKey;
   }
@@ -176,6 +255,7 @@ public final class AwsS3RequestBuilderUtil {
           final AwsS3StorageProperties s3Props, final String host, final String resourcePath) {
     return PresignedUrlSigningRequestDto.builder()
         .host(host)
+        .scheme(resolveSchemePrefix(s3Props))
         .resourcePath(resourcePath)
         .accessKey(s3Props.getAccessKey())
         .secretKey(s3Props.getSecretKey())
@@ -192,26 +272,6 @@ public final class AwsS3RequestBuilderUtil {
   public static FileDownloadDto buildUploadPayload(
       final byte[] fileBytes, final String contentType) {
     return FileDownloadDto.builder().contentBytes(fileBytes).contentType(contentType).build();
-  }
-
-  /**
-   * Constructs a fallback download descriptor when S3 credentials are absent.
-   *
-   * @param fileIdentifier object identifier
-   * @return empty fallback {@link FileDownloadDto}
-   */
-  public static FileDownloadDto buildMockDownloadDto(final String fileIdentifier) {
-    final byte[] dummy = new byte[CommonConstant.ZERO];
-    return FileDownloadDto.builder()
-        .fileId(fileIdentifier)
-        .fileName(fileIdentifier)
-        .contentType(StorageConstant.DEFAULT_CONTENT_TYPE)
-        .contentLength(CommonConstant.ZERO_LONG)
-        .etag(fileIdentifier)
-        .lastModified(LocalDateTime.now())
-        .contentBytes(dummy)
-        .contentStream(new ByteArrayInputStream(dummy))
-        .build();
   }
 
   /**

@@ -83,12 +83,22 @@ class OpenApiDynamicPathsUtilTest {
     final OpenAPI openApi = new OpenAPI();
     OpenApiDynamicPathsUtil.enrichOpenApiSpecification(null);
     OpenApiDynamicPathsUtil.enrichOpenApiSpecification(openApi);
+    OpenApiDynamicPathsUtil.enrichOpenApiSpecification(openApi);
     OpenApiDynamicPathsUtil.synchronizeOpenApiBeanInContext(null);
 
+    assertThat(openApi.getInfo().getVersion()).isEqualTo("0.1.1");
     assertThat(openApi.getComponents()).isNotNull();
     assertThat(openApi.getComponents().getSecuritySchemes())
         .containsKey(OpenApiConstant.SECURITY_SCHEME_BEARER);
+    assertThat(openApi.getSecurity()).hasSize(1);
     assertThat(openApi.getPaths()).containsKey("/api/v1/auth/token/{tenantId}");
+
+    final Operation getOp =
+        OpenApiDynamicPathsUtil.buildOperation("Auth API", "/api/v1/items", tokenMethod, "GET");
+    final Operation postOp =
+        OpenApiDynamicPathsUtil.buildOperation("Auth API", "/api/v1/items", tokenMethod, "POST");
+    assertThat(getOp.getOperationId()).isNotEqualTo(postOp.getOperationId());
+    assertThat(getOp.getOperationId()).doesNotContain(" ");
   }
 }
 

@@ -1,5 +1,6 @@
 package io.github.natswarchuan.module.security.helper;
 
+import io.github.natswarchuan.common.dto.AiQueryExecutionResultDto;
 import io.github.natswarchuan.common.response.PageResponse;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
@@ -7,8 +8,11 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.FieldSecurity;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.core.policy.helper.HumanPolicyRegistryHelper;
+import io.github.natswarchuan.module.security.util.FieldSecurityPolicyUtil;
+import io.github.natswarchuan.subresource.dto.SubResourceTraversalResultDto;
 import java.lang.reflect.Field;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -111,6 +115,28 @@ public final class FieldSecurityMaskingHelper {
   }
 
   /**
+   * Applies field-level masking using least-privilege anonymous authorities for shared outbound
+   * event broadcasts so privileged actor data never leaks onto multi-subscriber channels.
+   *
+   * @param <T> payload type
+   * @param payload cloned event payload
+   * @return masked payload respecting framework masking activation flag
+   */
+  public <T> T applyBroadcastMasking(final T payload) {
+    if (Objects.isNull(payload)) {
+      return null;
+    }
+    if (Objects.isNull(frameworkProperties.getSecurity())) {
+      return payload;
+    }
+    if (!frameworkProperties.getSecurity().isDataMaskingEnabled()) {
+      return payload;
+    }
+    dispatchMaskingByPayloadType(payload, Collections.emptySet());
+    return payload;
+  }
+
+  /**
    * Dispatches masking logic across page, collection, or singular payload instances.
    *
    * @param <T> payload type
@@ -120,6 +146,14 @@ public final class FieldSecurityMaskingHelper {
   public <T> void dispatchMaskingByPayloadType(final T payload, final Set<String> userRoles) {
     if (payload instanceof PageResponse<?> page) {
       maskCollection(page.getContent(), userRoles);
+      return;
+    }
+    if (payload instanceof AiQueryExecutionResultDto<?> aiResult) {
+      dispatchMaskingByPayloadType(aiResult.getPageData(), userRoles);
+      return;
+    }
+    if (payload instanceof SubResourceTraversalResultDto subResource) {
+      dispatchMaskingByPayloadType(subResource.getData(), userRoles);
       return;
     }
     if (payload instanceof Collection<?> collection) {
@@ -171,6 +205,35 @@ public final class FieldSecurityMaskingHelper {
    */
   public boolean hasAnyRole(final Set<String> userRoles, final String[] requiredRoles) {
     return this.executionHelper.hasAnyRole(userRoles, requiredRoles);
+  }
+
+  /**
+   * Checks whether caller holds at least one explicitly declared bypass role (fail-closed on empty).
+   *
+   * @param userRoles caller authority set
+   * @param bypassRoles configured bypass roles array
+   * @return {@code true} only if caller explicitly matches a bypass role
+   */
+  public boolean hasAnyBypassRole(final Set<String> userRoles, final String[] bypassRoles) {
+    return this.executionHelper.hasAnyBypassRole(userRoles, bypassRoles);
+  }
+
+  /**
+   * Checks whether the current security principal is permitted to view unmasked values of the
+   * specified field path on {@code entityClass}.
+   *
+   * @param entityClass target domain entity class
+   * @param fieldPath attribute or association dot-path
+   * @return {@code true} if unmasked viewing is permitted
+   */
+  public boolean canCallerViewField(final Class<?> entityClass, final String fieldPath) {
+    if (Objects.isNull(frameworkProperties.getSecurity())) {
+      return true;
+    }
+    if (!frameworkProperties.getSecurity().isDataMaskingEnabled()) {
+      return true;
+    }
+    return FieldSecurityPolicyUtil.canCallerViewField(entityClass, fieldPath, this.executionHelper);
   }
 
   /**
