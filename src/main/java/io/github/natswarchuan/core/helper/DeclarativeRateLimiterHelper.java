@@ -2,6 +2,7 @@ package io.github.natswarchuan.core.helper;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.RateLimitConstant;
 import io.github.natswarchuan.common.dto.RateLimitBucketDto;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -37,21 +38,43 @@ public final class DeclarativeRateLimiterHelper implements RateLimiterProvider {
   @Override
   public int checkAndConsume(
       final String partitionKey, final int maxRequests, final int windowSeconds) {
-    final long currentTimeMs = System.currentTimeMillis();
-    final long windowMs = (long) windowSeconds * RateLimitConstant.MILLIS_PER_SECOND;
+    final long currentNano = System.nanoTime();
+    final long windowNanos = (long) windowSeconds * RateLimitConstant.NANOS_PER_SECOND;
+    final int[] observedCount = new int[CommonConstant.ONE];
 
-    final RateLimitBucketDto bucket =
-        rateBuckets
-            .asMap()
-            .compute(
-                partitionKey, (key, existing) -> computeNextBucket(existing, currentTimeMs, windowMs));
+    rateBuckets
+        .asMap()
+        .compute(
+            partitionKey,
+            (key, existing) ->
+                computeAndCaptureNextBucket(existing, currentNano, windowNanos, observedCount));
 
-    final int currentCount = bucket.getCounter().get();
+    final int currentCount = observedCount[CommonConstant.ZERO];
     if (currentCount > maxRequests) {
       log.warn(RateLimitConstant.LOG_RATE_LIMIT_EXCEEDED, partitionKey, maxRequests, windowSeconds);
       throw new RateLimitExceededException(RateLimitConstant.MSG_RATE_LIMIT_EXCEEDED);
     }
     return maxRequests - currentCount;
+  }
+
+  /**
+   * Atomically computes the next bucket state and records the exact incremented count inside the
+   * map lock so concurrent requests never observe stale or post-reset counts.
+   *
+   * @param existing current bucket or {@code null}
+   * @param currentNano current monotonic timestamp in nanoseconds
+   * @param windowNanos window length in nanoseconds
+   * @param observedCount single-element array capturing this caller's slot count
+   * @return updated bucket descriptor
+   */
+  public RateLimitBucketDto computeAndCaptureNextBucket(
+      final RateLimitBucketDto existing,
+      final long currentNano,
+      final long windowNanos,
+      final int[] observedCount) {
+    final RateLimitBucketDto updated = computeNextBucket(existing, currentNano, windowNanos);
+    observedCount[CommonConstant.ZERO] = updated.getCounter().get();
+    return updated;
   }
 
   /**

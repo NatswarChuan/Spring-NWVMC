@@ -1,12 +1,12 @@
-# `spring-nwvmc` (`0.1.1`)
+# `spring-nwvmc` (`0.1.2`)
 
 [![Java 21](https://img.shields.io/badge/Java-21%20LTS-orange.svg)](https://openjdk.org/projects/jdk/21/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5%20%7C%203.3.5%20%7C%203.4.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Maven Central](https://img.shields.io/badge/Maven%20Central-io.github.natswarchuan%3Aspring--nwvmc%3A0.1.1-blue.svg)](https://central.sonatype.com/artifact/io.github.natswarchuan/spring-nwvmc)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5%20%7C%203.4.x%20%7C%203.5.x-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Maven Central](https://img.shields.io/badge/Maven%20Central-io.github.natswarchuan%3Aspring--nwvmc%3A0.1.2-blue.svg)](https://central.sonatype.com/artifact/io.github.natswarchuan/spring-nwvmc)
 [![Official Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-teal.svg)](https://natswarchuan.github.io/Spring-NWVMC-document/)
-[![License](https://img.shields.io/badge/License-Apache--2.0-lightgrey.svg)](../LICENSE)
+[![License](https://img.shields.io/badge/License-Apache--2.0-lightgrey.svg)](LICENSE)
 
-Core starter artifact **`io.github.natswarchuan:spring-nwvmc:0.1.1`** (`spring-boot-dependencies` BOM `3.3.5`, optional `spring-boot-starter-websocket` & `spring-boot-starter-data-redis`, `620` main `.java` files, `283` test `.java` files, `628` verified Surefire tests, `60` annotations) turning empty `@AutoRestController` interfaces extending `AutoApiController<E>` into standardized Spring MVC, GraphQL, streaming, AI schema, and security endpoints via JDK Dynamic Proxies and `MethodHandle` dispatch.
+Core starter artifact **`io.github.natswarchuan:spring-nwvmc:0.1.2`** (`spring-boot-dependencies` BOM `3.3.5`, optional `spring-boot-starter-websocket`, `spring-boot-starter-data-redis`, and `springdoc-openapi-starter-webmvc-ui`, `60` annotations) turning empty `@AutoRestController` interfaces extending `AutoApiController<E>` into standardized Spring MVC, GraphQL, streaming, AI schema, and security endpoints via JDK Dynamic Proxies and `MethodHandle` dispatch.
 
 > **Official Documentation & AI-Agent Kit:** [https://natswarchuan.github.io/Spring-NWVMC-document/](https://natswarchuan.github.io/Spring-NWVMC-document/) ([`llms.txt`](https://natswarchuan.github.io/Spring-NWVMC-document/llms.txt) · [`ai-agent-kit/`](https://github.com/NatswarChuan/Spring-NWVMC-document/tree/main/ai-agent-kit))
 
@@ -18,14 +18,24 @@ Core starter artifact **`io.github.natswarchuan:spring-nwvmc:0.1.1`** (`spring-b
 <dependency>
   <groupId>io.github.natswarchuan</groupId>
   <artifactId>spring-nwvmc</artifactId>
-  <version>0.1.1</version>
+  <version>0.1.2</version>
 </dependency>
 ```
 
 ```kotlin
 dependencies {
-  implementation("io.github.natswarchuan:spring-nwvmc:0.1.1")
+  implementation("io.github.natswarchuan:spring-nwvmc:0.1.2")
 }
+```
+
+Optional Swagger UI (matched to your Spring Boot 3.x minor version, e.g., `2.6.0` on Boot 3.3.x or `2.8.9` on Boot 3.4+/3.5+):
+
+```xml
+<dependency>
+  <groupId>org.springdoc</groupId>
+  <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+  <version>2.6.0</version>
+</dependency>
 ```
 
 Optional GitHub mirror via [JitPack](https://jitpack.io):
@@ -42,7 +52,7 @@ Optional GitHub mirror via [JitPack](https://jitpack.io):
   <dependency>
     <groupId>com.github.NatswarChuan</groupId>
     <artifactId>Spring-NWVMC</artifactId>
-    <version>v0.1.1</version>
+    <version>v0.1.2</version>
   </dependency>
 </dependencies>
 ```
@@ -63,12 +73,12 @@ Optional GitHub mirror via [JitPack](https://jitpack.io):
 ## Build, SBOM & Benchmark Commands
 
 ```bash
-# Compile, run full unit test suite (including JMH throughput microbenchmark), and install into ~/.m2
-mvn clean install -f controller-to-api-framework/pom.xml
+# Compile, run full unit test suite, delombok Javadoc & install into ~/.m2
+mvn clean install
 
-# Verify CI compatibility against Spring Boot 3.2.5, 3.3.5, or 3.4.0
-mvn clean install -f controller-to-api-framework/pom.xml "-Dspring-boot.version=3.4.0"
+# Verify compatibility against Spring Boot 3.3.5, 3.4.5, or 3.5.0
+mvn clean verify "-Dspring-boot.version=3.4.5"
 
-# Generate CycloneDX 1.6 SBOM (target/bom.json & target/bom.xml)
-mvn -Ppublish org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom "-Dcyclonedx.skipNotDeployed=false" "-Dmaven.deploy.skip=false" -f controller-to-api-framework/pom.xml
+# Build CycloneDX 1.6 SBOM (target/bom.json)
+mvn -Ppublish clean package -DskipTests -Dgpg.skip=true
 ```

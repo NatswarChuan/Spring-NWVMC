@@ -30,11 +30,14 @@ public final class CriteriaTupleMappingUtil {
    */
   public static AggregateResponseDto buildAggregateDtoFromTuple(
       final String fieldPath, final Tuple tuple) {
-    final Long countVal = tuple.get(CommonConstant.ZERO, Long.class);
-    final BigDecimal sumVal = tuple.get(CommonConstant.ONE, BigDecimal.class);
-    final Double avgVal = tuple.get(CommonConstant.TWO, Double.class);
-    final BigDecimal minVal = tuple.get(CommonConstant.THREE, BigDecimal.class);
-    final BigDecimal maxVal = tuple.get(CommonConstant.FOUR, BigDecimal.class);
+    final Long countVal = CriteriaNumericTupleUtil.extractLongSafely(tuple, CommonConstant.ZERO);
+    final BigDecimal sumVal =
+        CriteriaNumericTupleUtil.extractBigDecimalSafely(tuple, CommonConstant.ONE);
+    final Double avgVal = CriteriaNumericTupleUtil.extractDoubleSafely(tuple, CommonConstant.TWO);
+    final BigDecimal minVal =
+        CriteriaNumericTupleUtil.extractBigDecimalSafely(tuple, CommonConstant.THREE);
+    final BigDecimal maxVal =
+        CriteriaNumericTupleUtil.extractBigDecimalSafely(tuple, CommonConstant.FOUR);
 
     return AggregateResponseDto.builder()
         .field(fieldPath)

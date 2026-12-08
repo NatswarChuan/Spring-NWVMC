@@ -161,11 +161,8 @@ public final class PureJavaWebMvcBootstrapBridge {
       }
       resolversField.setAccessible(true);
       final List<Object> current = (List<Object>) resolversField.get(composite);
-      final List<Object> updated = new ArrayList<>();
-      updated.add(resolverProxy);
-      if (Objects.nonNull(current)) {
-        updated.addAll(current);
-      }
+      final List<Object> updated =
+          WebMvcExceptionResolverBridge.buildOrderedResolverList(current, resolverProxy);
       resolversField.set(composite, updated);
     } catch (final Exception ex) {
       log.debug(CommonConstant.STR_GLOBAL_EXCEPTION_HANDLER_COMPOSITE_W, ex.getMessage(), ex);

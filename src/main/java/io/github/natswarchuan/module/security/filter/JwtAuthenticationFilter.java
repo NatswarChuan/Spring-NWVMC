@@ -176,6 +176,8 @@ public class JwtAuthenticationFilter implements HttpFilterHandler {
       JwtTenantClaimUtil.bindTenantIfMissing(alreadyBound, headerTenant);
       return;
     }
+    JwtTenantClaimUtil.assertTenantClaimPresentIfRequired(
+        principal, jwtTokenProviderHelper.getFrameworkProperties());
     JwtTenantClaimUtil.enforceAndBindTenantClaim(principal, alreadyBound, headerTenant);
     final EnterpriseUserPrincipal enriched = enrichPrincipalAuthorities(principal);
     SecurityRuntimeBridge.setAuthentication(enriched, null, enriched.getAuthorities());

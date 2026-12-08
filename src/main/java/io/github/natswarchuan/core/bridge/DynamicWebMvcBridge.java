@@ -3,11 +3,13 @@ package io.github.natswarchuan.core.bridge;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.handler.AutoResponseBodyMethodReturnValueHandler;
 import io.github.natswarchuan.config.resolver.AutoBodyMethodArgumentResolver;
 import io.github.natswarchuan.config.resolver.AutoParamMethodArgumentResolver;
 import io.github.natswarchuan.config.resolver.AutoVariableMethodArgumentResolver;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -51,8 +53,9 @@ public final class DynamicWebMvcBridge {
           (proxy, method, args) ->
               invokeWebMvcConfigurerProxy(validator, objectMapper, proxy, method, args));
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_CREATE_WEB_MVC_CONFIGURER, ex.getMessage(), ex);
-      return new Object();
+      log.error(CommonConstant.STR_FAILED_TO_CREATE_WEB_MVC_CONFIGURER, ex.getMessage(), ex);
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, ex.getMessage());
     }
   }
 

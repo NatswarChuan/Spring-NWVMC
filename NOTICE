@@ -1,0 +1,9 @@
+Spring-NWVMC (io.github.natswarchuan:spring-nwvmc)
+Copyright 2026 NatswarChuan
+
+This product includes software licensed under the Apache License, Version 2.0
+(see LICENSE).
+
+Built for Java 21 LTS and Spring Boot 3.x with optional integrations for
+SpringDoc OpenAPI, Resilience4j, Spring Data Redis, Caffeine, JJWT, UUIDv7
+(`uuid-creator`), and Micrometer.

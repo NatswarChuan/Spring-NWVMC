@@ -46,6 +46,9 @@ public class WebhookPayloadDto<T> {
    */
   private String traceId;
 
+  /** Optional custom HTTP header carrying HMAC signature configured via {@code @EntityWebhook}. */
+  private String secretHeader;
+
   /**
    * The actual payload data (full entity or summary).
    */

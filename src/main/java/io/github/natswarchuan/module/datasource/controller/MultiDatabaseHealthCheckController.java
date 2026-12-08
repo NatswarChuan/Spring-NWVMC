@@ -1,7 +1,10 @@
 package io.github.natswarchuan.module.datasource.controller;
 
 import io.github.natswarchuan.common.constant.OpenApiConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.util.SurfaceAccessGuardrailUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoRestController;
@@ -28,10 +31,24 @@ import lombok.extern.slf4j.Slf4j;
 @AutoComponent
 @AutoRestController(path = "/api/v1/system/databases")
 @Tag(name = OpenApiConstant.TAG_DB_CLUSTER, description = OpenApiConstant.TAG_DB_CLUSTER_DESC)
-@RequiredArgsConstructor
 public class MultiDatabaseHealthCheckController {
 
   private final MultiPlatformDataSourceRegistryHelper dataSourceRegistryHelper;
+  private final ControllerToApiProperties frameworkProperties;
+
+  /** Backward-compatible constructor for isolated unit tests. */
+  public MultiDatabaseHealthCheckController(
+      final MultiPlatformDataSourceRegistryHelper dataSourceRegistryHelper) {
+    this(dataSourceRegistryHelper, null);
+  }
+
+  /** Primary DI constructor enforcing admin surface gating on cluster telemetry. */
+  public MultiDatabaseHealthCheckController(
+      final MultiPlatformDataSourceRegistryHelper dataSourceRegistryHelper,
+      final ControllerToApiProperties frameworkProperties) {
+    this.dataSourceRegistryHelper = dataSourceRegistryHelper;
+    this.frameworkProperties = frameworkProperties;
+  }
 
   /**
    * Retrieves connectivity and latency health reports across all configured database clusters.
@@ -55,6 +72,8 @@ public class MultiDatabaseHealthCheckController {
   })
   public ApiResponse<List<DatabaseClusterMetadataDto>> getDatabaseClustersHealth() {
     log.info(DatabasePlatformConstant.LOG_START_HEALTH_CHECK);
+    SurfaceAccessGuardrailUtil.assertAdminOrDevModeAccess(
+        this.frameworkProperties, SecurityConstant.RESOURCE_ADMIN_TELEMETRY);
     final List<DatabaseClusterMetadataDto> reports = dataSourceRegistryHelper.checkClusterHealth();
     log.info(DatabasePlatformConstant.LOG_FINISH_HEALTH_CHECK, Integer.valueOf(reports.size()));
     return ApiResponse.success(reports);

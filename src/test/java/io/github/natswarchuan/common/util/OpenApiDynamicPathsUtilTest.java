@@ -86,7 +86,7 @@ class OpenApiDynamicPathsUtilTest {
     OpenApiDynamicPathsUtil.enrichOpenApiSpecification(openApi);
     OpenApiDynamicPathsUtil.synchronizeOpenApiBeanInContext(null);
 
-    assertThat(openApi.getInfo().getVersion()).isEqualTo("0.1.1");
+    assertThat(openApi.getInfo().getVersion()).isEqualTo("0.1.2");
     assertThat(openApi.getComponents()).isNotNull();
     assertThat(openApi.getComponents().getSecuritySchemes())
         .containsKey(OpenApiConstant.SECURITY_SCHEME_BEARER);

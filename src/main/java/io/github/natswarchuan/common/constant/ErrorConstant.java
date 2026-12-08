@@ -52,6 +52,12 @@ public final class ErrorConstant {
   /** Error code when HTTP media type is unsupported (415). */
   public static final String ERR_UNSUPPORTED_MEDIA_TYPE = "error.http.media.type.unsupported";
 
+  /** Error code when client request rate limit is exceeded (429). */
+  public static final String ERR_TOO_MANY_REQUESTS = "error.security.rate.limited";
+
+  /** Error code when service or dependency is unavailable (503). */
+  public static final String ERR_SERVICE_UNAVAILABLE = "error.service.circuit.breaker.open";
+
   /** Default message when HTTP media type is unsupported (415). */
   public static final String MSG_UNSUPPORTED_MEDIA_TYPE = "Content-Type media type not supported";
 

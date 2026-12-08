@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.devex.helper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.DiagnosticsFailFastConstant;
 import io.github.natswarchuan.common.util.EntityFailFastValidatorUtil;
+import io.github.natswarchuan.common.util.FrameworkVersionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.module.devex.constant.DevExConstant;
@@ -71,7 +72,10 @@ public final class DeveloperFriendlyDiagnosticsHelper {
     final String contextPath = resolveContextPath(environment);
 
     log.info(DevExConstant.BANNER_LINE);
-    log.info(DevExConstant.BANNER_TITLE);
+    log.info(
+        DevExConstant.BANNER_TITLE_PREFIX
+            + FrameworkVersionUtil.resolveVersion()
+            + DevExConstant.BANNER_TITLE_SUFFIX);
     log.info(DevExConstant.BANNER_DOCS, port, contextPath);
     log.info(DevExConstant.BANNER_STUDIO, port, contextPath);
     log.info(DevExConstant.BANNER_TELEMETRY, port, contextPath);

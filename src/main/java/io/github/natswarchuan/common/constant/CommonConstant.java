@@ -435,7 +435,7 @@ public final class CommonConstant {
 
   /** Message template describing Java version rejection. */
   public static final String MSG_UNSUPPORTED_JAVA_VERSION =
-      "Controller-To-API Framework strictly requires Java 21 or higher. Detected Java version: ";
+      "Spring-NWVMC Framework strictly requires Java 21 or higher. Detected Java version: ";
 
   /** URL protocol identifier for local filesystem resources. */
   public static final String PROTOCOL_FILE = "file";
@@ -628,6 +628,9 @@ public final class CommonConstant {
 
   /** Constant value for STR_SET_USE_CODE_AS_DEFAULT_MESSAGE. */
   public static final String STR_SET_USE_CODE_AS_DEFAULT_MESSAGE = "setUseCodeAsDefaultMessage";
+
+  /** Constant value for STR_SET_FALLBACK_TO_SYSTEM_LOCALE. */
+  public static final String STR_SET_FALLBACK_TO_SYSTEM_LOCALE = "setFallbackToSystemLocale";
 
   /** Constant value for STR_REFLECTIVE_RELOADABLE_RESOURCE_BUNDL. */
   public static final String STR_REFLECTIVE_RELOADABLE_RESOURCE_BUNDL = "Reflective ReloadableResourceBundleMessageSource fallback: {}";
@@ -3004,7 +3007,7 @@ public final class CommonConstant {
   public static final String STR_IS_COMMITTED = "isCommitted";
 
   /** Current release version string of the Spring-NWVMC Enterprise Framework. */
-  public static final String FRAMEWORK_VERSION = "0.1.1";
+  public static final String FRAMEWORK_VERSION = "0.1.2";
 
   /** SLF4J message placeholder braces replaced when building user-facing diagnostic hints. */
   public static final String PLACEHOLDER_BRACES = "{}";
@@ -3030,4 +3033,91 @@ public final class CommonConstant {
   /** Fatal error log emitted when @AutoRestController discovery encounters a configuration error. */
   public static final String LOG_SCAN_PROXY_EXCEPTION =
       "Fatal configuration error during @AutoRestController discovery: {}";
+
+  /** Property sub-key enabling or disabling auto-configuration. */
+  public static final String STR_ENABLED = "enabled";
+
+  /** Boolean string literal representing true. */
+  public static final String STR_TRUE = "true";
+
+  /** Boolean string literal representing false. */
+  public static final String STR_FALSE = "false";
+
+  /** Numeric literal 10 constant. */
+  public static final int TEN = 10;
+
+  /** Informational log emitted when user-defined SecurityFilterChain overrides framework security. */
+  public static final String LOG_USER_CHAIN_BACKOFF =
+      "Host application defines custom SecurityFilterChain bean(s); framework security filter wiring backed off";
+
+  /** Debug log emitted when an @AutoBean backs off because a host bean of the target type exists. */
+  public static final String LOG_HOST_BEAN_BACKOFF =
+      "Backing off @AutoBean '{}' because host already registers bean(s) of type {}";
+
+  /** Warning emitted when an unknown app.framework property closely matches a known configuration key. */
+  public static final String LOG_UNKNOWN_PROPERTY_SUGGESTION =
+      "Unknown configuration property '{}'. Did you mean '{}'?";
+
+  /** Warning emitted when an unknown app.framework property has no close match. */
+  public static final String LOG_UNKNOWN_PROPERTY_NO_SUGGESTION =
+      "Unknown configuration property '{}' under app.framework.*. Verify spelling against spring-configuration-metadata.json";
+
+  /** Error message when @AutoBean BeanDefinition registration fails reflectively. */
+  public static final String MSG_BEAN_DEFINITION_REGISTRATION_FAILED =
+      "Failed to register BeanDefinition for '{}' ({}): {}";
+
+  /** Error code when @AutoRestController defines conflicting path() and basePath() values. */
+  public static final String ERR_CONFLICTING_BASE_PATH = "error.configuration.invalid";
+
+  /** Error message when @AutoRestController defines both path() and basePath() with distinct values. */
+  public static final String MSG_CONFLICTING_BASE_PATH =
+      "Conflicting @AutoRestController path='%s' and basePath='%s' on %s. Specify only one or set both equal.";
+
+  /** Error code when @AutoRestController is placed on a concrete host class instead of an interface. */
+  public static final String ERR_CONCRETE_AUTO_REST_CONTROLLER = "error.configuration.invalid";
+
+  /** Error message guiding developers to declare @AutoRestController on an interface. */
+  public static final String MSG_CONCRETE_AUTO_REST_CONTROLLER =
+      "@AutoRestController on %s must be declared on a Java interface extending AutoApiController<Entity> or AutoReadApi<Entity>, not a concrete class.";
+
+  /** Warning emitted when Java compiler -parameters flag was omitted and explicit @AutoParam name is absent. */
+  public static final String LOG_MISSING_PARAMETERS_FLAG =
+      "Parameter name missing or synthetic ('{}') for @AutoParam. Compile with javac '-parameters' or specify @AutoParam(name = \"...\").";
+
+  /** Constant value indicating missing @AutoParam required parameter value. */
+  public static final String MSG_REQUIRED_PARAM_MISSING = "Required query parameter is missing: ";
+
+  /** Prefix separating multiple suggested entities in EntityResolutionException diagnostics. */
+  public static final String MSG_ENTITY_RESOLUTION_DETAIL =
+      "Unable to resolve JPA Entity for controller '%s'. Add @AutoRestController(entityName = \"YourEntity\") or extend AutoApiController<YourEntity>. Discovered JPA entities: %s";
+
+  /** Nested JAR separator token used in Spring Boot 3.2+ executable archive URLs. */
+  public static final String NESTED_JAR_SEPARATOR = "/!";
+
+  /** Boot lib jar path prefix inside Spring Boot fat archives. */
+  public static final String BOOT_INF_LIB_PREFIX = "BOOT-INF/lib/";
+
+  /** Lowercase .jar archive suffix. */
+  public static final String JAR_FILE_EXTENSION = ".jar";
+
+  /** Protocol literal matching Spring Boot 3.2+ nested JAR URLs. */
+  public static final String STR_NESTED = "nested";
+
+  /** URL scheme prefix for nested JAR URLs wrapped inside jar: protocol. */
+  public static final String STR_JAR_COLON = "jar:";
+
+  /** Constant property name binding Spring ApplicationContext in @Import registrars. */
+  public static final String CONFIG_PROP_FRAMEWORK_ENABLED = "app.framework.enabled";
+
+  /** Comma and single space delimiter formatting diagnostic entity lists. */
+  public static final String COMMA_SPACE_SEPARATOR = ", ";
+
+  /** Single vertical pipe delimiter for composite cache descriptors. */
+  public static final String PIPE_SEPARATOR = "|";
+
+  /** Regex matching literal vertical pipe separator in String.split calls. */
+  public static final String PIPE_REGEX = "\\|";
+
+  /** Maximum number of data rows permitted in a single synchronous CSV bulk import. */
+  public static final int DEFAULT_MAX_IMPORT_ROWS = 10000;
 }

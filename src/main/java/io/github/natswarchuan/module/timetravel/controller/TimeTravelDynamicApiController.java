@@ -1,7 +1,10 @@
 package io.github.natswarchuan.module.timetravel.controller;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.util.SurfaceAccessGuardrailUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoParam;
@@ -34,10 +37,33 @@ import lombok.extern.slf4j.Slf4j;
 @AutoComponent
 @AutoRestController(path = "/api/v1/system/time-travel")
 @Tag(name = "Time Travel Telemetry", description = "Endpoints for historical audit state inspection and snapshot reconstruction")
-@RequiredArgsConstructor
 public class TimeTravelDynamicApiController {
 
   private final EntityTimeTravelReconstructionHelper timeTravelHelper;
+  private final ControllerToApiProperties frameworkProperties;
+
+  /**
+   * Backward-compatible constructor for isolated unit tests without properties binding.
+   *
+   * @param timeTravelHelper time-travel reconstruction helper
+   */
+  public TimeTravelDynamicApiController(
+      final EntityTimeTravelReconstructionHelper timeTravelHelper) {
+    this(timeTravelHelper, null);
+  }
+
+  /**
+   * Primary DI constructor binding framework properties for admin RBAC surface gating.
+   *
+   * @param timeTravelHelper time-travel reconstruction helper
+   * @param frameworkProperties bound framework configuration properties
+   */
+  public TimeTravelDynamicApiController(
+      final EntityTimeTravelReconstructionHelper timeTravelHelper,
+      final ControllerToApiProperties frameworkProperties) {
+    this.timeTravelHelper = timeTravelHelper;
+    this.frameworkProperties = frameworkProperties;
+  }
 
   /**
    * Reconstructs an entity snapshot at a specific point in time by replaying audit trail entries.
@@ -68,9 +94,11 @@ public class TimeTravelDynamicApiController {
       @Parameter(description = "Target entity UUID identifier", required = true)
       @AutoVariable("id") final UUID id,
       @Parameter(description = "Target historical ISO-8601 UTC timestamp", required = false)
-      @AutoParam(name = "timestamp") final String timestamp) {
+      @AutoParam(name = "timestamp", required = false) final String timestamp) {
 
     log.info(TimeTravelConstant.LOG_RECONSTRUCTION_START, entityName, id, timestamp);
+    SurfaceAccessGuardrailUtil.assertAdminOrDevModeAccess(
+        this.frameworkProperties, SecurityConstant.RESOURCE_ADMIN_TELEMETRY);
     final Instant targetInstant = timeTravelHelper.resolveTargetInstant(timestamp);
     final HistoricalEntitySnapshotDto snapshot = timeTravelHelper.reconstructStateAtTimestamp(
         id,

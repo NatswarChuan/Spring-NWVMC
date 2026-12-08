@@ -4,10 +4,12 @@ package io.github.natswarchuan.config;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.helper.VirtualThreadTaskDecoratorHelper;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -69,8 +71,9 @@ public class VirtualThreadAsyncConfig {
           .invoke(executor, decoratorProxy);
       return executor;
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_SIMPLE_ASYNC_TASK_EXECUTO, ex.getMessage(), ex);
-      return new Object();
+      log.error(CommonConstant.STR_REFLECTIVE_SIMPLE_ASYNC_TASK_EXECUTO, ex.getMessage(), ex);
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, ex.getMessage());
     }
   }
 

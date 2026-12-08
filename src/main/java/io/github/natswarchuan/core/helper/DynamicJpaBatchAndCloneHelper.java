@@ -4,12 +4,14 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
+import io.github.natswarchuan.common.util.EntityCloneFieldUtil;
 import io.github.natswarchuan.common.util.EntityPropertyGuardUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.exception.ProxyInvocationException;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
+import io.github.natswarchuan.module.event.helper.EntityEventPublisherHelper;
 import io.github.natswarchuan.core.annotation.AutoCode;
 import io.github.natswarchuan.core.annotation.StateMachine;
 import jakarta.persistence.EntityManager;
@@ -22,11 +24,9 @@ import java.lang.reflect.Modifier;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
@@ -34,87 +34,80 @@ import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
 /**
  * Helper executing batch update operations, entity cloning, singular upsert, and bulk upsert.
  *
- * <p>Handles {@code PATCH /batch-update}, {@code POST /{id}/clone},
- * {@code POST /upsert}, and {@code POST /upsert-batch} endpoints.
- *
  * @author NatswarChuan
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class DynamicJpaBatchAndCloneHelper {
 
   private final EntityManager entityManager;
   private final DynamicJpaExecutionHelper jpaExecutionHelper;
   private final EntityBusinessRuleEngineHelper businessRuleEngineHelper;
+  private final EntityEventPublisherHelper eventPublisherHelper;
 
-  /**
-   * Performs a batch partial update on all entity records matching dynamic filter criteria.
-   *
-   * @param <E> the entity type
-   * @param entityClass the entity class
-   * @param queryRequest the dynamic query request specification
-   * @param patchPayload the partial field update payload
-   * @return the list of updated entity records
-   */
+  /** Standalone constructor without optional domain event publication wiring. */
+  public DynamicJpaBatchAndCloneHelper(
+      final EntityManager entityManager,
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final EntityBusinessRuleEngineHelper businessRuleEngineHelper) {
+    this(entityManager, jpaExecutionHelper, businessRuleEngineHelper, null);
+  }
+
+  /** Primary DI constructor publishing created/updated events on batch, upsert, and clone writes. */
+  public DynamicJpaBatchAndCloneHelper(
+      final EntityManager entityManager,
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final EntityBusinessRuleEngineHelper businessRuleEngineHelper,
+      final EntityEventPublisherHelper eventPublisherHelper) {
+    this.entityManager = entityManager;
+    this.jpaExecutionHelper = jpaExecutionHelper;
+    this.businessRuleEngineHelper = businessRuleEngineHelper;
+    this.eventPublisherHelper = eventPublisherHelper;
+  }
+
+  /** Performs a batch partial update on all entity records matching dynamic filter criteria. */
   public <E> List<E> executeBatchUpdateByFilter(
-      final Class<E> entityClass,
-      final DynamicQueryRequestDto queryRequest,
-      final E patchPayload) {
-    final List<E> targets = jpaExecutionHelper.fetchMatchingRecords(
-        entityClass,
-        queryRequest,
-        false
-    );
+      final Class<E> entityClass, final DynamicQueryRequestDto queryRequest, final E patchPayload) {
+    final List<E> targets =
+        jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
     final List<E> updatedList = new ArrayList<>();
     for (final E entityItem : targets) {
       jpaExecutionHelper.resolveSingularEntityReferences(entityClass, patchPayload);
-      businessRuleEngineHelper.prepareAndValidateBeforeUpdate(
-          entityClass,
-          entityItem,
-          patchPayload
-      );
+      businessRuleEngineHelper.prepareAndValidateBeforeUpdate(entityClass, entityItem, patchPayload);
       updatedList.add(entityManager.merge(entityItem));
     }
     entityManager.flush();
+    if (Objects.nonNull(eventPublisherHelper)) {
+      eventPublisherHelper.publishBatchUpdated(updatedList, entityClass);
+    }
     return updatedList;
   }
 
-  /**
-   * Executes a singular upsert operation creating or updating the entity based on unique business keys.
-   *
-   * @param <E> the entity type
-   * @param entityClass the entity class
-   * @param payload the incoming entity payload
-   * @return the persisted entity instance
-   */
+  /** Executes a singular upsert operation creating or updating by unique business keys. */
   public <E> E executeUpsert(final Class<E> entityClass, final E payload) {
     jpaExecutionHelper.resolveSingularEntityReferences(entityClass, payload);
-    final Optional<E> existingOpt = businessRuleEngineHelper.findExistingByUniqueFields(
-        entityClass,
-        payload
-    );
+    final Optional<E> existingOpt =
+        businessRuleEngineHelper.findExistingByUniqueFields(entityClass, payload);
     if (existingOpt.isPresent()) {
       final E existing = existingOpt.get();
       businessRuleEngineHelper.prepareAndValidateBeforeUpdate(entityClass, existing, payload);
       final E saved = entityManager.merge(existing);
       entityManager.flush();
+      if (Objects.nonNull(eventPublisherHelper)) {
+        eventPublisherHelper.publishUpdated(saved, entityClass);
+      }
       return saved;
     }
     businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, payload);
     entityManager.persist(payload);
     entityManager.flush();
+    if (Objects.nonNull(eventPublisherHelper)) {
+      eventPublisherHelper.publishCreated(payload, entityClass);
+    }
     return payload;
   }
 
-  /**
-   * Executes a bulk upsert operation for a list of entities within a single transaction.
-   *
-   * @param <E> the entity type
-   * @param entityClass the entity class
-   * @param payloads the list of entities to upsert
-   * @return the list of persisted entity instances
-   */
+  /** Executes a bulk upsert operation for a list of entities within a single transaction. */
   public <E> List<E> executeUpsertBatch(final Class<E> entityClass, final List<E> payloads) {
     final List<E> results = new ArrayList<>();
     for (final E payload : payloads) {
@@ -123,15 +116,7 @@ public final class DynamicJpaBatchAndCloneHelper {
     return results;
   }
 
-  /**
-   * Clones an existing entity with a newly generated UUIDv7, fresh auto-generated code, and reset initial state.
-   *
-   * @param <E> the entity type
-   * @param entityClass the entity class
-   * @param sourceId the identifier of the source entity
-   * @return the newly cloned and persisted entity
-   * @throws ResourceNotFoundException if the source entity is not found
-   */
+  /** Clones an existing entity with fresh UUIDv7, auto-code, and reset initial state. */
   public <E> E executeCloneEntity(final Class<E> entityClass, final UUID sourceId) {
     final E source = jpaExecutionHelper.findByIdWithEagerRelations(entityClass, sourceId)
         .orElseThrow(
@@ -139,6 +124,7 @@ public final class DynamicJpaBatchAndCloneHelper {
         );
     final E clone = instantiateEmptyEntity(entityClass);
     copyCloneableFields(entityClass, source, clone);
+    EntityCloneFieldUtil.preserveMultiTenantValue(entityClass, source, clone);
     if (clone instanceof BaseAuditEntity auditClone) {
       auditClone.setId(UuidUtil.generateUuidV7());
       auditClone.setCreatedAt(LocalDateTime.now());
@@ -151,6 +137,9 @@ public final class DynamicJpaBatchAndCloneHelper {
     businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, clone);
     entityManager.persist(clone);
     entityManager.flush();
+    if (Objects.nonNull(eventPublisherHelper)) {
+      eventPublisherHelper.publishCreated(clone, entityClass);
+    }
     return clone;
   }
 
@@ -194,9 +183,7 @@ public final class DynamicJpaBatchAndCloneHelper {
       final Class<E> entityClass,
       final E source,
       final E clone) {
-    final String shortSuffix = UuidUtil.generateUuidV7().toString()
-        .substring(CommonConstant.ZERO, CommonConstant.FOUR)
-        .toLowerCase(Locale.ROOT);
+    final String shortSuffix = EntityCloneFieldUtil.generateRandomCloneSuffix();
     for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass)) {
       copySingleFieldForClone(field, source, clone);
       adjustClonedFieldForUniquenessAndState(field, clone, shortSuffix);

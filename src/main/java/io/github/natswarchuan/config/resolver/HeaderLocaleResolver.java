@@ -1,12 +1,10 @@
 package io.github.natswarchuan.config.resolver;
 
+import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.util.LocaleResolutionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
-
-
-import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.BridgeConstant;
-import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -47,9 +45,13 @@ public class HeaderLocaleResolver {
    * @return resolved Locale
    */
   public Locale resolveLocale(final HttpServletRequest request) {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_RESOLVE_LOCALE);
     final List<String> supportedTags = resolveConfiguredTagsList();
     final String defaultTag = resolveConfiguredDefaultTag();
-    return LocaleResolutionUtil.resolveLocaleFromNativeRequest(request, supportedTags, defaultTag);
+    final Locale resolved =
+        LocaleResolutionUtil.resolveLocaleFromNativeRequest(request, supportedTags, defaultTag);
+    log.debug(LogConstant.FINISH_METHOD_WITH_RESULT, LogConstant.OP_RESOLVE_LOCALE, resolved);
+    return resolved;
   }
 
   /**
@@ -58,7 +60,11 @@ public class HeaderLocaleResolver {
    * @return non-null list of supported language tags
    */
   public List<String> resolveConfiguredTagsList() {
-    return LocaleResolutionUtil.resolveConfiguredSupportedTags(frameworkProperties);
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_RESOLVE_CONFIGURED_TAGS);
+    final List<String> tags =
+        LocaleResolutionUtil.resolveConfiguredSupportedTags(frameworkProperties);
+    log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_RESOLVE_CONFIGURED_TAGS);
+    return tags;
   }
 
   /**
@@ -67,7 +73,11 @@ public class HeaderLocaleResolver {
    * @return BCP-47 default language tag
    */
   public String resolveConfiguredDefaultTag() {
-    return LocaleResolutionUtil.resolveConfiguredDefaultTag(frameworkProperties);
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_RESOLVE_CONFIGURED_DEFAULT_TAG);
+    final String defaultTag =
+        LocaleResolutionUtil.resolveConfiguredDefaultTag(frameworkProperties);
+    log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_RESOLVE_CONFIGURED_DEFAULT_TAG);
+    return defaultTag;
   }
 
   /**
@@ -81,6 +91,8 @@ public class HeaderLocaleResolver {
       final HttpServletRequest request,
       final HttpServletResponse response,
       final Locale locale) {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_SET_LOCALE);
+    log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_SET_LOCALE);
     throw new UnsupportedOperationException(CommonConstant.STR_HEADER_BASED_LOCALE_CANNOT_BE_DYNAMI);
   }
 
@@ -91,6 +103,7 @@ public class HeaderLocaleResolver {
    * @return proxy object implementing Spring LocaleResolver
    */
   public static Object createProxy(final HeaderLocaleResolver resolver) {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_CREATE_LOCALE_PROXY);
     try {
       final Class<?> targetInterface =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_LOCALE_RESOLVER);
@@ -99,21 +112,25 @@ public class HeaderLocaleResolver {
       }
       return Proxy.newProxyInstance(
           targetInterface.getClassLoader(),
-          new Class<?>[]{targetInterface},
+          new Class<?>[] {targetInterface},
           (proxy, method, args) -> {
             if (CommonConstant.STR_RESOLVE_LOCALE.equals(method.getName())) {
-              return resolver.resolveLocale((HttpServletRequest) args[0]);
+              return resolver.resolveLocale((HttpServletRequest) args[CommonConstant.ZERO]);
             }
             if (CommonConstant.STR_SET_LOCALE.equals(method.getName())) {
-              resolver.setLocale((HttpServletRequest) args[0], (HttpServletResponse) args[1], (Locale) args[2]);
+              resolver.setLocale(
+                  (HttpServletRequest) args[CommonConstant.ZERO],
+                  (HttpServletResponse) args[CommonConstant.ONE],
+                  (Locale) args[CommonConstant.TWO]);
               return null;
             }
             return method.invoke(resolver, args);
-          }
-      );
+          });
     } catch (final Exception ex) {
       log.warn(CommonConstant.STR_FAILED_TO_CREATE_SPRING_LOCALE_RESOL, ex.getMessage(), ex);
       return resolver;
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_CREATE_LOCALE_PROXY);
     }
   }
 
@@ -123,38 +140,48 @@ public class HeaderLocaleResolver {
    * @return default locale
    */
   public Locale resolveConfiguredDefaultLocale() {
-    if (Objects.isNull(frameworkProperties)) {
-      return Locale.ENGLISH;
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_RESOLVE_DEFAULT_LOCALE);
+    try {
+      if (Objects.isNull(frameworkProperties)) {
+        return Locale.ENGLISH;
+      }
+      if (Objects.isNull(frameworkProperties.getI18n())) {
+        return Locale.ENGLISH;
+      }
+      final String defaultTag = frameworkProperties.getI18n().getDefaultLocale();
+      if (Objects.isNull(defaultTag)) {
+        return Locale.ENGLISH;
+      }
+      if (defaultTag.isBlank()) {
+        return Locale.ENGLISH;
+      }
+      return Locale.forLanguageTag(defaultTag.trim());
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_RESOLVE_DEFAULT_LOCALE);
     }
-    if (Objects.isNull(frameworkProperties.getI18n())) {
-      return Locale.ENGLISH;
-    }
-    final String defaultTag = frameworkProperties.getI18n().getDefaultLocale();
-    if (Objects.isNull(defaultTag)) {
-      return Locale.ENGLISH;
-    }
-    if (defaultTag.isBlank()) {
-      return Locale.ENGLISH;
-    }
-    return Locale.forLanguageTag(defaultTag.trim());
   }
 
   /**
-   * Parses Accept-Language header (e.g. "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7") and finds first supported locale.
+   * Parses Accept-Language header and finds first supported locale.
    *
    * @param acceptLanguageHeader raw Accept-Language header value
    * @return matched supported locale or null if none match
    */
   public Locale matchFromAcceptLanguage(final String acceptLanguageHeader) {
-    if (Objects.isNull(acceptLanguageHeader)) {
-      return null;
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_MATCH_ACCEPT_LANGUAGE);
+    try {
+      if (Objects.isNull(acceptLanguageHeader)) {
+        return null;
+      }
+      final List<Locale.LanguageRange> ranges = parseLanguageRangesSafe(acceptLanguageHeader);
+      if (ranges.isEmpty()) {
+        return null;
+      }
+      final List<Locale> supported = getSupportedLocalesList();
+      return Locale.lookup(ranges, supported);
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_MATCH_ACCEPT_LANGUAGE);
     }
-    final List<Locale.LanguageRange> ranges = parseLanguageRangesSafe(acceptLanguageHeader);
-    if (ranges.isEmpty()) {
-      return null;
-    }
-    final List<Locale> supported = getSupportedLocalesList();
-    return Locale.lookup(ranges, supported);
   }
 
   /**
@@ -164,11 +191,14 @@ public class HeaderLocaleResolver {
    * @return list of language ranges
    */
   public List<Locale.LanguageRange> parseLanguageRangesSafe(final String headerValue) {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PARSE_LANGUAGE_RANGES);
     try {
       return Locale.LanguageRange.parse(headerValue);
     } catch (final IllegalArgumentException ex) {
       log.debug(CommonConstant.STR_FAILED_TO_PARSE_LANGUAGE_RANGE_FROM, headerValue);
       return List.of();
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PARSE_LANGUAGE_RANGES);
     }
   }
 
@@ -179,20 +209,25 @@ public class HeaderLocaleResolver {
    * @return matching supported locale or null
    */
   public Locale matchSupportedLocale(final String langTag) {
-    if (Objects.isNull(langTag)) {
-      return null;
-    }
-    if (langTag.isBlank()) {
-      return null;
-    }
-    final Locale target = Locale.forLanguageTag(langTag);
-    final String targetLang = target.getLanguage().toLowerCase();
-    for (final Locale supported : getSupportedLocalesList()) {
-      if (supported.getLanguage().equalsIgnoreCase(targetLang)) {
-        return supported;
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_MATCH_SUPPORTED_LOCALE);
+    try {
+      if (Objects.isNull(langTag)) {
+        return null;
       }
+      if (langTag.isBlank()) {
+        return null;
+      }
+      final Locale target = Locale.forLanguageTag(langTag);
+      final String targetLang = target.getLanguage().toLowerCase(Locale.ROOT);
+      for (final Locale supported : getSupportedLocalesList()) {
+        if (supported.getLanguage().equalsIgnoreCase(targetLang)) {
+          return supported;
+        }
+      }
+      return null;
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_MATCH_SUPPORTED_LOCALE);
     }
-    return null;
   }
 
   /**
@@ -201,24 +236,29 @@ public class HeaderLocaleResolver {
    * @return list of Locale objects
    */
   public List<Locale> getSupportedLocalesList() {
-    if (Objects.isNull(frameworkProperties)) {
-      return List.of(Locale.ENGLISH);
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_GET_SUPPORTED_LOCALES);
+    try {
+      if (Objects.isNull(frameworkProperties)) {
+        return List.of(Locale.ENGLISH);
+      }
+      if (Objects.isNull(frameworkProperties.getI18n())) {
+        return List.of(Locale.ENGLISH);
+      }
+      final List<String> tags = frameworkProperties.getI18n().getSupportedLocales();
+      if (Objects.isNull(tags)) {
+        return List.of(Locale.ENGLISH);
+      }
+      final List<Locale> locales = new ArrayList<>();
+      for (final String tag : tags) {
+        addLocaleIfValid(locales, tag);
+      }
+      if (locales.isEmpty()) {
+        locales.add(Locale.ENGLISH);
+      }
+      return locales;
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_GET_SUPPORTED_LOCALES);
     }
-    if (Objects.isNull(frameworkProperties.getI18n())) {
-      return List.of(Locale.ENGLISH);
-    }
-    final List<String> tags = frameworkProperties.getI18n().getSupportedLocales();
-    if (Objects.isNull(tags)) {
-      return List.of(Locale.ENGLISH);
-    }
-    final List<Locale> locales = new ArrayList<>();
-    for (final String tag : tags) {
-      addLocaleIfValid(locales, tag);
-    }
-    if (locales.isEmpty()) {
-      locales.add(Locale.ENGLISH);
-    }
-    return locales;
   }
 
   /**
@@ -228,12 +268,17 @@ public class HeaderLocaleResolver {
    * @param tag candidate language tag
    */
   public void addLocaleIfValid(final List<Locale> locales, final String tag) {
-    if (Objects.isNull(tag)) {
-      return;
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_ADD_LOCALE_IF_VALID);
+    try {
+      if (Objects.isNull(tag)) {
+        return;
+      }
+      if (tag.isBlank()) {
+        return;
+      }
+      locales.add(Locale.forLanguageTag(tag.trim()));
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_ADD_LOCALE_IF_VALID);
     }
-    if (tag.isBlank()) {
-      return;
-    }
-    locales.add(Locale.forLanguageTag(tag.trim()));
   }
 }

@@ -4,6 +4,10 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.annotation.MultiTenant;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
+import io.github.natswarchuan.exception.ResourceNotFoundException;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
@@ -101,6 +105,7 @@ public final class JpaAssociationReferenceUtil {
       final BaseAuditEntity auditAssoc = (BaseAuditEntity) assoc;
       final Object managedRef = entityManager.getReference(field.getType(), auditAssoc.getId());
       initializeProxySafely(managedRef);
+      validateManagedAssociationTarget(field.getType(), managedRef, auditAssoc.getId());
       PureJavaBeanAccessorUtil.setPropertyValue(payload, fieldName, managedRef);
     }
   }
@@ -138,6 +143,7 @@ public final class JpaAssociationReferenceUtil {
         final Object managedElem =
             entityManager.getReference(element.getClass(), auditElem.getId());
         initializeProxySafely(managedElem);
+        validateManagedAssociationTarget(element.getClass(), managedElem, auditElem.getId());
         resolved.add(managedElem);
         changed = true;
       } else {
@@ -159,6 +165,50 @@ public final class JpaAssociationReferenceUtil {
   public static void initializeProxySafely(final Object reference) {
     if (reference instanceof HibernateProxy) {
       Hibernate.initialize(reference);
+    }
+  }
+
+  /**
+   * Verifies that a referenced association target is neither soft-deleted nor owned by another
+   * active multi-tenant workspace.
+   *
+   * @param targetClass declared association entity class
+   * @param managedRef resolved managed proxy or entity instance
+   * @param targetId association identifier
+   */
+  public static void validateManagedAssociationTarget(
+      final Class<?> targetClass, final Object managedRef, final Object targetId) {
+    if (Objects.isNull(managedRef)) {
+      return;
+    }
+    if (managedRef instanceof BaseAuditEntity managedAudit) {
+      if (Boolean.TRUE.equals(managedAudit.getDeleted())) {
+        throw new ResourceNotFoundException(targetClass.getSimpleName(), String.valueOf(targetId));
+      }
+    }
+    assertAssociationTenantAlignment(targetClass, managedRef);
+  }
+
+  /** Enforces {@link MultiTenant} boundaries when linking a managed FK association target. */
+  public static void assertAssociationTenantAlignment(
+      final Class<?> targetClass, final Object managedRef) {
+    final MultiTenant multiTenant = targetClass.getAnnotation(MultiTenant.class);
+    if (Objects.isNull(multiTenant)) {
+      return;
+    }
+    if (!TenantContextHolder.isTenantBound()) {
+      return;
+    }
+    final String tenantField = multiTenant.tenantField();
+    if (!PureJavaBeanAccessorUtil.isReadableProperty(managedRef, tenantField)) {
+      return;
+    }
+    final Object assocTenant = PureJavaBeanAccessorUtil.getPropertyValue(managedRef, tenantField);
+    final String activeTenant = TenantContextHolder.getTenantId();
+    if (Objects.nonNull(assocTenant)) {
+      if (!Objects.equals(String.valueOf(assocTenant), activeTenant)) {
+        throw new AccessDeniedBusinessException(targetClass.getSimpleName(), tenantField);
+      }
     }
   }
 

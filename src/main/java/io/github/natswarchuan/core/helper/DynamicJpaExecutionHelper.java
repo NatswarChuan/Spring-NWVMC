@@ -7,6 +7,7 @@ import io.github.natswarchuan.common.constant.QueryGuardrailConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.response.PageResponse;
+import io.github.natswarchuan.common.util.CriteriaQueryDeterministicOrderUtil;
 import io.github.natswarchuan.common.util.EntityBeanMergeUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.util.JpaAssociationReferenceUtil;
@@ -126,7 +127,9 @@ public final class DynamicJpaExecutionHelper {
     }
     final List<Predicate> predicates = predicateBuilderHelper.buildAllPredicates(cb, root, queryRequest);
     final Order order = predicateBuilderHelper.buildSortOrder(cb, root, queryRequest);
-    cq.select(root).where(predicates.toArray(new Predicate[CommonConstant.ZERO])).orderBy(order);
+    CriteriaQueryDeterministicOrderUtil.applyDistinctIfJoined(cq, root);
+    cq.select(root).where(predicates.toArray(new Predicate[CommonConstant.ZERO])).orderBy(
+        CriteriaQueryDeterministicOrderUtil.buildOrderListWithIdTieBreaker(cb, root, queryRequest, order));
     final TypedQuery<E> typedQuery = entityManager.createQuery(cq);
     applyResultBounds(typedQuery, queryRequest, applyPagination);
     return new ArrayList<>(new LinkedHashSet<>(typedQuery.getResultList()));
@@ -260,38 +263,17 @@ public final class DynamicJpaExecutionHelper {
     return Optional.of(results.get(CommonConstant.ZERO));
   }
 
-  /**
-   * Extracts the UUIDv7 cursor identifier from the last record in the list.
-   *
-   * @param <E> the entity type
-   * @param records the list of records
-   * @return the UUID string of the last record, or {@code null} if empty
-   */
+  /** Extracts UUIDv7 cursor string from the trailing list element. */
   public <E> String extractLastRecordCursorId(final List<E> records) {
     return EntityBeanMergeUtil.extractLastRecordCursorId(records);
   }
 
-  /**
-   * Copies non-null properties from a source object into a managed target entity while preserving
-   * identity and creation timestamps.
-   *
-   * @param <E> the entity type
-   * @param sourceEntity the source entity containing updated fields
-   * @param targetEntity the managed target entity
-   */
+  /** Merges non-null update properties while guarding immutable identity and audit attributes. */
   public <E> void mergeNonNullProperties(final E sourceEntity, final E targetEntity) {
     EntityBeanMergeUtil.mergeNonNullProperties(sourceEntity, targetEntity);
   }
 
-  /**
-   * Resolves {@code @ManyToOne} / {@code @OneToOne} association payloads containing an existing ID
-   * with a {@code null} {@code @Version} to managed JPA references via {@link
-   * EntityManager#getReference}, preventing false Hibernate {@code TransientPropertyValueException}.
-   *
-   * @param <E> entity type
-   * @param entityClass target entity class
-   * @param payload entity payload prior to merge
-   */
+  /** Resolves singular JPA references with null versions via {@link EntityManager#getReference}. */
   public <E> void resolveSingularEntityReferences(final Class<E> entityClass, final E payload) {
     JpaAssociationReferenceUtil.resolveSingularEntityReferences(entityManager, entityClass, payload);
   }

@@ -69,5 +69,42 @@ public class SecurityPolicyProperties {
    * delegating route-level authentication to Spring Security {@code HttpSecurity} and customizers.
    */
   private boolean requireAuthenticatedApiPaths = false;
+
+  /**
+   * When {@code true}, trusts the first hop in {@code X-Forwarded-For} headers for client IP
+   * resolution (enable only behind trusted reverse proxies / load balancers).
+   */
+  private boolean trustForwardedHeaders = false;
+
+  /**
+   * Maximum grace window (seconds) after TTL expiration where last-known-good DB RBAC snapshots
+   * remain valid during temporary DB outages before failing closed.
+   */
+  private long databaseRbacStaleGraceSeconds =
+      io.github.natswarchuan.common.constant.SecurityConstant.DEFAULT_DB_RBAC_STALE_GRACE_SECONDS;
+
+  /**
+   * When {@code true}, non-super-admin authenticated JWTs must contain a signed {@code tenantId}
+   * claim instead of relying solely on {@code X-Tenant-ID} headers.
+   */
+  private boolean requireJwtTenantClaim = false;
+
+  /**
+   * Controls whether dynamic GraphQL {@code /schema}, {@code __schema}, and {@code __type}
+   * introspection queries are enabled.
+   */
+  private boolean graphqlIntrospectionEnabled = true;
+
+  /** Maximum allowed brace nesting depth inside GraphQL query documents. */
+  private int graphqlMaxQueryDepth =
+      io.github.natswarchuan.common.constant.SecurityConstant.DEFAULT_GRAPHQL_MAX_DEPTH;
+
+  /** Maximum allowed GraphQL operation/field complexity tokens per request. */
+  private int graphqlMaxQueryComplexity =
+      io.github.natswarchuan.common.constant.SecurityConstant.DEFAULT_GRAPHQL_MAX_COMPLEXITY;
+
+  /** Comma-separated allowed CORS origin patterns for WebSocket STOMP handshake endpoints. */
+  private String websocketAllowedOriginPatterns =
+      io.github.natswarchuan.common.constant.CommonConstant.EMPTY_STRING;
 }
 

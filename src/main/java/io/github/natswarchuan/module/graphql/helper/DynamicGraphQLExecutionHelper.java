@@ -3,11 +3,13 @@ package io.github.natswarchuan.module.graphql.helper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.response.PageResponse;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.module.graphql.constant.GraphQLConstant;
 import io.github.natswarchuan.module.graphql.dto.GraphQLRequestDto;
 import io.github.natswarchuan.module.graphql.dto.GraphQLResponseDto;
+import io.github.natswarchuan.module.graphql.util.GraphQLQueryGuardUtil;
 import io.github.natswarchuan.module.graphql.util.GraphQLQueryIntrospectionUtil;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,26 +20,39 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Helper component executing GraphQL queries dynamically against framework entities and services.
- *
- * <p>Supports variable substitution, {@code __schema}/{@code __type} introspection, and
- * zero-mutation sparse field projection across {@code get*} and {@code list*} operations.
+ * Helper executing GraphQL queries dynamically with depth/complexity/introspection guards.
  *
  * @author NatswarChuan
- * @version 0.0.3
+ * @version 0.1.2
  * @since 2026-11-07
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class DynamicGraphQLExecutionHelper {
 
   private final GraphQLOperationContextHelper operationContextHelper;
   private final GraphQLSecurityEnforcementHelper securityEnforcementHelper;
+  private final ControllerToApiProperties frameworkProperties;
+
+  /** Backward-compatible constructor for tests without query-guard properties binding. */
+  public DynamicGraphQLExecutionHelper(
+      final GraphQLOperationContextHelper operationContextHelper,
+      final GraphQLSecurityEnforcementHelper securityEnforcementHelper) {
+    this(operationContextHelper, securityEnforcementHelper, null);
+  }
+
+  /** Primary DI constructor enforcing GraphQL depth, complexity, and introspection limits. */
+  public DynamicGraphQLExecutionHelper(
+      final GraphQLOperationContextHelper operationContextHelper,
+      final GraphQLSecurityEnforcementHelper securityEnforcementHelper,
+      final ControllerToApiProperties frameworkProperties) {
+    this.operationContextHelper = operationContextHelper;
+    this.securityEnforcementHelper = securityEnforcementHelper;
+    this.frameworkProperties = frameworkProperties;
+  }
 
   /**
    * Executes a GraphQL request payload with variable substitution and returns a standard GraphQL
@@ -62,6 +77,7 @@ public final class DynamicGraphQLExecutionHelper {
         GraphQLQueryIntrospectionUtil.substituteVariables(cleanQuery, request.getVariables());
     log.info(GraphQLConstant.LOG_START_GRAPHQL_EXECUTION, request.getOperationName());
     try {
+      GraphQLQueryGuardUtil.assertQueryWithinLimits(resolvedQuery, this.frameworkProperties);
       final Map<String, Object> data = dispatchQueryExecution(resolvedQuery);
       log.info(GraphQLConstant.LOG_FINISH_GRAPHQL_EXECUTION);
       return GraphQLResponseDto.builder()
@@ -107,9 +123,11 @@ public final class DynamicGraphQLExecutionHelper {
     final EntityMetadataIntrospectorHelper introspectorHelper =
         operationContextHelper.getIntrospectorHelper();
     if (Objects.equals(opName, GraphQLConstant.QUERY_INTROSPECTION_SCHEMA)) {
+      GraphQLQueryGuardUtil.assertIntrospectionAllowed(this.frameworkProperties);
       return GraphQLQueryIntrospectionUtil.buildSchemaIntrospection(introspectorHelper);
     }
     if (Objects.equals(opName, GraphQLConstant.QUERY_INTROSPECTION_TYPE)) {
+      GraphQLQueryGuardUtil.assertIntrospectionAllowed(this.frameworkProperties);
       return GraphQLQueryIntrospectionUtil.resolveTypeIntrospection(introspectorHelper, argsString);
     }
     if (opName.startsWith(GraphQLConstant.PREFIX_QUERY_BY_ID)) {
@@ -244,15 +262,7 @@ public final class DynamicGraphQLExecutionHelper {
     return null;
   }
 
-  /**
-   * Projects a single entity onto a detached copy retaining only requested fields without mutating
-   * cached instances.
-   *
-   * @param <T> entity type
-   * @param entity source entity instance
-   * @param fieldsString requested GraphQL field selection
-   * @return projected detached copy or untouched entity when no subset is specified
-   */
+  /** Projects a single entity onto a detached copy retaining only requested fields. */
   public <T> T projectFields(final T entity, final String fieldsString) {
     final Set<String> allowedFields =
         GraphQLQueryIntrospectionUtil.parseAllowedFieldSet(fieldsString);
@@ -262,14 +272,7 @@ public final class DynamicGraphQLExecutionHelper {
     return operationContextHelper.getProjectionHelper().createProjectedCopy(entity, allowedFields);
   }
 
-  /**
-   * Projects every entity inside a GraphQL {@code list*} result without mutating cached originals.
-   *
-   * @param <T> entity type
-   * @param entities matching entity list
-   * @param fieldsString requested GraphQL field selection
-   * @return projected entity list
-   */
+  /** Projects each entity inside a GraphQL {@code list*} response cleanly. */
   public <T> List<T> projectListFields(final List<T> entities, final String fieldsString) {
     final Set<String> allowedFields =
         GraphQLQueryIntrospectionUtil.parseAllowedFieldSet(fieldsString);
@@ -284,12 +287,7 @@ public final class DynamicGraphQLExecutionHelper {
     return projected;
   }
 
-  /**
-   * Constructs an error GraphQL response DTO with a single error message.
-   *
-   * @param errorMessage error description
-   * @return {@link GraphQLResponseDto} carrying error entry
-   */
+  /** Builds a single-error {@link GraphQLResponseDto}. */
   public GraphQLResponseDto buildErrorResponse(final String errorMessage) {
     return GraphQLResponseDto.builder()
         .data(null)

@@ -11,6 +11,7 @@ import io.github.natswarchuan.common.util.CsvParsingAndCoercionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
+import io.github.natswarchuan.core.util.CsvImportSecurityGuardUtil;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -77,9 +78,11 @@ public final class CsvDataImportHelper {
     if (lines.isEmpty()) {
       return buildEmptyBatchResult();
     }
+    CsvImportSecurityGuardUtil.validateImportRowLimit(lines.size() - CommonConstant.ONE);
 
     final List<String> headerTokens = parseCsvRowTokens(lines.get(CommonConstant.ZERO));
     final List<Field> targetFields = resolveFieldsForHeaders(entityClass, headerTokens);
+    CsvImportSecurityGuardUtil.assertImportableTargetFields(entityClass, targetFields);
     final List<E> validEntities = new ArrayList<>();
     final List<BatchRowErrorDto> parseErrors = new ArrayList<>();
 

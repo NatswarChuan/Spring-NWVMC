@@ -13,16 +13,16 @@ import org.junit.jupiter.api.Test;
  * Unit tests verifying {@link FrameworkVersionUtil}.
  *
  * @author NatswarChuan
- * @version 0.1.1
+ * @version 0.1.2
  * @since 2026-12-03
  */
 public class FrameworkVersionUtilTest {
 
   @Test
-  @DisplayName("resolveVersion returns active semantic release version 0.1.1")
+  @DisplayName("resolveVersion returns active semantic release version 0.1.2")
   public void resolveVersion_ReturnsCurrentReleaseVersion() {
     assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo(CommonConstant.FRAMEWORK_VERSION);
-    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.1");
+    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.2");
   }
 
   @Test

@@ -192,6 +192,9 @@ public final class MetricConstant {
   public static final String DESCRIPTION_REALTIME_ACTIVE_CONNECTIONS =
       "Current number of active real-time SSE and WebSocket connections";
 
+  /** Lightweight SQL liveness ping query executed by {@code DynamicEntityHealthIndicatorHelper}. */
+  public static final String QUERY_HEALTH_PING = "SELECT 1";
+
   private MetricConstant() {
     // Utility constant class
   }

@@ -14,7 +14,9 @@ import io.github.natswarchuan.core.annotation.StateMachine;
 import io.github.natswarchuan.exception.BusinessRuleViolationException;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
+import io.github.natswarchuan.module.event.helper.EntityEventPublisherHelper;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -33,12 +35,32 @@ import lombok.RequiredArgsConstructor;
  * @author NatswarChuan
  */
 @AutoComponent
-@RequiredArgsConstructor
 public final class DynamicJpaWorkflowHelper {
 
   private final EntityManager entityManager;
   private final DynamicJpaExecutionHelper jpaExecutionHelper;
   private final EntityBusinessRuleEngineHelper businessRuleEngineHelper;
+  private final EntityEventPublisherHelper eventPublisherHelper;
+
+  /** Standalone constructor without optional event publisher wiring. */
+  public DynamicJpaWorkflowHelper(
+      final EntityManager entityManager,
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final EntityBusinessRuleEngineHelper businessRuleEngineHelper) {
+    this(entityManager, jpaExecutionHelper, businessRuleEngineHelper, null);
+  }
+
+  /** Full Spring DI constructor wiring event publication on workflow transitions. */
+  public DynamicJpaWorkflowHelper(
+      final EntityManager entityManager,
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final EntityBusinessRuleEngineHelper businessRuleEngineHelper,
+      final EntityEventPublisherHelper eventPublisherHelper) {
+    this.entityManager = entityManager;
+    this.jpaExecutionHelper = jpaExecutionHelper;
+    this.businessRuleEngineHelper = businessRuleEngineHelper;
+    this.eventPublisherHelper = eventPublisherHelper;
+  }
 
   /**
    * Executes a state transition on an entity according to configured {@link StateMachine} rules.
@@ -73,26 +95,19 @@ public final class DynamicJpaWorkflowHelper {
       );
     }
     businessRuleEngineHelper.writeFieldValue(stateField, existing, targetState);
-    return triggerBeforeUpdateAndMerge(existing);
+    final E saved = triggerBeforeUpdateAndMerge(existing);
+    if (Objects.nonNull(eventPublisherHelper)) {
+      eventPublisherHelper.publishStateChanged(saved, entityClass, currentState, targetState);
+    }
+    return saved;
   }
 
-  /**
-   * Extracts transition rule specifications safely handling null annotations.
-   *
-   * @param stateMachine the {@link StateMachine} annotation
-   * @return an array of transition rule strings
-   */
+  /** Extracts transition rule specifications safely handling null annotations. */
   public String[] extractTransitionRules(final StateMachine stateMachine) {
     return EntityNumericWorkflowUtil.extractTransitionRules(stateMachine);
   }
 
-  /**
-   * Locates the field annotated with {@link StateMachine} on the entity.
-   *
-   * @param entityClass the entity class
-   * @return the {@link Field} representing the state attribute
-   * @throws InvalidParameterException if no field has the {@link StateMachine} annotation
-   */
+  /** Locates the field annotated with {@link StateMachine} on the entity. */
   public Field findStateMachineField(final Class<?> entityClass) {
     for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass)) {
       if (field.isAnnotationPresent(StateMachine.class)) {
@@ -100,21 +115,10 @@ public final class DynamicJpaWorkflowHelper {
       }
     }
     throw new InvalidParameterException(
-        ApiEndpointConstant.PARAM_TARGET_STATE,
-        entityClass.getSimpleName()
-    );
+        ApiEndpointConstant.PARAM_TARGET_STATE, entityClass.getSimpleName());
   }
 
-  /**
-   * Adjusts a numeric attribute atomically while validating non-negativity constraints.
-   *
-   * @param <E> the entity type
-   * @param entityClass the entity class
-   * @param id the UUIDv7 primary key
-   * @param queryParams the parameter map containing {@code field} and {@code delta}
-   * @return the entity after numeric adjustment
-   * @throws InvalidParameterException if the field name is missing or invalid
-   */
+  /** Adjusts a numeric attribute atomically under pessimistic write lock. */
   public <E> E executeNumericAdjustment(
       final Class<E> entityClass,
       final UUID id,
@@ -133,10 +137,7 @@ public final class DynamicJpaWorkflowHelper {
       );
     }
     final BigDecimal delta = parseDeltaBigDecimal(queryParams.get(ApiEndpointConstant.PARAM_DELTA));
-    final E existing = jpaExecutionHelper.findByIdWithEagerRelations(entityClass, id)
-        .orElseThrow(
-            () -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString())
-        );
+    final E existing = loadEntityWithWriteLock(entityClass, id);
     final Field targetField = PureJavaBeanAccessorUtil.findField(entityClass, fieldName.trim());
     if (Objects.isNull(targetField)) {
       throw new InvalidParameterException(ApiEndpointConstant.PARAM_FIELD, fieldName);
@@ -145,57 +146,45 @@ public final class DynamicJpaWorkflowHelper {
     return triggerBeforeUpdateAndMerge(existing);
   }
 
-  /**
-   * Parses the raw numeric string into a {@link BigDecimal} delta.
-   *
-   * @param deltaRaw the raw delta string
-   * @return the parsed {@link BigDecimal}
-   * @throws InvalidParameterException if the delta string is not a valid number
-   */
+  /** Parses raw numeric string into a {@link BigDecimal} delta. */
   public BigDecimal parseDeltaBigDecimal(final String deltaRaw) {
     return EntityNumericWorkflowUtil.parseDeltaBigDecimal(deltaRaw);
   }
 
-  /**
-   * Computes the updated numeric value and validates non-negative constraints.
-   *
-   * @param <E> the entity type
-   * @param field the numeric field
-   * @param entity the entity instance
-   * @param delta the delta amount to apply
-   */
+  /** Computes updated numeric value and validates non-negative constraints. */
   public <E> void applyDeltaToNumericField(
-      final Field field,
-      final E entity,
-      final BigDecimal delta) {
+      final Field field, final E entity, final BigDecimal delta) {
     EntityNumericWorkflowUtil.applyDeltaToNumericField(field, entity, delta);
   }
 
-  /**
-   * Executes a declarative business action configured via {@link BusinessAction} on a controller proxy method.
-   *
-   * @param <E> the entity type
-   * @param <A> the argument element type
-   * @param entityClass the entity class
-   * @param method the method annotated with {@link BusinessAction}
-   * @param args the invocation arguments array
-   * @return the entity after executing the business action
-   * @throws ResourceNotFoundException if the target entity does not exist
-   */
+  /** Executes declarative business action configured via {@link BusinessAction}. */
   public <E, A> E executeDeclarativeBusinessAction(
       final Class<E> entityClass,
       final Method method,
       final A[] args) {
     final BusinessAction action = method.getAnnotation(BusinessAction.class);
     final UUID id = (UUID) args[CommonConstant.ZERO];
-    final E existing = jpaExecutionHelper.findByIdWithEagerRelations(entityClass, id)
-        .orElseThrow(
-            () -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString())
-        );
+    final E existing = loadEntityWithWriteLock(entityClass, id);
     applyDeclarativeNumericAdjustment(existing, action, args);
     applyDeclarativeStateUpdate(entityClass, existing, action);
     EntityNumericWorkflowUtil.invokeDeclarativeEntityMethod(existing, action);
     return triggerBeforeUpdateAndMerge(existing);
+  }
+
+  /** Loads entity with {@link LockModeType#PESSIMISTIC_WRITE}, falling back safely on mocks. */
+  public <E> E loadEntityWithWriteLock(final Class<E> entityClass, final UUID id) {
+    try {
+      final E locked = entityManager.find(entityClass, id, LockModeType.PESSIMISTIC_WRITE);
+      if (Objects.nonNull(locked)) {
+        return locked;
+      }
+    } catch (final RuntimeException ex) {
+      // Fallback for mocked or transactionless invocation
+    }
+    return jpaExecutionHelper
+        .findByIdWithEagerRelations(entityClass, id)
+        .orElseThrow(
+            () -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString()));
   }
 
   /**

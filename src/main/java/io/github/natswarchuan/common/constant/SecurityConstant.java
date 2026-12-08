@@ -315,4 +315,29 @@ public final class SecurityConstant {
   /** Message returned when database RBAC snapshot cannot be loaded in fail-closed mode. */
   public static final String MSG_DB_RBAC_UNAVAILABLE =
       "Authorization policy store is temporarily unavailable";
+
+  /** Default grace period (seconds) beyond TTL where stale DB-RBAC snapshot fallback is allowed. */
+  public static final long DEFAULT_DB_RBAC_STALE_GRACE_SECONDS = 300L;
+
+  /** Error code emitted when strict tenant claim mode rejects a JWT missing tenantId. */
+  public static final String ERR_MISSING_TENANT_CLAIM = "error.security.tenant.claim.missing";
+
+  /** Message returned when strict tenant claim mode rejects a JWT without tenantId claim. */
+  public static final String MSG_MISSING_TENANT_CLAIM =
+      "Authenticated JWT must carry a valid tenantId claim";
+
+  /** Default maximum GraphQL query nesting depth permitted before rejecting query bombs. */
+  public static final int DEFAULT_GRAPHQL_MAX_DEPTH = 6;
+
+  /** Default maximum GraphQL operation/field complexity permitted per request. */
+  public static final int DEFAULT_GRAPHQL_MAX_COMPLEXITY = 128;
+
+  /** HTTP Strict-Transport-Security response header name. */
+  public static final String HEADER_STRICT_TRANSPORT_SECURITY = "Strict-Transport-Security";
+
+  /** Default HSTS max-age duration in seconds (1 year = 31536000L). */
+  public static final long DEFAULT_HSTS_MAX_AGE_SECONDS = 31536000L;
+
+  /** Standard HSTS directive emitted on HTTPS responses. */
+  public static final String HEADER_VALUE_HSTS = "max-age=31536000; includeSubDomains";
 }

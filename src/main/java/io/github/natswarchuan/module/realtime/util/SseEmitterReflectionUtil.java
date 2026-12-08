@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.realtime.util;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EventConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
@@ -94,8 +95,19 @@ public final class SseEmitterReflectionUtil {
       return true;
     }
     try {
-      final Method sendMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          emitter.getClass(), CommonConstant.STR_SEND, Object.class);
+      final Class<?> builderClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SSE_EVENT_BUILDER);
+      Method sendMethod = null;
+      if (Objects.nonNull(builderClass)) {
+        sendMethod =
+            ReflectionMetadataCacheUtil.resolveMethod(
+                emitter.getClass(), CommonConstant.STR_SEND, builderClass);
+      }
+      if (Objects.isNull(sendMethod)) {
+        sendMethod =
+            ReflectionMetadataCacheUtil.resolveMethod(
+                emitter.getClass(), CommonConstant.STR_SEND, Object.class);
+      }
       sendMethod.invoke(emitter, eventObj);
       return true;
     } catch (final Exception ex) {

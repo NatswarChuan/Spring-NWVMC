@@ -11,14 +11,16 @@ import io.github.natswarchuan.common.util.SpelExpressionEvaluationUtil;
 import io.github.natswarchuan.core.annotation.AutoCacheEvict;
 import io.github.natswarchuan.core.annotation.AutoCacheable;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.bridge.RuntimeContext;
+import io.github.natswarchuan.module.cache.bridge.SpringCacheManagerBridge;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -38,21 +40,22 @@ import org.springframework.core.annotation.Order;
 @Aspect
 @AutoComponent
 @Order(AspectOrderConstant.ORDER_AUTO_CACHE)
-@RequiredArgsConstructor
 public class AutoCacheAspect {
 
+  private final RuntimeContext frameworkContext;
   private final ConcurrentMap<String, Cache<String, Object>> cacheRegions =
       new ConcurrentHashMap<>();
 
-  /**
-   * Intercepts methods marked with {@link AutoCacheable}, returning cached entries on hit or
-   * populating bounded region caches after method execution.
-   *
-   * @param joinPoint intercepted join point
-   * @param autoCacheable cacheable annotation metadata
-   * @return cached or freshly loaded invocation result
-   * @throws Throwable when target invocation throws
-   */
+  /** Standalone constructor falling back to local bounded Caffeine regions. */
+  public AutoCacheAspect() {
+    this(null);
+  }
+
+  /** Spring runtime constructor wiring configured {@code CacheManager} and Two-Tier caches. */
+  public AutoCacheAspect(final RuntimeContext frameworkContext) {
+    this.frameworkContext = frameworkContext;
+  }
+
   @Around("@annotation(autoCacheable)")
   public Object applyAutoCacheable(
       final ProceedingJoinPoint joinPoint, final AutoCacheable autoCacheable) throws Throwable {
@@ -62,6 +65,11 @@ public class AutoCacheAspect {
       return joinPoint.proceed();
     }
     log.debug(LogConstant.START_METHOD_WITH_PARAM, CommonConstant.OP_CACHE_ASPECT, key);
+    final Object springCacheMgr = SpringCacheManagerBridge.resolveCacheManager(frameworkContext);
+    if (Objects.nonNull(springCacheMgr)) {
+      return SpringCacheManagerBridge.proceedViaSpringCache(
+          joinPoint, springCacheMgr, regionName + CommonConstant.PIPE_SEPARATOR + key);
+    }
     final Cache<String, Object> region = resolveOrCreateRegion(regionName);
     final Object cachedValue = region.getIfPresent(key);
     if (Objects.nonNull(cachedValue)) {
@@ -76,20 +84,28 @@ public class AutoCacheAspect {
     return computed;
   }
 
-  /**
-   * Intercepts methods marked with {@link AutoCacheEvict}, invalidating either targeted entity
-   * keys or only entries prefixed by the mutated entity class name when {@code allEntries = true}.
-   *
-   * @param joinPoint intercepted join point
-   * @param autoCacheEvict cache eviction annotation metadata
-   * @return target method execution result
-   * @throws Throwable when underlying method throws
-   */
   @Around("@annotation(autoCacheEvict)")
   public Object applyAutoCacheEvict(
       final ProceedingJoinPoint joinPoint, final AutoCacheEvict autoCacheEvict) throws Throwable {
     final Object result = joinPoint.proceed();
     final String regionName = resolvePrimaryRegionName(autoCacheEvict.value());
+    final Object springCacheMgr = SpringCacheManagerBridge.resolveCacheManager(frameworkContext);
+    if (Objects.nonNull(springCacheMgr)) {
+      final String entityPrefix =
+          Objects.toString(
+              resolveEntityPrefixFromArgs(joinPoint.getArgs()), CommonConstant.EMPTY_STRING);
+      final String key = evaluateKey(joinPoint, autoCacheEvict.key(), result);
+      SpringCacheManagerBridge.evictViaSpringCache(
+          springCacheMgr,
+          autoCacheEvict.allEntries()
+              + CommonConstant.PIPE_SEPARATOR
+              + regionName
+              + CommonConstant.PIPE_SEPARATOR
+              + entityPrefix
+              + CommonConstant.PIPE_SEPARATOR
+              + key);
+      return result;
+    }
     final Cache<String, Object> region = resolveOrCreateRegion(regionName);
     if (autoCacheEvict.allEntries()) {
       evictEntityScopedOrRegion(region, joinPoint.getArgs());
@@ -100,6 +116,20 @@ public class AutoCacheAspect {
       region.invalidate(key);
     }
     return result;
+  }
+
+  /** Resolves entity class prefix from leading proxy/service invocation arguments. */
+  public String resolveEntityPrefixFromArgs(final Object[] args) {
+    if (Objects.isNull(args)) {
+      return null;
+    }
+    if (args.length == CommonConstant.ZERO) {
+      return null;
+    }
+    if (args[CommonConstant.ZERO] instanceof Class<?> entityClass) {
+      return entityClass.getSimpleName() + CommonConstant.COLON_SEPARATOR;
+    }
+    return null;
   }
 
   /**
@@ -240,13 +270,7 @@ public class AutoCacheAspect {
     return entityClass.getSimpleName() + CommonConstant.COLON_SEPARATOR + targetId;
   }
 
-  /**
-   * Extracts identifier from mutation result or second payload argument without nested conditionals.
-   *
-   * @param args invocation arguments
-   * @param result invocation return value
-   * @return resolved UUIDv7 identifier or {@code null}
-   */
+  /** Extracts identifier from mutation result or second payload argument cleanly. */
   public UUID resolveUpsertTargetId(final Object[] args, final Object result) {
     final UUID fromResult = ChildCollectionSyncUtil.extractEntityId(result);
     if (Objects.nonNull(fromResult)) {
@@ -258,13 +282,7 @@ public class AutoCacheAspect {
     return ChildCollectionSyncUtil.extractEntityId(args[CommonConstant.ONE]);
   }
 
-  /**
-   * Prevents raw unresolved SpEL templates containing {@code #} from becoming shared cache keys.
-   *
-   * @param evaluated evaluated SpEL string
-   * @param rawExpression raw template expression
-   * @return sanitized cache key or empty string
-   */
+  /** Prevents raw unresolved SpEL templates containing {@code #} from becoming cache keys. */
   public String sanitizeResolvedSpelKey(final String evaluated, final String rawExpression) {
     if (Objects.isNull(evaluated)) {
       return CommonConstant.EMPTY_STRING;

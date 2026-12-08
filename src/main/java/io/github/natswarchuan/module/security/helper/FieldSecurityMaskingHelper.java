@@ -8,6 +8,7 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.FieldSecurity;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.core.policy.helper.HumanPolicyRegistryHelper;
+import io.github.natswarchuan.module.security.util.FieldDetachedCopyUtil;
 import io.github.natswarchuan.module.security.util.FieldSecurityPolicyUtil;
 import io.github.natswarchuan.subresource.dto.SubResourceTraversalResultDto;
 import java.lang.reflect.Field;
@@ -112,6 +113,36 @@ public final class FieldSecurityMaskingHelper {
     final Set<String> userRoles = extractUserRoles();
     dispatchMaskingByPayloadType(payload, userRoles);
     return payload;
+  }
+
+  /**
+   * Produces a detached copy of {@code payload} (skipping unloaded lazy proxies) and applies
+   * field-level masking to the copy so managed JPA entities are never mutated in-place.
+   *
+   * @param <T> payload type
+   * @param payload entity, DTO, list, set, map, or page response
+   * @return detached, masked payload copy
+   */
+  public <T> T maskDetachedCopy(final T payload) {
+    if (Objects.isNull(payload)) {
+      return null;
+    }
+    return applyMasking(FieldDetachedCopyUtil.createDetachedCopy(payload));
+  }
+
+  /**
+   * Produces a detached copy of {@code payload} and applies least-privilege anonymous field
+   * masking so privileged actor claims never leak sensitive fields onto shared outbound channels.
+   *
+   * @param <T> payload type
+   * @param payload entity, DTO, list, set, map, or page response
+   * @return detached, anonymously masked payload copy, or {@code null} when input is null
+   */
+  public <T> T maskBroadcastDetachedCopy(final T payload) {
+    if (Objects.isNull(payload)) {
+      return null;
+    }
+    return applyBroadcastMasking(FieldDetachedCopyUtil.createDetachedCopy(payload));
   }
 
   /**

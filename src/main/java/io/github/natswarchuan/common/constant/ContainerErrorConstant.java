@@ -48,5 +48,20 @@ public final class ContainerErrorConstant {
 
   /** Alias constant for HTTP 500 message. */
   public static final String MSG_500 = MSG_INTERNAL_ERROR;
+
+  /** Message when request lacks valid authentication credentials (401). */
+  public static final String MSG_401 = "Authentication is required to access this resource";
+
+  /** Message when authenticated caller lacks required permissions (403). */
+  public static final String MSG_403 = "You do not have permission to perform this action";
+
+  /** Message when request Content-Type media type is not supported (415). */
+  public static final String MSG_415 = "Content-Type media type is not supported";
+
+  /** Message when client request rate limit is exceeded (429). */
+  public static final String MSG_429 = "Too many requests. Please slow down and try again";
+
+  /** Message when upstream service or dependency is temporarily unavailable (503). */
+  public static final String MSG_503 = "Service is temporarily unavailable. Please retry shortly";
 }
 

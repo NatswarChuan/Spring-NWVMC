@@ -146,6 +146,11 @@ public class DynamicJpaEnterpriseOperationsHelperTest {
         any(DynamicQueryRequestDto.class),
         eq(true)
     )).willReturn(List.of(sample));
+    given(jpaExecutionHelper.fetchMatchingRecords(
+        eq(Product.class),
+        any(DynamicQueryRequestDto.class),
+        eq(false)
+    )).willReturn(List.of(sample));
     given(jpaExecutionHelper.executeCountQuery(
         eq(Product.class),
         any(DynamicQueryRequestDto.class)

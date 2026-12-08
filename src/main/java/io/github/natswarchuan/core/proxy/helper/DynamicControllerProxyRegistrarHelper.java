@@ -2,6 +2,7 @@ package io.github.natswarchuan.core.proxy.helper;
 
 import io.github.natswarchuan.common.util.EntityBeanMergeUtil;
 import io.github.natswarchuan.common.util.EntityFailFastValidatorUtil;
+import io.github.natswarchuan.common.util.OpenApiSchemaSynthesisUtil;
 import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
 import io.github.natswarchuan.core.proxy.handler.ControllerProxyInvocationHandler;
 import io.github.natswarchuan.common.constant.ApiEndpointConstant;
@@ -16,6 +17,7 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.core.bridge.SpringMvcEndpointBridge;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
+import io.github.natswarchuan.core.util.EndpointFeatureAliasUtil;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Proxy;
@@ -65,6 +67,7 @@ public final class DynamicControllerProxyRegistrarHelper {
         controllerInterface.getClassLoader(), new Class<?>[]{controllerInterface}, invocationHandler);
 
     registerAllProxyEndpoints(controllerInterface, proxyInstance, basePath);
+    OpenApiSchemaSynthesisUtil.registerSchemaClass(entityClass);
     if (Objects.nonNull(dependenciesHelper.getDevStudioRegistryHelper())) {
       dependenciesHelper.getDevStudioRegistryHelper().registerController(basePath, entityClass.getSimpleName());
     }
@@ -156,14 +159,7 @@ public final class DynamicControllerProxyRegistrarHelper {
   public String extractCustomBasePath(final Class<?> controllerInterface) {
     final AutoRestController annotation =
         controllerInterface.getAnnotation(AutoRestController.class);
-    if (Objects.isNull(annotation)) {
-      return null;
-    }
-    final String basePath = annotation.basePath();
-    if (!isNonBlankPath(basePath)) {
-      return null;
-    }
-    return basePath.trim();
+    return EndpointFeatureAliasUtil.resolveCustomBasePath(annotation, controllerInterface);
   }
 
   /**

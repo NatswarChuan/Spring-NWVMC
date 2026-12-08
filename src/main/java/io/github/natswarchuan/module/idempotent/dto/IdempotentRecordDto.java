@@ -55,5 +55,10 @@ public class IdempotentRecordDto {
    * Instant when record expires and is evicted.
    */
   private Instant expiresAt;
+
+  /**
+   * UUIDv7 fencing token preventing late in-flight completions from overwriting newer claims.
+   */
+  private String claimToken;
 }
 

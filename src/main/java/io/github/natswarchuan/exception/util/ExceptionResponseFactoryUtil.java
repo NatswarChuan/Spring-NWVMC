@@ -48,6 +48,9 @@ public final class ExceptionResponseFactoryUtil {
     if (localized.isEmpty()) {
       return ex.getMessage();
     }
+    if (localized.equals(ex.getErrorCode())) {
+      return Objects.requireNonNullElse(ex.getMessage(), ex.getErrorCode());
+    }
     return localized;
   }
 

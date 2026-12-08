@@ -1,7 +1,6 @@
 package io.github.natswarchuan.config;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
-import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import java.util.List;
 
@@ -22,10 +21,6 @@ public class EntityScanRegistryConfig {
    * @return list of entity scan package names
    */
   public List<String> getEntityScanPackages() {
-    return List.of(
-        CommonConstant.BASE_SCAN_PACKAGE,
-        BridgeConstant.PACKAGE_COM_EXAMPLE,
-        BridgeConstant.PACKAGE_IO_GITHUB
-    );
+    return List.of(BridgeConstant.PACKAGE_FRAMEWORK_EVENT_ENTITY);
   }
 }

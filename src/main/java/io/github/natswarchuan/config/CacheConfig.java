@@ -2,7 +2,6 @@ package io.github.natswarchuan.config;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.natswarchuan.common.constant.BridgeConstant;
-import io.github.natswarchuan.common.constant.CacheConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
@@ -117,12 +116,7 @@ public class CacheConfig {
       final Class<?> managerClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CAFFEINE_CACHE_MANAGER);
       final Object cacheManager =
-          ReflectionMetadataCacheUtil.resolveConstructor(managerClass, String[].class)
-              .newInstance(
-                  (Object)
-                      new String[] {
-                        CacheConstant.CACHE_ENTITY_METADATA, CacheConstant.CACHE_ENTITY_BY_ID
-                      });
+          ReflectionMetadataCacheUtil.resolveConstructor(managerClass).newInstance();
       final Method setCaffeine =
           ReflectionMetadataCacheUtil.resolveMethod(
               managerClass, CommonConstant.STR_SET_CAFFEINE, Caffeine.class);

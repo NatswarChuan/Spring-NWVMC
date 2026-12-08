@@ -55,6 +55,11 @@ public final class PureJavaSecurityFilterBridge {
       if (Objects.isNull(chainInterface)) {
         return;
       }
+      if (BeanDefinitionReflectionBridge.hasUserDefinedSecurityFilterChain(
+          applicationContext, chainInterface, false)) {
+        log.info(CommonConstant.LOG_USER_CHAIN_BACKOFF);
+        return;
+      }
       final Object customChain = resolveOrBuildCustomChain(applicationContext, chainInterface);
       if (!chainInterface.isInstance(customChain)) {
         log.warn(CommonConstant.STR_SECURITY_FILTER_CHAIN_PROXY_WIRING_S);

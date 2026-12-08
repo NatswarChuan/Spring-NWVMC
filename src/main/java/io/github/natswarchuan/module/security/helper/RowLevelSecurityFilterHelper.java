@@ -1,5 +1,6 @@
 package io.github.natswarchuan.module.security.helper;
 
+import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
@@ -9,6 +10,7 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.exception.AccessDeniedBusinessException;
+import io.github.natswarchuan.exception.UnauthorizedBusinessException;
 import io.github.natswarchuan.core.annotation.EntitySecurity;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -62,16 +64,12 @@ public final class RowLevelSecurityFilterHelper {
       return queryDto;
     }
 
-    // resolved via SecurityRuntimeBridge
-    final Set<String> roles = maskingHelper.extractUserRoles();
-    if (maskingHelper.hasAnyBypassRole(roles, annotation.bypassOwnerRoles())) {
+    if (isBypassCallerPresent(annotation.bypassOwnerRoles())) {
       return queryDto;
     }
 
     final String currentUsername = SecurityRuntimeBridge.getCurrentPrincipal();
-    if (currentUsername.isBlank()) {
-      return queryDto;
-    }
+    assertCallerPrincipalPresent(currentUsername);
 
     final FilterCriteriaDto ownerFilter = FilterCriteriaDto.builder()
         .fieldPath(annotation.ownerField())
@@ -112,21 +110,71 @@ public final class RowLevelSecurityFilterHelper {
       return;
     }
 
-    // resolved via SecurityRuntimeBridge
-    final Set<String> roles = maskingHelper.extractUserRoles();
-    if (maskingHelper.hasAnyBypassRole(roles, annotation.bypassOwnerRoles())) {
+    if (isBypassCallerPresent(annotation.bypassOwnerRoles())) {
       return;
     }
 
     final String currentUsername = SecurityRuntimeBridge.getCurrentPrincipal();
+    assertCallerPrincipalPresent(currentUsername);
     final String recordOwner = extractFieldValue(entity, annotation.ownerField());
+    if (recordOwner.isBlank()) {
+      throw new AccessDeniedBusinessException(
+          SecurityConstant.ERR_ROW_LEVEL_ACCESS_DENIED,
+          SecurityConstant.MSG_ROW_LEVEL_ACCESS_DENIED);
+    }
 
     if (!Objects.equals(currentUsername, recordOwner)) {
       throw new AccessDeniedBusinessException(
           SecurityConstant.ERR_ROW_LEVEL_ACCESS_DENIED,
-          SecurityConstant.MSG_ROW_LEVEL_ACCESS_DENIED
-      );
+          SecurityConstant.MSG_ROW_LEVEL_ACCESS_DENIED);
     }
+  }
+
+  /**
+   * Checks safely without throwing NPE whether the active security principal holds any bypass role.
+   *
+   * @param bypassRoles configured bypass roles declared on {@link EntitySecurity}
+   * @return {@code true} when caller holds an explicit bypass role
+   */
+  public boolean isBypassCallerPresent(final String[] bypassRoles) {
+    if (Objects.isNull(bypassRoles)) {
+      return false;
+    }
+    if (bypassRoles.length == CommonConstant.ZERO) {
+      return false;
+    }
+    if (Objects.nonNull(this.maskingHelper)) {
+      final Set<String> roles = this.maskingHelper.extractUserRoles();
+      return this.maskingHelper.hasAnyBypassRole(roles, bypassRoles);
+    }
+    final List<String> fallbackRoles = SecurityRuntimeBridge.getCurrentAuthorities();
+    for (final String bypassRole : bypassRoles) {
+      if (fallbackRoles.contains(bypassRole)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Fails closed when an unauthenticated or empty-principal caller triggers Row-Level Security.
+   *
+   * @param currentUsername resolved active security principal name
+   */
+  public void assertCallerPrincipalPresent(final String currentUsername) {
+    if (!SecurityRuntimeBridge.isAuthenticated()) {
+      throw new UnauthorizedBusinessException(SecurityConstant.MSG_UNAUTHORIZED);
+    }
+    if (Objects.nonNull(currentUsername)) {
+      if (!currentUsername.isBlank()) {
+        if (!BridgeConstant.ANONYMOUS_PRINCIPAL.equalsIgnoreCase(currentUsername)) {
+          return;
+        }
+      }
+    }
+    throw new AccessDeniedBusinessException(
+        SecurityConstant.ERR_ROW_LEVEL_ACCESS_DENIED,
+        SecurityConstant.MSG_ROW_LEVEL_ACCESS_DENIED);
   }
 
   /**

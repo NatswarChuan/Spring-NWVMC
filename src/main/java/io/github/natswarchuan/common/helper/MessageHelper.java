@@ -181,6 +181,9 @@ public final class MessageHelper {
       final Object result = method.invoke(this.hostMessageSource, code, null, code, locale);
       if (Objects.nonNull(result)) {
         final String pattern = result.toString();
+        if (pattern.equals(code)) {
+          return null;
+        }
         storeInBoundedCache(this.hostTranslationCache, cacheKey, pattern);
         return formatMessagePattern(pattern, args);
       }

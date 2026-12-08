@@ -9,7 +9,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
  * keeping interactive Studio scripts free of HTML attribute quote collisions.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.2
  * @since 2026-11-15
  */
 public final class DevStudioScriptConstant {
@@ -21,7 +21,8 @@ public final class DevStudioScriptConstant {
   /** JavaScript language switcher function persisted via NWVMC_LANG cookie and lang param. */
   public static final String JS_SWITCH_LANGUAGE =
       "function switchLanguage(lang) {"
-          + " document.cookie = 'NWVMC_LANG=' + encodeURIComponent(lang) + ';path=/;max-age=31536000;SameSite=Lax';"
+          + " document.cookie = 'NWVMC_LANG=' + encodeURIComponent(lang)"
+          + " + ';path=/;max-age=31536000;SameSite=Lax';"
           + " const nextUrl = new URL(window.location.href);"
           + " nextUrl.searchParams.set('lang', lang);"
           + " window.location.href = nextUrl.toString();"
@@ -48,41 +49,54 @@ public final class DevStudioScriptConstant {
   /** JS global separator before error msg. */
   public static final String JS_GLOBAL_ERROR = "';\nwindow.__STUDIO_MSG_ERROR__ = '";
 
+  /** JS global assignment for dynamically discovered primary resource base path. */
+  public static final String JS_GLOBAL_PRIMARY_PATH = "window.__STUDIO_PRIMARY_PATH__ = '";
+
   /** JS global closing quote newline. */
   public static final String JS_GLOBAL_END = "';\n";
 
-  /** Multilingual-aware interactive JS functions block with safe JSON preset & card handlers. */
+  /** Multilingual-aware interactive JS functions block with HTTP status verification & presets. */
   public static final String JS_INTERACTIVE_FUNCTIONS =
       "async function generateToken() {\n"
           + "  const badge = document.getElementById('jwtStatusBadge');\n"
+          + "  const out = document.getElementById('testOutput');\n"
           + "  badge.textContent = window.__STUDIO_MSG_GENERATING__;\n"
           + "  try {\n"
-          + "    const res = await fetch('/api/v1/auth/token?username=studio-admin&role=ROLE_ADMIN', {\n"
+          + "    const res = await fetch('/api/v1/auth/token?username=studio-admin&role=ROLE_ADMIN',"
+          + " {\n"
           + "      method: 'POST',\n"
           + "      headers: { 'X-Language': window.__STUDIO_LANG__ }\n"
           + "    });\n"
-          + "    const json = await res.json();\n"
+          + "    const rawText = await res.text();\n"
+          + "    if (!res.ok) {\n"
+          + "      badge.textContent = window.__STUDIO_MSG_TOKEN_ERR__ + ' (HTTP ' + res.status"
+          + " + ')';\n"
+          + "      out.textContent = 'HTTP ' + res.status + ' ' + window.__STUDIO_MSG_TOKEN_ERR__"
+          + " + '\\n\\n' + rawText;\n"
+          + "      return;\n"
+          + "    }\n"
+          + "    const json = JSON.parse(rawText);\n"
           + "    const token = json.data ? json.data.token : '';\n"
           + "    document.getElementById('jwtTokenInput').value = token;\n"
-          + "    document.getElementById('testOutput').textContent = window.__STUDIO_MSG_JWT_BANNER__ + '\\n\\n' + JSON.stringify(json, null, 2);\n"
+          + "    out.textContent = window.__STUDIO_MSG_JWT_BANNER__ + '\\n\\n' + JSON.stringify(json,"
+          + " null, 2);\n"
           + "    badge.textContent = window.__STUDIO_MSG_JWT_ACTIVE__;\n"
           + "  } catch (err) {\n"
           + "    badge.textContent = window.__STUDIO_MSG_TOKEN_ERR__;\n"
+          + "    out.textContent = window.__STUDIO_MSG_TOKEN_ERR__ + ' ' + err;\n"
           + "  }\n"
           + "}\n"
           + "function loadCreateProductPreset() {\n"
+          + "  const targetPath = window.__STUDIO_PRIMARY_PATH__ || '/api/v1/system/customizers';\n"
           + "  const samplePayload = JSON.stringify({\n"
-          + "    skuCode: 'SKU-STUDIO-01',\n"
-          + "    productName: 'Studio Quantum Laptop',\n"
-          + "    category: 'COMPUTING',\n"
-          + "    brand: 'NWVMC',\n"
-          + "    vendorStoreCode: 'VND-001',\n"
-          + "    retailPrice: 2499.99,\n"
-          + "    b2bWholesalePrice: 1999.99,\n"
-          + "    costPrice: 1499.99,\n"
+          + "    name: 'Studio Sample Resource',\n"
+          + "    code: 'STUDIO-01',\n"
           + "    active: true\n"
           + "  }, null, 2);\n"
-          + "  loadPreset('POST', '/api/v1/product-catalogs', samplePayload);\n"
+          + "  loadPreset('POST', targetPath, samplePayload);\n"
+          + "}\n"
+          + "function loadCreatePrimaryPreset() {\n"
+          + "  loadCreateProductPreset();\n"
           + "}\n"
           + "function executeStudioLink(evt, targetUrl) {\n"
           + "  if (evt) { evt.preventDefault(); }\n"
@@ -105,14 +119,21 @@ public final class DevStudioScriptConstant {
           + "  const out = document.getElementById('testOutput');\n"
           + "  out.textContent = window.__STUDIO_MSG_EXECUTING__ + ' ' + method + ' ' + url + ' ...';\n"
           + "  try {\n"
-          + "    const headers = { 'Content-Type': 'application/json', 'X-Language': window.__STUDIO_LANG__ };\n"
-          + "    if (jwt) { headers['Authorization'] = jwt.startsWith('Bearer ') ? jwt : ('Bearer ' + jwt); }\n"
+          + "    const headers = { 'Content-Type': 'application/json', 'X-Language':"
+          + " window.__STUDIO_LANG__ };\n"
+          + "    if (jwt) { headers['Authorization'] = jwt.startsWith('Bearer ') ? jwt :"
+          + " ('Bearer ' + jwt); }\n"
           + "    const opts = { method: method, headers: headers };\n"
-          + "    if (method !== 'GET' && method !== 'DELETE' && bodyText.trim()) { opts.body = bodyText; }\n"
+          + "    if (method !== 'GET' && method !== 'DELETE' && bodyText.trim()) { opts.body ="
+          + " bodyText; }\n"
           + "    const res = await fetch(url, opts);\n"
           + "    const text = await res.text();\n"
-          + "    try { const json = JSON.parse(text); out.textContent = JSON.stringify(json, null, 2); }\n"
-          + "    catch (e) { out.textContent = text; }\n"
+          + "    let statusTag = '';\n"
+          + "    if (!res.ok) { statusTag = ' [' + window.__STUDIO_MSG_ERROR__ + ']'; }\n"
+          + "    const statusPrefix = 'HTTP ' + res.status + statusTag + '\\n\\n';\n"
+          + "    try { const json = JSON.parse(text); out.textContent = statusPrefix +"
+          + " JSON.stringify(json, null, 2); }\n"
+          + "    catch (e) { out.textContent = statusPrefix + text; }\n"
           + "  } catch (err) {\n"
           + "    out.textContent = window.__STUDIO_MSG_ERROR__ + ' ' + err;\n"
           + "  }\n"

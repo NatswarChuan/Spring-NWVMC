@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ResolverConstant;
 import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
+import io.github.natswarchuan.common.util.AutoResolverTargetGuardUtil;
 import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.ScalarTypeConversionUtil;
@@ -53,11 +54,11 @@ public class AutoVariableMethodArgumentResolver implements DynamicMethodArgument
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_AUTO_VARIABLE)) {
         return true;
       }
-      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_PATH_VARIABLE)) {
-        return true;
-      }
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_FRAMEWORK_VARIABLE)) {
         return true;
+      }
+      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_PATH_VARIABLE)) {
+        return AutoResolverTargetGuardUtil.isNwvmcManagedControllerParameter(parameter);
       }
     }
     return false;
@@ -168,7 +169,9 @@ public class AutoVariableMethodArgumentResolver implements DynamicMethodArgument
     if (!valueAttr.isEmpty()) {
       return valueAttr;
     }
-    return extractParameterName(parameter);
+    final String reflected = extractParameterName(parameter);
+    AutoResolverTargetGuardUtil.warnIfMissingParametersFlag(reflected);
+    return reflected;
   }
 
   /**

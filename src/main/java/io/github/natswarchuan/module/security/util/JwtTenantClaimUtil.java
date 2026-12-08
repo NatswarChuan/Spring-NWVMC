@@ -4,6 +4,8 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.RoleConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.module.security.constant.TenantConstant;
@@ -149,6 +151,46 @@ public final class JwtTenantClaimUtil {
     }
     assertHeaderMatchesJwtTenant(jwtTenant, headerTenant);
     TenantContextHolder.setTenantId(jwtTenant);
+  }
+
+  /** Overload reading {@code require-jwt-tenant-claim} from bound framework properties. */
+  public static void assertTenantClaimPresentIfRequired(
+      final EnterpriseUserPrincipal principal, final ControllerToApiProperties properties) {
+    if (Objects.isNull(properties)) {
+      return;
+    }
+    final SecurityPolicyProperties sec = properties.getSecurity();
+    if (Objects.isNull(sec)) {
+      return;
+    }
+    assertTenantClaimPresentIfRequired(principal, sec.isRequireJwtTenantClaim());
+  }
+
+  /**
+   * Rejects authenticated non-super-admin principals lacking a signed {@code tenantId} claim when
+   * {@code app.framework.security.require-jwt-tenant-claim=true}.
+   *
+   * @param principal decoded JWT principal
+   * @param requireJwtTenantClaim configuration enforcement toggle
+   */
+  public static void assertTenantClaimPresentIfRequired(
+      final EnterpriseUserPrincipal principal, final boolean requireJwtTenantClaim) {
+    if (!requireJwtTenantClaim) {
+      return;
+    }
+    if (Objects.isNull(principal)) {
+      return;
+    }
+    if (hasSuperAdminRole(principal)) {
+      return;
+    }
+    if (Objects.nonNull(normalizeNonBlank(principal.getTenantId()))) {
+      return;
+    }
+    throw new AccessDeniedBusinessException(
+        SecurityConstant.ERR_MISSING_TENANT_CLAIM,
+        SecurityConstant.MSG_MISSING_TENANT_CLAIM,
+        SecurityConstant.ERR_MISSING_TENANT_CLAIM);
   }
 
   /**

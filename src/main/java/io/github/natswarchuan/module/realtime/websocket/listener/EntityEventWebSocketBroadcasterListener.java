@@ -9,26 +9,64 @@ import io.github.natswarchuan.module.event.EntityDeletedEvent;
 import io.github.natswarchuan.module.event.EntityStateChangedEvent;
 import io.github.natswarchuan.module.event.EntityUpdatedEvent;
 import io.github.natswarchuan.module.realtime.websocket.helper.WebSocketEntityBroadcasterHelper;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
+import io.github.natswarchuan.module.security.util.FieldDetachedCopyUtil;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
  * Domain event listener broadcasting committed entity changes to STOMP WebSocket topics.
  *
- * <p>Executes strictly after transaction commitment via {@link TransactionRuntimeBridge}
- * to prevent publishing uncommitted dirty reads to connected real-time clients.
+ * <p>Executes strictly after transaction commitment via {@link TransactionRuntimeBridge} and
+ * applies detached {@code @FieldSecurity} response masking prior to broadcast.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.2
  * @since 2026-11-07
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public class EntityEventWebSocketBroadcasterListener {
 
   private final WebSocketEntityBroadcasterHelper broadcasterHelper;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+
+  /**
+   * Backward-compatible constructor for tests without field-security masking helper.
+   *
+   * @param broadcasterHelper STOMP WebSocket entity broadcaster helper
+   */
+  public EntityEventWebSocketBroadcasterListener(
+      final WebSocketEntityBroadcasterHelper broadcasterHelper) {
+    this(broadcasterHelper, null);
+  }
+
+  /**
+   * Primary DI constructor masking restricted entity fields prior to WebSocket broadcasts.
+   *
+   * @param broadcasterHelper STOMP WebSocket entity broadcaster helper
+   * @param fieldSecurityMaskingHelper detached field-security masking helper
+   */
+  public EntityEventWebSocketBroadcasterListener(
+      final WebSocketEntityBroadcasterHelper broadcasterHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.broadcasterHelper = broadcasterHelper;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
+
+  /**
+   * Masks restricted entity attributes on a detached copy using least-privilege anonymous
+   * authorities so multi-subscriber WebSocket topics never receive actor-privileged data.
+   *
+   * @param payload source entity payload
+   * @return detached, anonymized payload copy
+   */
+  public Object maskBroadcastPayload(final Object payload) {
+    if (Objects.isNull(this.fieldSecurityMaskingHelper)) {
+      return FieldDetachedCopyUtil.createDetachedCopy(payload);
+    }
+    return this.fieldSecurityMaskingHelper.maskBroadcastDetachedCopy(payload);
+  }
 
   /**
    * Listens for entity creation events and broadcasts to WebSocket subscribers after commit.
@@ -40,8 +78,9 @@ public class EntityEventWebSocketBroadcasterListener {
       return;
     }
     final String entityName = event.getEntityClass().getSimpleName();
+    final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
     TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityName, event.getEventType(), event.getEntity())
+        broadcasterHelper.broadcastEntityEvent(entityName, event.getEventType(), sanitizedPayload)
     );
   }
 
@@ -55,8 +94,9 @@ public class EntityEventWebSocketBroadcasterListener {
       return;
     }
     final String entityName = event.getEntityClass().getSimpleName();
+    final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
     TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityName, event.getEventType(), event.getEntity())
+        broadcasterHelper.broadcastEntityEvent(entityName, event.getEventType(), sanitizedPayload)
     );
   }
 
@@ -70,8 +110,9 @@ public class EntityEventWebSocketBroadcasterListener {
       return;
     }
     final String entityName = event.getEntityClass().getSimpleName();
+    final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
     TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityName, event.getEventType(), event.getEntity())
+        broadcasterHelper.broadcastEntityEvent(entityName, event.getEventType(), sanitizedPayload)
     );
   }
 
@@ -85,8 +126,9 @@ public class EntityEventWebSocketBroadcasterListener {
       return;
     }
     final String entityName = event.getEntityClass().getSimpleName();
+    final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
     TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityName, CommonConstant.STR_STATE_CHANGED, event.getEntity())
+        broadcasterHelper.broadcastEntityEvent(entityName, CommonConstant.STR_STATE_CHANGED, sanitizedPayload)
     );
   }
 }

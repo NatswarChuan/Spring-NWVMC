@@ -44,10 +44,11 @@ public final class ResponsePayloadWriterUtil {
       response.setContentType(downloadDto.getContentType());
     }
     if (Objects.nonNull(downloadDto.getFileName())) {
+      final String cleanHeaderName = sanitizeDispositionFilename(downloadDto.getFileName());
       response.setHeader(
           CommonConstant.STR_CONTENT_DISPOSITION,
           CommonConstant.STR_ATTACHMENT_FILENAME
-              + downloadDto.getFileName()
+              + cleanHeaderName
               + CommonConstant.STR_SYMBOL_8);
     }
     if (Objects.nonNull(downloadDto.getEtag())) {
@@ -60,6 +61,25 @@ public final class ResponsePayloadWriterUtil {
       out.write(contentBytes);
       out.flush();
     }
+  }
+
+  /** Strips CR, LF, NUL, quote, and backslash tokens to prevent HTTP header injection. */
+  public static String sanitizeDispositionFilename(final String rawFileName) {
+    if (Objects.isNull(rawFileName)) {
+      return CommonConstant.STR_FILE_BIN;
+    }
+    final String stripped =
+        rawFileName
+            .replace(CommonConstant.STR_R, CommonConstant.EMPTY_STRING)
+            .replace(CommonConstant.NEW_LINE, CommonConstant.EMPTY_STRING)
+            .replace(CommonConstant.STR_0, CommonConstant.EMPTY_STRING)
+            .replace(CommonConstant.STR_SYMBOL_8, CommonConstant.EMPTY_STRING)
+            .replace(CommonConstant.STR_SYMBOL_22, CommonConstant.EMPTY_STRING)
+            .trim();
+    if (stripped.isEmpty()) {
+      return CommonConstant.STR_FILE_BIN;
+    }
+    return stripped;
   }
 
   /**

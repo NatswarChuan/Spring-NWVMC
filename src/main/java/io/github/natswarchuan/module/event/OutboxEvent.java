@@ -6,7 +6,6 @@ import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
@@ -57,8 +56,7 @@ public class OutboxEvent extends BaseAuditEntity {
   @Column(name = "retry_count", nullable = false)
   private Integer retryCount;
 
-  @Lob
-  @Column(name = "payload", nullable = false, columnDefinition = "TEXT")
+  @Column(name = "payload", nullable = false, length = 65535)
   private String payload;
 
   @Column(name = "trace_id", length = 64)

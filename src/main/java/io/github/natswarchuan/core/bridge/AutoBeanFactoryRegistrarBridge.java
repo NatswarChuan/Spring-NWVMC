@@ -2,9 +2,11 @@ package io.github.natswarchuan.core.bridge;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Objects;
@@ -64,6 +66,10 @@ public final class AutoBeanFactoryRegistrarBridge {
       return;
     }
     final Class<?> targetBeanClass = resolveAutoBeanTargetClass(method, autoBean);
+    if (shouldBackOffForHostBean(beanFactory, primaryName, targetBeanClass)) {
+      log.debug(CommonConstant.LOG_HOST_BEAN_BACKOFF, primaryName, targetBeanClass.getSimpleName());
+      return;
+    }
     if (Objects.equals(targetBeanClass.getName(), BridgeConstant.CLASS_SECURITY_FILTER_CHAIN)) {
       BeanDefinitionReflectionBridge.removeBeanDefinitionIfPresent(
           beanFactory, BridgeConstant.BEAN_DEFAULT_SECURITY_FILTER_CHAIN);
@@ -74,6 +80,54 @@ public final class AutoBeanFactoryRegistrarBridge {
     }
     registerRootFactoryBeanDefinition(
         beanFactory, configBeanName, method, autoBean, primaryName, targetBeanClass);
+  }
+
+  /**
+   * Determines whether an {@link AutoBean} factory definition should defer to an existing
+   * host-defined bean of the target contract type.
+   *
+   * @param beanFactory host BeanFactory or BeanDefinitionRegistry
+   * @param primaryName candidate framework bean name
+   * @param targetBeanClass resolved return/contract type
+   * @return {@code true} when host already defines a compatible bean
+   */
+  public static boolean shouldBackOffForHostBean(
+      final Object beanFactory, final String primaryName, final Class<?> targetBeanClass) {
+    final String typeName = targetBeanClass.getName();
+    if (Objects.equals(typeName, BridgeConstant.CLASS_SECURITY_FILTER_CHAIN)) {
+      return BeanDefinitionReflectionBridge.hasUserDefinedSecurityFilterChain(
+          beanFactory, targetBeanClass, true);
+    }
+    if (isOverridableStarterBeanType(typeName)) {
+      return BeanDefinitionReflectionBridge.hasExistingBeanForType(beanFactory, targetBeanClass);
+    }
+    if (Objects.equals(
+        typeName, io.github.natswarchuan.module.storage.provider.LocalDiskStorageProvider.class.getName())) {
+      final Class<?> spiType =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_FILE_STORAGE_PROVIDER);
+      return BeanDefinitionReflectionBridge.hasExistingBeanForType(beanFactory, spiType);
+    }
+    return false;
+  }
+
+  /** Checks whether {@code typeName} is an overridable starter infrastructure contract type. */
+  public static boolean isOverridableStarterBeanType(final String typeName) {
+    if (Objects.equals(typeName, com.fasterxml.jackson.databind.ObjectMapper.class.getName())) {
+      return true;
+    }
+    if (Objects.equals(typeName, BridgeConstant.CLASS_OPENAPI)) {
+      return true;
+    }
+    if (Objects.equals(typeName, BridgeConstant.CLASS_ASYNC_TASK_EXECUTOR)) {
+      return true;
+    }
+    if (Objects.equals(typeName, BridgeConstant.CLASS_TASK_EXECUTOR)) {
+      return true;
+    }
+    if (Objects.equals(typeName, BridgeConstant.CLASS_FILE_STORAGE_SERVICE)) {
+      return true;
+    }
+    return Objects.equals(typeName, BridgeConstant.CLASS_FILE_STORAGE_PROVIDER);
   }
 
   /**
@@ -127,7 +181,14 @@ public final class AutoBeanFactoryRegistrarBridge {
           .invoke(beanFactory, primaryName, bd);
       registerAliases(beanFactory, primaryName, autoBean.value());
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_REGISTER_AUTO_BEAN, primaryName, ex.getMessage(), ex);
+      log.error(CommonConstant.STR_FAILED_TO_REGISTER_AUTO_BEAN, primaryName, ex.getMessage(), ex);
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION,
+          String.format(
+              CommonConstant.MSG_BEAN_DEFINITION_REGISTRATION_FAILED,
+              primaryName,
+              targetBeanClass.getName(),
+              ex.getMessage()));
     }
   }
 

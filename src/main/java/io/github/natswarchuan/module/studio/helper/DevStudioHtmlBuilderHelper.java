@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.studio.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.helper.MessageHelper;
+import io.github.natswarchuan.common.util.FrameworkVersionUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.studio.constant.DevStudioConstant;
@@ -9,6 +10,7 @@ import io.github.natswarchuan.module.studio.constant.DevStudioHtmlMarkupConstant
 import io.github.natswarchuan.module.studio.constant.DevStudioI18nConstant;
 import io.github.natswarchuan.module.studio.util.DevStudioDiagnosticsUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioHeadUtil;
+import io.github.natswarchuan.module.studio.util.DevStudioScriptAndPresetUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioTemplateUtil;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +21,7 @@ import java.util.Objects;
  * interface across all 20 supported framework languages.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.2
  * @since 2026-11-07
  */
 @AutoComponent
@@ -49,8 +51,7 @@ public final class DevStudioHtmlBuilderHelper {
    * @param frameworkProperties bound framework configuration properties
    */
   public DevStudioHtmlBuilderHelper(
-      final MessageHelper messageHelper,
-      final ControllerToApiProperties frameworkProperties) {
+      final MessageHelper messageHelper, final ControllerToApiProperties frameworkProperties) {
     this.messageHelper = Objects.requireNonNullElseGet(messageHelper, MessageHelper::new);
     this.frameworkProperties =
         Objects.requireNonNullElseGet(frameworkProperties, ControllerToApiProperties::new);
@@ -59,7 +60,7 @@ public final class DevStudioHtmlBuilderHelper {
   /**
    * Builds the complete localized Developer Live Studio HTML page.
    *
-   * @param controllers list of controller metadata entries (path to entity class name)
+   * @param controllers map of controller route path to entity class name
    * @return full localized HTML document string
    */
   public String buildStudioHtml(final Map<String, String> controllers) {
@@ -67,11 +68,11 @@ public final class DevStudioHtmlBuilderHelper {
     appendHtmlHeader(sb);
     sb.append(CommonConstant.STR_BODY_2);
     appendNavbar(sb);
-    appendMainContainerStart(sb);
+    appendMainContainerStart(sb, controllers);
     appendControllerCards(sb, controllers);
-    appendInteractiveTesterSection(sb);
+    appendInteractiveTesterSection(sb, controllers);
     sb.append(CommonConstant.STR_DIV_2);
-    appendScriptSection(sb);
+    appendScriptSection(sb, controllers);
     sb.append(CommonConstant.STR_BODY_HTML);
     return sb.toString();
   }
@@ -79,29 +80,25 @@ public final class DevStudioHtmlBuilderHelper {
   /**
    * Appends localized HTML document head and inline CSS styling.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    */
   public void appendHtmlHeader(final StringBuilder sb) {
     final String activeLang = DevStudioTemplateUtil.resolveActiveLanguageTag(this.messageHelper);
-    final String title =
-        DevStudioTemplateUtil.msg(
-            this.messageHelper, DevStudioI18nConstant.KEY_TITLE, DevStudioConstant.STUDIO_TITLE);
+    final String title = msgText(DevStudioI18nConstant.KEY_TITLE, DevStudioConstant.STUDIO_TITLE);
     DevStudioHeadUtil.appendDocumentHead(sb, activeLang, title);
   }
 
   /**
    * Appends localized top navigation bar including interactive 20-language selector dropdown.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    */
   public void appendNavbar(final StringBuilder sb) {
     final String activeLang = DevStudioTemplateUtil.resolveActiveLanguageTag(this.messageHelper);
-    final String title =
-        msgText(DevStudioI18nConstant.KEY_TITLE, DevStudioConstant.STUDIO_TITLE);
+    final String title = msgText(DevStudioI18nConstant.KEY_TITLE, DevStudioConstant.STUDIO_TITLE);
     final String tagline =
         msgText(DevStudioI18nConstant.KEY_TAGLINE, DevStudioConstant.STUDIO_TAGLINE);
-    sb.append(CommonConstant.STR_DIV_CLASS_NAVBAR);
-    sb.append(CommonConstant.STR_DIV_CLASS_BRAND);
+    sb.append(CommonConstant.STR_DIV_CLASS_NAVBAR).append(CommonConstant.STR_DIV_CLASS_BRAND);
     sb.append(CommonConstant.STR_SPAN_CLASS_LOGO_NWVMC_SPAN);
     DevStudioHeadUtil.appendNavbarTitle(sb, title, tagline);
     appendNavbarActions(sb, activeLang);
@@ -111,7 +108,7 @@ public final class DevStudioHtmlBuilderHelper {
   /**
    * Appends navbar online status badge, language switcher, Swagger link, and Telemetry link.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    * @param activeLang active BCP-47 short language code
    */
   public void appendNavbarActions(final StringBuilder sb, final String activeLang) {
@@ -123,9 +120,13 @@ public final class DevStudioHtmlBuilderHelper {
         msgText(DevStudioI18nConstant.KEY_NAV_SWAGGER, DevStudioConstant.BTN_OPEN_SWAGGER);
     final String telemetry =
         msgText(DevStudioI18nConstant.KEY_NAV_TELEMETRY, DevStudioConstant.BTN_OPEN_TELEMETRY);
+    final String versionBadge =
+        DevStudioConstant.STUDIO_VERSION_PREFIX
+            + FrameworkVersionUtil.resolveVersion()
+            + DevStudioConstant.STUDIO_VERSION_SUFFIX;
     sb.append(CommonConstant.STR_DIV_STYLE_DISPLAY_FLEX_ALIGN_ITEMS_C);
     sb.append(DevStudioHtmlMarkupConstant.CARD_BADGE_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(DevStudioConstant.STUDIO_VERSION_BADGE))
+        .append(DevStudioHeadUtil.escapeHtml(versionBadge))
         .append(DevStudioHtmlMarkupConstant.SPAN_CLOSE);
     sb.append(CommonConstant.STR_SPAN_CLASS_BADGE_ONLINE)
         .append(DevStudioHeadUtil.escapeHtml(status))
@@ -139,7 +140,7 @@ public final class DevStudioHtmlBuilderHelper {
   /**
    * Appends a secondary target-blank navigation button in the header.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    * @param href target URL
    * @param label localized button label
    */
@@ -154,26 +155,38 @@ public final class DevStudioHtmlBuilderHelper {
   /**
    * Appends opening container div and localized controller grid section heading.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    */
   public void appendMainContainerStart(final StringBuilder sb) {
+    appendMainContainerStart(sb, null);
+  }
+
+  /**
+   * Appends container div and localized controller heading displaying active entity count.
+   *
+   * @param sb destination HTML buffer
+   * @param controllers registered controller map (nullable)
+   */
+  public void appendMainContainerStart(
+      final StringBuilder sb, final Map<String, String> controllers) {
     final String heading =
-        DevStudioTemplateUtil.msg(
-            this.messageHelper,
+        msgText(
             DevStudioI18nConstant.KEY_SECTION_CONTROLLERS,
             DevStudioI18nConstant.DEF_SECTION_CONTROLLERS);
+    int entityCount = CommonConstant.ZERO;
+    if (Objects.nonNull(controllers)) {
+      entityCount = controllers.size();
+    }
     sb.append(CommonConstant.STR_DIV_CLASS_CONTAINER);
-    sb.append(DevStudioHtmlMarkupConstant.H2_SECTION_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(heading))
-        .append(DevStudioHtmlMarkupConstant.H2_CLOSE);
+    DevStudioScriptAndPresetUtil.appendSectionHeading(sb, heading, entityCount);
     sb.append(CommonConstant.STR_DIV_CLASS_GRID);
   }
 
   /**
    * Appends localized cards for each registered auto-rest controller.
    *
-   * @param sb destination buffer
-   * @param controllers map of path to entity class name
+   * @param sb destination HTML buffer
+   * @param controllers map of route path to entity class name
    */
   public void appendControllerCards(
       final StringBuilder sb, final Map<String, String> controllers) {
@@ -187,18 +200,28 @@ public final class DevStudioHtmlBuilderHelper {
   }
 
   /**
-   * Appends the localized interactive live query tester box.
+   * Appends localized interactive live query tester box with default presets.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    */
   public void appendInteractiveTesterSection(final StringBuilder sb) {
-    sb.append(CommonConstant.STR_DIV_2);
-    sb.append(CommonConstant.STR_DIV_CLASS_TESTER_BOX);
+    appendInteractiveTesterSection(sb, null);
+  }
+
+  /**
+   * Appends localized interactive live query tester box bound to registered host routes.
+   *
+   * @param sb destination HTML buffer
+   * @param controllers registered controller map (nullable)
+   */
+  public void appendInteractiveTesterSection(
+      final StringBuilder sb, final Map<String, String> controllers) {
+    sb.append(CommonConstant.STR_DIV_2).append(CommonConstant.STR_DIV_CLASS_TESTER_BOX);
     appendTesterHeaderAndAuthBar(sb);
     DevStudioDiagnosticsUtil.appendI18nDiagnosticsBanner(
         sb, this.messageHelper, this.frameworkProperties);
     sb.append(CommonConstant.STR_DIV_STYLE_DISPLAY_FLEX_FLEX_WRAP_WRA_2);
-    DevStudioTemplateUtil.appendAllPresetButtons(sb, this.messageHelper);
+    DevStudioScriptAndPresetUtil.appendAllPresetButtons(sb, this.messageHelper, controllers);
     sb.append(CommonConstant.STR_DIV_2);
     appendRequestExecutorControls(sb);
     sb.append(CommonConstant.STR_DIV_2);
@@ -207,77 +230,44 @@ public final class DevStudioHtmlBuilderHelper {
   /**
    * Appends localized tester heading, instructions, and Dev JWT authentication strip.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    */
   public void appendTesterHeaderAndAuthBar(final StringBuilder sb) {
-    final String title =
-        msgText(DevStudioI18nConstant.KEY_TESTER_TITLE, DevStudioI18nConstant.DEF_TESTER_TITLE);
-    final String desc =
-        msgText(DevStudioI18nConstant.KEY_TESTER_DESC, DevStudioI18nConstant.DEF_TESTER_DESC);
-    final String btnJwt =
-        msgText(DevStudioI18nConstant.KEY_TESTER_BTN_JWT, DevStudioI18nConstant.DEF_TESTER_BTN_JWT);
-    final String phJwt =
-        msgText(DevStudioI18nConstant.KEY_TESTER_PH_JWT, DevStudioI18nConstant.DEF_TESTER_PH_JWT);
-    sb.append(DevStudioHtmlMarkupConstant.H3_TESTER_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(title))
-        .append(DevStudioHtmlMarkupConstant.H3_CLOSE);
-    sb.append(DevStudioHtmlMarkupConstant.P_DESC_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(desc))
-        .append(DevStudioHtmlMarkupConstant.P_CLOSE);
-    sb.append(CommonConstant.STR_DIV_STYLE_DISPLAY_FLEX_FLEX_WRAP_WRA_2);
-    sb.append(DevStudioHtmlMarkupConstant.BTN_JWT_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(btnJwt))
-        .append(DevStudioHtmlMarkupConstant.BUTTON_CLOSE);
-    sb.append(DevStudioHtmlMarkupConstant.INPUT_JWT_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(phJwt))
-        .append(DevStudioHtmlMarkupConstant.INPUT_JWT_CLOSE);
-    sb.append(CommonConstant.STR_SPAN_ID_JWT_STATUS_BADGE_STYLE_FONT).append(CommonConstant.STR_DIV_2);
+    DevStudioScriptAndPresetUtil.appendTesterHeaderAndAuthBar(sb, this.messageHelper);
   }
 
   /**
    * Appends HTTP method selector, URL box, Execute button, request body area, and output panel.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    */
   public void appendRequestExecutorControls(final StringBuilder sb) {
-    final String phUrl =
-        msgText(DevStudioI18nConstant.KEY_TESTER_PH_URL, DevStudioI18nConstant.DEF_TESTER_PH_URL);
-    final String btnExec =
-        msgText(DevStudioI18nConstant.KEY_TESTER_EXECUTE, DevStudioI18nConstant.DEF_TESTER_EXECUTE);
-    final String phBody =
-        msgText(DevStudioI18nConstant.KEY_TESTER_PH_BODY, DevStudioI18nConstant.DEF_TESTER_PH_BODY);
-    final String outInit =
-        msgText(
-            DevStudioI18nConstant.KEY_TESTER_OUTPUT_INIT,
-            DevStudioI18nConstant.DEF_TESTER_OUTPUT_INIT);
-    sb.append(CommonConstant.STR_DIV_STYLE_DISPLAY_FLEX_GAP_0_75REM_M);
-    sb.append(CommonConstant.STR_SELECT_ID_HTTP_METHOD_SELECT_STYLE_B);
-    sb.append(DevStudioHtmlMarkupConstant.INPUT_TEST_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(phUrl))
-        .append(DevStudioHtmlMarkupConstant.INPUT_TEST_CLOSE);
-    sb.append(DevStudioHtmlMarkupConstant.BTN_EXECUTE_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(btnExec))
-        .append(DevStudioHtmlMarkupConstant.BUTTON_CLOSE)
-        .append(CommonConstant.STR_DIV_2);
-    sb.append(CommonConstant.STR_DIV_STYLE_MARGIN_BOTTOM_1REM);
-    sb.append(DevStudioHtmlMarkupConstant.TEXTAREA_BODY_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(phBody))
-        .append(DevStudioHtmlMarkupConstant.TEXTAREA_BODY_CLOSE)
-        .append(CommonConstant.STR_DIV_2);
-    sb.append(DevStudioHtmlMarkupConstant.PRE_OUTPUT_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(outInit))
-        .append(DevStudioHtmlMarkupConstant.PRE_OUTPUT_CLOSE);
+    DevStudioScriptAndPresetUtil.appendRequestExecutorControls(sb, this.messageHelper);
   }
 
   /**
-   * Appends localized browser JavaScript globals and interactive request/language switcher code.
+   * Appends localized browser JavaScript globals and handlers with default route fallback.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    */
   public void appendScriptSection(final StringBuilder sb) {
+    appendScriptSection(sb, null);
+  }
+
+  /**
+   * Appends localized browser JS globals, resolved host primary path, and handlers.
+   *
+   * @param sb destination HTML buffer
+   * @param controllers registered controller map (nullable)
+   */
+  public void appendScriptSection(final StringBuilder sb, final Map<String, String> controllers) {
     final String activeLang = DevStudioTemplateUtil.resolveActiveLanguageTag(this.messageHelper);
     final List<String> jsMsgs = DevStudioTemplateUtil.buildJsMessages(this.messageHelper);
-    DevStudioTemplateUtil.appendScriptGlobalsAndHandlers(sb, activeLang, jsMsgs);
+    sb.append(CommonConstant.STR_SCRIPT);
+    DevStudioScriptAndPresetUtil.appendJsGlobals(sb, activeLang, jsMsgs);
+    DevStudioScriptAndPresetUtil.appendPrimaryPathAndHandlers(
+        sb, DevStudioScriptAndPresetUtil.resolvePrimaryResourcePath(controllers));
+    sb.append(CommonConstant.STR_SCRIPT_2);
   }
 
   /**

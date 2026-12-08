@@ -97,12 +97,18 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
       final String tenantId) {
     if (Objects.nonNull(mdcContext)) {
       MDC.setContextMap(mdcContext);
+    } else {
+      MDC.clear();
     }
     if (Objects.nonNull(securityContext)) {
       SecurityRuntimeBridge.setContext(securityContext);
+    } else {
+      SecurityRuntimeBridge.clearContext();
     }
     if (Objects.nonNull(tenantId)) {
       TenantContextHolder.setTenantId(tenantId);
+    } else {
+      TenantContextHolder.clear();
     }
   }
 

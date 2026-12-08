@@ -120,6 +120,7 @@ public final class DevStudioHeadUtil {
     sb.append(CommonConstant.STR_TESTER_BOX_BACKGROUND_0F172A_BORDER);
     sb.append(CommonConstant.STR_PRE_BACKGROUND_030712_PADDING_1REM_B);
     sb.append(CommonConstant.STR_INPUT_BACKGROUND_030712_BORDER_1PX_S);
+    sb.append(DevStudioHtmlMarkupConstant.CSS_CODE_LTR);
     sb.append(CommonConstant.STR_STYLE_HEAD);
   }
 

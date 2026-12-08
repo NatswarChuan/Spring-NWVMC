@@ -4,12 +4,14 @@ package io.github.natswarchuan.config.resolver;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ResolverConstant;
 import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
+import io.github.natswarchuan.common.util.AutoResolverTargetGuardUtil;
 import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
 import io.github.natswarchuan.common.util.MultipartFileReflectionUtil;
 import io.github.natswarchuan.common.util.ScalarTypeConversionUtil;
 import io.github.natswarchuan.common.util.WebRequestParameterUtil;
 import io.github.natswarchuan.core.annotation.AutoParam;
 import io.github.natswarchuan.core.resolver.DynamicMethodArgumentResolver;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import java.lang.annotation.Annotation;
 import java.util.Map;
 import java.util.Objects;
@@ -53,11 +55,11 @@ public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentRes
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_AUTO_PARAM)) {
         return true;
       }
-      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_REQUEST_PARAM)) {
-        return true;
-      }
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_FRAMEWORK_PARAM)) {
         return true;
+      }
+      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_REQUEST_PARAM)) {
+        return AutoResolverTargetGuardUtil.isNwvmcManagedControllerParameter(parameter);
       }
     }
     return false;
@@ -94,7 +96,24 @@ public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentRes
       return resolvedRaw;
     }
     final String defaultValue = resolveDefaultValue(autoParam);
-    return resolveNonBlankScalar(defaultValue, paramType);
+    final Object resolvedDefault = resolveNonBlankScalar(defaultValue, paramType);
+    if (Objects.nonNull(resolvedDefault)) {
+      return resolvedDefault;
+    }
+    if (isRequiredAnnotation(autoParam)) {
+      throw new InvalidParameterException(
+          paramName, CommonConstant.MSG_REQUIRED_PARAM_MISSING + paramName);
+    }
+    return null;
+  }
+
+  /** Evaluates whether the parameter annotation marks this query parameter as mandatory. */
+  public boolean isRequiredAnnotation(final Annotation autoParam) {
+    if (Objects.isNull(autoParam)) {
+      return false;
+    }
+    return AnnotationReflectionUtil.getBooleanAttribute(
+        autoParam, ResolverConstant.ATTR_REQUIRED, true);
   }
 
   /**
@@ -190,7 +209,9 @@ public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentRes
     if (!valueAttr.isEmpty()) {
       return valueAttr;
     }
-    return extractParameterName(parameter);
+    final String reflected = extractParameterName(parameter);
+    AutoResolverTargetGuardUtil.warnIfMissingParametersFlag(reflected);
+    return reflected;
   }
 
   /**

@@ -29,6 +29,11 @@ import org.springframework.boot.context.properties.NestedConfigurationProperty;
 public class ControllerToApiProperties {
 
   /**
+   * Master switch enabling or disabling Spring-NWVMC auto-configuration (default: true).
+   */
+  private boolean enabled = true;
+
+  /**
    * Base URI path prefix for all automatically generated RESTful endpoints (default: /api/v1).
    */
   @NotBlank(message = ValidationConstant.MSG_NAME_NOT_BLANK)

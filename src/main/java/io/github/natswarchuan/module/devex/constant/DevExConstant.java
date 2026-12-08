@@ -19,11 +19,16 @@ public final class DevExConstant {
   public static final String BANNER_LINE =
       "========================================================================================";
 
+  /** Welcome title prefix before semantic version for Spring-NWVMC startup banner. */
+  public static final String BANNER_TITLE_PREFIX = "🚀 Spring-NWVMC Framework v";
+
+  /** Welcome title suffix after semantic version for Spring-NWVMC startup banner. */
+  public static final String BANNER_TITLE_SUFFIX =
+      " (Enterprise) — Ready for Next-Wave Virtual APIs!";
+
   /** Welcome title for Spring-NWVMC framework startup. */
   public static final String BANNER_TITLE =
-      "🚀 Spring-NWVMC Framework v"
-          + CommonConstant.FRAMEWORK_VERSION
-          + " (Enterprise) — Ready for Next-Wave Virtual APIs!";
+      BANNER_TITLE_PREFIX + CommonConstant.FRAMEWORK_VERSION + BANNER_TITLE_SUFFIX;
 
   /** Documentation and Swagger UI URL template. */
   public static final String BANNER_DOCS =

@@ -61,6 +61,8 @@ public final class RedisCacheManagerBridge {
         config = disableNullMethod.invoke(config);
       }
 
+      config = applyJsonValueSerializerIfAvailable(configClass, config);
+
       final Class<?> managerClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_CACHE_MANAGER);
       final Class<?> factoryClass =
@@ -79,6 +81,43 @@ public final class RedisCacheManagerBridge {
     } catch (final Exception ex) {
       log.warn(CommonConstant.STR_UNABLE_TO_BUILD_REDIS_CACHE_MANAGER, ex.getMessage(), ex);
       return null;
+    }
+  }
+
+  /**
+   * Configures Jackson JSON Redis value serialization reflectively when Spring Data Redis
+   * serializer classes are available on the classpath, avoiding unsafe JDK serialization defaults.
+   *
+   * @param configClass {@code RedisCacheConfiguration} class
+   * @param baseConfig current configuration instance
+   * @return updated configuration instance (or {@code baseConfig} on fallback)
+   */
+  public static Object applyJsonValueSerializerIfAvailable(
+      final Class<?> configClass, final Object baseConfig) {
+    try {
+      final Class<?> jsonSerializerClass = ReflectionMetadataCacheUtil.resolveClass(
+          BridgeConstant.CLASS_GENERIC_JACKSON2_JSON_REDIS_SERIALIZER);
+      final Class<?> pairClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_SERIALIZATION_PAIR);
+      final Class<?> redisSerializerClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_SERIALIZER);
+      if (Objects.isNull(jsonSerializerClass)) {
+        return baseConfig;
+      }
+      if (Objects.isNull(pairClass)) {
+        return baseConfig;
+      }
+      final Object serializer =
+          ReflectionMetadataCacheUtil.resolveConstructor(jsonSerializerClass).newInstance();
+      final Method fromSerializer = ReflectionMetadataCacheUtil.resolveMethod(
+          pairClass, BridgeConstant.STR_FROM_SERIALIZER, redisSerializerClass);
+      final Object serializationPair = fromSerializer.invoke(null, serializer);
+      final Method serializeValuesWith = ReflectionMetadataCacheUtil.resolveMethod(
+          configClass, BridgeConstant.STR_SERIALIZE_VALUES_WITH, pairClass);
+      return serializeValuesWith.invoke(baseConfig, serializationPair);
+    } catch (final Exception ex) {
+      log.debug(CommonConstant.STR_UNABLE_TO_BUILD_REDIS_CACHE_MANAGER, ex.getMessage(), ex);
+      return baseConfig;
     }
   }
 }

@@ -35,11 +35,22 @@ public final class StorageValidationHelper {
       throw new StorageConfigurationException(CommonConstant.STR_REQUEST_DTO, CommonConstant.STR_UPLOAD_REQUEST_DESCRIPTOR_MUST_NOT_B);
     }
     final long maxAllowed = properties.getMaxFileSize();
-    final long size = requestDto.getSizeBytes();
-    if (isSizeLimitExceeded(size, maxAllowed)) {
-      throw new StoragePayloadLimitExceededException(size, maxAllowed);
+    final long declaredSize = requestDto.getSizeBytes();
+    final long actualSize = resolveActualByteLength(requestDto, declaredSize);
+    final long effectiveSize = Math.max(declaredSize, actualSize);
+    if (isSizeLimitExceeded(effectiveSize, maxAllowed)) {
+      throw new StoragePayloadLimitExceededException(effectiveSize, maxAllowed);
     }
     validateExtensionIfConfigured(requestDto.getOriginalFileName(), properties.getAllowedExtensions());
+  }
+
+  /** Returns byte array length when pre-buffered bytes exist, otherwise {@code fallbackSize}. */
+  public long resolveActualByteLength(
+      final FileUploadRequestDto requestDto, final long fallbackSize) {
+    if (Objects.isNull(requestDto.getContentBytes())) {
+      return fallbackSize;
+    }
+    return requestDto.getContentBytes().length;
   }
 
   /**

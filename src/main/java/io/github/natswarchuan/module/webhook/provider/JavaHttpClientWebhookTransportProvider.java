@@ -84,16 +84,29 @@ public final class JavaHttpClientWebhookTransportProvider implements WebhookHttp
    */
   public HttpRequest buildSignedPostRequest(final WebhookDispatchRequestDto request) {
     final String timestampHeader = resolveTimestampHeader(request.getTimestamp());
+    final String sigHeader = resolveSignatureHeaderName(request.getSecretHeader());
     return HttpRequest.newBuilder()
         .uri(URI.create(request.getEndpointUrl()))
         .timeout(Duration.ofMillis(WebhookConstant.DEFAULT_WEBHOOK_TIMEOUT_MS))
         .header(CommonConstant.STR_CONTENT_TYPE, WebhookConstant.MEDIA_TYPE_JSON_UTF8)
-        .header(WebhookConstant.HEADER_WEBHOOK_SIGNATURE, request.getSignature())
+        .header(sigHeader, request.getSignature())
         .header(WebhookConstant.HEADER_WEBHOOK_EVENT, request.getEventAction())
         .header(WebhookConstant.HEADER_WEBHOOK_DELIVERY_ID, String.valueOf(request.getDeliveryId()))
         .header(WebhookConstant.HEADER_WEBHOOK_TIMESTAMP, timestampHeader)
         .POST(HttpRequest.BodyPublishers.ofString(request.getSerializedJson()))
         .build();
+  }
+
+  /** Resolves explicit custom signature header name or default {@code X-Webhook-Signature}. */
+  public String resolveSignatureHeaderName(final String customHeader) {
+    if (Objects.isNull(customHeader)) {
+      return WebhookConstant.HEADER_WEBHOOK_SIGNATURE;
+    }
+    final String trimmed = customHeader.trim();
+    if (trimmed.isEmpty()) {
+      return WebhookConstant.HEADER_WEBHOOK_SIGNATURE;
+    }
+    return trimmed;
   }
 
   /**

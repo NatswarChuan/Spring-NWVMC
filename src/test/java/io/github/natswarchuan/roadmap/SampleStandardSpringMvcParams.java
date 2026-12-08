@@ -1,18 +1,21 @@
 package io.github.natswarchuan.roadmap;
 
+import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.roadmap.constant.RoadmapUnitTestConstant;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Top-level fixture declaring standard Spring WebMVC parameter annotations for resolver tests.
+ * Top-level fixture declaring standard Spring WebMVC parameter annotations on an {@link
+ * AutoRestController} interface for resolver tests.
  *
  * @author NatswarChuan
- * @version 0.0.3
+ * @version 0.1.2
  * @since 2026-11-20
  */
-public class SampleStandardSpringMvcParams {
+@AutoRestController
+public interface SampleStandardSpringMvcParams {
 
   /**
    * Sample handler method decorated with standard Spring MVC parameter annotations.
@@ -21,12 +24,10 @@ public class SampleStandardSpringMvcParams {
    * @param q query filter parameter
    * @param id path identifier
    */
-  public void handleStandardParams(
-      @RequestBody final String body,
-      @RequestParam final String q,
-      @PathVariable final String id) {
-    // Signature fixture only
-  }
+  void handleStandardParams(
+      @RequestBody String body,
+      @RequestParam String q,
+      @PathVariable String id);
 
   /**
    * Sample handler method declaring explicit custom names via standard Spring annotations.
@@ -34,9 +35,7 @@ public class SampleStandardSpringMvcParams {
    * @param q custom-named request parameter
    * @param id custom-named path variable
    */
-  public void handleNamedStandardParams(
-      @RequestParam(RoadmapUnitTestConstant.PARAM_CUSTOM_Q) final String q,
-      @PathVariable(RoadmapUnitTestConstant.VAR_CUSTOM_ID) final String id) {
-    // Signature fixture only
-  }
+  void handleNamedStandardParams(
+      @RequestParam(RoadmapUnitTestConstant.PARAM_CUSTOM_Q) String q,
+      @PathVariable(RoadmapUnitTestConstant.VAR_CUSTOM_ID) String id);
 }

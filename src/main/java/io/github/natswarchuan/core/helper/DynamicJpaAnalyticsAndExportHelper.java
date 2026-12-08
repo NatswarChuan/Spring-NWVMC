@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.GroupByAnalyticsDto;
+import io.github.natswarchuan.common.util.CriteriaNumericTupleUtil;
 import io.github.natswarchuan.common.util.CriteriaTupleMappingUtil;
 import io.github.natswarchuan.common.util.CsvExportFormattingUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -131,7 +132,9 @@ public final class DynamicJpaAnalyticsAndExportHelper {
         .sortField(fieldPath.trim())
         .sortDirection(CommonConstant.SORT_DESC)
         .build();
-    return jpaExecutionHelper.fetchMatchingRecords(entityClass, topQuery, true);
+    final List<E> records = jpaExecutionHelper.fetchMatchingRecords(entityClass, topQuery, true);
+    return AnalyticsExportSecurityUtil.detachAndMask(
+        entityManager, fieldSecurityMaskingHelper, records);
   }
 
   /**
@@ -213,38 +216,10 @@ public final class DynamicJpaAnalyticsAndExportHelper {
       final String groupField,
       final String valueField,
       final List<Tuple> tuples) {
-    final List<GroupByAnalyticsDto> results = new ArrayList<>();
-    for (final Tuple tuple : tuples) {
-      final String groupKey = Objects.toString(
-          tuple.get(CommonConstant.ZERO),
-          CommonConstant.EMPTY_STRING
-      );
-      final Long countVal = tuple.get(CommonConstant.ONE, Long.class);
-      final BigDecimal sumVal = tuple.get(CommonConstant.TWO, BigDecimal.class);
-      final Double avgVal = tuple.get(CommonConstant.THREE, Double.class);
-      final BigDecimal minVal = tuple.get(CommonConstant.FOUR, BigDecimal.class);
-      final BigDecimal maxVal = tuple.get(CommonConstant.FIVE, BigDecimal.class);
-
-      results.add(GroupByAnalyticsDto.builder()
-          .groupField(groupField)
-          .groupKey(groupKey)
-          .valueField(valueField)
-          .count(Objects.requireNonNullElse(countVal, CommonConstant.ZERO_LONG))
-          .sum(Objects.requireNonNullElse(sumVal, BigDecimal.ZERO))
-          .average(formatDoubleAverage(avgVal))
-          .min(Objects.requireNonNullElse(minVal, BigDecimal.ZERO))
-          .max(Objects.requireNonNullElse(maxVal, BigDecimal.ZERO))
-          .build());
-    }
-    return results;
+    return CriteriaNumericTupleUtil.mapTuplesToGroupByDtos(groupField, valueField, tuples);
   }
 
-  /**
-   * Normalizes a {@link Double} average value into {@link BigDecimal} rounded to two decimal places.
-   *
-   * @param avgVal the raw double average value
-   * @return the formatted {@link BigDecimal} value
-   */
+  /** Normalizes nullable {@link Double} average into two-decimal {@link BigDecimal}. */
   public BigDecimal formatDoubleAverage(final Double avgVal) {
     return CriteriaTupleMappingUtil.convertDoubleToBigDecimal(avgVal);
   }

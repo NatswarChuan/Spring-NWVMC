@@ -91,6 +91,16 @@ public final class ReflectionCacheConstant {
   /** Parameter separator for composite method signature keys. */
   public static final String PARAM_KEY_SEPARATOR = ",";
 
+  /** Weak-identity set tracking initialized host ApplicationContext instances without retention. */
+  public static final Set<Object> INITIALIZED_CONTEXT_INSTANCES =
+      java.util.Collections.synchronizedSet(
+          java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+
+  /** Weak-identity set tracking bootstrapped BeanDefinitionRegistry instances without retention. */
+  public static final Set<Object> BOOTSTRAPPED_REGISTRIES =
+      java.util.Collections.synchronizedSet(
+          java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+
   /** Set tracking identity hash codes of initialized host ApplicationContexts. */
   public static final Set<Integer> INITIALIZED_CONTEXTS = ConcurrentHashMap.newKeySet();
 

@@ -228,11 +228,51 @@ public final class DatabaseRbacSnapshotLoaderHelper {
     } catch (final Exception ex) {
       log.error(DatabaseRbacConstant.LOG_LOAD_FAILED, ex.getMessage(), ex);
       final DatabaseRbacSnapshotDto fallback = this.lastKnownGoodSnapshot.get();
-      if (Objects.nonNull(fallback)) {
+      if (isWithinStaleGraceWindow(fallback)) {
         return fallback;
       }
       throw new DatabaseRbacUnavailableException();
     }
+  }
+
+  /**
+   * Checks whether a cached fallback snapshot lies within {@code ttlSeconds + staleGraceSeconds}.
+   *
+   * @param fallback last-known-good snapshot candidate
+   * @return {@code true} when usable within grace ceiling
+   */
+  public boolean isWithinStaleGraceWindow(final DatabaseRbacSnapshotDto fallback) {
+    if (Objects.isNull(fallback)) {
+      return false;
+    }
+    final long graceSeconds = resolveStaleGraceSeconds();
+    final long maxAgeMillis =
+        (fallback.getTtlSeconds() + graceSeconds) * DatabaseRbacConstant.MILLIS_PER_SECOND;
+    final long ageMillis = System.currentTimeMillis() - fallback.getLoadedAtEpochMillis();
+    if (ageMillis > maxAgeMillis) {
+      log.warn(DatabaseRbacConstant.LOG_STALE_GRACE_EXPIRED, Long.valueOf(maxAgeMillis));
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Resolves configured stale-snapshot grace window in seconds (non-negative).
+   *
+   * @return stale grace seconds
+   */
+  public long resolveStaleGraceSeconds() {
+    if (Objects.isNull(this.frameworkProperties)) {
+      return SecurityConstant.DEFAULT_DB_RBAC_STALE_GRACE_SECONDS;
+    }
+    final SecurityPolicyProperties security = this.frameworkProperties.getSecurity();
+    if (Objects.isNull(security)) {
+      return SecurityConstant.DEFAULT_DB_RBAC_STALE_GRACE_SECONDS;
+    }
+    if (security.getDatabaseRbacStaleGraceSeconds() < CommonConstant.ZERO_LONG) {
+      return CommonConstant.ZERO_LONG;
+    }
+    return security.getDatabaseRbacStaleGraceSeconds();
   }
 
   /**

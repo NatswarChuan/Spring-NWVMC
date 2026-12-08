@@ -26,5 +26,6 @@ public class WebhookDispatchRequestDto {
   private Instant timestamp;
   private String serializedJson;
   private String signature;
+  private String secretHeader;
   private long startTimeMs;
 }

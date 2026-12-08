@@ -157,14 +157,29 @@ public final class DatabaseRbacRuleMatcherHelper {
     if (!upper.startsWith(DatabaseRbacConstant.ROLE_PREFIX)) {
       authorities.add(DatabaseRbacConstant.ROLE_PREFIX + upper);
     }
-    final Set<String> perms = snapshot.getRoleToPermissions().get(upper);
+    final Set<String> perms = lookupRolePermissionsNormalized(snapshot, upper);
     if (Objects.nonNull(perms)) {
       authorities.addAll(perms);
     }
   }
 
+  /** Looks up permissions matching either exact or {@code ROLE_}-normalized role keys. */
+  public Set<String> lookupRolePermissionsNormalized(
+      final DatabaseRbacSnapshotDto snapshot, final String upperRole) {
+    final Set<String> exact = snapshot.getRoleToPermissions().get(upperRole);
+    if (Objects.nonNull(exact)) {
+      return exact;
+    }
+    if (upperRole.startsWith(DatabaseRbacConstant.ROLE_PREFIX)) {
+      final String bare = upperRole.substring(DatabaseRbacConstant.ROLE_PREFIX.length());
+      return snapshot.getRoleToPermissions().get(bare);
+    }
+    return snapshot.getRoleToPermissions().get(DatabaseRbacConstant.ROLE_PREFIX + upperRole);
+  }
+
   /**
-   * Checks whether an assignment's optional tenant identifier matches the active request tenant.
+   * Checks whether an assignment's optional tenant identifier matches the active request tenant,
+   * failing closed when a tenant-scoped assignment is evaluated without an active request tenant.
    *
    * @param assignmentTenant DB tenant column value
    * @param activeTenant current tenant context identifier
@@ -174,13 +189,21 @@ public final class DatabaseRbacRuleMatcherHelper {
     if (Objects.isNull(assignmentTenant)) {
       return true;
     }
-    if (DatabaseRbacConstant.WILDCARD_TOKEN.equals(assignmentTenant)) {
+    final String trimmedAssignment = assignmentTenant.trim();
+    if (trimmedAssignment.isEmpty()) {
+      return true;
+    }
+    if (DatabaseRbacConstant.WILDCARD_TOKEN.equals(trimmedAssignment)) {
       return true;
     }
     if (Objects.isNull(activeTenant)) {
-      return true;
+      return false;
     }
-    return assignmentTenant.equals(activeTenant);
+    final String trimmedActive = activeTenant.trim();
+    if (trimmedActive.isEmpty()) {
+      return false;
+    }
+    return trimmedAssignment.equals(trimmedActive);
   }
 
   /**

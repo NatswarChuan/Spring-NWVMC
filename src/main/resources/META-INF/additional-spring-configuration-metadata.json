@@ -1,0 +1,327 @@
+{
+  "properties": [
+    {
+      "name": "app.framework.base-path-prefix",
+      "defaultValue": "/api/v1"
+    },
+    {
+      "name": "app.framework.default-page-size",
+      "defaultValue": 20,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Superseded by query-guardrails configuration; kept for backward compatibility.",
+        "replacement": "app.framework.default-page-size"
+      }
+    },
+    {
+      "name": "app.framework.max-page-size",
+      "defaultValue": 200,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Use app.framework.query-guardrails.max-page-size as the canonical page-size ceiling.",
+        "replacement": "app.framework.query-guardrails.max-page-size"
+      }
+    },
+    {
+      "name": "app.framework.eager-fetch-singular-relations",
+      "defaultValue": true,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Use app.framework.query-guardrails.eager-fetch-singular-relations.",
+        "replacement": "app.framework.query-guardrails.eager-fetch-singular-relations"
+      }
+    },
+    {
+      "name": "app.framework.ai.system-prompt-prefix",
+      "defaultValue": "You are an enterprise AI database query assistant. Map user natural language queries into dynamic filters."
+    },
+    {
+      "name": "app.framework.aop.idempotency-ttl-seconds",
+      "defaultValue": 300
+    },
+    {
+      "name": "app.framework.aop.slow-execution-threshold-ms",
+      "defaultValue": 500
+    },
+    {
+      "name": "app.framework.cache.type",
+      "defaultValue": "CAFFEINE"
+    },
+    {
+      "name": "app.framework.cache.caffeine.initial-capacity",
+      "defaultValue": 64
+    },
+    {
+      "name": "app.framework.cache.caffeine.maximum-size",
+      "defaultValue": 5000
+    },
+    {
+      "name": "app.framework.cache.caffeine.expire-after-write-minutes",
+      "defaultValue": 30
+    },
+    {
+      "name": "app.framework.cache.redis.key-prefix",
+      "defaultValue": "nwvmc:cache:"
+    },
+    {
+      "name": "app.framework.cache.redis.time-to-live-seconds",
+      "defaultValue": 3600
+    },
+    {
+      "name": "app.framework.date-time.default-timezone",
+      "defaultValue": "UTC"
+    },
+    {
+      "name": "app.framework.date-time.local-date-pattern",
+      "defaultValue": "yyyy-MM-dd"
+    },
+    {
+      "name": "app.framework.date-time.local-date-time-pattern",
+      "defaultValue": "yyyy-MM-dd'T'HH:mm:ss.SSS"
+    },
+    {
+      "name": "app.framework.date-time.local-time-pattern",
+      "defaultValue": "HH:mm:ss.SSS"
+    },
+    {
+      "name": "app.framework.date-time.month-day-pattern",
+      "defaultValue": "--MM-dd"
+    },
+    {
+      "name": "app.framework.date-time.offset-date-time-pattern",
+      "defaultValue": "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"
+    },
+    {
+      "name": "app.framework.date-time.offset-time-pattern",
+      "defaultValue": "HH:mm:ss.SSSXXX"
+    },
+    {
+      "name": "app.framework.date-time.year-month-pattern",
+      "defaultValue": "yyyy-MM"
+    },
+    {
+      "name": "app.framework.date-time.year-pattern",
+      "defaultValue": "yyyy"
+    },
+    {
+      "name": "app.framework.i18n.cache-seconds",
+      "defaultValue": 3600
+    },
+    {
+      "name": "app.framework.i18n.default-locale",
+      "defaultValue": "en"
+    },
+    {
+      "name": "app.framework.i18n.supported-locales",
+      "defaultValue": ["en", "zh", "hi", "es", "fr", "ar", "bn", "pt", "ru", "ur", "id", "de", "ja", "vi", "ko", "tr", "it", "th", "fa", "pl"]
+    },
+    {
+      "name": "app.framework.query-guardrails.allowed-filter-fields",
+      "defaultValue": []
+    },
+    {
+      "name": "app.framework.query-guardrails.allowed-sort-fields",
+      "defaultValue": []
+    },
+    {
+      "name": "app.framework.query-guardrails.max-filter-criteria",
+      "defaultValue": 25
+    },
+    {
+      "name": "app.framework.query-guardrails.max-join-depth",
+      "defaultValue": 3
+    },
+    {
+      "name": "app.framework.query-guardrails.max-page-size",
+      "defaultValue": 200
+    },
+    {
+      "name": "app.framework.query-guardrails.max-unpaged-fetch-limit",
+      "defaultValue": 5000
+    },
+    {
+      "name": "app.framework.security.database-rbac-cache-ttl-seconds",
+      "defaultValue": 60
+    },
+    {
+      "name": "app.framework.security.database-rbac-stale-grace-seconds",
+      "defaultValue": 300,
+      "description": "Fail-closed grace window (seconds) after DB-RBAC cache TTL expiry before throwing DatabaseRbacUnavailableException."
+    },
+    {
+      "name": "app.framework.security.require-jwt-tenant-claim",
+      "defaultValue": false,
+      "description": "When true, rejects JWT tokens missing a non-blank tenantId claim whenever MultiTenant entities exist."
+    },
+    {
+      "name": "app.framework.security.trust-forwarded-headers",
+      "defaultValue": false,
+      "description": "Whether client IP rate limiters and HTTPS HSTS detection trust X-Forwarded-For / X-Forwarded-Proto headers from reverse proxies."
+    },
+    {
+      "name": "app.framework.security.graphql-introspection-enabled",
+      "defaultValue": true,
+      "description": "Controls exposure of GraphQL SDL introspection (/graphql/schema) and __schema/__type queries in production."
+    },
+    {
+      "name": "app.framework.security.graphql-max-query-depth",
+      "defaultValue": 6,
+      "description": "Maximum allowed nested selection set depth enforced before executing GraphQL queries."
+    },
+    {
+      "name": "app.framework.security.graphql-max-query-complexity",
+      "defaultValue": 128,
+      "description": "Maximum allowed query selection complexity score enforced before executing GraphQL queries."
+    },
+    {
+      "name": "app.framework.security.websocket-allowed-origin-patterns",
+      "defaultValue": "",
+      "description": "Comma-separated allowed Origin patterns for STOMP WebSocket handshakes; defaults to strict loopback patterns when blank."
+    },
+    {
+      "name": "app.framework.security.jwt-expiration-seconds",
+      "defaultValue": 3600
+    },
+    {
+      "name": "app.framework.security.jwt-secret",
+      "defaultValue": "<ephemeral-csprng-generated-at-boot>"
+    },
+    {
+      "name": "app.framework.storage.provider",
+      "defaultValue": "LOCAL"
+    },
+    {
+      "name": "app.framework.storage.max-file-size",
+      "defaultValue": 52428800
+    },
+    {
+      "name": "app.framework.storage.allowed-extensions",
+      "defaultValue": []
+    },
+    {
+      "name": "app.framework.storage.local.base-dir",
+      "defaultValue": "uploads"
+    },
+    {
+      "name": "app.framework.storage.local.url-prefix",
+      "defaultValue": "/api/v1/storage/download/"
+    },
+    {
+      "name": "app.framework.storage.s3.bucket-name",
+      "defaultValue": "default-storage-bucket"
+    },
+    {
+      "name": "app.framework.storage.s3.region",
+      "defaultValue": "us-east-1"
+    },
+    {
+      "name": "app.framework.storage.s3.access-key",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.s3.secret-key",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.s3.endpoint",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.s3.presigned-url-ttl-seconds",
+      "defaultValue": 900
+    },
+    {
+      "name": "app.framework.storage.gcs.bucket-name",
+      "defaultValue": "default-storage-bucket"
+    },
+    {
+      "name": "app.framework.storage.gcs.project-id",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.gcs.credentials-path",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.gcs.presigned-url-ttl-seconds",
+      "defaultValue": 900
+    },
+    {
+      "name": "app.framework.sub-resource.enabled-entities",
+      "defaultValue": []
+    },
+    {
+      "name": "spring-nwvmc.human-policies",
+      "defaultValue": {}
+    }
+  ],
+  "hints": [
+    {
+      "name": "app.framework.storage.provider",
+      "values": [
+        {
+          "value": "LOCAL",
+          "description": "Local filesystem storage provider with CWE-22 canonical containment."
+        },
+        {
+          "value": "S3",
+          "description": "AWS S3 (or S3-compatible MinIO/R2) SigV4 storage provider."
+        },
+        {
+          "value": "GCS",
+          "description": "Fail-closed stub unless overridden by a custom FileStorageProvider SPI bean."
+        }
+      ]
+    },
+    {
+      "name": "app.framework.cache.type",
+      "values": [
+        {
+          "value": "CAFFEINE",
+          "description": "High-throughput in-memory JVM Caffeine cache (default)."
+        },
+        {
+          "value": "REDIS",
+          "description": "Distributed Redis cache requiring spring-boot-starter-data-redis."
+        },
+        {
+          "value": "TWO_TIER",
+          "description": "L1 Caffeine + L2 Redis composite cache manager."
+        },
+        {
+          "value": "SIMPLE",
+          "description": "ConcurrentMapCacheManager fallback."
+        },
+        {
+          "value": "NONE",
+          "description": "NoOpCacheManager disabling framework cache regions."
+        }
+      ]
+    },
+    {
+      "name": "app.framework.i18n.default-locale",
+      "values": [
+        { "value": "en", "description": "English (Default)" },
+        { "value": "zh", "description": "Chinese" },
+        { "value": "hi", "description": "Hindi" },
+        { "value": "es", "description": "Spanish" },
+        { "value": "fr", "description": "French" },
+        { "value": "ar", "description": "Arabic (RTL)" },
+        { "value": "bn", "description": "Bengali" },
+        { "value": "pt", "description": "Portuguese" },
+        { "value": "ru", "description": "Russian" },
+        { "value": "ur", "description": "Urdu (RTL)" },
+        { "value": "id", "description": "Indonesian" },
+        { "value": "de", "description": "German" },
+        { "value": "ja", "description": "Japanese" },
+        { "value": "vi", "description": "Vietnamese" },
+        { "value": "ko", "description": "Korean" },
+        { "value": "tr", "description": "Turkish" },
+        { "value": "it", "description": "Italian" },
+        { "value": "th", "description": "Thai" },
+        { "value": "fa", "description": "Persian (RTL)" },
+        { "value": "pl", "description": "Polish" }
+      ]
+    }
+  ]
+}

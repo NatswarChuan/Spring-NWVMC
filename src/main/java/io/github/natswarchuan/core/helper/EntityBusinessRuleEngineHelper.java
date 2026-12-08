@@ -11,6 +11,7 @@ import io.github.natswarchuan.exception.ConflictBusinessException;
 import io.github.natswarchuan.module.security.helper.RowLevelSecurityFilterHelper;
 import io.github.natswarchuan.module.security.helper.TenantSecurityFilterHelper;
 import java.lang.reflect.Field;
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -230,12 +231,15 @@ public final class EntityBusinessRuleEngineHelper {
 
   public <E> void checkDuplicateValueForField(
       final Class<E> entityClass, final Field field, final E entity) {
-    final String val = readFieldAsString(field, entity);
-    if (!isNotBlankString(val)) {
-      return;
+    EntityBusinessRuleUtil.assertUniqueFieldUnusedForEntity(jpaExecutionHelper, field, entity);
+  }
+
+  /** Enforces multi-tenant and row-level ownership prior to restoring a soft-deleted record. */
+  public <E> void assertRestoreOwnershipAllowed(final E existing, final Class<E> entityClass) {
+    assertTenantOwnershipIfPresent(existing, entityClass);
+    if (Objects.nonNull(rowLevelSecurityFilterHelper)) {
+      rowLevelSecurityFilterHelper.assertOwnership(existing, entityClass);
     }
-    EntityBusinessRuleUtil.assertUniqueFieldValueUnused(
-        jpaExecutionHelper, entityClass, field.getName(), val, extractEntityId(entity));
   }
 
   /**

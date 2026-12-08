@@ -24,8 +24,11 @@ import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
- * helper class manages tao lap, phan tich and check tinh valid of code authenticate JWT in system.
+ * Helper managing generation, parsing, and validation of signed JWT authentication tokens across the
+ * framework.
+ *
  * @author NatswarChuan
+ * @version 0.1.2
  */
 @Slf4j
 @AutoComponent
@@ -175,10 +178,11 @@ public final class JwtTokenProviderHelper {
   }
 
   /**
-   * check xem string JWT token has valid and con hieu luc hay not.
+   * Checks whether a JWT token string carries a valid signature, expected issuer, and active
+   * expiration timestamp.
    *
    * @param token JWT token string
-   * @return {@code true} if token valid, otherwise {@code false}
+   * @return {@code true} if valid and non-expired, otherwise {@code false}
    */
   public boolean validateToken(final String token) {
     if (Objects.isNull(token)) {
@@ -236,10 +240,10 @@ public final class JwtTokenProviderHelper {
   }
 
   /**
-   * extract info user {@link EnterpriseUserPrincipal} from string JWT token valid.
+   * Extracts an authenticated {@link EnterpriseUserPrincipal} from a signed JWT token string.
    *
    * @param token JWT token string
-   * @return object {@link EnterpriseUserPrincipal}
+   * @return parsed {@link EnterpriseUserPrincipal} instance
    */
   public EnterpriseUserPrincipal extractPrincipal(final String token) {
     final Claims claims = parseTokenClaims(token);
@@ -278,5 +282,10 @@ public final class JwtTokenProviderHelper {
    */
   public Collection<SecurityGrantedAuthority> extractAuthorities(final Collection<String> roles) {
     return JwtClaimsUtil.extractAuthorities(roles);
+  }
+
+  /** Returns bound framework configuration properties. */
+  public ControllerToApiProperties getFrameworkProperties() {
+    return this.frameworkProperties;
   }
 }

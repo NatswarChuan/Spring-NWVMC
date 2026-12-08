@@ -1,0 +1,207 @@
+package io.github.natswarchuan.module.cache.util;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Stateless utility methods for reading, writing, backfilling, and evicting individual Spring
+ * {@code Cache} tier instances via cached reflection metadata.
+ *
+ * @author NatswarChuan
+ * @version 0.1.2
+ * @since 2026-12-08
+ */
+@Slf4j
+public final class SpringCacheTierOpsUtil {
+
+  private SpringCacheTierOpsUtil() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /**
+   * Reads and unwraps {@code Cache.ValueWrapper#get()} from one Spring {@code Cache} tier.
+   *
+   * @param cache target Spring {@code Cache} handle
+   * @param key cache entry key
+   * @return unwrapped cached value, or {@code null} when absent
+   */
+  public static Object readSingleCacheValue(final Object cache, final String key) {
+    try {
+      final Method getMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          cache.getClass(), BridgeConstant.STR_GET, Object.class);
+      if (Objects.isNull(getMethod)) {
+        return null;
+      }
+      final Object wrapper = getMethod.invoke(cache, key);
+      if (Objects.isNull(wrapper)) {
+        return null;
+      }
+      final Method unwrap =
+          ReflectionMetadataCacheUtil.resolveMethod(wrapper.getClass(), BridgeConstant.STR_GET);
+      if (Objects.isNull(unwrap)) {
+        return null;
+      }
+      return unwrap.invoke(wrapper);
+    } catch (final Exception ex) {
+      return null;
+    }
+  }
+
+  /**
+   * Backfills preceding cache tiers sequentially using {@code value} when not already populated.
+   *
+   * @param caches ordered list of Spring {@code Cache} handles
+   * @param key cache entry key
+   * @param value resolved value to backfill
+   */
+  public static void backfillUpperTiers(
+      final List<Object> caches, final String key, final Object value) {
+    for (int i = CommonConstant.ZERO; i < caches.size(); i++) {
+      final Object cache = caches.get(i);
+      if (Objects.nonNull(readSingleCacheValue(cache, key))) {
+        break;
+      }
+      writeSingleCacheValue(cache, key, value);
+    }
+  }
+
+  /**
+   * Writes {@code key} and {@code value} to every configured Spring cache tier.
+   *
+   * @param caches ordered list of Spring {@code Cache} handles
+   * @param key cache entry key
+   * @param value cached value
+   */
+  public static void putValueAcrossTiers(
+      final List<Object> caches, final String key, final Object value) {
+    for (final Object cache : caches) {
+      writeSingleCacheValue(cache, key, value);
+    }
+  }
+
+  /**
+   * Writes one entry into a Spring {@code Cache} instance reflectively.
+   *
+   * @param cache target Spring {@code Cache} handle
+   * @param key cache entry key
+   * @param value value to store
+   */
+  public static void writeSingleCacheValue(
+      final Object cache, final String key, final Object value) {
+    try {
+      final Method putMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          cache.getClass(), BridgeConstant.STR_PUT, Object.class, Object.class);
+      if (Objects.nonNull(putMethod)) {
+        putMethod.invoke(cache, key, value);
+      }
+    } catch (final Exception ex) {
+      log.debug(CommonConstant.STR_REFLECTIVE_CAFFEINE_CACHE_MANAGER_IN, ex.getMessage(), ex);
+    }
+  }
+
+  /**
+   * Evicts one entry key from every configured Spring cache tier.
+   *
+   * @param caches ordered list of Spring {@code Cache} handles
+   * @param key cache entry key to evict
+   */
+  public static void evictKeyAcrossTiers(final List<Object> caches, final String key) {
+    for (final Object cache : caches) {
+      try {
+        final Method evictMethod = ReflectionMetadataCacheUtil.resolveMethod(
+            cache.getClass(), BridgeConstant.STR_EVICT, Object.class);
+        if (Objects.nonNull(evictMethod)) {
+          evictMethod.invoke(cache, key);
+        }
+      } catch (final Exception ex) {
+        log.debug(CommonConstant.STR_REFLECTIVE_CAFFEINE_CACHE_MANAGER_IN, ex.getMessage(), ex);
+      }
+    }
+  }
+
+  /**
+   * Clears entries matching {@code entityPrefix} on native Caffeine stores or clears full cache.
+   *
+   * @param caches ordered list of Spring {@code Cache} handles
+   * @param entityPrefix optional key prefix to evict selectively
+   */
+  public static void evictPrefixOrClearTiers(
+      final List<Object> caches, final String entityPrefix) {
+    for (final Object cache : caches) {
+      if (tryEvictPrefixFromNativeCaffeine(cache, entityPrefix)) {
+        continue;
+      }
+      clearSingleCache(cache);
+    }
+  }
+
+  /**
+   * Attempts prefix-only invalidation when the native store is a Caffeine cache instance.
+   *
+   * @param cache target Spring {@code Cache} handle
+   * @param entityPrefix key prefix to remove
+   * @return {@code true} if prefix eviction succeeded via native Caffeine map
+   */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static boolean tryEvictPrefixFromNativeCaffeine(
+      final Object cache, final String entityPrefix) {
+    if (Objects.isNull(entityPrefix)) {
+      return false;
+    }
+    try {
+      final Method getNative = ReflectionMetadataCacheUtil.resolveMethod(
+          cache.getClass(), BridgeConstant.STR_GET_NATIVE_CACHE);
+      if (Objects.isNull(getNative)) {
+        return false;
+      }
+      final Object nativeStore = getNative.invoke(cache);
+      if (nativeStore instanceof Cache<?, ?> caffeineCache) {
+        ((Cache<Object, Object>) caffeineCache)
+            .asMap()
+            .keySet()
+            .removeIf(key -> startsWithEntityPrefix(key, entityPrefix));
+        return true;
+      }
+    } catch (final Exception ex) {
+      return false;
+    }
+    return false;
+  }
+
+  /**
+   * Checks safely whether a non-null cache key begins with {@code entityPrefix}.
+   *
+   * @param key candidate cache key
+   * @param entityPrefix expected string prefix
+   * @return {@code true} when {@code key} is non-null and begins with {@code entityPrefix}
+   */
+  public static boolean startsWithEntityPrefix(final Object key, final String entityPrefix) {
+    if (Objects.isNull(key)) {
+      return false;
+    }
+    return key.toString().startsWith(entityPrefix);
+  }
+
+  /**
+   * Invokes {@code Cache#clear()} on one Spring cache tier reflectively.
+   *
+   * @param cache target Spring {@code Cache} handle
+   */
+  public static void clearSingleCache(final Object cache) {
+    try {
+      final Method clearMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          cache.getClass(), BridgeConstant.STR_CLEAR);
+      if (Objects.nonNull(clearMethod)) {
+        clearMethod.invoke(cache);
+      }
+    } catch (final Exception ex) {
+      log.debug(CommonConstant.STR_REFLECTIVE_CAFFEINE_CACHE_MANAGER_IN, ex.getMessage(), ex);
+    }
+  }
+}

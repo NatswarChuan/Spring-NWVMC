@@ -1,11 +1,13 @@
 package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.EntityMetadataDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
+import io.github.natswarchuan.common.util.CriteriaExtendedTypeUtil;
 import io.github.natswarchuan.common.util.CriteriaPredicateOperatorUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -159,7 +161,8 @@ public final class DynamicCriteriaPredicateBuilderHelper {
     for (final String fieldPath : targetFields) {
       final Path<String> path = resolveAttributePath(root, fieldPath);
       if (Objects.equals(path.getJavaType(), String.class)) {
-        orPredicates.add(cb.like(cb.lower(path), pattern));
+        orPredicates.add(
+            cb.like(cb.lower(path), pattern, EnterpriseOperationConstant.SQL_LIKE_ESCAPE_CHAR));
       }
     }
     return CriteriaPredicateOperatorUtil.combineOrPredicates(cb, orPredicates);
@@ -205,15 +208,20 @@ public final class DynamicCriteriaPredicateBuilderHelper {
       return CriteriaPredicateOperatorUtil.buildNullCheckPredicate(cb, path, filter.getRawValue());
     }
     if (Objects.equals(op, FilterOperatorConstant.OP_IN)) {
-      return path.in(
+      return CriteriaExtendedTypeUtil.buildMembershipPredicate(
+          cb,
+          path,
           valueConverterHelper.convertCsvToComparableList(
-              filter.getFieldPath(), filter.getRawValue(), path.getJavaType()));
+              filter.getFieldPath(), filter.getRawValue(), path.getJavaType()),
+          false);
     }
     if (Objects.equals(op, FilterOperatorConstant.OP_NOT_IN)) {
-      return cb.not(
-          path.in(
-              valueConverterHelper.convertCsvToComparableList(
-                  filter.getFieldPath(), filter.getRawValue(), path.getJavaType())));
+      return CriteriaExtendedTypeUtil.buildMembershipPredicate(
+          cb,
+          path,
+          valueConverterHelper.convertCsvToComparableList(
+              filter.getFieldPath(), filter.getRawValue(), path.getJavaType()),
+          true);
     }
     return dispatchRangeOrComparison(cb, path, filter);
   }
@@ -261,40 +269,14 @@ public final class DynamicCriteriaPredicateBuilderHelper {
     return cb.between(path, vals.get(CommonConstant.ZERO), vals.get(CommonConstant.ONE));
   }
 
-  /**
-   * Constructs a comparison predicate for {@link Comparable} attributes.
-   *
-   * @param <Y> the comparable attribute type
-   * @param cb the {@link CriteriaBuilder} instance
-   * @param path the attribute path
-   * @param filter the filter criteria specification
-   * @return the comparison {@link Predicate}
-   */
+  /** Constructs a comparison predicate for {@link Comparable} attributes. */
   public <Y extends Comparable<? super Y>> Predicate buildComparisonPredicate(
       final CriteriaBuilder cb,
       final Path<Y> path,
       final FilterCriteriaDto filter) {
     final Y value = valueConverterHelper.convertToComparable(
-        filter.getFieldPath(),
-        filter.getRawValue(),
-        path.getJavaType()
-    );
-    final String operator = filter.getOperator();
-    if (Objects.equals(operator, FilterOperatorConstant.OP_NE)) {
-      return cb.notEqual(path, value);
-    }
-    if (Objects.equals(operator, FilterOperatorConstant.OP_GT)) {
-      return cb.greaterThan(path, value);
-    }
-    if (Objects.equals(operator, FilterOperatorConstant.OP_GTE)) {
-      return cb.greaterThanOrEqualTo(path, value);
-    }
-    if (Objects.equals(operator, FilterOperatorConstant.OP_LT)) {
-      return cb.lessThan(path, value);
-    }
-    if (Objects.equals(operator, FilterOperatorConstant.OP_LTE)) {
-      return cb.lessThanOrEqualTo(path, value);
-    }
-    return cb.equal(path, value);
+        filter.getFieldPath(), filter.getRawValue(), path.getJavaType());
+    return CriteriaExtendedTypeUtil.buildComparisonPredicate(
+        cb, path, filter.getOperator(), value);
   }
 }

@@ -134,13 +134,10 @@ public final class ControllerProxyWriteDispatcherHelper {
     if (Objects.equals(methodName, CommonConstant.METHOD_PATCH_RFC6902)) {
       final UUID targetId = (UUID) args[CommonConstant.ZERO];
       assertExistingOwnership(entityClass, targetId, deps);
-      final E existing = deps.getCrudService().findById(entityClass, targetId);
-      final E existingSnapshot = deps.getCloneSnapshotHelper().createDetachedShallowCopy(existing);
       final List<JsonPatchOperationDto> operations =
           ControllerProxyWriteCoercionUtil.coerceToJsonPatchOperationList(args[CommonConstant.ONE]);
-      final E patched = deps.getJsonPatchEvaluatorHelper().applyPatch(existingSnapshot, operations);
-      injectTenantIdIfPresent(deps, patched);
-      return ApiResponse.success(deps.getCrudService().update(entityClass, targetId, patched));
+      return ApiResponse.success(
+          deps.getCrudService().applyJsonPatch(entityClass, targetId, operations));
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_UPSERT)) {
       final E entity = ControllerProxyWriteCoercionUtil.coerceToEntity(args[CommonConstant.ZERO], entityClass);

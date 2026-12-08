@@ -33,7 +33,7 @@ import lombok.extern.slf4j.Slf4j;
  * security schemes.
  *
  * @author NatswarChuan
- * @version 0.1.1
+ * @version 0.1.2
  * @since 2026-11-08
  */
 @Slf4j
@@ -173,10 +173,10 @@ public final class OpenApiDynamicPathsUtil {
   }
 
   /**
-   * Extracts `{variable}` placeholders from a URI path and adds them as required path parameters.
+   * Extracts {@code {variable}} placeholders from a URI path.
    *
-   * @param operation target OpenAPI Operation
    * @param fullPath endpoint URI path
+   * @return list of variable names in path order
    */
   public static List<String> extractBracedVariables(final String fullPath) {
     return OpenApiParameterSchemaUtil.extractBracedVariables(fullPath);
@@ -224,6 +224,7 @@ public final class OpenApiDynamicPathsUtil {
     for (final Map.Entry<String, PathItem> entry : OpenApiConstant.DYNAMIC_OPENAPI_PATHS.entrySet()) {
       paths.addPathItem(entry.getKey(), entry.getValue());
     }
+    OpenApiSchemaSynthesisUtil.populateRegisteredEntitySchemas(openApi);
   }
 
   /**

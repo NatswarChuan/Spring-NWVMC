@@ -4,11 +4,13 @@ package io.github.natswarchuan.config;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.I18nConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.resolver.HeaderLocaleResolver;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -67,10 +69,14 @@ public class I18nConfig {
       ReflectionMetadataCacheUtil.resolveMethod(
               sourceClass, CommonConstant.STR_SET_USE_CODE_AS_DEFAULT_MESSAGE, boolean.class)
           .invoke(source, true);
+      ReflectionMetadataCacheUtil.resolveMethod(
+              sourceClass, CommonConstant.STR_SET_FALLBACK_TO_SYSTEM_LOCALE, boolean.class)
+          .invoke(source, false);
       return source;
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_RELOADABLE_RESOURCE_BUNDL, ex.getMessage(), ex);
-      return new Object();
+      log.error(CommonConstant.STR_REFLECTIVE_RELOADABLE_RESOURCE_BUNDL, ex.getMessage(), ex);
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, ex.getMessage());
     }
   }
 

@@ -11,6 +11,7 @@ import io.github.natswarchuan.module.event.EntityStateChangedEvent;
 import io.github.natswarchuan.module.event.EntityUpdatedEvent;
 import io.github.natswarchuan.module.event.annotation.PublishCloudEvent;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -131,6 +132,36 @@ public final class EntityEventPublisherHelper {
     dispatchEvent(
         new EntityStateChangedEvent<>(entity, entityClass, fromState, toState, traceId)
     );
+  }
+
+  /** Publishes creation domain events across all entities saved during a batch write. */
+  public <E> void publishBatchCreated(final List<E> entities, final Class<E> entityClass) {
+    if (Objects.isNull(entities)) {
+      return;
+    }
+    for (final E entity : entities) {
+      publishCreated(entity, entityClass);
+    }
+  }
+
+  /** Publishes update domain events across all entities modified during a batch write. */
+  public <E> void publishBatchUpdated(final List<E> entities, final Class<E> entityClass) {
+    if (Objects.isNull(entities)) {
+      return;
+    }
+    for (final E entity : entities) {
+      publishUpdated(entity, entityClass);
+    }
+  }
+
+  /** Publishes deletion domain events across entities removed during a batch delete. */
+  public <E> void publishBatchDeleted(final List<E> entities, final Class<E> entityClass) {
+    if (Objects.isNull(entities)) {
+      return;
+    }
+    for (final E entity : entities) {
+      publishDeleted(entity, entityClass);
+    }
   }
 
   /**

@@ -13,6 +13,7 @@ import io.github.natswarchuan.exception.SubResourceNotFoundException;
 import io.github.natswarchuan.subresource.dto.SubResourceTraversalResultDto;
 import io.github.natswarchuan.subresource.dto.SubResourceTraversalStateDto;
 import io.github.natswarchuan.subresource.util.SubResourcePathParserUtil;
+import io.github.natswarchuan.subresource.util.SubResourceSecurityGuardUtil;
 import io.github.natswarchuan.subresource.util.SubResourceSegmentMatcherUtil;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -33,17 +33,37 @@ import lombok.extern.slf4j.Slf4j;
  * dynamic filtering, sorting, and pagination for 1-N and N-N collection associations.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.2
  * @since 2026-11-07
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class NestedSubResourceTraversalHelper {
 
   private final EntityManager entityManager;
   private final DynamicQueryParameterParserHelper queryParserHelper;
   private final SubResourceCollectionFilterHelper collectionFilterHelper;
+  private final SubResourceSecurityGuardHelper securityGuardHelper;
+
+  /** Backward-compatible constructor for isolated unit tests without security guard injection. */
+  public NestedSubResourceTraversalHelper(
+      final EntityManager entityManager,
+      final DynamicQueryParameterParserHelper queryParserHelper,
+      final SubResourceCollectionFilterHelper collectionFilterHelper) {
+    this(entityManager, queryParserHelper, collectionFilterHelper, null);
+  }
+
+  /** Primary DI constructor enforcing transactional boundaries, RBAC, tenancy, RLS, and masking. */
+  public NestedSubResourceTraversalHelper(
+      final EntityManager entityManager,
+      final DynamicQueryParameterParserHelper queryParserHelper,
+      final SubResourceCollectionFilterHelper collectionFilterHelper,
+      final SubResourceSecurityGuardHelper securityGuardHelper) {
+    this.entityManager = entityManager;
+    this.queryParserHelper = queryParserHelper;
+    this.collectionFilterHelper = collectionFilterHelper;
+    this.securityGuardHelper = securityGuardHelper;
+  }
 
   /**
    * Traverses and resolves arbitrary-depth nested sub-resources starting from a root entity.
@@ -62,6 +82,19 @@ public final class NestedSubResourceTraversalHelper {
       final Map<String, String> queryParams) {
     Objects.requireNonNull(rootEntityClass);
     Objects.requireNonNull(rootId);
+    if (Objects.nonNull(this.securityGuardHelper)) {
+      return this.securityGuardHelper.executeInsideTransaction(
+          () -> executeTraversalCore(rootEntityClass, rootId, request, queryParams));
+    }
+    return executeTraversalCore(rootEntityClass, rootId, request, queryParams);
+  }
+
+  /** Executes core root lookup, security validation, segment traversal, and detached masking. */
+  public <E> SubResourceTraversalResultDto executeTraversalCore(
+      final Class<E> rootEntityClass,
+      final UUID rootId,
+      final HttpServletRequest request,
+      final Map<String, String> queryParams) {
     log.info(
         LogConstant.START_METHOD_WITH_PARAM,
         LogConstant.OP_NAVIGATE_SUB_RESOURCES,
@@ -71,11 +104,15 @@ public final class NestedSubResourceTraversalHelper {
     if (Objects.isNull(rootEntity)) {
       throw new ResourceNotFoundException(rootEntityClass.getSimpleName(), String.valueOf(rootId));
     }
+    assertRootEntityGuard(rootEntityClass, rootEntity, String.valueOf(rootId));
 
     final String rawSubPath = SubResourcePathParserUtil.extractWildcardPath(request, rootId);
     final List<String> segments = SubResourcePathParserUtil.parsePathSegments(rawSubPath);
     if (segments.isEmpty()) {
-      return SubResourcePathParserUtil.buildDirectRootResult(rootEntityClass, rootId, rootEntity);
+      final SubResourceTraversalResultDto rootDto =
+          SubResourcePathParserUtil.buildDirectRootResult(rootEntityClass, rootId, rootEntity);
+      rootDto.setData(applyMaskingIfWired(rootDto.getData()));
+      return rootDto;
     }
 
     SubResourceSegmentMatcherUtil.validateNoCyclicSubResource(
@@ -92,7 +129,7 @@ public final class NestedSubResourceTraversalHelper {
         .traversalDepth(segments.size())
         .collection(state.isCollection())
         .totalElements(state.getTotalElements())
-        .data(state.getCurrentTarget())
+        .data(applyMaskingIfWired(state.getCurrentTarget()))
         .breadcrumbs(SubResourcePathParserUtil.buildBreadcrumbs(rootEntityClass, segments))
         .evaluatedAt(Instant.now())
         .build();
@@ -158,6 +195,7 @@ public final class NestedSubResourceTraversalHelper {
       final SubResourceTraversalStateDto state, final String segment) {
     if (state.isCollection()) {
       final Object matched = resolveCollectionItemById(state.getCurrentTarget(), segment);
+      assertChildGuardIfWired(matched, segment);
       return SubResourceTraversalStateDto.builder()
           .currentTarget(matched)
           .collection(false)
@@ -167,12 +205,14 @@ public final class NestedSubResourceTraversalHelper {
     final Object resolvedField =
         resolveEntityFieldOrAssociation(state.getCurrentTarget(), segment);
     if (resolvedField instanceof Collection<?> col) {
+      final List<Object> activeItems = SubResourceSecurityGuardUtil.filterActiveElements(col);
       return SubResourceTraversalStateDto.builder()
-          .currentTarget(col)
+          .currentTarget(activeItems)
           .collection(true)
-          .totalElements(col.size())
+          .totalElements(activeItems.size())
           .build();
     }
+    assertChildGuardIfWired(resolvedField, segment);
     return SubResourceTraversalStateDto.builder()
         .currentTarget(resolvedField)
         .collection(false)
@@ -180,12 +220,39 @@ public final class NestedSubResourceTraversalHelper {
         .build();
   }
 
+  /** Evaluates root soft-delete and RBAC/tenancy/RLS guards. */
+  public void assertRootEntityGuard(
+      final Class<?> rootClass, final Object rootEntity, final String idText) {
+    if (Objects.nonNull(this.securityGuardHelper)) {
+      this.securityGuardHelper.assertRootEntityAccess(rootClass, rootEntity, idText);
+      return;
+    }
+    if (SubResourceSecurityGuardUtil.isSoftDeletedEntity(rootEntity)) {
+      throw new ResourceNotFoundException(rootClass.getSimpleName(), idText);
+    }
+  }
+
+  /** Evaluates child entity security when {@link SubResourceSecurityGuardHelper} is active. */
+  public void assertChildGuardIfWired(final Object candidate, final String segment) {
+    if (Objects.nonNull(this.securityGuardHelper)) {
+      this.securityGuardHelper.assertChildAccessIfApplicable(candidate, segment);
+    }
+  }
+
+  /** Applies detached {@code @FieldSecurity} response masking when security guard is wired. */
+  public Object applyMaskingIfWired(final Object payload) {
+    if (Objects.isNull(this.securityGuardHelper)) {
+      return payload;
+    }
+    return this.securityGuardHelper.applyDetachedMasking(payload);
+  }
+
   /**
-   * Resolves an attribute, singular association, or collection field on a single entity instance.
+   * Resolves an association field on a single entity instance while rejecting scalar attributes.
    *
    * @param target entity instance
-   * @param segment attribute or relation name segment
-   * @return resolved property value
+   * @param segment association relation name segment
+   * @return resolved association value
    */
   public Object resolveEntityFieldOrAssociation(final Object target, final String segment) {
     if (Objects.isNull(target)) {
@@ -196,6 +263,7 @@ public final class NestedSubResourceTraversalHelper {
     if (Objects.isNull(matchedProperty)) {
       throw new SubResourceNotFoundException(target.getClass().getSimpleName(), segment);
     }
+    SubResourceSecurityGuardUtil.assertTraversableAssociation(target, matchedProperty);
     return PureJavaBeanAccessorUtil.getPropertyValue(target, matchedProperty);
   }
 

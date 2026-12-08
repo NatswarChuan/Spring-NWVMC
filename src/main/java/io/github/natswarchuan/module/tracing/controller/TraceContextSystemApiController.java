@@ -3,7 +3,10 @@ package io.github.natswarchuan.module.tracing.controller;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.util.SurfaceAccessGuardrailUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoRestController;
@@ -29,6 +32,18 @@ import org.slf4j.MDC;
 @Tag(name = OpenApiConstant.TAG_OBSERVABILITY, description = OpenApiConstant.TAG_OBSERVABILITY_DESC)
 public class TraceContextSystemApiController {
 
+  private final ControllerToApiProperties frameworkProperties;
+
+  /** Default constructor for unit tests without runtime properties binding. */
+  public TraceContextSystemApiController() {
+    this(null);
+  }
+
+  /** Primary DI constructor enforcing admin gating on system trace telemetry. */
+  public TraceContextSystemApiController(final ControllerToApiProperties frameworkProperties) {
+    this.frameworkProperties = frameworkProperties;
+  }
+
   /**
    * Retrieves the current W3C TraceContext parameters active in the SLF4J MDC context.
    *
@@ -50,6 +65,8 @@ public class TraceContextSystemApiController {
         description = OpenApiConstant.RESPONSE_500_DESC)
   })
   public ApiResponse<W3cTraceContextDto> getActiveTraceContext() {
+    SurfaceAccessGuardrailUtil.assertAdminOrDevModeAccess(
+        this.frameworkProperties, SecurityConstant.RESOURCE_ADMIN_TELEMETRY);
     final String resolvedTraceId = resolveMdcOrDefault(
         CommonConstant.KEY_TRACE_ID,
         BridgeConstant.DEFAULT_ZERO_TRACE_ID

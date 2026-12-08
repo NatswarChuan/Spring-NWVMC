@@ -30,7 +30,8 @@ public interface AutoKeysetApi<E> {
       @AutoParam(name = ApiEndpointConstant.PARAM_AFTER_ID, required = false) String afterId,
       @AutoParam(
               name = ApiEndpointConstant.PARAM_SIZE,
-              defaultValue = ApiEndpointConstant.DEFAULT_SIZE_STR)
+              required = false,
+              defaultValue = ApiEndpointConstant.UNSPECIFIED_SIZE_STR)
           int size,
-      @AutoParam Map<String, String> queryParams);
+      @AutoParam(required = false) Map<String, String> queryParams);
 }

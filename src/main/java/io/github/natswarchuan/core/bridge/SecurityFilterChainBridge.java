@@ -9,6 +9,7 @@ import io.github.natswarchuan.common.context.DynamicFilterChain;
 import io.github.natswarchuan.common.util.MethodHandleCacheUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.exception.ProxyInvocationException;
 import io.github.natswarchuan.filter.TraceIdFilter;
 import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
@@ -110,8 +111,9 @@ public final class SecurityFilterChainBridge {
           .invoke(source, SecurityConstant.CORS_PATH_ALL, config);
       return source;
     } catch (final Throwable ex) {
-      log.warn(CommonConstant.STR_REFLECTIVE_CREATE_CORS_CONFIGURATION, ex.getMessage(), ex);
-      return new Object();
+      log.error(CommonConstant.STR_REFLECTIVE_CREATE_CORS_CONFIGURATION, ex.getMessage(), ex);
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, ex.getMessage());
     }
   }
 
@@ -229,11 +231,19 @@ public final class SecurityFilterChainBridge {
    */
   public static void registerTraceAndJwtFilter(
       final Object http, final JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
-    final TraceIdFilter traceIdFilter = new TraceIdFilter();
+    final Object appCtx = SecurityExposurePolicyBridge.resolveApplicationContext(http);
+    TraceIdFilter traceIdFilter = null;
+    if (Objects.nonNull(appCtx)) {
+      traceIdFilter = SpringRuntimeBridge.getBean(appCtx, TraceIdFilter.class);
+    }
+    if (Objects.isNull(traceIdFilter)) {
+      traceIdFilter = new TraceIdFilter();
+    }
+    final TraceIdFilter activeTraceFilter = traceIdFilter;
     final Filter servletJwtFilter =
         (ServletRequest req, ServletResponse res, FilterChain chain) ->
             SecurityCustomizerProxyBridge.executeTraceAndJwtFilter(
-                traceIdFilter, jwtAuthenticationFilter, req, res, chain);
+                activeTraceFilter, jwtAuthenticationFilter, req, res, chain);
     final Class<?> usernameFilterClass =
         ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_USERNAME_PASSWORD_AUTH_FILTER);
     invokeAccessibleMethod(

@@ -183,6 +183,9 @@ public final class ApiEndpointConstant {
   /** Default page size string value for @RequestParam. */
   public static final String DEFAULT_SIZE_STR = "20";
 
+  /** Sentinel page size string indicating omitted size delegates to configured default-page-size. */
+  public static final String UNSPECIFIED_SIZE_STR = "-1";
+
   /** Default Top-N limit string value for @RequestParam. */
   public static final String DEFAULT_TOP_LIMIT_STR = "5";
 

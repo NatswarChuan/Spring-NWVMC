@@ -131,7 +131,8 @@ public final class EntityNumericWorkflowUtil {
   }
 
   /**
-   * Writes the {@link BigDecimal} value to the entity field in its declared wrapper type.
+   * Writes the {@link BigDecimal} value to the entity field in its declared wrapper or primitive
+   * type using exact integer/long overflow verification.
    *
    * @param <E> entity type
    * @param field numeric target field
@@ -145,16 +146,60 @@ public final class EntityNumericWorkflowUtil {
       EntityAutoValueFormulaUtil.writeFieldValue(field, entity, value);
       return;
     }
-    if (Objects.equals(type, Long.class)) {
-      EntityAutoValueFormulaUtil.writeFieldValue(field, entity, value.longValue());
+    if (isLongOrPrimitive(type)) {
+      EntityAutoValueFormulaUtil.writeFieldValue(
+          field, entity, toExactLong(field.getName(), value));
       return;
     }
-    if (Objects.equals(type, Integer.class)) {
-      EntityAutoValueFormulaUtil.writeFieldValue(field, entity, value.intValue());
+    if (isIntegerOrPrimitive(type)) {
+      EntityAutoValueFormulaUtil.writeFieldValue(
+          field, entity, toExactInteger(field.getName(), value));
       return;
     }
-    if (Objects.equals(type, Double.class)) {
+    if (isDoubleOrPrimitive(type)) {
       EntityAutoValueFormulaUtil.writeFieldValue(field, entity, value.doubleValue());
+    }
+  }
+
+  /** Checks boxed or primitive long type. */
+  public static boolean isLongOrPrimitive(final Class<?> type) {
+    if (Objects.equals(type, Long.class)) {
+      return true;
+    }
+    return Objects.equals(type, long.class);
+  }
+
+  /** Checks boxed or primitive integer type. */
+  public static boolean isIntegerOrPrimitive(final Class<?> type) {
+    if (Objects.equals(type, Integer.class)) {
+      return true;
+    }
+    return Objects.equals(type, int.class);
+  }
+
+  /** Checks boxed or primitive double type. */
+  public static boolean isDoubleOrPrimitive(final Class<?> type) {
+    if (Objects.equals(type, Double.class)) {
+      return true;
+    }
+    return Objects.equals(type, double.class);
+  }
+
+  /** Converts {@link BigDecimal} to exact {@code long}, failing fast on overflow/fraction. */
+  public static long toExactLong(final String fieldName, final BigDecimal value) {
+    try {
+      return value.longValueExact();
+    } catch (final ArithmeticException ex) {
+      throw new InvalidParameterException(fieldName, value.toPlainString());
+    }
+  }
+
+  /** Converts {@link BigDecimal} to exact {@code int}, failing fast on overflow/fraction. */
+  public static int toExactInteger(final String fieldName, final BigDecimal value) {
+    try {
+      return value.intValueExact();
+    } catch (final ArithmeticException ex) {
+      throw new InvalidParameterException(fieldName, value.toPlainString());
     }
   }
 

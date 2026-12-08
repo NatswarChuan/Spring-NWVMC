@@ -2,10 +2,13 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.util.CriteriaExtendedTypeUtil;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -159,7 +162,27 @@ public final class CriteriaValueConverterHelper {
     if (Objects.equals(targetType, LocalDateTime.class)) {
       return (C) LocalDateTime.parse(trimmed);
     }
+    if (Objects.equals(targetType, Instant.class)) {
+      return (C) CriteriaExtendedTypeUtil.parseInstant(trimmed);
+    }
+    if (Objects.equals(targetType, OffsetDateTime.class)) {
+      return (C) CriteriaExtendedTypeUtil.parseOffsetDateTime(trimmed);
+    }
+    if (targetType.isEnum()) {
+      return resolveEnumComparable(targetType, trimmed);
+    }
     return (C) trimmed;
+  }
+
+  /** Resolves an enum comparable or throws {@link InvalidParameterException} when unmatched. */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public <C extends Comparable<? super C>> C resolveEnumComparable(
+      final Class<?> targetType, final String trimmed) {
+    final Comparable<?> matched = CriteriaExtendedTypeUtil.parseEnumConstant(targetType, trimmed);
+    if (Objects.isNull(matched)) {
+      throw new InvalidParameterException(CommonConstant.STR_VALUE, trimmed);
+    }
+    return (C) matched;
   }
 
   /**

@@ -89,10 +89,8 @@ public final class CacheEngineFactoryHelper {
     try {
       final Class<?> clazz =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CAFFEINE_CACHE_MANAGER);
-      final Object cacheManager = ReflectionMetadataCacheUtil.resolveConstructor(clazz, String[].class)
-          .newInstance(
-              (Object) new String[]{CacheConstant.CACHE_ENTITY_METADATA, CacheConstant.CACHE_ENTITY_BY_ID}
-          );
+      final Object cacheManager =
+          ReflectionMetadataCacheUtil.resolveConstructor(clazz).newInstance();
       final Object caffeine = Caffeine.newBuilder()
           .initialCapacity(effectiveProps.getInitialCapacity())
           .maximumSize(effectiveProps.getMaximumSize())
@@ -202,10 +200,7 @@ public final class CacheEngineFactoryHelper {
     try {
       final Class<?> clazz =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CONCURRENT_MAP_CACHE_MANAGER);
-      return ReflectionMetadataCacheUtil.resolveConstructor(clazz, String[].class)
-          .newInstance(
-              (Object) new String[]{CacheConstant.CACHE_ENTITY_METADATA, CacheConstant.CACHE_ENTITY_BY_ID}
-          );
+      return ReflectionMetadataCacheUtil.resolveConstructor(clazz).newInstance();
     } catch (final Exception ex) {
       return null;
     }

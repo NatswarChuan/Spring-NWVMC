@@ -248,4 +248,85 @@ public final class LogConstant {
 
   /** Log operation identifier for multi-tenant query scoping and injection. */
   public static final String OP_TENANT_SECURITY = "tenantSecurityFilter";
+
+  /** Log operation identifier for capturing and binding proxy ThreadLocal state. */
+  public static final String OP_BIND_PROXY_THREAD_LOCALS = "bindAndCapturePrevious";
+
+  /** Log operation identifier for restoring proxy ThreadLocal state. */
+  public static final String OP_RESTORE_PROXY_THREAD_LOCALS = "restorePrevious";
+
+  /** Log operation identifier for retrieving proxy managed entity class. */
+  public static final String OP_PROXY_GET_ENTITY_CLASS = "getEntityClass";
+
+  /** Log operation identifier for top-level proxy InvocationHandler dispatch. */
+  public static final String OP_PROXY_INVOKE = "invoke";
+
+  /** Log operation identifier for executing protected proxy endpoint pipeline. */
+  public static final String OP_PROXY_PROTECTED_DISPATCH = "invokeProtectedOperation";
+
+  /** Log operation identifier for finalizing successful proxy execution. */
+  public static final String OP_PROXY_FINALIZE_SUCCESS = "finalizeSuccessfulInvocation";
+
+  /** Log operation identifier for recording failed proxy execution outcome. */
+  public static final String OP_PROXY_RECORD_FAILURE = "recordFailureOutcome";
+
+  /** Log operation identifier for recording circuit breaker failure telemetry. */
+  public static final String OP_PROXY_RECORD_CIRCUIT_FAILURE = "recordCircuitFailureIfPresent";
+
+  /** Log operation identifier for recording successful proxy outcome telemetry. */
+  public static final String OP_PROXY_RECORD_SUCCESS = "recordSuccessOutcome";
+
+  /** Log operation identifier for dispatching target override/special/CRUD operation. */
+  public static final String OP_PROXY_EXECUTE_OPERATION = "executeOperation";
+
+  /** Log operation identifier for handling standard java.lang.Object proxy calls. */
+  public static final String OP_PROXY_HANDLE_OBJECT_METHOD = "handleObjectStandardMethod";
+
+  /** Log operation identifier for retry-wrapped proxy execution. */
+  public static final String OP_PROXY_EXECUTE_RETRY = "executeWithRetryIfConfigured";
+
+  /** Log operation identifier for individual Resilience4j retry attempts. */
+  public static final String OP_PROXY_INVOKE_RETRY = "invokeForRetry";
+
+  /** Log operation identifier for acquiring runtime security/resilience guards prior to dispatch. */
+  public static final String OP_PREPARE_PROTECTED_GUARDS = "prepareProtectedGuards";
+
+  /** Log operation identifier for finalizing response transforms after guard execution. */
+  public static final String OP_FINALIZE_GUARD_SUCCESS = "finalizeGuardSuccess";
+
+  /** Log operation identifier for recording guard cleanup and failure metrics. */
+  public static final String OP_RECORD_GUARD_FAILURE = "recordGuardFailure";
+
+  /** Log operation identifier for resolving request locale from HTTP headers. */
+  public static final String OP_RESOLVE_LOCALE = "resolveLocale";
+
+  /** Log operation identifier for resolving configured supported locale tags. */
+  public static final String OP_RESOLVE_CONFIGURED_TAGS = "resolveConfiguredTagsList";
+
+  /** Log operation identifier for resolving configured default language tag. */
+  public static final String OP_RESOLVE_CONFIGURED_DEFAULT_TAG = "resolveConfiguredDefaultTag";
+
+  /** Log operation identifier for unsupported mutable locale assignment attempt. */
+  public static final String OP_SET_LOCALE = "setLocale";
+
+  /** Log operation identifier for creating Spring LocaleResolver dynamic proxy. */
+  public static final String OP_CREATE_LOCALE_PROXY = "createProxy";
+
+  /** Log operation identifier for resolving configured fallback Locale object. */
+  public static final String OP_RESOLVE_DEFAULT_LOCALE = "resolveConfiguredDefaultLocale";
+
+  /** Log operation identifier for matching Accept-Language header against supported locales. */
+  public static final String OP_MATCH_ACCEPT_LANGUAGE = "matchFromAcceptLanguage";
+
+  /** Log operation identifier for fault-tolerant LanguageRange parsing. */
+  public static final String OP_PARSE_LANGUAGE_RANGES = "parseLanguageRangesSafe";
+
+  /** Log operation identifier for matching single language tag against supported locales. */
+  public static final String OP_MATCH_SUPPORTED_LOCALE = "matchSupportedLocale";
+
+  /** Log operation identifier for assembling configured Locale list. */
+  public static final String OP_GET_SUPPORTED_LOCALES = "getSupportedLocalesList";
+
+  /** Log operation identifier for appending non-blank language tags into Locale list. */
+  public static final String OP_ADD_LOCALE_IF_VALID = "addLocaleIfValid";
 }

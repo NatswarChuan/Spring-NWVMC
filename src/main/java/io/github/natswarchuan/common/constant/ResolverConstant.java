@@ -57,5 +57,17 @@ public final class ResolverConstant {
 
   /** Handle return value method name string. */
   public static final String METHOD_HANDLE_RETURN_VALUE = "handleReturnValue";
+
+  /** Annotation attribute name for required parameter enforcement. */
+  public static final String ATTR_REQUIRED = "required";
+
+  /** Regex matching JDK synthetic parameter names generated when compiler omits {@code -parameters}. */
+  public static final String REGEX_SYNTHETIC_ARG_NAME = "^arg\\d+$";
+
+  /** Spring stereotype RestController simple class name. */
+  public static final String ANNOTATION_REST_CONTROLLER = "RestController";
+
+  /** Spring stereotype Controller simple class name. */
+  public static final String ANNOTATION_CONTROLLER = "Controller";
 }
 

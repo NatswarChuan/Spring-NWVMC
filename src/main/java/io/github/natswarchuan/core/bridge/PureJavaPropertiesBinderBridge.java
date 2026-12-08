@@ -1,11 +1,11 @@
 package io.github.natswarchuan.core.bridge;
 
-import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
-
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.helper.MessageHelper;
+import io.github.natswarchuan.common.util.PropertyKeySuggestionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.common.util.StartupDiagnosticsUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.FileStorageProperties;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
@@ -46,18 +46,55 @@ public final class PureJavaPropertiesBinderBridge {
    */
   public static void bindAndRegisterProperties(
       final Object applicationContext, final Object beanFactory) {
-    final ControllerToApiProperties mainProps = bindPropertiesOrDefault(
-        applicationContext,
-        CommonConstant.CONFIG_PREFIX_FRAMEWORK,
-        ControllerToApiProperties.class);
+    bindAndRegisterPropertiesFromEnvironment(
+        extractEnvironmentOrNull(applicationContext), beanFactory);
+  }
+
+  /**
+   * Binds and registers {@link ControllerToApiProperties} and {@link FileStorageProperties}
+   * directly from a Spring {@code Environment}, warning on unknown {@code app.framework.*} keys.
+   *
+   * @param environment host Spring Environment (nullable)
+   * @param beanFactory host ConfigurableListableBeanFactory or BeanDefinitionRegistry
+   */
+  public static void bindAndRegisterPropertiesFromEnvironment(
+      final Object environment, final Object beanFactory) {
+    PropertyKeySuggestionUtil.warnOnUnknownFrameworkProperties(environment);
+    final ControllerToApiProperties mainProps =
+        bindPropertiesFromEnvironmentOrDefault(
+            environment, CommonConstant.CONFIG_PREFIX_FRAMEWORK, ControllerToApiProperties.class);
     StartupDiagnosticsUtil.validateAndHardenProperties(mainProps);
     PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
         beanFactory, CommonConstant.STR_CONTROLLER_TO_API_PROPERTIES, mainProps);
 
-    final FileStorageProperties storageProps = bindPropertiesOrDefault(
-        applicationContext, StorageConstant.CONFIG_PREFIX_STORAGE, FileStorageProperties.class);
+    final FileStorageProperties storageProps =
+        bindPropertiesFromEnvironmentOrDefault(
+            environment, StorageConstant.CONFIG_PREFIX_STORAGE, FileStorageProperties.class);
     PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
         beanFactory, CommonConstant.STR_FILE_STORAGE_PROPERTIES, storageProps);
+  }
+
+  /**
+   * Extracts the Spring {@code Environment} reflectively from an ApplicationContext or returns null.
+   *
+   * @param applicationContext host ApplicationContext (nullable)
+   * @return resolved Environment or {@code null}
+   */
+  public static Object extractEnvironmentOrNull(final Object applicationContext) {
+    if (Objects.isNull(applicationContext)) {
+      return null;
+    }
+    final Method getEnv =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            applicationContext.getClass(), CommonConstant.STR_GET_ENVIRONMENT);
+    if (Objects.isNull(getEnv)) {
+      return null;
+    }
+    try {
+      return getEnv.invoke(applicationContext);
+    } catch (final Exception ex) {
+      return null;
+    }
   }
 
   /**
@@ -73,107 +110,34 @@ public final class PureJavaPropertiesBinderBridge {
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T> T bindPropertiesOrDefault(
       final Object applicationContext, final String prefix, final Class<T> targetClass) {
-    if (Objects.isNull(applicationContext)) {
-      return instantiateQuietly(targetClass);
-    }
-    final Method getEnv = ReflectionMetadataCacheUtil.resolveMethod(
-        applicationContext.getClass(), CommonConstant.STR_GET_ENVIRONMENT);
-    if (Objects.isNull(getEnv)) {
-      return instantiateQuietly(targetClass);
-    }
-    final Class<?> binderClass =
-        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_BINDER);
-    if (Objects.isNull(binderClass)) {
-      return instantiateQuietly(targetClass);
-    }
-    return invokeSpringBinderOrFailFast(
-        applicationContext, getEnv, binderClass, prefix, targetClass);
+    return PropertyBinderReflectionBridge.bindPropertiesFromEnvironmentOrDefault(
+        extractEnvironmentOrNull(applicationContext), prefix, targetClass);
   }
 
   /**
-   * Executes Spring Boot property binding against the host environment and fails fast with
-   * {@link InvalidConfigurationException} when property coercion or validation rejects config.
+   * Binds a configuration properties class directly from a Spring {@code Environment} or falls back
+   * to its default constructor.
    *
    * @param <T> properties type
-   * @param applicationContext host ApplicationContext
-   * @param getEnv resolved getEnvironment method
-   * @param binderClass resolved Binder class
+   * @param environment host Environment (nullable)
    * @param prefix property prefix
    * @param targetClass target properties class
    * @return bound or default properties instance
    */
-  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
-  public static <T> T invokeSpringBinderOrFailFast(
-      final Object applicationContext,
-      final Method getEnv,
-      final Class<?> binderClass,
-      final String prefix,
-      final Class<T> targetClass) {
-    try {
-      final Object environment = getEnv.invoke(applicationContext);
-      if (Objects.isNull(environment)) {
-        return instantiateQuietly(targetClass);
-      }
-      final Class<?> envClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_ENVIRONMENT);
-      final Object binder =
-          ReflectionMetadataCacheUtil.resolveMethod(binderClass, CommonConstant.GETTER_PREFIX, envClass)
-              .invoke(null, environment);
-      final Object bound =
-          ReflectionMetadataCacheUtil.resolveMethod(
-                  binderClass, CommonConstant.STR_BIND_OR_CREATE, String.class, Class.class)
-              .invoke(binder, prefix, targetClass);
-      if (Objects.nonNull(bound)) {
-        return (T) bound;
-      }
-      return instantiateQuietly(targetClass);
-    } catch (final InvocationTargetException ex) {
-      final Throwable cause = resolveCauseOrSelf(ex);
-      log.error(CommonConstant.LOG_PROPERTY_BINDING_FAILED, prefix, cause.getMessage(), cause);
-      throw new InvalidConfigurationException(
-          CommonConstant.ERR_PROPERTY_BINDING_FAILED,
-          String.format(
-              CommonConstant.MSG_PROPERTY_BINDING_FAILED, prefix, cause.getMessage()));
-    } catch (final Exception ex) {
-      log.error(CommonConstant.LOG_PROPERTY_BINDING_FAILED, prefix, ex.getMessage(), ex);
-      throw new InvalidConfigurationException(
-          CommonConstant.ERR_PROPERTY_BINDING_FAILED,
-          String.format(CommonConstant.MSG_PROPERTY_BINDING_FAILED, prefix, ex.getMessage()));
-    }
+  public static <T> T bindPropertiesFromEnvironmentOrDefault(
+      final Object environment, final String prefix, final Class<T> targetClass) {
+    return PropertyBinderReflectionBridge.bindPropertiesFromEnvironmentOrDefault(
+        environment, prefix, targetClass);
   }
 
-  /**
-   * Unwraps the target cause from an {@link InvocationTargetException} when present.
-   *
-   * @param ex invocation exception
-   * @return underlying cause or self
-   */
+  /** Unwraps target exception cause when present. */
   public static Throwable resolveCauseOrSelf(final InvocationTargetException ex) {
-    final Throwable target = ex.getTargetException();
-    if (Objects.nonNull(target)) {
-      return target;
-    }
-    return ex;
+    return PropertyBinderReflectionBridge.resolveCauseOrSelf(ex);
   }
 
-  /**
-   * Instantiates a target properties class via its cached no-arg constructor.
-   *
-   * @param <T> target type
-   * @param targetClass target class
-   * @return new instance or {@code null}
-   */
-  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  /** Instantiates a target properties class via cached no-arg constructor. */
   public static <T> T instantiateQuietly(final Class<T> targetClass) {
-    try {
-      final Constructor<?> ctor = ReflectionMetadataCacheUtil.resolveConstructor(targetClass);
-      if (Objects.nonNull(ctor)) {
-        return (T) ctor.newInstance();
-      }
-    } catch (final Exception ignored) {
-      return null;
-    }
-    return null;
+    return PropertyBinderReflectionBridge.instantiateQuietly(targetClass);
   }
 
   /**

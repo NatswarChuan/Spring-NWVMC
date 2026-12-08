@@ -3,6 +3,8 @@ package io.github.natswarchuan.module.graphql.controller;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
+import io.github.natswarchuan.common.util.SurfaceAccessGuardrailUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoBody;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
@@ -13,11 +15,11 @@ import io.github.natswarchuan.module.graphql.dto.GraphQLRequestDto;
 import io.github.natswarchuan.module.graphql.dto.GraphQLResponseDto;
 import io.github.natswarchuan.module.graphql.helper.DynamicGraphQLExecutionHelper;
 import io.github.natswarchuan.module.graphql.helper.DynamicGraphQLSchemaGeneratorHelper;
+import io.github.natswarchuan.module.graphql.util.GraphQLQueryGuardUtil;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -26,18 +28,35 @@ import lombok.extern.slf4j.Slf4j;
  * <p>Pure Java controller declaring zero compile-time Spring imports.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.2
  * @since 2026-11-07
  */
 @Slf4j
 @AutoComponent
 @AutoRestController(path = "/api/v1/graphql")
 @Tag(name = OpenApiConstant.TAG_GRAPHQL, description = OpenApiConstant.TAG_GRAPHQL_DESC)
-@RequiredArgsConstructor
 public class GraphQLDynamicApiController {
 
   private final DynamicGraphQLExecutionHelper executionHelper;
   private final DynamicGraphQLSchemaGeneratorHelper schemaGeneratorHelper;
+  private final ControllerToApiProperties frameworkProperties;
+
+  /** Backward-compatible constructor for unit tests without properties binding. */
+  public GraphQLDynamicApiController(
+      final DynamicGraphQLExecutionHelper executionHelper,
+      final DynamicGraphQLSchemaGeneratorHelper schemaGeneratorHelper) {
+    this(executionHelper, schemaGeneratorHelper, null);
+  }
+
+  /** Primary DI constructor enforcing GraphQL introspection and Studio surface policies. */
+  public GraphQLDynamicApiController(
+      final DynamicGraphQLExecutionHelper executionHelper,
+      final DynamicGraphQLSchemaGeneratorHelper schemaGeneratorHelper,
+      final ControllerToApiProperties frameworkProperties) {
+    this.executionHelper = executionHelper;
+    this.schemaGeneratorHelper = schemaGeneratorHelper;
+    this.frameworkProperties = frameworkProperties;
+  }
 
   /**
    * Generates and returns the complete GraphQL Schema Definition Language (SDL) string.
@@ -61,6 +80,7 @@ public class GraphQLDynamicApiController {
   })
   public String getGraphQLSchema() {
     log.info(GraphQLConstant.LOG_SCHEMA_REQUEST);
+    GraphQLQueryGuardUtil.assertIntrospectionAllowed(this.frameworkProperties);
     return schemaGeneratorHelper.generateSchemaSdl();
   }
 
@@ -84,6 +104,8 @@ public class GraphQLDynamicApiController {
   @Hidden
   @AutoGet("/explorer")
   public String getGraphQLExplorer() {
+    SurfaceAccessGuardrailUtil.assertStudioAndAdminAccess(this.frameworkProperties);
+    GraphQLQueryGuardUtil.assertIntrospectionAllowed(this.frameworkProperties);
     return CommonConstant.STR_DOCTYPE_HTML_HTML_HEAD_TITLE_SPRING;
   }
 

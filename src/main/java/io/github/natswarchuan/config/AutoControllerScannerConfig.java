@@ -5,11 +5,14 @@ import io.github.natswarchuan.core.proxy.helper.DynamicControllerProxyRegistrarH
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.constant.ResolverConstant;
+import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
 import io.github.natswarchuan.common.util.PureJavaClasspathScannerUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
@@ -110,6 +113,7 @@ public class AutoControllerScannerConfig {
    * @param basePackage package name
    */
   public void scanSingleBasePackage(final String basePackage) {
+    rejectMisplacedConcreteControllers(basePackage);
     final List<Class<?>> candidates = PureJavaClasspathScannerUtil.scanPackageForAnnotatedInterfaces(
         basePackage,
         AutoRestController.class
@@ -120,6 +124,38 @@ public class AutoControllerScannerConfig {
         log.info(CommonConstant.STR_REGISTERING_DYNAMIC_CONTROLLER_PROXY, candidate.getName());
         proxyRegistrarHelper.createAndRegisterControllerProxy(candidate);
       }
+    }
+  }
+
+  /**
+   * Fails fast when a host package places {@link AutoRestController} on a concrete class lacking
+   * Spring MVC stereotype annotations instead of declaring a pure Java interface.
+   *
+   * @param basePackage scanned application package
+   */
+  public void rejectMisplacedConcreteControllers(final String basePackage) {
+    if (Objects.isNull(basePackage)) {
+      return;
+    }
+    if (basePackage.startsWith(CommonConstant.BASE_SCAN_PACKAGE)) {
+      return;
+    }
+    final List<Class<?>> concreteClasses =
+        PureJavaClasspathScannerUtil.scanPackageForAnnotatedClasses(
+            basePackage, AutoRestController.class);
+    for (final Class<?> concreteClass : concreteClasses) {
+      if (AnnotationReflectionUtil.hasAnnotation(
+          concreteClass, ResolverConstant.ANNOTATION_REST_CONTROLLER)) {
+        continue;
+      }
+      if (AnnotationReflectionUtil.hasAnnotation(
+          concreteClass, ResolverConstant.ANNOTATION_CONTROLLER)) {
+        continue;
+      }
+      throw new InvalidConfigurationException(
+          CommonConstant.ERR_CONCRETE_AUTO_REST_CONTROLLER,
+          String.format(
+              CommonConstant.MSG_CONCRETE_AUTO_REST_CONTROLLER, concreteClass.getName()));
     }
   }
 }

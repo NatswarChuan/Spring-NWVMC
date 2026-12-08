@@ -100,7 +100,8 @@ public final class DevStudioHtmlMarkupConstant {
   public static final String BUTTON_CLOSE = "</button>";
 
   /** JWT input prefix up to placeholder. */
-  public static final String INPUT_JWT_OPEN = "<input id=\"jwtTokenInput\" type=\"text\" placeholder=\"";
+  public static final String INPUT_JWT_OPEN =
+      "<input id=\"jwtTokenInput\" type=\"text\" dir=\"ltr\" placeholder=\"";
 
   /** JWT input closing suffix. */
   public static final String INPUT_JWT_CLOSE = "\" style=\"width:45%;\" />";
@@ -132,17 +133,17 @@ public final class DevStudioHtmlMarkupConstant {
   public static final String PRESET_GRAPHQL_ATTR =
       "presetGraphqlSchema\" onclick=\"loadPreset('GET','/api/v1/graphql/schema','')";
 
-  /** List product catalogs preset attribute fragment. */
+  /** List primary resource fallback preset attribute fragment. */
   public static final String PRESET_PRODUCTS_ATTR =
-      "presetProducts\" onclick=\"loadPreset('GET','/api/v1/product-catalogs','')";
+      "presetProducts\" onclick=\"loadPreset('GET','/api/v1/system/customizers','')";
 
-  /** Create product catalog preset attribute fragment invoking quote-safe JS helper. */
+  /** Create primary resource preset attribute fragment invoking quote-safe JS helper. */
   public static final String PRESET_CREATE_ATTR =
       "presetCreateProduct\" onclick=\"loadCreateProductPreset()";
 
-  /** Policy summary preset attribute fragment. */
+  /** Policy summary fallback preset attribute fragment. */
   public static final String PRESET_POLICY_ATTR =
-      "presetPolicy\" onclick=\"loadPreset('GET','/api/v1/subscription-contracts/policy-summary','')";
+      "presetPolicy\" onclick=\"loadPreset('GET','/api/v1/system/customizers','')";
 
   /** Ordered preset button attribute fragments matching {@code DevStudioI18nConstant.PRESET_KEYS}. */
   public static final List<String> PRESET_ATTRS =
@@ -158,7 +159,7 @@ public final class DevStudioHtmlMarkupConstant {
 
   /** URL input prefix up to placeholder. */
   public static final String INPUT_TEST_OPEN =
-      "<input id=\"testInput\" type=\"text\" value=\"/api/v1/system/customizers\" placeholder=\"";
+      "<input id=\"testInput\" type=\"text\" dir=\"ltr\" value=\"/api/v1/system/customizers\" placeholder=\"";
 
   /** URL input closing suffix. */
   public static final String INPUT_TEST_CLOSE = "\" />";
@@ -168,14 +169,15 @@ public final class DevStudioHtmlMarkupConstant {
       "<button id=\"btnExecuteQuery\" onclick=\"runTest()\" class=\"btn btn-primary\" style=\"border:none;cursor:pointer;\">";
 
   /** Request body textarea opener up to placeholder. */
-  public static final String TEXTAREA_BODY_OPEN = "<textarea id=\"testBody\" rows=\"3\" placeholder=\"";
+  public static final String TEXTAREA_BODY_OPEN =
+      "<textarea id=\"testBody\" dir=\"ltr\" rows=\"3\" placeholder=\"";
 
   /** Request body textarea closer. */
   public static final String TEXTAREA_BODY_CLOSE =
       "\" style=\"width:97%;background:#030712;border:1px solid #334155;color:#e2e8f0;padding:0.6rem;border-radius:6px;font-family:monospace;font-size:0.85rem;\"></textarea>";
 
   /** Output pre element opener. */
-  public static final String PRE_OUTPUT_OPEN = "<pre id=\"testOutput\">";
+  public static final String PRE_OUTPUT_OPEN = "<pre id=\"testOutput\" dir=\"ltr\">";
 
   /** Output pre element closer. */
   public static final String PRE_OUTPUT_CLOSE = "</pre>";
@@ -244,7 +246,33 @@ public final class DevStudioHtmlMarkupConstant {
       "<span style=\"color:#fbbf24;\">Missing keys (";
 
   /** Missing translation keys warning separator inside Studio i18n diagnostics strip. */
-  public static final String DIAG_BAR_MISSING_WARN_MID = "): <code>";
+  public static final String DIAG_BAR_MISSING_WARN_MID = "): <code dir=\"ltr\">";
+
+  /** Dynamic section count badge opener inside Studio controllers heading. */
+  public static final String SECTION_COUNT_BADGE_OPEN =
+      " <span id=\"studioEntityCount\" dir=\"ltr\" style=\"font-size:0.82rem;font-family:monospace;color:#38bdf8;background:rgba(56,189,248,0.12);padding:0.18rem 0.55rem;border-radius:999px;vertical-align:middle;\">";
+
+  /** Controller route monospace path div enforcing LTR isolation in RTL locales. */
+  public static final String CARD_PATH_OPEN =
+      "<div dir=\"ltr\" style=\"font-family:monospace;font-size:0.8rem;color:#94a3b8;margin-bottom:0.85rem;\">";
+
+  /** Endpoint suffix for human-policy summary dynamic preset URL. */
+  public static final String POLICY_SUMMARY_SUFFIX = "/policy-summary";
+
+  /** Button ID for List Primary Resource preset. */
+  public static final String PRESET_PRODUCTS_ID = "presetProducts";
+
+  /** Button ID for Human Policy Summary preset. */
+  public static final String PRESET_POLICY_ID = "presetPolicy";
+
+  /** Preset button onclick GET invocation prefix. */
+  public static final String PRESET_ONCLICK_GET_PREFIX = "\" onclick=\"loadPreset('GET','";
+
+  /** Preset button onclick GET invocation suffix. */
+  public static final String PRESET_ONCLICK_GET_SUFFIX = "','')";
+
+  /** CSS rule isolating inline code elements left-to-right across RTL Studio languages. */
+  public static final String CSS_CODE_LTR = "code{direction:ltr;unicode-bidi:isolate;}";
 
   /** Missing translation keys warning closing tag inside Studio i18n diagnostics strip. */
   public static final String DIAG_BAR_MISSING_WARN_CLOSE = "</code></span>";

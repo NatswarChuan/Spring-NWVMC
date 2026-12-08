@@ -70,9 +70,17 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     final Path baseDirectory = LocalDiskFileUtil.resolveBaseDirectory(properties);
     final Path targetDirectory = pathSanitizerHelper.resolveConfinedPath(baseDirectory, subFolder);
     LocalDiskFileUtil.ensureDirectoryExists(targetDirectory);
+    if (!LocalDiskFileUtil.isPathConfinedWithinBase(baseDirectory, targetDirectory)) {
+      throw new StorageException(
+          CommonConstant.STR_UPLOAD, subFolder, StorageConstant.ERR_LOCAL_PATH_OUTSIDE_ROOT);
+    }
 
     final Path targetFilePath =
         pathSanitizerHelper.resolveConfinedPath(targetDirectory, storedFileName);
+    if (Files.isSymbolicLink(targetFilePath)) {
+      throw new StorageException(
+          CommonConstant.STR_UPLOAD, storedFileName, StorageConstant.ERR_LOCAL_PATH_OUTSIDE_ROOT);
+    }
     final byte[] fileBytes = LocalDiskFileUtil.resolveFileBytes(requestDto);
     log.debug(StorageConstant.LOG_STARTING_FILE_UPLOAD, sanitizedName, fileBytes.length);
     writeFileBytes(targetFilePath, fileBytes);

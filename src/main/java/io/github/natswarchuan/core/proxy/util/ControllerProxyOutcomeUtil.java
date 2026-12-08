@@ -78,8 +78,15 @@ public final class ControllerProxyOutcomeUtil {
     final io.github.natswarchuan.common.response.ApiResponse<?> apiResponse =
         ControllerDtoBindingUtil.unwrapApiResponse(result);
     if (Objects.nonNull(apiResponse)) {
-      deps.getFieldSecurityMaskingHelper().applyMasking(apiResponse.getData());
+      applyDetachedMaskingToResponse(apiResponse, deps.getFieldSecurityMaskingHelper());
     }
+  }
+
+  /** Masks a detached clone of {@code apiResponse} data without mutating managed entities. */
+  public static <T> void applyDetachedMaskingToResponse(
+      final io.github.natswarchuan.common.response.ApiResponse<T> apiResponse,
+      final io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper maskingHelper) {
+    apiResponse.setData(maskingHelper.maskDetachedCopy(apiResponse.getData()));
   }
 
   /**

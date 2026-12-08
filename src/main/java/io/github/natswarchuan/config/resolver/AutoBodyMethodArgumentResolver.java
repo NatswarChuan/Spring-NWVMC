@@ -7,6 +7,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ResolverConstant;
 import io.github.natswarchuan.common.util.AutoBodyTypeAndValidationUtil;
 import io.github.natswarchuan.common.util.AutoBodyValidationUtil;
+import io.github.natswarchuan.common.util.AutoResolverTargetGuardUtil;
 import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
 import io.github.natswarchuan.common.util.WebRequestReflectionUtil;
 import io.github.natswarchuan.core.annotation.AutoBody;
@@ -60,11 +61,11 @@ public class AutoBodyMethodArgumentResolver implements DynamicMethodArgumentReso
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_AUTO_BODY)) {
         return true;
       }
-      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_REQUEST_BODY)) {
-        return true;
-      }
       if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_FRAMEWORK_BODY)) {
         return true;
+      }
+      if (Objects.equals(simpleName, ResolverConstant.ANNOTATION_REQUEST_BODY)) {
+        return AutoResolverTargetGuardUtil.isNwvmcManagedControllerParameter(parameter);
       }
     }
     return false;

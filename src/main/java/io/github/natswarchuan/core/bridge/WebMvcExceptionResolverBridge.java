@@ -3,13 +3,16 @@ package io.github.natswarchuan.core.bridge;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.OutputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -54,9 +57,42 @@ public final class WebMvcExceptionResolverBridge {
               invokeHandlerExceptionResolverProxy(
                   exceptionHandler, objectMapper, mavClass, proxy, method, args));
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_EXCEPTION_R, ex.getMessage(), ex);
-      return new Object();
+      log.error(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_EXCEPTION_R, ex.getMessage(), ex);
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, ex.getMessage());
     }
+  }
+
+  /**
+   * Builds an updated {@code HandlerExceptionResolver} list inserting {@code resolverProxy}
+   * immediately after {@code ExceptionHandlerExceptionResolver} so host
+   * {@code @RestControllerAdvice} handlers run first.
+   *
+   * @param current existing resolver list in composite (nullable)
+   * @param resolverProxy framework dynamic HandlerExceptionResolver proxy
+   * @return newly ordered resolver list
+   */
+  public static List<Object> buildOrderedResolverList(
+      final List<Object> current, final Object resolverProxy) {
+    final List<Object> updated = new ArrayList<>();
+    if (Objects.isNull(current)) {
+      updated.add(resolverProxy);
+      return updated;
+    }
+    int insertIndex = CommonConstant.ZERO;
+    for (int i = CommonConstant.ZERO; i < current.size(); i++) {
+      final Object candidate = current.get(i);
+      if (Objects.nonNull(candidate)) {
+        if (Objects.equals(
+            candidate.getClass().getName(),
+            BridgeConstant.CLASS_EXCEPTION_HANDLER_EXCEPTION_RESOLVER)) {
+          insertIndex = i + CommonConstant.ONE;
+        }
+      }
+      updated.add(candidate);
+    }
+    updated.add(insertIndex, resolverProxy);
+    return updated;
   }
 
   /**
@@ -79,7 +115,7 @@ public final class WebMvcExceptionResolverBridge {
       final Object[] args) {
     final String methodName = method.getName();
     if (Objects.equals(methodName, CommonConstant.STR_GET_ORDER)) {
-      return BridgeConstant.HIGHEST_PRECEDENCE;
+      return BridgeConstant.LOWEST_PRECEDENCE_MINUS_TEN;
     }
     if (Objects.equals(methodName, CommonConstant.STR_RESOLVE_EXCEPTION)) {
       final HttpServletResponse response = (HttpServletResponse) args[CommonConstant.ONE];

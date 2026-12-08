@@ -548,6 +548,117 @@ public final class BridgeConstant {
   /** Operation identifier logged when transactional outbox dispatch fails. */
   public static final String OP_OUTBOX_DISPATCH = "dispatchPendingOutboxEvents";
 
+  /** Spring Boot JacksonAutoConfiguration class name for ordering beforeName. */
+  public static final String CLASS_JACKSON_AUTO_CONFIGURATION =
+      "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration";
+
+  /** Spring Boot TaskExecutionAutoConfiguration class name for ordering beforeName. */
+  public static final String CLASS_TASK_EXECUTION_AUTO_CONFIGURATION =
+      "org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration";
+
+  /** Spring Boot ErrorMvcAutoConfiguration class name for ordering beforeName. */
+  public static final String CLASS_ERROR_MVC_AUTO_CONFIGURATION =
+      "org.springframework.boot.autoconfigure.web.servlet.error.ErrorMvcAutoConfiguration";
+
+  /** Spring Boot SecurityAutoConfiguration class name for ordering beforeName. */
+  public static final String CLASS_SECURITY_AUTO_CONFIGURATION =
+      "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration";
+
+  /** Swagger OpenAPI bean class name for host bean back-off checks. */
+  public static final String CLASS_OPENAPI = "io.swagger.v3.oas.models.OpenAPI";
+
+  /** Spring TaskExecutor interface name for host bean back-off checks. */
+  public static final String CLASS_TASK_EXECUTOR = "org.springframework.core.task.TaskExecutor";
+
+  /** Framework FileStorageService interface name for host bean back-off checks. */
+  public static final String CLASS_FILE_STORAGE_SERVICE =
+      "io.github.natswarchuan.module.storage.service.FileStorageService";
+
+  /** Framework FileStorageProvider interface name for host bean back-off checks. */
+  public static final String CLASS_FILE_STORAGE_PROVIDER =
+      "io.github.natswarchuan.module.storage.provider.FileStorageProvider";
+
+  /** Spring WebMVC ExceptionHandlerExceptionResolver class name for resolver insertion order. */
+  public static final String CLASS_EXCEPTION_HANDLER_EXCEPTION_RESOLVER =
+      "org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver";
+
+  /** Spring ConfigurableEnvironment class name for EnumerablePropertySource inspection. */
+  public static final String CLASS_CONFIGURABLE_ENVIRONMENT =
+      "org.springframework.core.env.ConfigurableEnvironment";
+
+  /** Spring EnumerablePropertySource class name for property typo diagnostics. */
+  public static final String CLASS_ENUMERABLE_PROPERTY_SOURCE =
+      "org.springframework.core.env.EnumerablePropertySource";
+
+  /** Lowest precedence minus ten order ensuring ExceptionHandlerExceptionResolver runs first. */
+  public static final int LOWEST_PRECEDENCE_MINUS_TEN = Integer.MAX_VALUE - 10;
+
+  /** Framework outbox entity package scanned alongside host entity packages. */
+  public static final String PACKAGE_FRAMEWORK_EVENT_ENTITY = "io.github.natswarchuan.module.event";
+
+  /** Method name on BeanDefinitionRegistry to test whether a bean definition exists. */
+  public static final String STR_CONTAINS_BEAN_DEFINITION = "containsBeanDefinition";
+
+  /** Method name on AutoConfigurationPackages checking host base-package registration. */
+  public static final String STR_HAS = "has";
+
+  /** Method name on AutoConfigurationPackages returning host base-package names. */
+  public static final String STR_GET = "get";
+
+  /** Fully qualified class name of Spring SseEmitter$SseEventBuilder. */
+  public static final String CLASS_SSE_EVENT_BUILDER =
+      "org.springframework.web.servlet.mvc.method.annotation.SseEmitter$SseEventBuilder";
+
+  /** Fully qualified class name of Spring Cache interface. */
+  public static final String CLASS_CACHE = "org.springframework.cache.Cache";
+
+  /** Fully qualified class name of Spring Cache$ValueWrapper interface. */
+  public static final String CLASS_CACHE_VALUE_WRAPPER =
+      "org.springframework.cache.Cache$ValueWrapper";
+
+  /** Fully qualified class name of GenericJackson2JsonRedisSerializer. */
+  public static final String CLASS_GENERIC_JACKSON2_JSON_REDIS_SERIALIZER =
+      "org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer";
+
+  /** Fully qualified class name of RedisSerializer. */
+  public static final String CLASS_REDIS_SERIALIZER =
+      "org.springframework.data.redis.serializer.RedisSerializer";
+
+  /** Fully qualified class name of RedisSerializationContext$SerializationPair. */
+  public static final String CLASS_REDIS_SERIALIZATION_PAIR =
+      "org.springframework.data.redis.serializer.RedisSerializationContext$SerializationPair";
+
+  /** Method name on CacheManager returning a named Cache instance. */
+  public static final String STR_GET_CACHE = "getCache";
+
+  /** Method name on CompositeCacheManager returning delegate CacheManagers. */
+  public static final String STR_GET_CACHE_MANAGERS = "getCacheManagers";
+
+  /** Field name on Spring CompositeCacheManager storing ordered delegate CacheManagers. */
+  public static final String FIELD_CACHE_MANAGERS = "cacheManagers";
+
+  /** Method name on Cache storing an entry. */
+  public static final String STR_PUT = "put";
+
+  /** Method name on Cache evicting an entry. */
+  public static final String STR_EVICT = "evict";
+
+  /** Method name on Cache clearing all entries. */
+  public static final String STR_CLEAR = "clear";
+
+  /** Method name on Cache returning its underlying native store (e.g. Caffeine Cache). */
+  public static final String STR_GET_NATIVE_CACHE = "getNativeCache";
+
+  /** Method name on RedisCacheConfiguration configuring value SerializationPair. */
+  public static final String STR_SERIALIZE_VALUES_WITH = "serializeValuesWith";
+
+  /** Method name on RedisSerializationContext$SerializationPair wrapping a RedisSerializer. */
+  public static final String STR_FROM_SERIALIZER = "fromSerializer";
+
+  /** Warning log template when SpEL keys lack javac {@code -parameters} metadata. */
+  public static final String LOG_SPEL_MISSING_PARAM_NAMES =
+      "Method [{}] lacks '-parameters' debug metadata; SpEL cache/lock keys may evaluate poorly unless compiled with '-parameters'.";
+
   private BridgeConstant() {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }

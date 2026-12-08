@@ -76,6 +76,10 @@ public final class ClasspathEntryScannerUtil {
       final String packagePath = basePackage.replace('.', '/');
       return collectJarClassNames(resource, packagePath);
     }
+    if (NestedJarScannerUtil.isNestedJarUrl(resource)) {
+      final String packagePath = basePackage.replace('.', '/');
+      return NestedJarScannerUtil.collectNestedJarClassNames(resource, packagePath);
+    }
     return new ArrayList<>();
   }
 
@@ -181,7 +185,9 @@ public final class ClasspathEntryScannerUtil {
       final URLConnection connection = jarUrl.openConnection();
       if (connection instanceof JarURLConnection jarConnection) {
         jarConnection.setUseCaches(false);
-        collectClassNamesFromJarFile(jarConnection.getJarFile(), packagePath, classNames);
+        try (final JarFile connectedJar = jarConnection.getJarFile()) {
+          collectClassNamesFromJarFile(connectedJar, packagePath, classNames);
+        }
       }
     } catch (final Exception connectionEx) {
       log.debug(
@@ -192,6 +198,9 @@ public final class ClasspathEntryScannerUtil {
     }
     if (!classNames.isEmpty()) {
       return classNames;
+    }
+    if (NestedJarScannerUtil.isNestedJarUrl(jarUrl)) {
+      return NestedJarScannerUtil.collectNestedJarClassNames(jarUrl, packagePath);
     }
     final String jarFilePath = extractJarFilePath(jarUrl.getFile());
     String decodedJarPath = URLDecoder.decode(jarFilePath, StandardCharsets.UTF_8);

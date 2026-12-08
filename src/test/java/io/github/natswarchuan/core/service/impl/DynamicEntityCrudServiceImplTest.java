@@ -14,6 +14,7 @@ import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.helper.DynamicJpaBatchAndCloneHelper;
 import io.github.natswarchuan.core.helper.DynamicJpaEnterpriseOperationsHelper;
 import io.github.natswarchuan.core.helper.DynamicJpaExecutionHelper;
+import io.github.natswarchuan.core.helper.DynamicJpaPatchHelper;
 import io.github.natswarchuan.core.helper.EntityBusinessRuleEngineHelper;
 import io.github.natswarchuan.core.hook.helper.EntityLifecycleHookRegistryHelper;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
@@ -52,6 +53,8 @@ public class DynamicEntityCrudServiceImplTest {
   @Mock private EntityLifecycleHookRegistryHelper lifecycleHookRegistryHelper;
 
   @Mock private EntityEventPublisherHelper eventPublisherHelper;
+
+  @Mock private DynamicJpaPatchHelper jpaPatchHelper;
 
   @InjectMocks private DynamicEntityCrudServiceImpl crudService;
 

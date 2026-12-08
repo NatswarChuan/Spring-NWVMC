@@ -7,6 +7,10 @@ import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.exception.InvalidParameterException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 
@@ -100,6 +104,56 @@ public final class QueryFilterParameterUtil {
       log.warn(LogConstant.LOG_MALICIOUS_QUERY, key, value);
       throw new InvalidParameterException(key, ErrorConstant.ERR_MALICIOUS_QUERY_DETECTED);
     }
+  }
+
+  /**
+   * Extracts a trimmed string parameter value or returns the supplied default when absent or blank.
+   *
+   * @param params URL query parameter map
+   * @param key lookup parameter name
+   * @param defaultValue fallback value
+   * @return resolved non-blank value or default
+   */
+  public static String extractOrDefault(
+      final Map<String, String> params, final String key, final String defaultValue) {
+    if (Objects.isNull(params)) {
+      return defaultValue;
+    }
+    final String value = params.get(key);
+    if (Objects.isNull(value)) {
+      return defaultValue;
+    }
+    final String trimmed = value.trim();
+    if (trimmed.isEmpty()) {
+      return defaultValue;
+    }
+    return trimmed;
+  }
+
+  /**
+   * Splits a comma-separated attribute list into validated safe field paths.
+   *
+   * @param rawCsv raw CSV attribute list
+   * @return immutable list of validated attribute paths
+   */
+  public static List<String> parseCommaSeparatedList(final String rawCsv) {
+    if (Objects.isNull(rawCsv)) {
+      return Collections.emptyList();
+    }
+    final String trimmed = rawCsv.trim();
+    if (trimmed.isEmpty()) {
+      return Collections.emptyList();
+    }
+    final String[] tokens = trimmed.split(CommonConstant.COMMA_SEPARATOR);
+    final List<String> results = new ArrayList<>();
+    for (final String token : tokens) {
+      final String cleanToken = token.trim();
+      if (!cleanToken.isEmpty()) {
+        validateFieldPathSafety(cleanToken);
+        results.add(cleanToken);
+      }
+    }
+    return results;
   }
 
   /**

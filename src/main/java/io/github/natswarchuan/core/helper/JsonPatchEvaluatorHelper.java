@@ -4,16 +4,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.dto.JsonPatchOperationDto;
+import io.github.natswarchuan.common.util.EntityPropertyGuardUtil;
 import io.github.natswarchuan.common.util.JsonPatchReflectionUtil;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.exception.BaseBusinessException;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.common.constant.StandardHttpStatus;
-import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
  * Enterprise evaluator for RFC 6902 JSON Patch operations.
@@ -27,10 +30,23 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class JsonPatchEvaluatorHelper {
 
   private final ObjectMapper objectMapper;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+
+  /** Constructs standalone evaluator without optional field-security masking enforcement. */
+  public JsonPatchEvaluatorHelper(final ObjectMapper objectMapper) {
+    this(objectMapper, null);
+  }
+
+  /** Constructs DI evaluator enforcing {@code @FieldSecurity} guards on patch reads and writes. */
+  public JsonPatchEvaluatorHelper(
+      final ObjectMapper objectMapper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.objectMapper = objectMapper;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
 
   /**
    * Applies a sequence of RFC 6902 JSON Patch operations to target entity instance.
@@ -112,6 +128,7 @@ public final class JsonPatchEvaluatorHelper {
    */
   public <E> void executeTestOperation(final E entity, final JsonPatchOperationDto op) {
     final String fieldName = extractFieldNameFromPointer(op.getPath());
+    assertCallerCanViewField(entity.getClass(), fieldName);
     final Field field = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fieldName);
     final Object currentValue = JsonPatchReflectionUtil.getFieldValue(entity, field);
     final Object expectedValue = op.getValue();
@@ -123,10 +140,13 @@ public final class JsonPatchEvaluatorHelper {
 
     final Object coercedExpected =
         JsonPatchReflectionUtil.coerceValueToFieldType(expectedValue, field.getType(), objectMapper);
-    final boolean matches = Objects.equals(currentValue, coercedExpected);
-    if (!matches) {
-      throw new BaseBusinessException(StandardHttpStatus.PRECONDITION_FAILED, ErrorConstant.ERR_BUSINESS_RULE_VIOLATION, CommonConstant.STR_PRECONDITION_TEST_FAILED_ON_FIELD + fieldName + CommonConstant.STR_EXPECTED + expectedValue + CommonConstant.STR_ACTUAL + currentValue);
+    if (isPatchValueMatch(currentValue, coercedExpected)) {
+      return;
     }
+    throw new BaseBusinessException(
+        StandardHttpStatus.PRECONDITION_FAILED,
+        ErrorConstant.ERR_BUSINESS_RULE_VIOLATION,
+        CommonConstant.STR_PRECONDITION_TEST_FAILED_ON_FIELD + fieldName);
   }
 
   /**
@@ -138,6 +158,7 @@ public final class JsonPatchEvaluatorHelper {
    */
   public <E> void executeReplaceOperation(final E entity, final JsonPatchOperationDto op) {
     final String fieldName = extractFieldNameFromPointer(op.getPath());
+    assertWritablePatchField(entity.getClass(), fieldName);
     final Field field = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fieldName);
     final Object coerced =
         JsonPatchReflectionUtil.coerceValueToFieldType(op.getValue(), field.getType(), objectMapper);
@@ -153,6 +174,7 @@ public final class JsonPatchEvaluatorHelper {
    */
   public <E> void executeRemoveOperation(final E entity, final JsonPatchOperationDto op) {
     final String fieldName = extractFieldNameFromPointer(op.getPath());
+    assertWritablePatchField(entity.getClass(), fieldName);
     final Field field = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fieldName);
     JsonPatchReflectionUtil.setFieldValue(entity, field, null);
   }
@@ -167,6 +189,8 @@ public final class JsonPatchEvaluatorHelper {
   public <E> void executeCopyOperation(final E entity, final JsonPatchOperationDto op) {
     final String fromField = extractFieldNameFromPointer(op.getFrom());
     final String toField = extractFieldNameFromPointer(op.getPath());
+    assertCallerCanViewField(entity.getClass(), fromField);
+    assertWritablePatchField(entity.getClass(), toField);
     final Field srcField = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fromField);
     final Field dstField = JsonPatchReflectionUtil.findEntityField(entity.getClass(), toField);
 
@@ -186,6 +210,9 @@ public final class JsonPatchEvaluatorHelper {
   public <E> void executeMoveOperation(final E entity, final JsonPatchOperationDto op) {
     final String fromField = extractFieldNameFromPointer(op.getFrom());
     final String toField = extractFieldNameFromPointer(op.getPath());
+    assertCallerCanViewField(entity.getClass(), fromField);
+    assertWritablePatchField(entity.getClass(), fromField);
+    assertWritablePatchField(entity.getClass(), toField);
     final Field srcField = JsonPatchReflectionUtil.findEntityField(entity.getClass(), fromField);
     final Field dstField = JsonPatchReflectionUtil.findEntityField(entity.getClass(), toField);
 
@@ -194,6 +221,38 @@ public final class JsonPatchEvaluatorHelper {
         JsonPatchReflectionUtil.coerceValueToFieldType(val, dstField.getType(), objectMapper);
     JsonPatchReflectionUtil.setFieldValue(entity, dstField, coerced);
     JsonPatchReflectionUtil.setFieldValue(entity, srcField, null);
+  }
+
+  /** Verifies patch value equality with numeric {@link BigDecimal#compareTo} support. */
+  public boolean isPatchValueMatch(final Object currentValue, final Object expectedValue) {
+    if (!(currentValue instanceof BigDecimal currentDecimal)) {
+      return Objects.equals(currentValue, expectedValue);
+    }
+    if (!(expectedValue instanceof BigDecimal expectedDecimal)) {
+      return Objects.equals(currentValue, expectedValue);
+    }
+    return currentDecimal.compareTo(expectedDecimal) == CommonConstant.ZERO;
+  }
+
+  /** Blocks modifications to immutable system, tenant, audit, computed, or hidden fields. */
+  public void assertWritablePatchField(final Class<?> entityClass, final String fieldName) {
+    if (EntityPropertyGuardUtil.isImmutableSystemProperty(fieldName)) {
+      throw new AccessDeniedBusinessException(entityClass.getSimpleName(), fieldName);
+    }
+    if (EntityPropertyGuardUtil.isProtectedByEntityAnnotation(entityClass, fieldName)) {
+      throw new AccessDeniedBusinessException(entityClass.getSimpleName(), fieldName);
+    }
+    assertCallerCanViewField(entityClass, fieldName);
+  }
+
+  /** Blocks read/test/copy access on {@code @FieldSecurity} fields the caller cannot view. */
+  public void assertCallerCanViewField(final Class<?> entityClass, final String fieldName) {
+    if (Objects.isNull(fieldSecurityMaskingHelper)) {
+      return;
+    }
+    if (!fieldSecurityMaskingHelper.canCallerViewField(entityClass, fieldName)) {
+      throw new AccessDeniedBusinessException(entityClass.getSimpleName(), fieldName);
+    }
   }
 
   /**
@@ -229,10 +288,6 @@ public final class JsonPatchEvaluatorHelper {
     throw new BaseBusinessException(
         StandardHttpStatus.PRECONDITION_FAILED,
         ErrorConstant.ERR_BUSINESS_RULE_VIOLATION,
-        CommonConstant.STR_PRECONDITION_TEST_FAILED_ON_FIELD
-            + fieldName
-            + CommonConstant.STR_EXPECTED
-            + expectedValue
-            + CommonConstant.STR_ACTUAL_NULL);
+        CommonConstant.STR_PRECONDITION_TEST_FAILED_ON_FIELD + fieldName);
   }
 }

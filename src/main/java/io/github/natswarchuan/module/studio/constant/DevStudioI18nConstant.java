@@ -137,8 +137,14 @@ public final class DevStudioI18nConstant {
   /** Default English language selector label. */
   public static final String DEF_LANG_LABEL = "Language";
 
-  /** Default English card endpoint badge. */
-  public static final String DEF_CARD_BADGE = "38 Endpoints";
+  /** Default endpoint count value interpolated into Studio card badges. */
+  public static final String DEF_CARD_ENDPOINT_COUNT = "38";
+
+  /** Formatted fallback English card endpoint badge matching bundle pattern. */
+  public static final String DEF_CARD_BADGE_FALLBACK = "38 Endpoints";
+
+  /** Default English card endpoint badge pattern. */
+  public static final String DEF_CARD_BADGE = "{0} Endpoints";
 
   /** Default English card Query Page button label. */
   public static final String DEF_CARD_QUERY = "Query Page";
@@ -178,10 +184,10 @@ public final class DevStudioI18nConstant {
   public static final String DEF_PRESET_GRAPHQL = "GraphQL SDL Schema";
 
   /** Default English preset 6 label. */
-  public static final String DEF_PRESET_PRODUCTS = "List ProductCatalogs";
+  public static final String DEF_PRESET_PRODUCTS = "List Primary Resource";
 
   /** Default English preset 7 label. */
-  public static final String DEF_PRESET_CREATE = "Create ProductCatalog (POST)";
+  public static final String DEF_PRESET_CREATE = "Create Primary Resource (POST)";
 
   /** Default English preset 8 label. */
   public static final String DEF_PRESET_POLICY = "Human Policy Summary";
@@ -190,7 +196,7 @@ public final class DevStudioI18nConstant {
   public static final String DEF_TESTER_EXECUTE = "Execute Query";
 
   /** Default English request URL placeholder. */
-  public static final String DEF_TESTER_PH_URL = "e.g. /api/v1/product-catalogs";
+  public static final String DEF_TESTER_PH_URL = "e.g. /api/v1/orders";
 
   /** Default English JSON body textarea placeholder. */
   public static final String DEF_TESTER_PH_BODY =

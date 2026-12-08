@@ -13,8 +13,10 @@ import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.core.service.DynamicEntityCrudService;
 import io.github.natswarchuan.module.ai.util.AiRegexPatternCacheUtil;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import io.github.natswarchuan.module.security.helper.RowLevelSecurityFilterHelper;
 import io.github.natswarchuan.module.security.helper.TenantSecurityFilterHelper;
+import io.github.natswarchuan.module.security.util.FieldSecurityQueryGuardUtil;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,27 +41,46 @@ public final class AiNaturalLanguageQueryParserHelper {
   private final ControllerToApiProperties frameworkProperties;
   private final TenantSecurityFilterHelper tenantSecurityFilterHelper;
   private final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
 
   /** Backward-compatible constructor for tests without security filter helpers. */
   public AiNaturalLanguageQueryParserHelper(
       final DynamicEntityCrudService crudService,
       final EntityMetadataIntrospectorHelper metadataHelper,
       final ControllerToApiProperties frameworkProperties) {
-    this(crudService, metadataHelper, frameworkProperties, null, null);
+    this(crudService, metadataHelper, frameworkProperties, null, null, null);
   }
 
-  /** Primary DI constructor enforcing tenant and row-level isolation on AI queries. */
+  /** Backward-compatible constructor wiring tenant and RLS filters without field guard. */
   public AiNaturalLanguageQueryParserHelper(
       final DynamicEntityCrudService crudService,
       final EntityMetadataIntrospectorHelper metadataHelper,
       final ControllerToApiProperties frameworkProperties,
       final TenantSecurityFilterHelper tenantSecurityFilterHelper,
       final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper) {
+    this(
+        crudService,
+        metadataHelper,
+        frameworkProperties,
+        tenantSecurityFilterHelper,
+        rowLevelSecurityFilterHelper,
+        null);
+  }
+
+  /** Primary DI constructor enforcing tenant, RLS, and {@code @FieldSecurity} on AI queries. */
+  public AiNaturalLanguageQueryParserHelper(
+      final DynamicEntityCrudService crudService,
+      final EntityMetadataIntrospectorHelper metadataHelper,
+      final ControllerToApiProperties frameworkProperties,
+      final TenantSecurityFilterHelper tenantSecurityFilterHelper,
+      final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
     this.crudService = crudService;
     this.metadataHelper = metadataHelper;
     this.frameworkProperties = frameworkProperties;
     this.tenantSecurityFilterHelper = tenantSecurityFilterHelper;
     this.rowLevelSecurityFilterHelper = rowLevelSecurityFilterHelper;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
   }
 
   /**
@@ -121,11 +142,16 @@ public final class AiNaturalLanguageQueryParserHelper {
 
     if (Objects.nonNull(metadata.getBasicFields())) {
       for (final String field : metadata.getBasicFields()) {
-        detectAndApplyFiltersForField(prompt, field, filters);
+        if (FieldSecurityQueryGuardUtil.canQueryAiField(
+            this.fieldSecurityMaskingHelper, entityClass, field)) {
+          detectAndApplyFiltersForField(prompt, field, filters);
+        }
       }
     }
 
     final String sortField = resolveSortField(requestDto.getSort());
+    FieldSecurityQueryGuardUtil.assertFieldPathReadable(
+        this.fieldSecurityMaskingHelper, entityClass, sortField);
     final String sortDirection = resolveSortDirection(requestDto.getDir());
 
     return DynamicQueryRequestDto.builder()

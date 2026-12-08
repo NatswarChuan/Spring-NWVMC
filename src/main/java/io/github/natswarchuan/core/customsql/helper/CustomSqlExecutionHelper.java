@@ -8,8 +8,12 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.CustomQuery;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
+import io.github.natswarchuan.core.bridge.TransactionRuntimeBridge;
 import io.github.natswarchuan.core.customsql.provider.CustomSqlProvider;
+import io.github.natswarchuan.core.customsql.util.CustomSqlParameterParserUtil;
+import io.github.natswarchuan.core.util.QueryGuardrailEnforcerUtil;
 import io.github.natswarchuan.exception.InvalidParameterException;
+import io.github.natswarchuan.exception.ProxyInvocationException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import java.lang.reflect.Constructor;
@@ -59,7 +63,8 @@ public final class CustomSqlExecutionHelper {
     final Map<String, Object> paramMap = extractMethodParameters(method, args);
     final String sql = resolveSqlQuery(customQuery, method.getName(), paramMap);
     if (customQuery.modifying()) {
-      return executeModifyingQuery(sql, paramMap, customQuery.nativeQuery());
+      return executeModifyingInTransaction(
+          method.getName(), sql, paramMap, customQuery.nativeQuery());
     }
     final Class<?> targetClass = resolveResultClass(customQuery, method);
     final boolean isCollection = isCollectionReturnType(method);
@@ -157,6 +162,22 @@ public final class CustomSqlExecutionHelper {
     return CustomSqlResultMappingUtil.extractMethodParameters(method, args);
   }
 
+  /** Executes modifying INSERT/UPDATE/DELETE query inside a transactional boundary. */
+  public int executeModifyingInTransaction(
+      final String methodName,
+      final String sql,
+      final Map<String, Object> paramMap,
+      final boolean isNative) {
+    try {
+      return TransactionRuntimeBridge.executeInTransaction(
+          frameworkContext, () -> executeModifyingQuery(sql, paramMap, isNative));
+    } catch (final RuntimeException ex) {
+      throw ex;
+    } catch (final Throwable ex) {
+      throw new ProxyInvocationException(methodName, ex);
+    }
+  }
+
   /** Executes modifying INSERT/UPDATE/DELETE query. */
   public int executeModifyingQuery(
       final String sql, final Map<String, Object> paramMap, final boolean isNative) {
@@ -164,7 +185,7 @@ public final class CustomSqlExecutionHelper {
     return query.executeUpdate();
   }
 
-  /** Executes SELECT query and maps results to target class. */
+  /** Executes SELECT query bounded by query-guardrail row limit and maps results to target class. */
   public Object executeSelectQuery(
       final String sql,
       final Map<String, Object> paramMap,
@@ -172,6 +193,7 @@ public final class CustomSqlExecutionHelper {
       final Class<?> targetClass,
       final boolean isCollection) {
     final Query query = createBoundQuery(sql, paramMap, isNative);
+    query.setMaxResults(QueryGuardrailEnforcerUtil.resolveMaxUnpagedFetchLimit(null));
     if (isNative) {
       applyAliasToEntityMapResultTransformer(query);
     }
@@ -213,7 +235,7 @@ public final class CustomSqlExecutionHelper {
     final Query query = instantiateJpaQuery(sql, isNative);
     for (final Map.Entry<String, Object> entry : paramMap.entrySet()) {
       final String paramName = entry.getKey();
-      if (sql.contains(CommonConstant.STR_SYMBOL_12 + paramName)) {
+      if (CustomSqlParameterParserUtil.containsNamedParameter(sql, paramName)) {
         query.setParameter(paramName, entry.getValue());
       }
     }

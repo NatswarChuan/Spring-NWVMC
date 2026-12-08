@@ -88,4 +88,11 @@ public final class DatabaseRbacConstant {
 
   /** Valid policy effect values supported by {@code @PolicyEffect}. */
   public static final Set<String> VALID_POLICY_EFFECTS = Set.of(EFFECT_ALLOW, EFFECT_DENY);
+
+  /** JPQL soft-delete filter clause appended when querying BaseAuditEntity RBAC tables. */
+  public static final String JPQL_SOFT_DELETE_FILTER = " WHERE e.deleted = false";
+
+  /** Warning logged when cached last-known-good DB RBAC snapshot exceeds grace expiry. */
+  public static final String LOG_STALE_GRACE_EXPIRED =
+      "Last-known-good DB RBAC snapshot exceeded grace limit ({} ms); failing closed";
 }

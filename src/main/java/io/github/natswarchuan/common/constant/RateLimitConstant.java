@@ -74,5 +74,23 @@ public final class RateLimitConstant {
 
   /** Milliseconds per second conversion factor. */
   public static final long MILLIS_PER_SECOND = 1000L;
+
+  /** Nanoseconds per second conversion factor for monotonic window timing. */
+  public static final long NANOS_PER_SECOND = 1_000_000_000L;
+
+  /** Fallback address identifier when servlet remote address is unavailable. */
+  public static final String UNKNOWN_REMOTE_ADDRESS = "unknown";
+
+  /** Partition key prefix for authenticated user principal rate-limit buckets. */
+  public static final String PARTITION_USER_PREFIX = "user:";
+
+  /** Partition key prefix for API key rate-limit buckets. */
+  public static final String PARTITION_API_KEY_PREFIX = "apikey:";
+
+  /** Partition key prefix for IP-based rate-limit buckets. */
+  public static final String PARTITION_IP_PREFIX = "ip:";
+
+  /** Header name carrying API key credentials for rate-limit attribution. */
+  public static final String HEADER_API_KEY = "X-API-Key";
 }
 

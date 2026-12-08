@@ -52,6 +52,15 @@ public final class HttpHeaderConstant {
   /** Standard X-Forwarded-For header containing client IP address when proxied. */
   public static final String HEADER_FORWARDED_FOR = "X-Forwarded-For";
 
+  /** Standard X-Forwarded-Proto header indicating original client protocol (http vs https). */
+  public static final String HEADER_FORWARDED_PROTO = "X-Forwarded-Proto";
+
+  /** Lowercase HTTPS URI scheme token. */
+  public static final String SCHEME_HTTPS = "https";
+
+  /** Servlet request method name resolving URI scheme reflectively. */
+  public static final String METHOD_GET_SCHEME = "getScheme";
+
   /** Standard User-Agent header describing the requesting client application. */
   public static final String HEADER_USER_AGENT = "User-Agent";
 

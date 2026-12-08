@@ -21,6 +21,23 @@ public interface JwtTokenService {
   String generateToken(String username, String userId, Set<String> roles);
 
   /**
+   * Generates a signed JWT token carrying an authoritative multi-tenant {@code tenantId} claim.
+   *
+   * @param username the principal username
+   * @param userId the user UUIDv7 identifier string
+   * @param roles the set of assigned user role names
+   * @param tenantId authoritative tenant identifier embedded as {@code tenantId} claim
+   * @return standard signed JWT token string
+   */
+  default String generateToken(
+      final String username,
+      final String userId,
+      final Set<String> roles,
+      final String tenantId) {
+    return generateToken(username, userId, roles);
+  }
+
+  /**
    * Validates the cryptographic signature and expiration of a JWT token.
    *
    * @param token the JWT token string

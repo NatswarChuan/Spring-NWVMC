@@ -7,6 +7,8 @@ import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.MultipartFileReflectionUtil;
+import io.github.natswarchuan.common.util.ResponsePayloadWriterUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoBody;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoDelete;
@@ -27,13 +29,13 @@ import io.github.natswarchuan.module.storage.dto.PresignedUrlRequestDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto;
 import io.github.natswarchuan.module.storage.exception.StorageException;
 import io.github.natswarchuan.module.storage.service.FileStorageService;
+import io.github.natswarchuan.module.storage.util.FileStorageControllerGuardUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -43,17 +45,30 @@ import lombok.extern.slf4j.Slf4j;
  * with comprehensive OpenAPI 3.0 documentation. Pure Java controller declaring zero compile-time Spring imports.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.2
  * @since 2026-11-08
  */
 @Slf4j
 @AutoComponent
 @AutoRestController(path = "/api/v1/storage")
-@RequiredArgsConstructor
 @Tag(name = StorageConstant.OPENAPI_TAG_STORAGE, description = StorageConstant.OPENAPI_TAG_STORAGE_DESC)
 public class FileStorageController {
 
   private final FileStorageService storageService;
+  private final ControllerToApiProperties frameworkProperties;
+
+  /** Backward-compatible constructor for unit tests without runtime security binding. */
+  public FileStorageController(final FileStorageService storageService) {
+    this(storageService, null);
+  }
+
+  /** Primary DI constructor enforcing authentication and configured upload byte caps. */
+  public FileStorageController(
+      final FileStorageService storageService,
+      final ControllerToApiProperties frameworkProperties) {
+    this.storageService = storageService;
+    this.frameworkProperties = frameworkProperties;
+  }
 
   /**
    * Uploads a multipart binary file into the active storage provider.
@@ -77,15 +92,17 @@ public class FileStorageController {
       @Parameter(description = "Multipart binary file to persist", required = true)
       @AutoParam("file") final Object file,
       @Parameter(description = "Optional sub-folder or category partition")
-      @AutoParam(name = "folder") final String folder) {
+      @AutoParam(name = "folder", required = false) final String folder) {
+    FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
     if (Objects.isNull(file)) {
       throw new StorageException(CommonConstant.STR_UPLOAD_FILE, CommonConstant.STR_UNKNOWN, CommonConstant.STR_UPLOADED_FILE_PAYLOAD_CANNOT_BE_NULL);
     }
     try {
+      final long size = extractFileSize(file);
+      FileStorageControllerGuardUtil.assertPreUploadSizeWithinLimit(this.frameworkProperties, size);
       final byte[] bytes = extractFileBytes(file);
       final String originalFilename = extractOriginalFilename(file);
       final String contentType = extractContentType(file);
-      final long size = extractFileSize(file);
 
       final FileUploadRequestDto requestDto = FileUploadRequestDto.builder()
           .originalFileName(originalFilename)
@@ -129,7 +146,14 @@ public class FileStorageController {
   public FileDownloadDto downloadFile(
       @Parameter(description = "Unique file identifier or relative storage path", required = true)
       @AutoVariable("fileId") final String fileId) {
-    return storageService.downloadFile(fileId);
+    FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
+    final FileDownloadDto dto = storageService.downloadFile(fileId);
+    if (Objects.nonNull(dto)) {
+      if (Objects.nonNull(dto.getFileName())) {
+        dto.setFileName(ResponsePayloadWriterUtil.sanitizeDispositionFilename(dto.getFileName()));
+      }
+    }
+    return dto;
   }
 
   /**
@@ -150,6 +174,7 @@ public class FileStorageController {
   public ApiResponse<FileMetadataDto> getFileMetadata(
       @Parameter(description = "Unique file identifier", required = true)
       @AutoVariable("fileId") final String fileId) {
+    FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
     final FileMetadataDto metadata = storageService.getFileMetadata(fileId);
     return ApiResponse.success(metadata);
   }
@@ -171,6 +196,7 @@ public class FileStorageController {
   public ApiResponse<FileDeleteResultDto> deleteFile(
       @Parameter(description = "Unique file identifier", required = true)
       @AutoVariable("fileId") final String fileId) {
+    FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
     final FileDeleteResultDto deleteResult = storageService.deleteFile(fileId);
     return ApiResponse.success(deleteResult);
   }
@@ -192,6 +218,7 @@ public class FileStorageController {
   })
   public ApiResponse<PresignedUrlResponseDto> generatePresignedUrl(
       @Valid @AutoBody final PresignedUrlRequestDto requestDto) {
+    FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
     final PresignedUrlResponseDto responseDto = storageService.generatePresignedUrl(requestDto);
     return ApiResponse.success(responseDto);
   }
@@ -213,6 +240,7 @@ public class FileStorageController {
   public ApiResponse<Boolean> fileExists(
       @Parameter(description = "Unique file identifier", required = true)
       @AutoVariable("fileId") final String fileId) {
+    FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
     final boolean exists = storageService.fileExists(fileId);
     return ApiResponse.success(exists);
   }

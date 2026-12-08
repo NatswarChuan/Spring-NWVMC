@@ -2,17 +2,17 @@ package io.github.natswarchuan.core.proxy.handler;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.core.proxy.dto.IdempotencyGuardTokenDto;
+import io.github.natswarchuan.core.proxy.dto.ProxyGuardContextDto;
+import io.github.natswarchuan.core.proxy.dto.ProxyProtectedInvocationDto;
+import io.github.natswarchuan.core.proxy.dto.ProxyThreadLocalSnapshotDto;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
-import io.github.natswarchuan.core.proxy.util.ControllerDtoContractUtil;
 import io.github.natswarchuan.core.proxy.util.ControllerProxyEscapeUtil;
 import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
-import io.github.natswarchuan.core.proxy.util.ControllerProxyOutcomeUtil;
 import io.github.natswarchuan.core.proxy.util.ControllerProxySpecialRouteUtil;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyTelemetryUtil;
+import io.github.natswarchuan.core.proxy.util.ProxyThreadLocalContextUtil;
 import io.github.natswarchuan.core.util.EscapeHatchResolutionUtil;
 import io.github.natswarchuan.exception.ProxyInvocationException;
-import io.github.natswarchuan.module.datasource.context.DataSourceContextHolder;
-import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -21,16 +21,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Dynamic {@link InvocationHandler} powering all proxy controller interfaces.
- *
- * <p>Dispatches incoming HTTP requests across CRUD, {@code default} interface methods, {@code
- * @ServiceOverride}, {@code @CustomEndpoint}, {@code @CustomQuery}, AI, and SSE pipelines under a
- * unified security, rate-limit, idempotency, circuit-breaker, datasource, masking, and metrics
- * execution envelope.
+ * Dynamic {@link InvocationHandler} powering all proxy controller interfaces across CRUD, {@code
+ * default} overrides, {@code @ServiceOverride}, {@code @CustomEndpoint}, {@code @CustomQuery}, AI,
+ * and SSE pipelines under a unified security, resilience, masking, and metrics envelope.
  *
  * @param <E> entity type associated with this controller proxy
  * @author NatswarChuan
- * @version 0.1.1
+ * @version 0.1.2
  * @since 2026-11-06
  */
 @Slf4j
@@ -47,6 +44,8 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
    * @return entity class
    */
   public Class<E> getEntityClass() {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_GET_ENTITY_CLASS);
+    log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_GET_ENTITY_CLASS);
     return entityClass;
   }
 
@@ -54,228 +53,208 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
   @Override
   public Object invoke(final Object proxy, final Method method, final Object[] args)
       throws Throwable {
-    final String methodName = method.getName();
-    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
-      return handleObjectStandardMethod(proxy, methodName, args);
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_INVOKE);
+    try {
+      final String methodName = method.getName();
+      if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+        return handleObjectStandardMethod(proxy, methodName, args);
+      }
+      return invokeProtectedOperation(
+          ProxyProtectedInvocationDto.builder()
+              .proxy(proxy)
+              .method(method)
+              .methodName(methodName)
+              .args(args)
+              .build());
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_INVOKE);
     }
-    return invokeProtectedOperation(proxy, method, methodName, args);
   }
 
   /**
-   * Executes protected proxy dispatch without a proxy target instance (legacy/unit test entry).
+   * Executes protected proxy dispatch without a proxy target instance (legacy test entry).
    *
    * @param method invoked method descriptor
-   * @param methodName method name
+   * @param methodName simple invoked method name
    * @param args invocation arguments
    * @return execution response
    * @throws Throwable when execution fails
    */
   public Object invokeProtectedOperation(
       final Method method, final String methodName, final Object[] args) throws Throwable {
-    return invokeProtectedOperation(null, method, methodName, args);
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_PROTECTED_DISPATCH);
+    try {
+      return invokeProtectedOperation(
+          ProxyProtectedInvocationDto.builder()
+              .method(method)
+              .methodName(methodName)
+              .args(args)
+              .build());
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_PROTECTED_DISPATCH);
+    }
   }
 
   /**
-   * Executes unified security, rate-limiting, idempotency, circuit-breaker, datasource routing,
-   * masking, DTO projection, HTTP caching, and metrics around all proxy endpoints.
+   * Executes unified security, resilience, datasource routing, masking, and metrics pipeline.
    *
-   * @param proxy active dynamic proxy instance (nullable)
-   * @param method invoked method descriptor
-   * @param methodName invoked method name
-   * @param args invocation arguments
-   * @return processed response
+   * @param request encapsulated proxy invocation context
+   * @return processed response payload
    * @throws Throwable propagated execution error
    */
-  public Object invokeProtectedOperation(
-      final Object proxy, final Method method, final String methodName, final Object[] args)
+  public Object invokeProtectedOperation(final ProxyProtectedInvocationDto request)
       throws Throwable {
-    ControllerDtoContractUtil.bindControllerInterface(controllerInterface);
-    ControllerDtoContractUtil.bindInvokedMethod(method);
-    ControllerProxyObjectUtil.bindInvocationArgs(args);
-    final String previousDataSourceKey = DataSourceContextHolder.peekDataSourceKey();
-    IdempotencyGuardTokenDto idempotencyToken = null;
-    CircuitBreaker circuitBreaker = null;
-    boolean circuitPermitAcquired = false;
-    final long startNanos = System.nanoTime();
+    final ProxyThreadLocalSnapshotDto snapshot =
+        ProxyThreadLocalContextUtil.bindAndCapturePrevious(
+            controllerInterface, request.getMethod(), request.getArgs());
+    log.debug(
+        LogConstant.START_ENTITY_OPERATION,
+        request.getMethodName(),
+        entityClass.getSimpleName(),
+        controllerInterface);
+    ProxyGuardContextDto guards = null;
     try {
-      ControllerProxyEscapeUtil.evaluateSecurityIfPresent(entityClass, methodName, deps);
-      ControllerProxyEscapeUtil.evaluateRateLimitIfPresent(method, args, deps);
-      idempotencyToken =
-          ControllerProxyOutcomeUtil.beginIdempotencyGuardToken(entityClass, method, deps);
-      circuitBreaker =
-          ControllerProxyOutcomeUtil.resolveEffectiveCircuitBreaker(entityClass, method, deps);
-      ControllerProxyOutcomeUtil.acquireCircuitBreakerPermission(circuitBreaker, deps);
-      circuitPermitAcquired = Objects.nonNull(circuitBreaker);
-      final Retry retry =
-          ControllerProxyOutcomeUtil.resolveEffectiveRetry(entityClass, method, deps);
-      log.debug(
-          LogConstant.START_ENTITY_OPERATION,
-          methodName,
-          entityClass.getSimpleName(),
-          controllerInterface);
-      ControllerProxyOutcomeUtil.bindDataSourceContext(method, deps);
-      final Object result = executeWithRetryIfConfigured(proxy, retry, method, args);
-      return finalizeSuccessfulInvocation(
-          method, idempotencyToken, circuitBreaker, result, startNanos);
+      guards = ControllerProxyTelemetryUtil.prepareProtectedGuards(entityClass, request, deps);
+      final Object result = executeWithRetryIfConfigured(request, guards.getRetry());
+      return ControllerProxyTelemetryUtil.finalizeGuardSuccess(guards, result, deps);
     } catch (final Throwable ex) {
-      ControllerProxyOutcomeUtil.releaseIdempotency(idempotencyToken, deps);
-      recordFailureOutcome(
-          circuitBreaker, circuitPermitAcquired, methodName, System.nanoTime() - startNanos, ex);
+      ControllerProxyTelemetryUtil.recordGuardFailure(guards, ex, deps);
       throw ex;
     } finally {
-      ControllerProxyObjectUtil.clearInvocationArgs();
-      ControllerDtoContractUtil.clearInvokedMethod();
-      ControllerDtoContractUtil.clearControllerInterface();
-      ControllerProxyOutcomeUtil.restoreDataSourceContext(previousDataSourceKey);
+      ProxyThreadLocalContextUtil.restorePrevious(snapshot);
+      log.debug(
+          LogConstant.FINISH_ENTITY_OPERATION,
+          request.getMethodName(),
+          entityClass.getSimpleName());
     }
   }
 
   /**
-   * Applies response masking, DTO projection, HTTP caching, idempotency completion, and telemetry
-   * after target invocation completes cleanly.
-   */
-  public Object finalizeSuccessfulInvocation(
-      final Method method,
-      final IdempotencyGuardTokenDto idempotencyToken,
-      final CircuitBreaker circuitBreaker,
-      final Object rawResult,
-      final long startNanos) {
-    final Object processedResult =
-        ControllerProxyOutcomeUtil.applyPostExecutionTransforms(method, rawResult, deps);
-    ControllerProxyOutcomeUtil.completeIdempotency(idempotencyToken, deps);
-    recordSuccessOutcome(circuitBreaker, method.getName(), System.nanoTime() - startNanos);
-    return processedResult;
-  }
-
-  /**
-   * Records failure metrics and circuit-breaker error signal only when permission was acquired.
-   */
-  public void recordFailureOutcome(
-      final CircuitBreaker circuitBreaker,
-      final boolean permitAcquired,
-      final String methodName,
-      final long elapsedNanos,
-      final Throwable ex) {
-    if (permitAcquired) {
-      recordCircuitFailureIfPresent(circuitBreaker, elapsedNanos, ex);
-    }
-    if (Objects.nonNull(deps.getMetricsHelper())) {
-      deps.getMetricsHelper().recordFailure(entityClass.getSimpleName(), methodName, elapsedNanos);
-    }
-  }
-
-  /**
-   * Records a circuit-breaker failure invocation when a declarative circuit-breaker helper is
-   * present.
-   *
-   * @param circuitBreaker the active circuit breaker instance
-   * @param elapsedNanos elapsed execution time in nanoseconds
-   * @param ex the failure cause
-   */
-  public void recordCircuitFailureIfPresent(
-      final CircuitBreaker circuitBreaker, final long elapsedNanos, final Throwable ex) {
-    if (Objects.isNull(deps.getCircuitBreakerHelper())) {
-      return;
-    }
-    deps.getCircuitBreakerHelper().recordFailure(circuitBreaker, elapsedNanos, ex);
-  }
-
-  /**
-   * Records successful execution telemetry on circuit breaker and metrics helpers.
-   *
-   * @param circuitBreaker active circuit breaker or {@code null}
-   * @param methodName invoked method name
-   * @param elapsedNanos elapsed execution time in nanoseconds
-   */
-  public void recordSuccessOutcome(
-      final CircuitBreaker circuitBreaker, final String methodName, final long elapsedNanos) {
-    if (Objects.nonNull(deps.getCircuitBreakerHelper())) {
-      deps.getCircuitBreakerHelper().recordSuccess(circuitBreaker, elapsedNanos);
-    }
-    if (Objects.nonNull(deps.getMetricsHelper())) {
-      deps.getMetricsHelper().recordSuccess(entityClass.getSimpleName(), methodName, elapsedNanos);
-    }
-  }
-
-  /**
-   * Dispatches standard operations without a proxy reference (legacy unit test compatibility).
+   * Dispatches standard operations without a proxy reference (legacy test compatibility).
    *
    * @param method target method descriptor
-   * @param methodName method name
+   * @param methodName simple method name
    * @param args method arguments
    * @return response object
    * @throws Throwable when execution fails
    */
   public Object executeOperation(
       final Method method, final String methodName, final Object[] args) throws Throwable {
-    return executeOperation(null, method, methodName, args);
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_EXECUTE_OPERATION);
+    try {
+      return executeOperation(
+          ProxyProtectedInvocationDto.builder()
+              .method(method)
+              .methodName(methodName)
+              .args(args)
+              .build());
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_EXECUTE_OPERATION);
+    }
   }
 
   /**
-   * Dispatches Escape Hatch overrides, special routes, business actions, or standard CRUD pipelines.
+   * Dispatches Escape Hatch overrides, special routes, actions, or standard CRUD pipelines.
    *
-   * @param proxy dynamic proxy instance (nullable)
-   * @param method target method descriptor
-   * @param methodName method name
-   * @param args method arguments
+   * @param request encapsulated proxy invocation context
    * @return response object
    * @throws Throwable when override bean or service execution fails
    */
-  public Object executeOperation(
-      final Object proxy, final Method method, final String methodName, final Object[] args)
-      throws Throwable {
-    final Method defaultOverride =
-        EscapeHatchResolutionUtil.resolveEffectiveDefaultMethod(controllerInterface, method);
-    if (Objects.nonNull(defaultOverride)) {
-      return ControllerProxyEscapeUtil.dispatchDefaultOverride(proxy, defaultOverride, args, deps);
+  public Object executeOperation(final ProxyProtectedInvocationDto request) throws Throwable {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_EXECUTE_OPERATION);
+    try {
+      final Method defaultOverride =
+          EscapeHatchResolutionUtil.resolveEffectiveDefaultMethod(
+              controllerInterface, request.getMethod());
+      if (Objects.nonNull(defaultOverride)) {
+        return ControllerProxyEscapeUtil.dispatchDefaultOverride(
+            request.getProxy(), defaultOverride, request.getArgs(), deps);
+      }
+      if (EscapeHatchResolutionUtil.shouldRouteAsSpecialRoute(
+          controllerInterface, request.getMethod())) {
+        return ControllerProxySpecialRouteUtil.tryDispatchSpecialRoute(
+            entityClass, request.getMethod(), request.getArgs(), deps);
+      }
+      if (Objects.nonNull(
+          EscapeHatchResolutionUtil.resolveActiveServiceOverride(
+              controllerInterface, request.getMethod()))) {
+        return ControllerProxyEscapeUtil.dispatchServiceOverride(
+            request.getMethod(), request.getArgs(), deps);
+      }
+      return ControllerProxyEscapeUtil.dispatchBusinessOrCrud(
+          entityClass, request.getMethod(), deps);
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_EXECUTE_OPERATION);
     }
-    if (EscapeHatchResolutionUtil.shouldRouteAsSpecialRoute(controllerInterface, method)) {
-      return ControllerProxySpecialRouteUtil.tryDispatchSpecialRoute(
-          entityClass, method, args, deps);
-    }
-    if (Objects.nonNull(
-        EscapeHatchResolutionUtil.resolveActiveServiceOverride(controllerInterface, method))) {
-      return ControllerProxyEscapeUtil.dispatchServiceOverride(method, args, deps);
-    }
-    return ControllerProxyEscapeUtil.dispatchBusinessOrCrud(entityClass, method, deps);
   }
 
-  /** Handles standard Java {@link Object} methods for the proxy instance. */
+  /**
+   * Handles standard Java {@link Object} methods for the proxy instance.
+   *
+   * @param proxy active dynamic proxy instance
+   * @param methodName standard Object method name
+   * @param args invocation arguments
+   * @param <P> proxy instance type
+   * @param <A> argument element type
+   * @param <R> expected return type
+   * @return standard Object method result
+   */
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <P, A, R> R handleObjectStandardMethod(
       final P proxy, final String methodName, final A[] args) {
-    if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return ControllerProxyEscapeUtil.handleObjectEquals(proxy, args);
-    }
-    final String label =
-        ControllerProxyEscapeUtil.buildProxyLabel(controllerInterface, entityClass);
-    return (R) ControllerProxyObjectUtil.invokeStandardDescriptorMethod(proxy, label, methodName);
-  }
-
-  /** Executes target operation wrapped with retry policy when configured. */
-  public Object executeWithRetryIfConfigured(
-      final Object proxy, final Retry retry, final Method method, final Object[] args)
-      throws Throwable {
-    final String methodName = method.getName();
-    if (Objects.isNull(deps.getRetryHelper())) {
-      return executeOperation(proxy, method, methodName, args);
-    }
-    if (Objects.isNull(retry)) {
-      return executeOperation(proxy, method, methodName, args);
-    }
-    return deps.getRetryHelper()
-        .executeWithRetry(retry, () -> invokeForRetry(proxy, method, methodName, args));
-  }
-
-  /** Executes a single retry attempt wrapping checked exceptions while preserving root cause. */
-  public Object invokeForRetry(
-      final Object proxy, final Method method, final String methodName, final Object[] args) {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_HANDLE_OBJECT_METHOD);
     try {
-      return executeOperation(proxy, method, methodName, args);
+      if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
+        return ControllerProxyEscapeUtil.handleObjectEquals(proxy, args);
+      }
+      final String label =
+          ControllerProxyEscapeUtil.buildProxyLabel(controllerInterface, entityClass);
+      return (R) ControllerProxyObjectUtil.invokeStandardDescriptorMethod(proxy, label, methodName);
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_HANDLE_OBJECT_METHOD);
+    }
+  }
+
+  /**
+   * Executes target operation wrapped with Resilience4j retry policy when configured.
+   *
+   * @param request encapsulated proxy invocation context
+   * @param retry resolved Resilience4j retry or {@code null}
+   * @return raw invocation result
+   * @throws Throwable when execution fails
+   */
+  public Object executeWithRetryIfConfigured(
+      final ProxyProtectedInvocationDto request, final Retry retry) throws Throwable {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_EXECUTE_RETRY);
+    try {
+      if (Objects.isNull(deps.getRetryHelper())) {
+        return executeOperation(request);
+      }
+      if (Objects.isNull(retry)) {
+        return executeOperation(request);
+      }
+      return deps.getRetryHelper().executeWithRetry(retry, () -> invokeForRetry(request));
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_EXECUTE_RETRY);
+    }
+  }
+
+  /**
+   * Executes a single retry attempt wrapping checked exceptions while preserving root cause.
+   *
+   * @param request encapsulated proxy invocation context
+   * @return raw execution result
+   */
+  public Object invokeForRetry(final ProxyProtectedInvocationDto request) {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_INVOKE_RETRY);
+    try {
+      return executeOperation(request);
     } catch (final RuntimeException ex) {
       throw ex;
     } catch (final Throwable t) {
-      throw new ProxyInvocationException(methodName, t);
+      throw new ProxyInvocationException(request.getMethodName(), t);
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_INVOKE_RETRY);
     }
   }
 }

@@ -126,6 +126,12 @@ public class CustomContainerErrorController implements ErrorController {
    * @return standardized business error code
    */
   public String resolveErrorCode(final StandardHttpStatus status) {
+    if (Objects.equals(status, StandardHttpStatus.UNAUTHORIZED)) {
+      return ErrorConstant.ERR_UNAUTHORIZED;
+    }
+    if (Objects.equals(status, StandardHttpStatus.FORBIDDEN)) {
+      return ErrorConstant.ERR_FORBIDDEN;
+    }
     if (Objects.equals(status, StandardHttpStatus.NOT_FOUND)) {
       return ErrorConstant.ERR_RESOURCE_NOT_FOUND;
     }
@@ -135,8 +141,17 @@ public class CustomContainerErrorController implements ErrorController {
     if (Objects.equals(status, StandardHttpStatus.PAYLOAD_TOO_LARGE)) {
       return ErrorConstant.ERR_PAYLOAD_TOO_LARGE;
     }
+    if (Objects.equals(status, StandardHttpStatus.UNSUPPORTED_MEDIA_TYPE)) {
+      return ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE;
+    }
+    if (Objects.equals(status, StandardHttpStatus.TOO_MANY_REQUESTS)) {
+      return ErrorConstant.ERR_TOO_MANY_REQUESTS;
+    }
     if (Objects.equals(status, StandardHttpStatus.REQUEST_HEADER_FIELDS_TOO_LARGE)) {
       return ErrorConstant.ERR_HEADER_TOO_LARGE;
+    }
+    if (Objects.equals(status, StandardHttpStatus.SERVICE_UNAVAILABLE)) {
+      return ErrorConstant.ERR_SERVICE_UNAVAILABLE;
     }
     if (Objects.equals(status, StandardHttpStatus.BAD_REQUEST)) {
       return ErrorConstant.ERR_VALIDATION_FAILED;
@@ -151,6 +166,12 @@ public class CustomContainerErrorController implements ErrorController {
    * @return localized message string
    */
   public String resolveErrorMessage(final StandardHttpStatus status) {
+    if (Objects.equals(status, StandardHttpStatus.UNAUTHORIZED)) {
+      return resolveLocalizedMessage(ErrorConstant.ERR_UNAUTHORIZED, ContainerErrorConstant.MSG_401);
+    }
+    if (Objects.equals(status, StandardHttpStatus.FORBIDDEN)) {
+      return resolveLocalizedMessage(ErrorConstant.ERR_FORBIDDEN, ContainerErrorConstant.MSG_403);
+    }
     if (Objects.equals(status, StandardHttpStatus.NOT_FOUND)) {
       return resolveLocalizedMessage(
           I18nContextConstant.KEY_ERR_CONTAINER_404, ContainerErrorConstant.MSG_404);
@@ -163,9 +184,23 @@ public class CustomContainerErrorController implements ErrorController {
       return resolveLocalizedMessage(
           I18nContextConstant.KEY_ERR_CONTAINER_413, ContainerErrorConstant.MSG_413);
     }
+    if (Objects.equals(status, StandardHttpStatus.UNSUPPORTED_MEDIA_TYPE)) {
+      return resolveLocalizedMessage(
+          ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ContainerErrorConstant.MSG_415);
+    }
+    if (Objects.equals(status, StandardHttpStatus.TOO_MANY_REQUESTS)) {
+      return resolveLocalizedMessage(
+          ErrorConstant.ERR_TOO_MANY_REQUESTS, ContainerErrorConstant.MSG_429);
+    }
     if (Objects.equals(status, StandardHttpStatus.REQUEST_HEADER_FIELDS_TOO_LARGE)) {
       return resolveLocalizedMessage(
           I18nContextConstant.KEY_ERR_CONTAINER_431, ContainerErrorConstant.MSG_431);
+    }
+    if (Objects.equals(status, StandardHttpStatus.SERVICE_UNAVAILABLE)) {
+      return resolveLocalizedMessageWithArgs(
+          ErrorConstant.ERR_SERVICE_UNAVAILABLE,
+          new String[] {ContainerErrorConstant.MSG_503},
+          ContainerErrorConstant.MSG_503);
     }
     if (Objects.equals(status, StandardHttpStatus.BAD_REQUEST)) {
       return resolveLocalizedMessage(
@@ -173,6 +208,19 @@ public class CustomContainerErrorController implements ErrorController {
     }
     return resolveLocalizedMessage(
         I18nContextConstant.KEY_ERR_CONTAINER_500, ContainerErrorConstant.MSG_500);
+  }
+
+  /**
+   * Resolves a container error message with interpolation arguments or falls back cleanly.
+   *
+   * @param messageKey i18n message bundle key
+   * @param args message format arguments
+   * @param defaultMessage English default text
+   * @return localized or default text
+   */
+  public String resolveLocalizedMessageWithArgs(
+      final String messageKey, final String[] args, final String defaultMessage) {
+    return this.messageHelper.getMessageOrDefault(messageKey, args, defaultMessage);
   }
 
   /**

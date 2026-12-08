@@ -45,6 +45,7 @@ public final class DynamicEntityHealthIndicatorHelper {
     }
 
     try {
+      verifyLightweightDatabaseConnectivity();
       final Set<EntityType<?>> entityTypes = entityManager.getMetamodel().getEntities();
       final List<String> entityNames = new ArrayList<>();
       for (final EntityType<?> type : entityTypes) {
@@ -56,6 +57,15 @@ public final class DynamicEntityHealthIndicatorHelper {
     } catch (final RuntimeException ex) {
       log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
       return buildDownHealth(ex);
+    }
+  }
+
+  /** Executes a lightweight {@code SELECT 1} liveness check when backed by a live Query. */
+  public void verifyLightweightDatabaseConnectivity() {
+    final jakarta.persistence.Query pingQuery =
+        entityManager.createNativeQuery(MetricConstant.QUERY_HEALTH_PING);
+    if (Objects.nonNull(pingQuery)) {
+      pingQuery.getResultList();
     }
   }
 

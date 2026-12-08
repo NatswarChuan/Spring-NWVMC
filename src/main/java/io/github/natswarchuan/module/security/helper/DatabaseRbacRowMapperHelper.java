@@ -1,5 +1,6 @@
 package io.github.natswarchuan.module.security.helper;
 
+import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.security.constant.DatabaseRbacConstant;
 import io.github.natswarchuan.module.security.dto.DatabasePermissionDefinitionDto;
@@ -116,19 +117,23 @@ public final class DatabaseRbacRowMapperHelper {
   }
 
   /**
-   * Executes a JPQL select across all records of a verified metamodel entity.
+   * Executes a JPQL select across active records of a verified metamodel entity, filtering out
+   * soft-deleted rows when {@link BaseAuditEntity} is inherited.
    *
    * @param entityManager container EntityManager
    * @param entityClass verified JPA entity class
-   * @return query result rows
+   * @return active query result rows
    */
   public List<?> executeEntitySelect(
       final EntityManager entityManager, final Class<?> entityClass) {
-    final String jpql =
-        DatabaseRbacConstant.JPQL_SELECT_PREFIX
-            + entityClass.getSimpleName()
-            + DatabaseRbacConstant.JPQL_SELECT_SUFFIX;
-    final Query query = entityManager.createQuery(jpql);
+    final StringBuilder jpqlBuilder =
+        new StringBuilder(DatabaseRbacConstant.JPQL_SELECT_PREFIX)
+            .append(entityClass.getSimpleName())
+            .append(DatabaseRbacConstant.JPQL_SELECT_SUFFIX);
+    if (BaseAuditEntity.class.isAssignableFrom(entityClass)) {
+      jpqlBuilder.append(DatabaseRbacConstant.JPQL_SOFT_DELETE_FILTER);
+    }
+    final Query query = entityManager.createQuery(jpqlBuilder.toString());
     return query.getResultList();
   }
 

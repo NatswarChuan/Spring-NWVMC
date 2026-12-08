@@ -6,7 +6,6 @@ import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.module.schema.constant.SchemaConstant;
 import io.github.natswarchuan.module.studio.constant.DevStudioHtmlMarkupConstant;
 import io.github.natswarchuan.module.studio.constant.DevStudioI18nConstant;
-import io.github.natswarchuan.module.studio.constant.DevStudioScriptConstant;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -18,7 +17,7 @@ import java.util.Objects;
  * Live Studio markup generation.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.2
  * @since 2026-11-15
  */
 public final class DevStudioTemplateUtil {
@@ -32,11 +31,10 @@ public final class DevStudioTemplateUtil {
    *
    * @param helper active message helper
    * @param key i18n bundle key
-   * @param fallback default English string
-   * @return resolved localized text
+   * @param fallback default English text
+   * @return resolved message string
    */
-  public static String msg(
-      final MessageHelper helper, final String key, final String fallback) {
+  public static String msg(final MessageHelper helper, final String key, final String fallback) {
     if (Objects.isNull(helper)) {
       return fallback;
     }
@@ -44,11 +42,25 @@ public final class DevStudioTemplateUtil {
   }
 
   /**
-   * Resolves the normalized active language code from {@link MessageHelper} matching the 20 Studio
-   * locales.
+   * Formats card endpoint badge label substituting the framework endpoint count argument.
    *
    * @param helper active message helper
-   * @return matched BCP-47 short tag such as {@code en} or {@code vi}
+   * @return formatted endpoint count badge label
+   */
+  public static String formatCardBadge(final MessageHelper helper) {
+    if (Objects.isNull(helper)) {
+      return DevStudioI18nConstant.DEF_CARD_BADGE_FALLBACK;
+    }
+    final String[] args = new String[] {DevStudioI18nConstant.DEF_CARD_ENDPOINT_COUNT};
+    return helper.getMessageOrDefault(
+        DevStudioI18nConstant.KEY_CARD_BADGE, args, DevStudioI18nConstant.DEF_CARD_BADGE_FALLBACK);
+  }
+
+  /**
+   * Resolves the normalized active language code matching the 20 Studio locales.
+   *
+   * @param helper active message helper
+   * @return matched BCP-47 language tag
    */
   public static String resolveActiveLanguageTag(final MessageHelper helper) {
     if (Objects.isNull(helper)) {
@@ -65,21 +77,32 @@ public final class DevStudioTemplateUtil {
     if (lang.isBlank()) {
       return I18nConstant.DEFAULT_LOCALE_TAG;
     }
-    if (DevStudioI18nConstant.STUDIO_LANG_CODES.contains(lang.toLowerCase(Locale.ROOT))) {
-      return lang.toLowerCase(Locale.ROOT);
+    final String lower = lang.toLowerCase(Locale.ROOT);
+    if (DevStudioI18nConstant.STUDIO_LANG_CODES.contains(lower)) {
+      return lower;
     }
     return I18nConstant.DEFAULT_LOCALE_TAG;
+  }
+
+  /**
+   * Resolves the primary controller route deterministically from registered controllers.
+   *
+   * @param controllers map of route path to entity name
+   * @return deterministic primary route path
+   */
+  public static String resolvePrimaryResourcePath(final Map<String, String> controllers) {
+    return DevStudioScriptAndPresetUtil.resolvePrimaryResourcePath(controllers);
   }
 
   /**
    * Builds the localized label list for controller cards from active i18n bundles.
    *
    * @param helper active message helper
-   * @return ordered list [badge, query, health, typescript, json]
+   * @return ordered list [badge, queryPage, healthCheck, typescript, jsonSchema, zod, client]
    */
   public static List<String> buildCardLabels(final MessageHelper helper) {
     return List.of(
-        msg(helper, DevStudioI18nConstant.KEY_CARD_BADGE, DevStudioI18nConstant.DEF_CARD_BADGE),
+        formatCardBadge(helper),
         msg(helper, DevStudioI18nConstant.KEY_CARD_QUERY, DevStudioI18nConstant.DEF_CARD_QUERY),
         msg(helper, DevStudioI18nConstant.KEY_CARD_HEALTH, DevStudioI18nConstant.DEF_CARD_HEALTH),
         msg(helper, DevStudioI18nConstant.KEY_CARD_TS, DevStudioI18nConstant.DEF_CARD_TS),
@@ -92,26 +115,14 @@ public final class DevStudioTemplateUtil {
    * Builds the localized JS status strings list from active i18n bundles.
    *
    * @param helper active message helper
-   * @return ordered list of localized runtime status strings
+   * @return ordered list [generating, jwtActive, jwtBanner, tokenError, executing, error]
    */
   public static List<String> buildJsMessages(final MessageHelper helper) {
     return List.of(
-        msg(
-            helper,
-            DevStudioI18nConstant.KEY_JS_GENERATING,
-            DevStudioI18nConstant.DEF_JS_GENERATING),
-        msg(
-            helper,
-            DevStudioI18nConstant.KEY_JS_JWT_ACTIVE,
-            DevStudioI18nConstant.DEF_JS_JWT_ACTIVE),
-        msg(
-            helper,
-            DevStudioI18nConstant.KEY_JS_JWT_BANNER,
-            DevStudioI18nConstant.DEF_JS_JWT_BANNER),
-        msg(
-            helper,
-            DevStudioI18nConstant.KEY_JS_TOKEN_ERROR,
-            DevStudioI18nConstant.DEF_JS_TOKEN_ERROR),
+        msg(helper, DevStudioI18nConstant.KEY_JS_GENERATING, DevStudioI18nConstant.DEF_JS_GENERATING),
+        msg(helper, DevStudioI18nConstant.KEY_JS_JWT_ACTIVE, DevStudioI18nConstant.DEF_JS_JWT_ACTIVE),
+        msg(helper, DevStudioI18nConstant.KEY_JS_JWT_BANNER, DevStudioI18nConstant.DEF_JS_JWT_BANNER),
+        msg(helper, DevStudioI18nConstant.KEY_JS_TOKEN_ERROR, DevStudioI18nConstant.DEF_JS_TOKEN_ERROR),
         msg(helper, DevStudioI18nConstant.KEY_JS_EXECUTING, DevStudioI18nConstant.DEF_JS_EXECUTING),
         msg(helper, DevStudioI18nConstant.KEY_JS_ERROR, DevStudioI18nConstant.DEF_JS_ERROR));
   }
@@ -119,9 +130,9 @@ public final class DevStudioTemplateUtil {
   /**
    * Appends an auto-API controller summary card using localized button and badge labels.
    *
-   * @param sb destination buffer
-   * @param entry path-to-entity map entry
-   * @param cardLabels ordered list [badge, queryPage, healthCheck, typescript, jsonSchema]
+   * @param sb destination HTML buffer
+   * @param entry route path to entity name entry
+   * @param cardLabels localized button and badge labels
    */
   public static void appendControllerCard(
       final StringBuilder sb, final Map.Entry<String, String> entry, final List<String> cardLabels) {
@@ -137,7 +148,7 @@ public final class DevStudioTemplateUtil {
         .append(DevStudioHeadUtil.escapeHtml(nextText(labels)))
         .append(DevStudioHtmlMarkupConstant.SPAN_CLOSE)
         .append(CommonConstant.STR_DIV_2);
-    sb.append(CommonConstant.STR_DIV_STYLE_FONT_FAMILY_MONOSPACE_FONT)
+    sb.append(DevStudioHtmlMarkupConstant.CARD_PATH_OPEN)
         .append(DevStudioHeadUtil.escapeHtml(path))
         .append(CommonConstant.STR_DIV_2);
     sb.append(CommonConstant.STR_DIV_STYLE_DISPLAY_FLEX_FLEX_WRAP_WRA);
@@ -151,10 +162,10 @@ public final class DevStudioTemplateUtil {
   }
 
   /**
-   * Appends a secondary target-blank link button on a controller card.
+   * Appends a secondary action link button on a controller card.
    *
-   * @param sb destination buffer
-   * @param href target URL
+   * @param sb destination HTML buffer
+   * @param href target endpoint href
    * @param label localized link label
    */
   public static void appendCardLink(
@@ -167,10 +178,10 @@ public final class DevStudioTemplateUtil {
   }
 
   /**
-   * Appends a primary target-blank link button on a controller card.
+   * Appends a primary action link button on a controller card.
    *
-   * @param sb destination buffer
-   * @param href target URL
+   * @param sb destination HTML buffer
+   * @param href target endpoint href
    * @param label localized link label
    */
   public static void appendPrimaryCardLink(
@@ -183,67 +194,52 @@ public final class DevStudioTemplateUtil {
   }
 
   /**
-   * Renders all quick-launch Studio preset buttons iteratively using localized captions.
+   * Renders all preset buttons using fallback paths when no controller map is supplied.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    * @param messageHelper active i18n message helper
    */
   public static void appendAllPresetButtons(
       final StringBuilder sb, final MessageHelper messageHelper) {
-    final int count = DevStudioHtmlMarkupConstant.PRESET_ATTRS.size();
-    for (int idx = CommonConstant.ZERO; idx < count; idx++) {
-      final String attr = DevStudioHtmlMarkupConstant.PRESET_ATTRS.get(idx);
-      final String key = DevStudioI18nConstant.PRESET_KEYS.get(idx);
-      final String fallback = DevStudioI18nConstant.PRESET_DEFAULTS.get(idx);
-      appendPresetButton(sb, attr, msg(messageHelper, key, fallback));
-    }
+    DevStudioScriptAndPresetUtil.appendAllPresetButtons(sb, messageHelper, null);
+  }
+
+  /**
+   * Renders all quick-launch preset buttons with dynamic host primary resource routes.
+   *
+   * @param sb destination HTML buffer
+   * @param messageHelper active i18n message helper
+   * @param controllers registered controller map (nullable)
+   */
+  public static void appendAllPresetButtons(
+      final StringBuilder sb,
+      final MessageHelper messageHelper,
+      final Map<String, String> controllers) {
+    DevStudioScriptAndPresetUtil.appendAllPresetButtons(sb, messageHelper, controllers);
   }
 
   /**
    * Appends a preset tester button with preserved ID/onclick action and localized label.
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    * @param idAndOnclickAttr element ID plus onclick invocation fragment
    * @param label localized button label
    */
   public static void appendPresetButton(
       final StringBuilder sb, final String idAndOnclickAttr, final String label) {
-    sb.append(DevStudioHtmlMarkupConstant.BTN_PRESET_PREFIX)
-        .append(idAndOnclickAttr)
-        .append(DevStudioHtmlMarkupConstant.BTN_PRESET_CLASS)
-        .append(DevStudioHeadUtil.escapeHtml(label))
-        .append(DevStudioHtmlMarkupConstant.BUTTON_CLOSE);
+    DevStudioScriptAndPresetUtil.appendPresetButton(sb, idAndOnclickAttr, label);
   }
 
   /**
-   * Appends localized JavaScript configuration variables and browser interaction handlers.
+   * Appends localized JS configuration variables and browser interaction handlers (default path).
    *
-   * @param sb destination buffer
+   * @param sb destination HTML buffer
    * @param activeLang active BCP-47 language code
    * @param jsMsgs ordered list [generating, jwtActive, jwtBanner, tokenError, executing, error]
    */
   public static void appendScriptGlobalsAndHandlers(
       final StringBuilder sb, final String activeLang, final List<String> jsMsgs) {
-    final Iterator<String> it = jsMsgs.iterator();
-    sb.append(CommonConstant.STR_SCRIPT);
-    sb.append(DevStudioScriptConstant.JS_GLOBALS_PREFIX)
-        .append(DevStudioHeadUtil.escapeJsSingleQuote(activeLang))
-        .append(DevStudioScriptConstant.JS_GLOBAL_GENERATING)
-        .append(DevStudioHeadUtil.escapeJsSingleQuote(nextText(it)))
-        .append(DevStudioScriptConstant.JS_GLOBAL_JWT_ACTIVE)
-        .append(DevStudioHeadUtil.escapeJsSingleQuote(nextText(it)))
-        .append(DevStudioScriptConstant.JS_GLOBAL_JWT_BANNER)
-        .append(DevStudioHeadUtil.escapeJsSingleQuote(nextText(it)))
-        .append(DevStudioScriptConstant.JS_GLOBAL_TOKEN_ERR)
-        .append(DevStudioHeadUtil.escapeJsSingleQuote(nextText(it)))
-        .append(DevStudioScriptConstant.JS_GLOBAL_EXECUTING)
-        .append(DevStudioHeadUtil.escapeJsSingleQuote(nextText(it)))
-        .append(DevStudioScriptConstant.JS_GLOBAL_ERROR)
-        .append(DevStudioHeadUtil.escapeJsSingleQuote(nextText(it)))
-        .append(DevStudioScriptConstant.JS_GLOBAL_END);
-    sb.append(DevStudioScriptConstant.JS_SWITCH_LANGUAGE);
-    sb.append(DevStudioScriptConstant.JS_INTERACTIVE_FUNCTIONS);
-    sb.append(CommonConstant.STR_SCRIPT_2);
+    DevStudioScriptAndPresetUtil.appendScriptGlobalsAndHandlers(sb, activeLang, jsMsgs);
   }
 
   /**

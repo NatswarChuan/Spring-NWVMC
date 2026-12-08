@@ -33,13 +33,15 @@ public interface AutoReadApi<E> {
   ApiResponse<PageResponse<E>> getPage(
       @AutoParam(
               name = ApiEndpointConstant.PARAM_PAGE,
+              required = false,
               defaultValue = ApiEndpointConstant.DEFAULT_PAGE_STR)
           int page,
       @AutoParam(
               name = ApiEndpointConstant.PARAM_SIZE,
-              defaultValue = ApiEndpointConstant.DEFAULT_SIZE_STR)
+              required = false,
+              defaultValue = ApiEndpointConstant.UNSPECIFIED_SIZE_STR)
           int size,
-      @AutoParam Map<String, String> queryParams);
+      @AutoParam(required = false) Map<String, String> queryParams);
 
   /**
    * Retrieves all matching entity records bounded by {@code max-unpaged-fetch-limit}.

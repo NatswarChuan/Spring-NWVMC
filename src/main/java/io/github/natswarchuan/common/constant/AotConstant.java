@@ -2,8 +2,13 @@ package io.github.natswarchuan.common.constant;
 
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.response.PageResponse;
+import io.github.natswarchuan.common.util.AutoResolverTargetGuardUtil;
 import io.github.natswarchuan.common.util.FrameworkVersionUtil;
+import io.github.natswarchuan.common.util.NestedJarScannerUtil;
 import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
+import io.github.natswarchuan.common.util.PropertyKeySuggestionUtil;
+import io.github.natswarchuan.common.util.PureJavaContextTrackerUtil;
+import io.github.natswarchuan.common.util.StringDistanceUtil;
 import io.github.natswarchuan.config.properties.AiEngineProperties;
 import io.github.natswarchuan.config.properties.AopAuditProperties;
 import io.github.natswarchuan.config.properties.AwsS3StorageProperties;
@@ -175,7 +180,13 @@ public final class AotConstant {
           DevStudioHtmlBuilderHelper.class,
           ControllerEjectionHelper.class,
           OpenApiDynamicPathsUtil.class,
-          FrameworkVersionUtil.class);
+          FrameworkVersionUtil.class,
+          io.github.natswarchuan.autoconfigure.NwvmcBeanDefinitionRegistrar.class,
+          AutoResolverTargetGuardUtil.class,
+          NestedJarScannerUtil.class,
+          PropertyKeySuggestionUtil.class,
+          PureJavaContextTrackerUtil.class,
+          StringDistanceUtil.class);
 
   /** Log message when starting AOT runtime hints registration. */
   public static final String LOG_START_REGISTER_HINTS =

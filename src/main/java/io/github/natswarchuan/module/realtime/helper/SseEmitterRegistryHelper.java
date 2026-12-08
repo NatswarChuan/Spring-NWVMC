@@ -9,6 +9,7 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.RealtimeStreamingProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
+import io.github.natswarchuan.module.realtime.util.SseChannelRegistryUtil;
 import io.github.natswarchuan.module.realtime.util.SseEmitterReflectionUtil;
 import java.util.List;
 import java.util.Objects;
@@ -132,32 +133,13 @@ public final class SseEmitterRegistryHelper {
     if (Objects.isNull(emitter)) {
       return null;
     }
-    final CopyOnWriteArrayList<Object> list = emitterMap.computeIfAbsent(
-        channelKey, k -> new CopyOnWriteArrayList<>());
-    evictOldestEmitterIfNeeded(list);
-    list.add(emitter);
+    SseChannelRegistryUtil.addEmitterAtomically(
+        emitterMap, channelKey, emitter, resolveMaxEmittersLimit());
     registerCallbacks(channelKey, emitter);
     sendHeartbeat(channelKey, emitter);
     syncRealtimeConnectionMetric();
     log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, channelKey);
     return (T) emitter;
-  }
-
-  /**
-   * Evicts and closes the oldest emitter when subscriber capacity reaches configured limit.
-   *
-   * @param list channel subscriber list
-   */
-  public void evictOldestEmitterIfNeeded(final CopyOnWriteArrayList<Object> list) {
-    if (list.size() < resolveMaxEmittersLimit()) {
-      return;
-    }
-    final java.util.Iterator<Object> iterator = list.iterator();
-    if (iterator.hasNext()) {
-      final Object evicted = iterator.next();
-      list.remove(evicted);
-      SseEmitterReflectionUtil.completeEmitterSafely(evicted);
-    }
   }
 
   /**
@@ -170,26 +152,28 @@ public final class SseEmitterRegistryHelper {
   }
 
   /**
-   * Registers completion, timeout, and error callbacks to prevent memory leaks.
+   * Registers completion, timeout, and error callbacks keyed by exact channel key to avoid tenant
+   * prefix duplication.
    *
-   * @param entityName entity class name
+   * @param channelKey resolved channel key
    * @param emitter target SseEmitter instance
    */
-  public void registerCallbacks(final String entityName, final Object emitter) {
-    SseEmitterReflectionUtil.registerCallbacks(emitter, () -> removeEmitter(entityName, emitter));
+  public void registerCallbacks(final String channelKey, final Object emitter) {
+    SseEmitterReflectionUtil.registerCallbacks(
+        emitter, () -> removeEmitterByChannelKey(channelKey, emitter));
   }
 
   /**
    * Sends initial heartbeat SSE event to verify connection readiness.
    *
-   * @param entityName entity class name
+   * @param channelKey resolved channel key
    * @param emitter target SseEmitter instance
    */
-  public void sendHeartbeat(final String entityName, final Object emitter) {
+  public void sendHeartbeat(final String channelKey, final Object emitter) {
     final Object eventObj = buildSseEvent(
         EventConstant.SSE_EVENT_NAME_HEARTBEAT, null, EventConstant.SSE_HEARTBEAT_DATA);
-    if (!SseEmitterReflectionUtil.sendEventObject(entityName, emitter, eventObj)) {
-      removeEmitter(entityName, emitter);
+    if (!SseEmitterReflectionUtil.sendEventObject(channelKey, emitter, eventObj)) {
+      removeEmitterByChannelKey(channelKey, emitter);
     }
   }
 
@@ -230,7 +214,7 @@ public final class SseEmitterRegistryHelper {
     final Object eventObj = buildSseEvent(EventConstant.SSE_EVENT_NAME_CHANGE, eventType, data);
     for (final Object emitter : list) {
       if (!SseEmitterReflectionUtil.sendEventObject(channelKey, emitter, eventObj)) {
-        removeEmitter(channelKey, emitter);
+        removeEmitterByChannelKey(channelKey, emitter);
       }
     }
     log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, channelKey);
@@ -249,6 +233,18 @@ public final class SseEmitterRegistryHelper {
   }
 
   /**
+   * Unregisters and closes SSE connection using the exact pre-resolved channel key.
+   *
+   * @param channelKey resolved channel key (already tenant-scoped when active)
+   * @param emitter target SseEmitter instance
+   */
+  public void removeEmitterByChannelKey(final String channelKey, final Object emitter) {
+    if (SseChannelRegistryUtil.removeByExactChannelKey(emitterMap, channelKey, emitter)) {
+      syncRealtimeConnectionMetric();
+    }
+  }
+
+  /**
    * Unregisters and closes SSE connection preventing resource leaks.
    *
    * @param entityName entity class name
@@ -258,11 +254,7 @@ public final class SseEmitterRegistryHelper {
     final String channelKey =
         SseEmitterReflectionUtil.resolveScopedChannelKey(
             entityName, SseEmitterReflectionUtil.captureActiveTenantId());
-    final List<Object> list = emitterMap.get(channelKey);
-    if (Objects.nonNull(list)) {
-      list.remove(emitter);
-      syncRealtimeConnectionMetric();
-    }
+    removeEmitterByChannelKey(channelKey, emitter);
   }
 
   /** Counts active SSE connections for target entity within the active tenant channel. */

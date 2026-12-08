@@ -3,11 +3,13 @@ package io.github.natswarchuan.config;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.constant.StandardMediaTypeConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Objects;
@@ -70,8 +72,9 @@ public class RestClientConfig {
           ReflectionMetadataCacheUtil.resolveMethod(builderClass, CommonConstant.STR_BUILD);
       return buildMethod.invoke(builder);
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_REST_CLIENT_INITIALIZATIO, ex.getMessage(), ex);
-      return new Object();
+      log.error(CommonConstant.STR_REFLECTIVE_REST_CLIENT_INITIALIZATIO, ex.getMessage(), ex);
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, ex.getMessage());
     }
   }
 

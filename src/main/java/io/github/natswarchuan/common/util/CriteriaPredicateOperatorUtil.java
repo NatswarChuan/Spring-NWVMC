@@ -1,6 +1,7 @@
 package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.RoleConstant;
@@ -168,9 +169,10 @@ public final class CriteriaPredicateOperatorUtil {
    * @return formatted wildcard search pattern
    */
   public static String buildSearchLikePattern(final DynamicQueryRequestDto queryRequest) {
-    return CommonConstant.SQL_LIKE_WILDCARD
-        + queryRequest.getSearchKeyword().trim().toLowerCase(Locale.ROOT)
-        + CommonConstant.SQL_LIKE_WILDCARD;
+    final String escaped =
+        CriteriaExtendedTypeUtil.escapeSqlLikeWildcards(
+            queryRequest.getSearchKeyword().trim().toLowerCase(Locale.ROOT));
+    return CommonConstant.SQL_LIKE_WILDCARD + escaped + CommonConstant.SQL_LIKE_WILDCARD;
   }
 
   /**
@@ -245,17 +247,26 @@ public final class CriteriaPredicateOperatorUtil {
    */
   public static Predicate buildStringPatternPredicate(
       final CriteriaBuilder cb, final Path<String> path, final FilterCriteriaDto filter) {
-    final String lowerVal = filter.getRawValue().toLowerCase(Locale.ROOT);
+    final String lowerVal =
+        CriteriaExtendedTypeUtil.escapeSqlLikeWildcards(
+            filter.getRawValue().toLowerCase(Locale.ROOT));
     final String operator = filter.getOperator();
     if (Objects.equals(operator, FilterOperatorConstant.OP_STARTS_WITH)) {
-      return cb.like(cb.lower(path.as(String.class)), lowerVal + CommonConstant.SQL_LIKE_WILDCARD);
+      return cb.like(
+          cb.lower(path.as(String.class)),
+          lowerVal + CommonConstant.SQL_LIKE_WILDCARD,
+          EnterpriseOperationConstant.SQL_LIKE_ESCAPE_CHAR);
     }
     if (Objects.equals(operator, FilterOperatorConstant.OP_ENDS_WITH)) {
-      return cb.like(cb.lower(path.as(String.class)), CommonConstant.SQL_LIKE_WILDCARD + lowerVal);
+      return cb.like(
+          cb.lower(path.as(String.class)),
+          CommonConstant.SQL_LIKE_WILDCARD + lowerVal,
+          EnterpriseOperationConstant.SQL_LIKE_ESCAPE_CHAR);
     }
     return cb.like(
         cb.lower(path.as(String.class)),
-        CommonConstant.SQL_LIKE_WILDCARD + lowerVal + CommonConstant.SQL_LIKE_WILDCARD);
+        CommonConstant.SQL_LIKE_WILDCARD + lowerVal + CommonConstant.SQL_LIKE_WILDCARD,
+        EnterpriseOperationConstant.SQL_LIKE_ESCAPE_CHAR);
   }
 }
 

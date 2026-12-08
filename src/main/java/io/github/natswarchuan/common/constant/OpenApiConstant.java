@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code @Schema}, and {@code @Parameter} annotations.
  *
  * @author NatswarChuan
- * @version 0.1.1
+ * @version 0.1.2
  * @since 2026-11-02
  */
 public final class OpenApiConstant {
@@ -21,10 +21,7 @@ public final class OpenApiConstant {
   }
 
   /** Application title displayed in OpenAPI documentation. */
-  public static final String API_TITLE = "Controller-To-API Dynamic Proxy Enterprise Framework";
-
-  /** Specification version of the OpenAPI documentation. */
-  public static final String API_VERSION = CommonConstant.FRAMEWORK_VERSION;
+  public static final String API_TITLE = "Spring-NWVMC Enterprise Framework";
 
   /** Comprehensive system description displayed in Swagger UI. */
   public static final String API_DESCRIPTION =
@@ -264,4 +261,42 @@ public final class OpenApiConstant {
   /** OpenAPI description for GraphQL execution endpoint. */
   public static final String OP_GRAPHQL_EXEC_DESC =
       "Executes structured query or mutation payload against in-memory compiled schema";
+
+  /** Thread-safe set of entity classes exposed via dynamic controllers for schema synthesis. */
+  public static final java.util.Set<Class<?>> REGISTERED_SCHEMA_ENTITIES =
+      java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+  /** Schema description suffix added for {@code @FieldSecurity}-restricted fields. */
+  public static final String SCHEMA_FIELD_SECURITY_MASKED_NOTE =
+      " [Masked by @FieldSecurity unless caller holds required role]";
+
+  /** OpenAPI extension flag marking protected entity attributes in schemas. */
+  public static final String EXT_FIELD_SECURITY_MASKED = "x-field-security-masked";
+
+  /** OpenAPI schema type identifier for boolean attributes. */
+  public static final String TYPE_BOOLEAN = "boolean";
+
+  /** OpenAPI schema type identifier for integer attributes. */
+  public static final String TYPE_INTEGER = "integer";
+
+  /** OpenAPI schema type identifier for numeric attributes. */
+  public static final String TYPE_NUMBER = "number";
+
+  /** OpenAPI schema type identifier for array attributes. */
+  public static final String TYPE_ARRAY = "array";
+
+  /** OpenAPI schema type identifier for object definitions. */
+  public static final String TYPE_OBJECT = "object";
+
+  /** OpenAPI schema type identifier for string attributes. */
+  public static final String TYPE_STRING = "string";
+
+  /** OpenAPI schema format identifier for UUID fields. */
+  public static final String FORMAT_UUID = "uuid";
+
+  /** OpenAPI schema format identifier for ISO-8601 date fields. */
+  public static final String FORMAT_DATE = "date";
+
+  /** OpenAPI schema format identifier for ISO-8601 date-time fields. */
+  public static final String FORMAT_DATE_TIME = "date-time";
 }

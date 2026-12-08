@@ -227,6 +227,7 @@ public final class DynamicJpaEnterpriseOperationsHelper {
         .orElseThrow(
             () -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString())
         );
+    businessRuleEngineHelper.assertRestoreOwnershipAllowed(existing, entityClass);
     if (existing instanceof BaseAuditEntity auditEntity) {
       auditEntity.setDeleted(Boolean.FALSE);
       final E restored = entityManager.merge(existing);

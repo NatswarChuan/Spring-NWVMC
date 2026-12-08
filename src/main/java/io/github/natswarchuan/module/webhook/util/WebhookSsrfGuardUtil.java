@@ -93,6 +93,12 @@ public final class WebhookSsrfGuardUtil {
     if (Objects.equals(host, WebhookConstant.HOST_LOCALHOST)) {
       throw ssrfBlockedException(endpointUrl);
     }
+    if (host.endsWith(WebhookConstant.HOST_DOT_LOCALHOST)) {
+      throw ssrfBlockedException(endpointUrl);
+    }
+    if (host.endsWith(WebhookConstant.HOST_DOT_LOCAL)) {
+      throw ssrfBlockedException(endpointUrl);
+    }
   }
 
   /**
@@ -173,7 +179,53 @@ public final class WebhookSsrfGuardUtil {
     if (isIpv6UniqueLocalAddress(address)) {
       return true;
     }
+    if (isIpv4MappedIpv6Restricted(address, allowLoopback)) {
+      return true;
+    }
     return isIpv4CgnatAddress(address);
+  }
+
+  /**
+   * Unwraps IPv4-mapped IPv6 addresses ({@code ::ffff:0:0/96}) and checks embedded IPv4 bytes
+   * against loopback, RFC1918, link-local, multicast, and RFC 6598 CGNAT ranges.
+   */
+  public static boolean isIpv4MappedIpv6Restricted(
+      final InetAddress address, final boolean allowLoopback) {
+    final byte[] raw = address.getAddress();
+    if (raw.length != WebhookConstant.IPV6_BYTE_LENGTH) {
+      return false;
+    }
+    if (!hasMappedIpv6Prefix(raw)) {
+      return false;
+    }
+    final byte[] ipv4Bytes = new byte[WebhookConstant.IPV4_BYTE_LENGTH];
+    System.arraycopy(
+        raw,
+        WebhookConstant.IPV6_MAPPED_IPV4_OFFSET,
+        ipv4Bytes,
+        CommonConstant.ZERO,
+        WebhookConstant.IPV4_BYTE_LENGTH);
+    try {
+      final InetAddress embedded = InetAddress.getByAddress(ipv4Bytes);
+      return isRestrictedNetworkAddress(embedded, allowLoopback);
+    } catch (final UnknownHostException ex) {
+      return true;
+    }
+  }
+
+  /** Returns {@code true} when 16-byte address carries the {@code ::ffff:0:0/96} prefix. */
+  public static boolean hasMappedIpv6Prefix(final byte[] raw) {
+    for (int i = CommonConstant.ZERO; i < WebhookConstant.IPV6_MAPPED_ZERO_BYTES; i++) {
+      if (raw[i] != CommonConstant.ZERO) {
+        return false;
+      }
+    }
+    if ((raw[WebhookConstant.IPV6_MAPPED_FF_ONE] & WebhookConstant.BYTE_UNSIGNED_MASK)
+        != WebhookConstant.BYTE_UNSIGNED_MASK) {
+      return false;
+    }
+    return (raw[WebhookConstant.IPV6_MAPPED_FF_TWO] & WebhookConstant.BYTE_UNSIGNED_MASK)
+        == WebhookConstant.BYTE_UNSIGNED_MASK;
   }
 
   /**

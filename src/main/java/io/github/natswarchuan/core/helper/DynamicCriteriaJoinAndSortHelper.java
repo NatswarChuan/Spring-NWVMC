@@ -11,6 +11,8 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.util.QueryGuardrailEnforcerUtil;
 import io.github.natswarchuan.exception.InvalidParameterException;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
+import io.github.natswarchuan.module.security.util.FieldSecurityQueryGuardUtil;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.From;
 import jakarta.persistence.criteria.Join;
@@ -32,11 +34,28 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class DynamicCriteriaJoinAndSortHelper {
 
   private final EntityMetadataIntrospectorHelper metadataIntrospectorHelper;
   private final ControllerToApiProperties frameworkProperties;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+
+  /** Backward-compatible constructor for unit tests without field-level query guard. */
+  public DynamicCriteriaJoinAndSortHelper(
+      final EntityMetadataIntrospectorHelper metadataIntrospectorHelper,
+      final ControllerToApiProperties frameworkProperties) {
+    this(metadataIntrospectorHelper, frameworkProperties, null);
+  }
+
+  /** Primary DI constructor enforcing {@code @FieldSecurity} guards on filter and sort paths. */
+  public DynamicCriteriaJoinAndSortHelper(
+      final EntityMetadataIntrospectorHelper metadataIntrospectorHelper,
+      final ControllerToApiProperties frameworkProperties,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.metadataIntrospectorHelper = metadataIntrospectorHelper;
+    this.frameworkProperties = frameworkProperties;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
 
   /**
    * Automatically eager-loads ({@code LEFT JOIN FETCH}) all singular relations ({@code @ManyToOne},
@@ -159,6 +178,8 @@ public final class DynamicCriteriaJoinAndSortHelper {
   public <X> Path<X> resolveAttributePath(final Root<?> root, final String fieldPath) {
     validateSafeSortOrFilterPath(fieldPath);
     QueryGuardrailEnforcerUtil.validateJoinDepth(fieldPath, this.frameworkProperties);
+    FieldSecurityQueryGuardUtil.assertFieldPathReadable(
+        this.fieldSecurityMaskingHelper, root.getJavaType(), fieldPath);
     try {
       if (!fieldPath.contains(CommonConstant.DOT_SEPARATOR)) {
         return (Path<X>) root.get(fieldPath);

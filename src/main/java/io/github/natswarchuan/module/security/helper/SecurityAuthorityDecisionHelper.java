@@ -9,6 +9,7 @@ import io.github.natswarchuan.core.proxy.util.ControllerDtoContractUtil;
 import io.github.natswarchuan.customization.dto.SecurityAuthorizationRequestDto;
 import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
 import io.github.natswarchuan.exception.AccessDeniedBusinessException;
+import io.github.natswarchuan.module.security.constant.DatabaseRbacConstant;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.github.natswarchuan.module.security.util.ControllerOperationVerbUtil;
 import java.lang.reflect.Method;
@@ -156,13 +157,8 @@ public final class SecurityAuthorityDecisionHelper {
    */
   public void assertAuthorityMatch(
       final List<String> authorities, final Set<String> required, final String targetKey) {
-    for (final String allowed : required) {
-      if (Objects.isNull(authorities)) {
-        continue;
-      }
-      if (authorities.contains(allowed)) {
-        return;
-      }
+    if (hasNormalizedAuthorityMatch(authorities, required)) {
+      return;
     }
     final int sep = targetKey.indexOf(CommonConstant.COLON_SEPARATOR);
     final String entityName = targetKey.substring(CommonConstant.ZERO, sep);
@@ -174,5 +170,34 @@ public final class SecurityAuthorityDecisionHelper {
         methodName,
         String.join(CommonConstant.COMMA_SEPARATOR, required));
     throw new AccessDeniedBusinessException(entityName, methodName);
+  }
+
+  /** Matches required authorities against caller tokens with {@code ROLE_} prefix normalization. */
+  public boolean hasNormalizedAuthorityMatch(
+      final List<String> authorities, final Set<String> required) {
+    if (Objects.isNull(authorities)) {
+      return false;
+    }
+    for (final String allowed : required) {
+      if (isTokenMatched(authorities, allowed)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Returns {@code true} when {@code allowed} matches exact or {@code ROLE_}-normalized entry. */
+  public boolean isTokenMatched(final List<String> authorities, final String allowed) {
+    if (Objects.isNull(allowed)) {
+      return false;
+    }
+    if (authorities.contains(allowed)) {
+      return true;
+    }
+    if (allowed.startsWith(DatabaseRbacConstant.ROLE_PREFIX)) {
+      final String bare = allowed.substring(DatabaseRbacConstant.ROLE_PREFIX.length());
+      return authorities.contains(bare);
+    }
+    return authorities.contains(DatabaseRbacConstant.ROLE_PREFIX + allowed);
   }
 }

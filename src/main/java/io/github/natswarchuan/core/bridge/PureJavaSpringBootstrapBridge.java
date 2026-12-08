@@ -2,11 +2,13 @@ package io.github.natswarchuan.core.bridge;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.ReflectionCacheConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
+import io.github.natswarchuan.common.util.PureJavaContextTrackerUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.AutoControllerScannerConfig;
 import io.github.natswarchuan.exception.BaseBusinessException;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.module.event.BaseEntityEvent;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -46,12 +48,34 @@ public final class PureJavaSpringBootstrapBridge {
     if (Objects.isNull(beanFactory)) {
       return;
     }
+    final Object environment =
+        PureJavaPropertiesBinderBridge.extractEnvironmentOrNull(applicationContext);
+    bootstrapBeanDefinitions(environment, applicationContext, beanFactory);
+  }
 
-    PureJavaBeanRegistrarBridge.registerEntityScanPackages(beanFactory);
-    PureJavaBeanRegistrarBridge.bindAndRegisterProperties(applicationContext, beanFactory);
-    PureJavaBeanRegistrarBridge.registerCoreRuntimeSingletons(applicationContext, beanFactory);
-    PureJavaBeanRegistrarBridge.scanAndRegisterAllFrameworkComponents(beanFactory);
-    registerContextApplicationListener(applicationContext);
+  /**
+   * Registers framework entity scan packages, properties, singletons, components, and lifecycle
+   * listener once per BeanDefinitionRegistry.
+   *
+   * @param environment host Spring Environment (nullable)
+   * @param applicationContext host ApplicationContext (nullable when running registrar-only test)
+   * @param beanRegistry host BeanDefinitionRegistry or ConfigurableListableBeanFactory
+   */
+  public static void bootstrapBeanDefinitions(
+      final Object environment, final Object applicationContext, final Object beanRegistry) {
+    if (!PureJavaContextTrackerUtil.markRegistryBootstrappedIfAbsent(beanRegistry)) {
+      return;
+    }
+    PureJavaBeanRegistrarBridge.registerEntityScanPackages(beanRegistry);
+    PureJavaPropertiesBinderBridge.bindAndRegisterPropertiesFromEnvironment(
+        environment, beanRegistry);
+    if (Objects.nonNull(applicationContext)) {
+      PureJavaBeanRegistrarBridge.registerCoreRuntimeSingletons(applicationContext, beanRegistry);
+    }
+    PureJavaBeanRegistrarBridge.scanAndRegisterAllFrameworkComponents(beanRegistry);
+    if (Objects.nonNull(applicationContext)) {
+      registerContextApplicationListener(applicationContext);
+    }
   }
 
   /**
@@ -196,8 +220,7 @@ public final class PureJavaSpringBootstrapBridge {
    * @param event context event
    */
   public static void onContextRefreshed(final Object applicationContext, final Object event) {
-    final int contextId = System.identityHashCode(applicationContext);
-    if (!ReflectionCacheConstant.INITIALIZED_CONTEXTS.add(contextId)) {
+    if (!PureJavaContextTrackerUtil.markContextRefreshedIfAbsent(applicationContext)) {
       return;
     }
     PureJavaSecurityFilterBridge.wireSecurityFilterChainProxy(applicationContext);
@@ -216,6 +239,9 @@ public final class PureJavaSpringBootstrapBridge {
       throw businessEx;
     } catch (final Exception ex) {
       log.error(CommonConstant.STR_FAILED_TO_SCAN_AND_REGISTER_DYNAMIC, ex.getMessage(), ex);
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION,
+          ex.getMessage());
     }
   }
 }

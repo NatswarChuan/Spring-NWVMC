@@ -123,7 +123,7 @@ public final class I18nContextConstant {
   public static final int MAX_ACCEPT_HEADER_LENGTH = 256;
 
   /** Maximum comma-delimited Accept-Language ranges inspected per request. */
-  public static final int MAX_ACCEPT_RANGES = 8;
+  public static final int MAX_ACCEPT_RANGES = 16;
 
   /** Maximum permitted length for an i18n message bundle lookup key. */
   public static final int MAX_MESSAGE_CODE_LENGTH = 128;

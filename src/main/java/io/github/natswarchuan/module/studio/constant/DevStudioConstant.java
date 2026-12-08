@@ -24,9 +24,15 @@ public final class DevStudioConstant {
   /** Studio Header Tagline. */
   public static final String STUDIO_TAGLINE = "Next-Wave Virtual Multi-Controller Enterprise Live Console";
 
+  /** Studio Version Label Prefix. */
+  public static final String STUDIO_VERSION_PREFIX = "v";
+
+  /** Studio Version Label Suffix. */
+  public static final String STUDIO_VERSION_SUFFIX = " (Java 21 LTS)";
+
   /** Studio Version Label. */
   public static final String STUDIO_VERSION_BADGE =
-      "v" + CommonConstant.FRAMEWORK_VERSION + " (Java 21 LTS)";
+      STUDIO_VERSION_PREFIX + CommonConstant.FRAMEWORK_VERSION + STUDIO_VERSION_SUFFIX;
 
   /** Studio Status Active Badge. */
   public static final String STUDIO_STATUS_ONLINE = "ONLINE - READY";

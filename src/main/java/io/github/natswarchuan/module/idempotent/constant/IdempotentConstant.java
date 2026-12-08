@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.idempotent.constant;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
+
 /**
  * Constants for the Declarative Distributed Idempotency Subsystem.
  * Contains header names, status codes, error identifiers, and log messages.
@@ -11,7 +13,7 @@ package io.github.natswarchuan.module.idempotent.constant;
 public final class IdempotentConstant {
 
   private IdempotentConstant() {
-    // Private constructor to prevent instantiation in utility class
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
   /**
@@ -79,7 +81,68 @@ public final class IdempotentConstant {
    */
   public static final String LOG_REGISTER_RESPONSE = "Finished registering idempotent response for key: {} with status: {}";
 
+  /**
+   * Log message when idempotency check finds no active key and claims execution slot.
+   */
+  public static final String LOG_MISS_PROCEEDING = "Finished idempotency check for key: {} (MISS, processing claimed)";
+
+  /**
+   * Log message at entry of idempotent response persistence.
+   */
+  public static final String LOG_START_REGISTER_RESPONSE = "Starting idempotent response registration for key: {}";
+
   /** Key namespace prefix separating AOP in-flight tokens from HTTP idempotency entries. */
   public static final String PREFIX_AOP_KEY = "aop:";
+
+  /** Operation name for Caffeine expiry calculation after entry creation. */
+  public static final String OP_EXPIRE_AFTER_CREATE = "expireAfterCreate";
+
+  /** Operation name for Caffeine expiry calculation after entry update. */
+  public static final String OP_EXPIRE_AFTER_UPDATE = "expireAfterUpdate";
+
+  /** Operation name for Caffeine expiry preservation after read. */
+  public static final String OP_EXPIRE_AFTER_READ = "expireAfterRead";
+
+  /** Operation name for computing non-negative remaining nanoseconds until deadline. */
+  public static final String OP_COMPUTE_REMAINING_NANOS = "computeRemainingNanos";
+
+  /** Operation name for validating non-blank client idempotency key. */
+  public static final String OP_VALIDATE_NON_BLANK_KEY = "validateNonBlankKey";
+
+  /** Operation name for computing concurrent idempotency bucket entry. */
+  public static final String OP_COMPUTE_NEXT_ENTRY = "computeNextIdempotencyEntry";
+
+  /** Operation name for checking record expiration status. */
+  public static final String OP_IS_RECORD_VALID = "isRecordStillValid";
+
+  /** Operation name for validating active key payload/processing conflicts. */
+  public static final String OP_VALIDATE_EXISTING_CONFLICT = "validateExistingRecordConflict";
+
+  /** Operation name for normalizing configured TTL seconds. */
+  public static final String OP_RESOLVE_SAFE_TTL = "resolveSafeTtl";
+
+  /** Operation name for computing SHA-256 payload digest. */
+  public static final String OP_COMPUTE_PAYLOAD_HASH = "computePayloadHash";
+
+  /** Operation name for claiming in-flight AOP idempotency key. */
+  public static final String OP_CLAIM_IN_FLIGHT = "claimInFlightKey";
+
+  /** Operation name for computing AOP in-flight bucket entry. */
+  public static final String OP_COMPUTE_AOP_ENTRY = "computeAopInFlightEntry";
+
+  /** Operation name for throwing AOP duplicate conflict exception. */
+  public static final String OP_THROW_AOP_CONFLICT = "throwAopConflictException";
+
+  /** Operation name for finalizing AOP in-flight key after success. */
+  public static final String OP_MARK_IN_FLIGHT_COMPLETED = "markInFlightKeyCompleted";
+
+  /** Operation name for cleaning up AOP in-flight key after failure. */
+  public static final String OP_REMOVE_IN_FLIGHT_FAILURE = "removeInFlightKeyOnFailure";
+
+  /** Operation name for invalidating all cached idempotency records. */
+  public static final String OP_CLEAR_ALL = "clearAll";
+
+  /** Operation name for assembling completed idempotency response entries. */
+  public static final String OP_BUILD_COMPLETED_RECORD = "buildCompletedRecordEntry";
 }
 

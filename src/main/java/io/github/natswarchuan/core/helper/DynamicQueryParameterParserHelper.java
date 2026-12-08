@@ -113,17 +113,36 @@ public final class DynamicQueryParameterParserHelper {
   }
 
   /**
-   * Normalizes page size within safe bounds between 1 and {@link CommonConstant#MAX_PAGE_SIZE}.
+   * Normalizes page size within safe bounds using configured {@code default-page-size} when omitted
+   * or non-positive, clamped against query guardrail upper bounds.
    *
    * @param requestedSize the requested page size
    * @return the constrained safe page size
    */
   public int normalizePageSize(final int requestedSize) {
     if (requestedSize <= CommonConstant.ZERO) {
-      return CommonConstant.DEFAULT_PAGE_SIZE;
+      return resolveDefaultPageSize();
     }
     return Math.min(
         requestedSize,
+        QueryGuardrailEnforcerUtil.resolveMaxPageSize(this.frameworkProperties));
+  }
+
+  /**
+   * Resolves the effective positive default page size from {@link ControllerToApiProperties}.
+   *
+   * @return configured positive default page size clamped to max page size
+   */
+  public int resolveDefaultPageSize() {
+    if (Objects.isNull(this.frameworkProperties)) {
+      return CommonConstant.DEFAULT_PAGE_SIZE;
+    }
+    final int configuredDefault = this.frameworkProperties.getDefaultPageSize();
+    if (configuredDefault <= CommonConstant.ZERO) {
+      return CommonConstant.DEFAULT_PAGE_SIZE;
+    }
+    return Math.min(
+        configuredDefault,
         QueryGuardrailEnforcerUtil.resolveMaxPageSize(this.frameworkProperties));
   }
 
@@ -154,18 +173,8 @@ public final class DynamicQueryParameterParserHelper {
    * @return the resolved string value
    */
   public String extractOrDefault(
-      final Map<String, String> params,
-      final String key,
-      final String defaultValue) {
-    final String value = params.get(key);
-    if (Objects.isNull(value)) {
-      return defaultValue;
-    }
-    final String trimmed = value.trim();
-    if (trimmed.isEmpty()) {
-      return defaultValue;
-    }
-    return trimmed;
+      final Map<String, String> params, final String key, final String defaultValue) {
+    return QueryFilterParameterUtil.extractOrDefault(params, key, defaultValue);
   }
 
   /**
@@ -175,27 +184,12 @@ public final class DynamicQueryParameterParserHelper {
    * @return the list of parsed strings
    */
   public List<String> parseCommaSeparatedList(final String rawCsv) {
-    if (Objects.isNull(rawCsv)) {
-      return Collections.emptyList();
-    }
-    final String trimmed = rawCsv.trim();
-    if (trimmed.isEmpty()) {
-      return Collections.emptyList();
-    }
-    final String[] tokens = trimmed.split(CommonConstant.COMMA_SEPARATOR);
-    final List<String> results = new ArrayList<>();
-    for (final String token : tokens) {
-      final String cleanToken = token.trim();
-      if (!cleanToken.isEmpty()) {
-        validateFieldPathSafety(cleanToken);
-        results.add(cleanToken);
-      }
-    }
-    return results;
+    return QueryFilterParameterUtil.parseCommaSeparatedList(rawCsv);
   }
 
   /**
-   * Extracts dynamic filter criteria from non-reserved URL query parameters while enforcing maximum filter limits.
+   * Extracts dynamic filter criteria from non-reserved URL query parameters while enforcing maximum
+   * filter limits.
    *
    * @param queryParams the URL query parameter map
    * @return the list of {@link FilterCriteriaDto} criteria
@@ -227,9 +221,7 @@ public final class DynamicQueryParameterParserHelper {
    * @param rawValue the filter raw value
    */
   public void addCriterionIfValid(
-      final List<FilterCriteriaDto> criteriaList,
-      final String rawKey,
-      final String rawValue) {
+      final List<FilterCriteriaDto> criteriaList, final String rawKey, final String rawValue) {
     if (Objects.isNull(rawValue)) {
       return;
     }

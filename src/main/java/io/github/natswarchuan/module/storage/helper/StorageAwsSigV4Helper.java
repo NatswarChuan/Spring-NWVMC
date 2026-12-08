@@ -231,9 +231,27 @@ public final class StorageAwsSigV4Helper {
       return CommonConstant.SLASH_SEPARATOR;
     }
     if (resourcePath.startsWith(CommonConstant.SLASH_SEPARATOR)) {
-      return resourcePath;
+      return encodeCanonicalUriSegments(resourcePath);
     }
-    return CommonConstant.SLASH_SEPARATOR + resourcePath;
+    return encodeCanonicalUriSegments(CommonConstant.SLASH_SEPARATOR + resourcePath);
+  }
+
+  /** Encodes each path segment cleanly per AWS SigV4 RFC 3986 without altering slash delimiters. */
+  public String encodeCanonicalUriSegments(final String rawPath) {
+    final StringBuilder encoded = new StringBuilder();
+    final String[] segments = rawPath.split(CommonConstant.SLASH_SEPARATOR, CommonConstant.NEGATIVE_ONE);
+    for (int i = CommonConstant.ZERO; i < segments.length; i++) {
+      if (i > CommonConstant.ZERO) {
+        encoded.append(CommonConstant.SLASH_SEPARATOR);
+      }
+      if (!segments[i].isEmpty()) {
+        encoded.append(urlEncode(segments[i]));
+      }
+    }
+    if (encoded.isEmpty()) {
+      return CommonConstant.SLASH_SEPARATOR;
+    }
+    return encoded.toString();
   }
 
   /**
@@ -262,7 +280,10 @@ public final class StorageAwsSigV4Helper {
     if (Objects.isNull(value)) {
       return CommonConstant.EMPTY_STRING;
     }
-    return URLEncoder.encode(value, StandardCharsets.UTF_8).replace(CommonConstant.STR_SYMBOL_21, CommonConstant.STR_20);
+    return URLEncoder.encode(value, StandardCharsets.UTF_8)
+        .replace(CommonConstant.STR_SYMBOL_21, CommonConstant.STR_20)
+        .replace(CommonConstant.STR_SYMBOL_15, StorageConstant.PCT_ASTERISK)
+        .replace(StorageConstant.PCT_TILDE_UPPER, StorageConstant.TILDE);
   }
 }
 

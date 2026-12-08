@@ -3,8 +3,11 @@ package io.github.natswarchuan.module.realtime.websocket.config;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.realtime.websocket.constant.WebSocketStompConstant;
+import io.github.natswarchuan.module.realtime.websocket.util.WebSocketSecurityUtil;
+import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
 import java.lang.reflect.Method;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
@@ -23,8 +26,25 @@ import lombok.extern.slf4j.Slf4j;
 @AutoComponent
 public class WebSocketStompConfig {
 
+  private final ControllerToApiProperties frameworkProperties;
+  private final JwtTokenProviderHelper jwtTokenProviderHelper;
+
+  /** Backward-compatible constructor for standalone WebSocket configuration tests. */
+  public WebSocketStompConfig() {
+    this(null, null);
+  }
+
+  /** Primary DI constructor applying configured WebSocket origin patterns and JWT handshakes. */
+  public WebSocketStompConfig(
+      final ControllerToApiProperties frameworkProperties,
+      final JwtTokenProviderHelper jwtTokenProviderHelper) {
+    this.frameworkProperties = frameworkProperties;
+    this.jwtTokenProviderHelper = jwtTokenProviderHelper;
+  }
+
   /**
-   * Registers the primary STOMP handshake endpoint with permissive CORS for enterprise frontends.
+   * Registers the primary STOMP handshake endpoint with configured allowed origins and handshake
+   * security validation.
    *
    * @param registry STOMP endpoint registry
    */
@@ -39,7 +59,11 @@ public class WebSocketStompConfig {
       if (Objects.nonNull(registration)) {
         final Method setAllowed = ReflectionMetadataCacheUtil.resolveMethod(
             registration.getClass(), CommonConstant.STR_SET_ALLOWED_ORIGIN_PATTERNS, String[].class);
-        setAllowed.invoke(registration, (Object) new String[]{CommonConstant.STR_SYMBOL_15});
+        final String[] allowedOrigins =
+            WebSocketSecurityUtil.resolveAllowedOriginPatterns(this.frameworkProperties);
+        setAllowed.invoke(registration, (Object) allowedOrigins);
+        WebSocketSecurityUtil.attachHandshakeInterceptorIfPresent(
+            registration, this.frameworkProperties, this.jwtTokenProviderHelper);
       }
     } catch (final Exception ex) {
       log.debug(CommonConstant.STR_REFLECTIVE_STOMP_ENDPOINT_REGISTRATI, ex.getMessage(), ex);

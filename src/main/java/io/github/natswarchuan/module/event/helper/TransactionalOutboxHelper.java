@@ -16,11 +16,10 @@ import io.github.natswarchuan.module.event.EntityStateChangedEvent;
 import io.github.natswarchuan.module.event.EntityUpdatedEvent;
 import io.github.natswarchuan.module.event.OutboxEvent;
 import io.github.natswarchuan.module.event.provider.OutboxEventDispatcherProvider;
+import io.github.natswarchuan.module.event.util.OutboxDispatchPhaseUtil;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
 import jakarta.persistence.EntityManager;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
@@ -170,26 +169,58 @@ public final class TransactionalOutboxHelper {
     }
   }
 
-  /** Claims and dispatches one batch of pending outbox events inside a fresh transaction. */
+  /**
+   * Executes strict 2-phase outbox drain: Tx1 claims pending rows as {@code PROCESSING}, external
+   * I/O runs outside database locks/transactions, and Tx2 persists final statuses and metrics.
+   */
   public void executeSingleOutboxDrainCycle() throws Throwable {
+    final List<OutboxEvent> claimedBatch =
+        TransactionRuntimeBridge.executeInNewTransaction(
+            frameworkContext, this::claimPendingOutboxBatch);
+    if (Objects.isNull(claimedBatch)) {
+      return;
+    }
+    if (claimedBatch.isEmpty()) {
+      return;
+    }
+    OutboxDispatchPhaseUtil.dispatchClaimedOutsideTransaction(claimedBatch, dispatchers);
     TransactionRuntimeBridge.executeInNewTransaction(
-        frameworkContext,
-        () -> {
-          final List<OutboxEvent> pendingEvents =
-              entityManager
-                  .createQuery(
-                      CommonConstant.STR_SELECT_O_FROM_OUTBOX_EVENT_O_WHERE_O, OutboxEvent.class)
-                  .setParameter(CommonConstant.FIELD_STATUS, EventConstant.OUTBOX_STATUS_PENDING)
-                  .setMaxResults(EventConstant.OUTBOX_POLL_BATCH_SIZE)
-                  .getResultList();
-          recordPendingMetricSnapshot(pendingEvents.size());
-          for (final OutboxEvent record : pendingEvents) {
-            if (claimOutboxEventForDispatch(record)) {
-              dispatchSingleEvent(record);
-            }
-          }
-          return null;
-        });
+        frameworkContext, () -> persistClaimedOutcomes(claimedBatch));
+  }
+
+  /** Tx1: Queries pending rows, atomically transitions them to PROCESSING, and detaches cleanly. */
+  public List<OutboxEvent> claimPendingOutboxBatch() {
+    final List<OutboxEvent> pendingEvents =
+        entityManager
+            .createQuery(
+                CommonConstant.STR_SELECT_O_FROM_OUTBOX_EVENT_O_WHERE_O, OutboxEvent.class)
+            .setParameter(CommonConstant.FIELD_STATUS, EventConstant.OUTBOX_STATUS_PENDING)
+            .setMaxResults(EventConstant.OUTBOX_POLL_BATCH_SIZE)
+            .getResultList();
+    recordPendingMetricSnapshot(pendingEvents.size());
+    final List<OutboxEvent> claimed = new java.util.ArrayList<>();
+    for (final OutboxEvent record : pendingEvents) {
+      if (claimOutboxEventForDispatch(record)) {
+        record.setStatus(EventConstant.OUTBOX_STATUS_PROCESSING);
+        entityManager.detach(record);
+        claimed.add(record);
+      }
+    }
+    return claimed;
+  }
+
+  /** Tx2: Persists delivery outcomes and retry counters after external dispatch completes. */
+  public Void persistClaimedOutcomes(final List<OutboxEvent> claimedBatch) {
+    for (final OutboxEvent record : claimedBatch) {
+      entityManager.merge(record);
+      if (Objects.equals(record.getStatus(), EventConstant.OUTBOX_STATUS_PUBLISHED)) {
+        recordOutboxMetric(record.getEventType(), EventConstant.OUTBOX_STATUS_PUBLISHED);
+      }
+      if (Objects.equals(record.getStatus(), EventConstant.OUTBOX_STATUS_FAILED)) {
+        recordOutboxMetric(record.getEventType(), EventConstant.OUTBOX_STATUS_FAILED);
+      }
+    }
+    return null;
   }
 
   /**
@@ -217,53 +248,17 @@ public final class TransactionalOutboxHelper {
   }
 
   /**
-   * Dispatches a single outbox event through registered {@link OutboxEventDispatcherProvider} instances.
+   * Dispatches a single outbox event directly and merges its status for standalone unit tests.
    *
    * @param record outbox record
    */
   public void dispatchSingleEvent(final OutboxEvent record) {
-    final Map<String, String> headers = new HashMap<>();
-    headers.put(CommonConstant.STR_X_TRACE_ID, record.getTraceId());
-    headers.put(CommonConstant.STR_X_AGGREGATE_TYPE, record.getAggregateType());
-    headers.put(CommonConstant.STR_X_EVENT_TYPE, record.getEventType());
-
-    boolean anySuccess = false;
-    if (dispatchers.isEmpty()) {
-      record.setStatus(EventConstant.OUTBOX_STATUS_PUBLISHED);
-      entityManager.merge(record);
+    OutboxDispatchPhaseUtil.dispatchSingleDetached(record, dispatchers);
+    if (Objects.equals(record.getStatus(), EventConstant.OUTBOX_STATUS_PUBLISHED)) {
       recordOutboxMetric(record.getEventType(), EventConstant.OUTBOX_STATUS_PUBLISHED);
-      return;
     }
-
-    for (final OutboxEventDispatcherProvider dispatcher : dispatchers) {
-      try {
-        if (dispatcher.dispatch(record, headers)) {
-          anySuccess = true;
-        }
-      } catch (final Exception ex) {
-        log.warn(
-            CommonConstant.STR_DISPATCHER_FAILED_FOR_OUTBOX_EVENT,
-            dispatcher.getClass().getSimpleName(),
-            record.getId(),
-            ex.getMessage(),
-            ex);
-        record.setErrorMessage(ex.getMessage());
-      }
-    }
-
-    if (anySuccess) {
-      record.setStatus(EventConstant.OUTBOX_STATUS_PUBLISHED);
-      recordOutboxMetric(record.getEventType(), EventConstant.OUTBOX_STATUS_PUBLISHED);
-      entityManager.merge(record);
-      return;
-    }
-    final int retries = record.getRetryCount() + CommonConstant.ONE;
-    record.setRetryCount(retries);
-    if (retries >= EventConstant.OUTBOX_MAX_RETRIES) {
-      record.setStatus(EventConstant.OUTBOX_STATUS_FAILED);
+    if (Objects.equals(record.getStatus(), EventConstant.OUTBOX_STATUS_FAILED)) {
       recordOutboxMetric(record.getEventType(), EventConstant.OUTBOX_STATUS_FAILED);
-    } else {
-      record.setStatus(EventConstant.OUTBOX_STATUS_PENDING);
     }
     entityManager.merge(record);
   }

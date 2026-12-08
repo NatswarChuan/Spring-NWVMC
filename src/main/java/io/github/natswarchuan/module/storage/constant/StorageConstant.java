@@ -195,5 +195,14 @@ public final class StorageConstant {
 
   /** OpenAPI tag description. */
   public static final String OPENAPI_TAG_STORAGE_DESC = "Enterprise Multi-Provider Storage API supporting Local Disk, AWS S3, and Google Cloud Storage";
+
+  /** Percent-encoded asterisk required by AWS SigV4 RFC 3986 canonical URI/query encoding. */
+  public static final String PCT_ASTERISK = "%2A";
+
+  /** Uppercase percent-encoded tilde normalized back to literal tilde for AWS SigV4. */
+  public static final String PCT_TILDE_UPPER = "%7E";
+
+  /** Literal tilde unreserved character per RFC 3986. */
+  public static final String TILDE = "~";
 }
 

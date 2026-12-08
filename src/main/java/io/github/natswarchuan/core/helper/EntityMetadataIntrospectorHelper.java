@@ -76,7 +76,12 @@ public final class EntityMetadataIntrospectorHelper {
         return (Class<T>) javaType;
       }
     }
-    throw new EntityResolutionException(controllerOrEntityName);
+    final List<String> discoveredNames =
+        entities.stream()
+            .map(entityType -> entityType.getJavaType().getSimpleName())
+            .sorted()
+            .toList();
+    throw new EntityResolutionException(controllerOrEntityName, discoveredNames);
   }
 
   /**

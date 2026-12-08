@@ -1,6 +1,7 @@
 package io.github.natswarchuan.core.service;
 
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
+import io.github.natswarchuan.common.dto.JsonPatchOperationDto;
 import io.github.natswarchuan.common.response.PageResponse;
 import java.util.List;
 import java.util.UUID;
@@ -139,6 +140,19 @@ public interface DynamicEntityCrudService {
    * @return the updated entity instance
    */
   <E> E update(Class<E> entityClass, UUID id, E payload);
+
+  /**
+   * Atomically loads, validates, and applies RFC-6902 JSON Patch operations to an entity within a
+   * single database transaction.
+   *
+   * @param <E> the entity type
+   * @param entityClass the JPA entity class
+   * @param id the UUIDv7 primary key
+   * @param operations ordered RFC-6902 patch operation list
+   * @return the patched and persisted entity instance
+   */
+  <E> E applyJsonPatch(
+      Class<E> entityClass, UUID id, List<JsonPatchOperationDto> operations);
 
   /**
    * Deletes an entity by its UUIDv7 primary key.

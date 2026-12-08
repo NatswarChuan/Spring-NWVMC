@@ -250,6 +250,19 @@ public class RoadmapUpgradesUnitTest {
             varResolver.resolveVariableName(
                 namedVar, varResolver.resolveAutoVariableAnnotation(namedVar)))
         .isEqualTo(RoadmapUnitTestConstant.VAR_CUSTOM_ID);
+
+    final Method plainHostMethod =
+        SamplePlainHostController.class.getMethod(
+            "handlePlainHostRequest", String.class, String.class, String.class);
+    assertThat(
+            bodyResolver.supportsParameter(new MethodParameter(plainHostMethod, CommonConstant.ZERO)))
+        .isFalse();
+    assertThat(
+            paramResolver.supportsParameter(new MethodParameter(plainHostMethod, CommonConstant.ONE)))
+        .isFalse();
+    assertThat(
+            varResolver.supportsParameter(new MethodParameter(plainHostMethod, CommonConstant.TWO)))
+        .isFalse();
   }
 
   @Test

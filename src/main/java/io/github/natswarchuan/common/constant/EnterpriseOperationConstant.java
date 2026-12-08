@@ -135,4 +135,37 @@ public final class EnterpriseOperationConstant {
 
   /** Standard ASCII lowercase letter 'd'. */
   public static final char CHAR_ASCII_D_LOWER = 'd';
+
+  /**
+   * Boundary-safe regex splitting derived query {@code And} conjunctions without breaking
+   * lower-case substrings inside attribute names such as {@code brand} or {@code standard}.
+   */
+  public static final String REGEX_DERIVED_AND_BOUNDARY = "(?<=[a-z0-9])And(?=[A-Z])";
+
+  /** Random tail start index within a 36-char UUIDv7 string for collision-free clone suffixes. */
+  public static final int CLONE_UUID_TAIL_START = 24;
+
+  /** Random tail end index within a 36-char UUIDv7 string for collision-free clone suffixes. */
+  public static final int CLONE_UUID_TAIL_END = 36;
+
+  /** Escape character used for JPQL/SQL LIKE pattern sanitization. */
+  public static final char SQL_LIKE_ESCAPE_CHAR = '\\';
+
+  /** Literal escape string prepended during SQL LIKE wildcard escaping. */
+  public static final String SQL_LIKE_ESCAPE_STR = "\\";
+
+  /** Doubled escape string replacing literal backslashes inside SQL LIKE patterns. */
+  public static final String SQL_LIKE_ESCAPED_ESCAPE = "\\\\";
+
+  /** SQL LIKE multi-character wildcard token. */
+  public static final String SQL_LIKE_PERCENT = "%";
+
+  /** Escaped SQL LIKE multi-character wildcard token. */
+  public static final String SQL_LIKE_ESCAPED_PERCENT = "\\%";
+
+  /** SQL LIKE single-character wildcard token. */
+  public static final String SQL_LIKE_UNDERSCORE = "_";
+
+  /** Escaped SQL LIKE single-character wildcard token. */
+  public static final String SQL_LIKE_ESCAPED_UNDERSCORE = "\\_";
 }

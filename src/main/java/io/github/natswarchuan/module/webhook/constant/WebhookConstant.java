@@ -182,5 +182,35 @@ public final class WebhookConstant {
 
   /** Colon-space delimiter separating SSRF error message prefix from target URI. */
   public static final String COLON_SPACE_DELIMITER = ": ";
+
+  /** Restricted dot-localhost subdomain suffix blocked by SSRF guard. */
+  public static final String HOST_DOT_LOCALHOST = ".localhost";
+
+  /** Restricted mDNS/local hostname suffix blocked by SSRF guard. */
+  public static final String HOST_DOT_LOCAL = ".local";
+
+  /** Zero byte length of an IPv4-mapped IPv6 prefix (::ffff:0:0/96 has 10 leading zero bytes). */
+  public static final int IPV6_MAPPED_ZERO_BYTES = 10;
+
+  /** Index of first 0xFF byte in an IPv4-mapped IPv6 address (index 10). */
+  public static final int IPV6_MAPPED_FF_ONE = 10;
+
+  /** Index of second 0xFF byte in an IPv4-mapped IPv6 address (index 11). */
+  public static final int IPV6_MAPPED_FF_TWO = 11;
+
+  /** Starting byte offset of embedded 4-byte IPv4 address inside IPv4-mapped IPv6 (index 12). */
+  public static final int IPV6_MAPPED_IPV4_OFFSET = 12;
+
+  /** Payload map key recording entity UUID when {@code includeFullPayload=false}. */
+  public static final String KEY_ENTITY_ID = "entityId";
+
+  /** Payload map key recording simple entity name when {@code includeFullPayload=false}. */
+  public static final String KEY_ENTITY_NAME = "entityName";
+
+  /** Payload map key recording lifecycle action when {@code includeFullPayload=false}. */
+  public static final String KEY_EVENT_ACTION = "eventAction";
+
+  /** Payload map key recording ISO-8601 timestamp when {@code includeFullPayload=false}. */
+  public static final String KEY_TIMESTAMP = "timestamp";
 }
 

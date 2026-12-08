@@ -6,10 +6,20 @@
 
   <groupId>io.github.natswarchuan</groupId>
   <artifactId>spring-nwvmc</artifactId>
-  <version>0.1.1</version>
+  <version>0.1.2</version>
   <name>Spring-NWVMC Enterprise Framework (Next-Wave Virtual Multi-Controller)</name>
   <description>Zero-Boilerplate Declarative Java Dynamic Proxy RESTful API Framework for Spring Boot 3 &amp; Java 21 Virtual Threads</description>
   <url>https://github.com/NatswarChuan/Spring-NWVMC</url>
+
+  <issueManagement>
+    <system>GitHub Issues</system>
+    <url>https://github.com/NatswarChuan/Spring-NWVMC/issues</url>
+  </issueManagement>
+
+  <ciManagement>
+    <system>GitHub Actions</system>
+    <url>https://github.com/NatswarChuan/Spring-NWVMC/actions</url>
+  </ciManagement>
 
   <licenses>
     <license>
@@ -36,11 +46,12 @@
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <project.build.outputTimestamp>2026-12-03T00:00:00Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2026-12-08T00:00:00Z</project.build.outputTimestamp>
     <spring-boot.version>3.3.5</spring-boot.version>
-    <lombok.version>1.18.34</lombok.version>
+    <lombok.version>1.18.38</lombok.version>
     <uuid-creator.version>6.0.0</uuid-creator.version>
     <springdoc.version>2.6.0</springdoc.version>
+    <swagger.version>2.2.22</swagger.version>
     <resilience4j.version>2.2.0</resilience4j.version>
     <jjwt.version>0.12.6</jjwt.version>
     <jmh.version>1.37</jmh.version>
@@ -134,11 +145,22 @@
       <version>${resilience4j.version}</version>
     </dependency>
 
-    <!-- OpenAPI 3.0 & Swagger UI -->
+    <!-- OpenAPI 3.0 Annotations & Models (Core Compile Contract) + Optional Swagger UI -->
+    <dependency>
+      <groupId>io.swagger.core.v3</groupId>
+      <artifactId>swagger-annotations-jakarta</artifactId>
+      <version>${swagger.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.swagger.core.v3</groupId>
+      <artifactId>swagger-models-jakarta</artifactId>
+      <version>${swagger.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
       <version>${springdoc.version}</version>
+      <optional>true</optional>
     </dependency>
 
     <!-- Database: H2 for Test Scope only -->
@@ -218,7 +240,7 @@
               <rules>
                 <requireJavaVersion>
                   <version>[21,)</version>
-                  <message>Controller-To-API Framework strictly requires Java 21 (LTS) or higher! Lower Java versions are rejected.</message>
+                  <message>Spring-NWVMC Framework strictly requires Java 21 (LTS) or higher! Lower Java versions are rejected.</message>
                 </requireJavaVersion>
               </rules>
             </configuration>
@@ -240,8 +262,7 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.13.0</version>
         <configuration>
-          <source>${java.version}</source>
-          <target>${java.version}</target>
+          <release>${maven.compiler.release}</release>
           <parameters>true</parameters>
           <annotationProcessorPaths>
             <path>
@@ -254,13 +275,36 @@
               <artifactId>spring-boot-configuration-processor</artifactId>
               <version>${spring-boot.version}</version>
             </path>
-            <path>
-              <groupId>org.openjdk.jmh</groupId>
-              <artifactId>jmh-generator-annprocess</artifactId>
-              <version>${jmh.version}</version>
-            </path>
           </annotationProcessorPaths>
         </configuration>
+        <executions>
+          <execution>
+            <id>default-testCompile</id>
+            <phase>test-compile</phase>
+            <goals>
+              <goal>testCompile</goal>
+            </goals>
+            <configuration>
+              <annotationProcessorPaths>
+                <path>
+                  <groupId>org.projectlombok</groupId>
+                  <artifactId>lombok</artifactId>
+                  <version>${lombok.version}</version>
+                </path>
+                <path>
+                  <groupId>org.springframework.boot</groupId>
+                  <artifactId>spring-boot-configuration-processor</artifactId>
+                  <version>${spring-boot.version}</version>
+                </path>
+                <path>
+                  <groupId>org.openjdk.jmh</groupId>
+                  <artifactId>jmh-generator-annprocess</artifactId>
+                  <version>${jmh.version}</version>
+                </path>
+              </annotationProcessorPaths>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
 
       <plugin>
@@ -284,30 +328,6 @@
         </configuration>
       </plugin>
 
-      <!-- Apache JMeter Performance Testing Plugin -->
-      <plugin>
-        <groupId>com.lazerycode.jmeter</groupId>
-        <artifactId>jmeter-maven-plugin</artifactId>
-        <version>3.8.0</version>
-        <executions>
-          <execution>
-            <id>configuration</id>
-            <phase>none</phase>
-            <goals>
-              <goal>configure</goal>
-            </goals>
-          </execution>
-        </executions>
-        <configuration>
-          <resultsFileFormat>csv</resultsFileFormat>
-          <generateReports>true</generateReports>
-          <ignoreResultFailures>false</ignoreResultFailures>
-          <testFilesIncluded>
-            <jMeterTestFile>controller_to_api_stress_test.jmx</jMeterTestFile>
-          </testFilesIncluded>
-        </configuration>
-      </plugin>
-
       <!-- Source Plugin for Maven Central -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -323,7 +343,41 @@
         </executions>
       </plugin>
 
-      <!-- Javadoc Plugin for Maven Central -->
+      <!-- Delombok Sources Before Javadoc Generation (Java 21 Compatible) -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.5.0</version>
+        <executions>
+          <execution>
+            <id>delombok-main-sources</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>${java.home}/bin/java</executable>
+              <classpathScope>compile</classpathScope>
+              <arguments>
+                <argument>-cp</argument>
+                <classpath />
+                <argument>lombok.launch.Main</argument>
+                <argument>delombok</argument>
+                <argument>-e</argument>
+                <argument>UTF-8</argument>
+                <argument>-n</argument>
+                <argument>-c</argument>
+                <classpath />
+                <argument>-d</argument>
+                <argument>${project.build.directory}/delombok</argument>
+                <argument>${project.basedir}/src/main/java</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Javadoc Plugin for Maven Central (Fail-Fast on Delomboked Java 21 Sources) -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-javadoc-plugin</artifactId>
@@ -337,16 +391,49 @@
           </execution>
         </executions>
         <configuration>
+          <sourcepath>${project.build.directory}/delombok</sourcepath>
+          <source>${maven.compiler.release}</source>
+          <encoding>UTF-8</encoding>
           <doclint>none</doclint>
-          <failOnError>false</failOnError>
+          <failOnError>true</failOnError>
           <failOnWarnings>false</failOnWarnings>
-          <quiet>true</quiet>
         </configuration>
       </plugin>
     </plugins>
   </build>
 
   <profiles>
+    <profile>
+      <id>jmeter</id>
+      <build>
+        <plugins>
+          <!-- Apache JMeter Performance Testing Plugin -->
+          <plugin>
+            <groupId>com.lazerycode.jmeter</groupId>
+            <artifactId>jmeter-maven-plugin</artifactId>
+            <version>3.8.0</version>
+            <executions>
+              <execution>
+                <id>configuration</id>
+                <phase>none</phase>
+                <goals>
+                  <goal>configure</goal>
+                </goals>
+              </execution>
+            </executions>
+            <configuration>
+              <resultsFileFormat>csv</resultsFileFormat>
+              <generateReports>true</generateReports>
+              <ignoreResultFailures>false</ignoreResultFailures>
+              <testFilesIncluded>
+                <jMeterTestFile>controller_to_api_stress_test.jmx</jMeterTestFile>
+              </testFilesIncluded>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+
     <profile>
       <id>publish</id>
       <build>
@@ -386,7 +473,7 @@
             </configuration>
           </plugin>
 
-          <!-- CycloneDX SBOM Generation -->
+          <!-- CycloneDX 1.6 SBOM Generation & Attachment -->
           <plugin>
             <groupId>org.cyclonedx</groupId>
             <artifactId>cyclonedx-maven-plugin</artifactId>
@@ -396,11 +483,14 @@
                 <id>generate-sbom</id>
                 <phase>package</phase>
                 <goals>
-                  <goal>makeAggregateBom</goal>
+                  <goal>makeBom</goal>
                 </goals>
               </execution>
             </executions>
             <configuration>
+              <skipNotDeployed>false</skipNotDeployed>
+              <skipAttach>false</skipAttach>
+              <schemaVersion>1.6</schemaVersion>
               <outputFormat>json</outputFormat>
               <outputName>bom</outputName>
             </configuration>

@@ -9,6 +9,7 @@ import io.github.natswarchuan.module.cache.http.annotation.HttpCacheable;
 import io.github.natswarchuan.module.cache.http.constant.HttpCacheConstant;
 import io.github.natswarchuan.module.cache.http.dto.HttpCacheEvaluationResultDto;
 import io.github.natswarchuan.module.cache.http.util.HttpCacheResponseReflectionUtil;
+import io.github.natswarchuan.module.cache.http.util.HttpEtagUtil;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -95,70 +96,19 @@ public final class HttpCacheEvaluatorHelper {
     }
   }
 
-  /**
-   * Formats the Cache-Control directive header string.
-   *
-   * @param cacheable annotation configuration
-   * @return Cache-Control header value
-   */
+  /** Formats the Cache-Control directive header string via {@link HttpEtagUtil}. */
   public String buildCacheControlDirective(final HttpCacheable cacheable) {
-    final StringBuilder builder = new StringBuilder();
-    if (cacheable.isPrivate()) {
-      builder.append(HttpCacheConstant.DIRECTIVE_PRIVATE);
-    } else {
-      builder.append(HttpCacheConstant.DIRECTIVE_PUBLIC);
-    }
-    builder.append(cacheable.maxAgeSeconds());
-    if (cacheable.mustRevalidate()) {
-      builder.append(HttpCacheConstant.DIRECTIVE_MUST_REVALIDATE);
-    }
-    return builder.toString();
+    return HttpEtagUtil.buildCacheControlDirective(cacheable);
   }
 
-  /**
-   * Evaluates if the incoming If-None-Match header matches the computed ETag.
-   *
-   * @param incomingHeader client header value
-   * @param computedETag server computed entity tag
-   * @return true if client cache is still fresh (HTTP 304)
-   */
+  /** Evaluates comma-separated, wildcard, or weak {@code If-None-Match} tags cleanly. */
   public boolean isIfNoneMatchMatching(final String incomingHeader, final String computedETag) {
-    if (Objects.isNull(incomingHeader)) {
-      return false;
-    }
-    if (Objects.isNull(computedETag)) {
-      return false;
-    }
-    final String trimmedIncoming = incomingHeader.trim();
-    if (Objects.equals(trimmedIncoming, CommonConstant.STR_SYMBOL_15)) {
-      return true;
-    }
-    if (Objects.equals(trimmedIncoming, computedETag)) {
-      return true;
-    }
-    final String cleanIncoming = stripWeakPrefix(trimmedIncoming);
-    final String cleanComputed = stripWeakPrefix(computedETag);
-    return Objects.equals(cleanIncoming, cleanComputed);
+    return HttpEtagUtil.isIfNoneMatchMatching(incomingHeader, computedETag);
   }
 
-  /**
-   * Strips weak ETag prefix and enclosing quotes for comparison.
-   *
-   * @param rawTag raw ETag
-   * @return normalized hash string
-   */
+  /** Strips weak ETag prefix and enclosing quotes for comparison via {@link HttpEtagUtil}. */
   public String stripWeakPrefix(final String rawTag) {
-    String tag = rawTag;
-    if (tag.startsWith(CommonConstant.STR_W)) {
-      tag = tag.substring(CommonConstant.THREE);
-    }
-    if (tag.startsWith(CommonConstant.STR_SYMBOL_8)) {
-      tag = tag.substring(CommonConstant.ONE);
-    }
-    if (tag.endsWith(CommonConstant.STR_SYMBOL_8)) {
-      tag = tag.substring(CommonConstant.ZERO, tag.length() - CommonConstant.ONE);
-    }
-    return tag;
+    return HttpEtagUtil.stripWeakPrefix(rawTag);
   }
 
   /**

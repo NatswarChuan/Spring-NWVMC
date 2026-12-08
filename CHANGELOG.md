@@ -2,6 +2,19 @@
 
 All notable changes to `io.github.natswarchuan:spring-nwvmc` are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-08
+
+### Security
+- **Mandatory Tenant Claim Binding & Forwarded Header Gating**: Added `app.framework.security.require-jwt-tenant-claim` and `app.framework.security.trust-forwarded-headers` (default `false`) across `JwtAuthenticationFilter`, `TenantSecurityFilterHelper`, `RateLimitPartitionUtil`, and `TraceIdFilter` HSTS checks.
+- **GraphQL Introspection, Depth & Complexity Limiter**: Added `graphql-introspection-enabled`, `graphql-max-query-depth`, and `graphql-max-query-complexity` enforcement in `GraphQLQueryGuardUtil`.
+- **WebSocket Origin & Broadcast Least-Privilege Masking**: Restricted STOMP origins via `WebSocketSecurityUtil` and masked detached `@FieldSecurity` fields on STOMP broadcasts and `@EntityWebhook` deliveries via `FieldSecurityMaskingHelper.maskBroadcastDetachedCopy`.
+- **DB-RBAC & Concrete Endpoint Guards**: Added `database-rbac-stale-grace-seconds` and fail-closed anonymous rejection in `RowLevelSecurityFilterHelper`.
+
+### Fixed & Changed
+- **Dynamic Cache Regions**: Used zero-arg dynamic `CaffeineCacheManager` and `ConcurrentMapCacheManager` constructors in `CacheEngineFactoryHelper` & `CacheConfig` so custom `@AutoCacheable` regions resolve automatically.
+- **Optional `@AutoParam` & `Idempotency-Key`**: Marked optional `timestamp` (`TimeTravelDynamicApiController`) and `folder` (`FileStorageController`) parameters `required = false`; standardized `Idempotency-Key` (`HttpHeaderConstant.HEADER_IDEMPOTENCY_KEY`) with conflict checking.
+- **Webhook & Dev Studio Hardening**: Added `events()`, `includeFullPayload()`, and `secretHeader()` to `@EntityWebhook`; replaced hardcoded Dev Studio presets with dynamic controller routes, live entity counts, error checks, and RTL `dir="ltr"` code isolation.
+
 ## [0.1.1] - 2026-12-03
 
 ### Security

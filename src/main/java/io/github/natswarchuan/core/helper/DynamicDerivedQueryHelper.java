@@ -79,7 +79,7 @@ public final class DynamicDerivedQueryHelper {
           methodName.substring(EnterpriseOperationConstant.PREFIX_FIND_ALL_BY.length()),
           argValues
       );
-      return (R) jpaExecutionHelper.fetchMatchingRecords(entityClass, queryDto, true);
+      return (R) jpaExecutionHelper.fetchMatchingRecords(entityClass, queryDto, false);
     }
     if (methodName.startsWith(EnterpriseOperationConstant.PREFIX_FIND_BY)) {
       return (R) executeSingleDerivedFindBy(entityClass, methodName, argValues);
@@ -174,7 +174,8 @@ public final class DynamicDerivedQueryHelper {
       sortDir = DerivedQueryTokenParserUtil.resolveDerivedSortDirection(orderClause);
       sortField = DerivedQueryTokenParserUtil.resolveDerivedSortField(entityClass, orderClause);
     }
-    final String[] tokens = filterPart.split(EnterpriseOperationConstant.DERIVED_AND_TOKEN);
+    final String[] tokens =
+        filterPart.split(EnterpriseOperationConstant.REGEX_DERIVED_AND_BOUNDARY);
     final List<FilterCriteriaDto> filters = new ArrayList<>();
     for (int i = CommonConstant.ZERO; i < tokens.length; i++) {
       filters.add(

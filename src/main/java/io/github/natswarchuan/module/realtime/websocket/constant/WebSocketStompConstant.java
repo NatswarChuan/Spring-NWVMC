@@ -44,5 +44,33 @@ public final class WebSocketStompConstant {
 
   /** Log message completing WebSocket broadcast. */
   public static final String LOG_FINISH_WS_BROADCAST = "Finished real-time STOMP broadcast: topic={}";
+
+  /** Default localhost CORS origin pattern when WebSocket allowed origins are unset. */
+  public static final String DEFAULT_LOCALHOST_ORIGIN = "http://localhost:*";
+
+  /** Default 127.0.0.1 loopback CORS origin pattern when WebSocket allowed origins are unset. */
+  public static final String DEFAULT_LOOPBACK_ORIGIN = "http://127.0.0.1:*";
+
+  /** Reflective Spring WebSocket HandshakeInterceptor interface name. */
+  public static final String CLASS_HANDSHAKE_INTERCEPTOR =
+      "org.springframework.web.socket.server.HandshakeInterceptor";
+
+  /** Method name on StompWebSocketEndpointRegistration registering handshake interceptors. */
+  public static final String METHOD_ADD_INTERCEPTORS = "addInterceptors";
+
+  /** Method name on HandshakeInterceptor evaluated prior to HTTP protocol upgrade. */
+  public static final String METHOD_BEFORE_HANDSHAKE = "beforeHandshake";
+
+  /** Method name on ServerHttpRequest returning upgrade HTTP headers. */
+  public static final String METHOD_GET_HEADERS = "getHeaders";
+
+  /** Method name on HttpHeaders returning the first header value. */
+  public static final String METHOD_GET_FIRST = "getFirst";
+
+  /** Method name on ServerHttpRequest returning upgrade URI. */
+  public static final String METHOD_GET_URI = "getURI";
+
+  /** Query parameter prefix carrying bearer JWT tokens on WebSocket handshake URLs. */
+  public static final String QUERY_TOKEN_PREFIX = "token=";
 }
 

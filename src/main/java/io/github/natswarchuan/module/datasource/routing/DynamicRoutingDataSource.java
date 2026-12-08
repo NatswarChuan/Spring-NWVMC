@@ -9,9 +9,9 @@ import java.io.PrintWriter;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class DynamicRoutingDataSource implements DataSource {
 
-  private Map<Object, DataSource> targetDataSources = new HashMap<>();
+  private Map<Object, DataSource> targetDataSources = new ConcurrentHashMap<>();
   private DataSource defaultTargetDataSource;
   private PrintWriter logWriter;
   private int loginTimeout = 0;
@@ -38,13 +38,15 @@ public class DynamicRoutingDataSource implements DataSource {
    * @param targetDataSources map of target datasources
    */
   public void setTargetDataSources(final Map<Object, Object> targetDataSources) {
-    this.targetDataSources = new HashMap<>();
-    if (Objects.isNull(targetDataSources)) {
-      return;
+    final Map<Object, DataSource> concurrentTargets = new ConcurrentHashMap<>();
+    if (Objects.nonNull(targetDataSources)) {
+      for (final Map.Entry<Object, Object> entry : targetDataSources.entrySet()) {
+        if (entry.getValue() instanceof DataSource ds) {
+          concurrentTargets.put(entry.getKey(), ds);
+        }
+      }
     }
-    for (final Map.Entry<Object, Object> entry : targetDataSources.entrySet()) {
-      registerDataSourceEntry(entry.getKey(), entry.getValue());
-    }
+    this.targetDataSources = concurrentTargets;
   }
 
   /**

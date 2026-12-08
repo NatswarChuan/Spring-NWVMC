@@ -9,22 +9,26 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
  * Integrity test validating UTF-8 encoding, keyset parity, non-empty values, zero mojibake
- * replacement characters, and placeholder index consistency across all 21 i18n bundles.
+ * replacement characters, constant-to-bundle error-key completeness, and MessageFormat apostrophe
+ * safety across all 21 i18n bundles.
  *
  * @author NatswarChuan
- * @version 0.1.1
+ * @version 0.1.2
  * @since 2026-12-03
  */
 public class I18nBundleIntegrityTest {
@@ -82,7 +86,77 @@ public class I18nBundleIntegrityTest {
           .withFailMessage(
               () -> "Placeholder mismatch for key=" + key + " in " + bundleName)
           .isEqualTo(extractPlaceholderIndices(baseVal));
+
+      assertParameterizedFormatClean(bundleName, key, locVal);
     }
+  }
+
+  /**
+   * Verifies every parameterized template interpolates all placeholders cleanly via {@link
+   * MessageFormat} without stripping apostrophes in French/Italian contractions.
+   *
+   * @param bundleName properties filename
+   * @param key i18n property key
+   * @param template raw template string
+   */
+  public void assertParameterizedFormatClean(
+      final String bundleName, final String key, final String template) {
+    final List<String> indices = extractPlaceholderIndices(template);
+    if (indices.isEmpty()) {
+      return;
+    }
+    final String formatted = MessageFormat.format(template, "ARG_ZERO", "ARG_ONE");
+    assertThat(formatted)
+        .withFailMessage(() -> "Uninterpolated {0} placeholder for key=" + key + " in " + bundleName)
+        .doesNotContain("{0}");
+    if (indices.contains("1")) {
+      assertThat(formatted)
+          .withFailMessage(
+              () -> "Uninterpolated {1} placeholder for key=" + key + " in " + bundleName)
+          .doesNotContain("{1}");
+    }
+    if (template.contains("'")) {
+      assertThat(formatted)
+          .withFailMessage(() -> "Unescaped apostrophe stripped by MessageFormat for " + key + " in " + bundleName)
+          .contains("'");
+    }
+  }
+
+  @Test
+  @DisplayName("Every error.* key defined in main Constant classes exists in all 21 bundles")
+  public void everyErrorConstantKeyExistsInBaseBundle() throws IOException {
+    final Path basePath = Paths.get("src", "main", "resources", "i18n", "messages.properties");
+    final Properties baseProps = loadBundleProperties(basePath);
+    final Path srcMain = Paths.get("src", "main", "java");
+    final Pattern errorKeyPattern = Pattern.compile("\"(error\\.[a-z0-9._-]+)\"");
+    final Set<String> discoveredKeys = new TreeSet<>();
+    try (Stream<Path> walk = Files.walk(srcMain)) {
+      final List<Path> constantFiles =
+          walk.filter(p -> p.getFileName().toString().endsWith("Constant.java")).toList();
+      for (final Path file : constantFiles) {
+        final String content = Files.readString(file, StandardCharsets.UTF_8);
+        final Matcher matcher = errorKeyPattern.matcher(content);
+        while (matcher.find()) {
+          discoveredKeys.add(matcher.group(1));
+        }
+      }
+    }
+    assertThat(discoveredKeys).isNotEmpty();
+    for (final String key : discoveredKeys) {
+      assertThat(baseProps.containsKey(key))
+          .withFailMessage(() -> "Missing runtime error key in messages.properties: " + key)
+          .isTrue();
+    }
+
+    final MessageHelper messageHelper = new MessageHelper(null);
+    final String frNotFound =
+        messageHelper.getMessageForLocale(
+            "error.resource.not.found", new String[] {"Order", "123"}, Locale.FRENCH);
+    assertThat(frNotFound).contains("l'identifiant").contains("Order").contains("123");
+    final String itCb =
+        messageHelper.getMessageForLocale(
+            "error.service.circuit.breaker.open", new String[] {"Catalog"}, Locale.ITALIAN);
+    assertThat(itCb).contains("L'interruttore").contains("Catalog");
   }
 
   /**

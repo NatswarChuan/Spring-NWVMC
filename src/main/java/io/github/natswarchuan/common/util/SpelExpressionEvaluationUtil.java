@@ -58,7 +58,14 @@ public final class SpelExpressionEvaluationUtil {
     }
     final Parameter[] params = method.getParameters();
     final String[] names = new String[params.length];
+    boolean missingNamesWarned = false;
     for (int i = CommonConstant.ZERO; i < params.length; i = i + CommonConstant.ONE) {
+      if (!params[i].isNamePresent()) {
+        if (!missingNamesWarned) {
+          log.warn(BridgeConstant.LOG_SPEL_MISSING_PARAM_NAMES, method.getName());
+          missingNamesWarned = true;
+        }
+      }
       names[i] = params[i].getName();
     }
     return names;

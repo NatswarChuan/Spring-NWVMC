@@ -13,10 +13,12 @@ import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.UuidUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.OrderPriority;
 import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
 import io.github.natswarchuan.core.bridge.handler.HttpFilterHandler;
+import io.github.natswarchuan.core.util.HttpRateLimitIdentityUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -25,9 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -42,15 +42,44 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AutoComponent
 @OrderPriority(CommonConstant.TWO)
-@RequiredArgsConstructor
 public final class RateLimitingFilter implements HttpFilterHandler {
 
   private final ObjectMapper objectMapper;
+  private final boolean trustForwardedHeaders;
   private final AtomicReference<Clock> clockReference = new AtomicReference<>(Clock.systemUTC());
   private final Cache<String, RateLimitCounterDto> requestCounters = Caffeine.newBuilder()
       .maximumSize(SecurityConstant.RATE_LIMIT_CACHE_MAX_SIZE)
       .expireAfterWrite(SecurityConstant.RATE_LIMIT_CACHE_EXPIRE_SECONDS, TimeUnit.SECONDS)
       .build();
+
+  /** Standalone constructor defaulting forwarded-header trust to {@code false}. */
+  public RateLimitingFilter(final ObjectMapper objectMapper) {
+    this(objectMapper, false);
+  }
+
+  /** Spring Boot constructor resolving {@code trustForwardedHeaders} from security properties. */
+  public RateLimitingFilter(
+      final ObjectMapper objectMapper, final ControllerToApiProperties frameworkProperties) {
+    this(objectMapper, resolveTrustFlag(frameworkProperties));
+  }
+
+  /** Explicit internal constructor configuring forwarded-header trust directly. */
+  public RateLimitingFilter(
+      final ObjectMapper objectMapper, final boolean trustForwardedHeaders) {
+    this.objectMapper = objectMapper;
+    this.trustForwardedHeaders = trustForwardedHeaders;
+  }
+
+  /** Resolves {@code trustForwardedHeaders} flag safely from root framework properties. */
+  public static boolean resolveTrustFlag(final ControllerToApiProperties frameworkProperties) {
+    if (Objects.isNull(frameworkProperties)) {
+      return false;
+    }
+    if (Objects.isNull(frameworkProperties.getSecurity())) {
+      return false;
+    }
+    return frameworkProperties.getSecurity().isTrustForwardedHeaders();
+  }
 
   /**
    * Creates an isolated filter instance pinned to a deterministic clock source.
@@ -59,10 +88,23 @@ public final class RateLimitingFilter implements HttpFilterHandler {
    * @return configured rate limiting filter instance
    */
   public RateLimitingFilter withClock(final Clock customClock) {
-    final RateLimitingFilter configuredFilter = new RateLimitingFilter(objectMapper);
+    final RateLimitingFilter configuredFilter =
+        new RateLimitingFilter(objectMapper, trustForwardedHeaders);
     if (Objects.nonNull(customClock)) {
       configuredFilter.clockReference.set(customClock);
     }
+    return configuredFilter;
+  }
+
+  /**
+   * Creates a filter instance with explicit forwarded-header trust configuration.
+   *
+   * @param trust {@code true} only behind trusted reverse proxies
+   * @return configured rate limiting filter instance
+   */
+  public RateLimitingFilter withTrustForwardedHeaders(final boolean trust) {
+    final RateLimitingFilter configuredFilter = new RateLimitingFilter(objectMapper, trust);
+    configuredFilter.clockReference.set(this.clockReference.get());
     return configuredFilter;
   }
 
@@ -71,16 +113,16 @@ public final class RateLimitingFilter implements HttpFilterHandler {
       final DynamicHttpRequest request,
       final DynamicHttpResponse response,
       final DynamicFilterChain filterChain) throws Exception {
-    final String clientIp = extractClientIp(request);
+    final String partitionKey = resolveRateLimitPartitionKey(request);
     final boolean isAuth = isAuthenticationEndpoint(request);
-    final boolean allowed = checkRateLimit(clientIp, isAuth);
+    final boolean allowed = checkRateLimit(partitionKey, isAuth);
 
     if (allowed) {
       filterChain.doFilter(request, response);
       return;
     }
 
-    log.warn(LogConstant.LOG_WARN_RATE_LIMIT, clientIp, request.getRequestURI());
+    log.warn(LogConstant.LOG_WARN_RATE_LIMIT, partitionKey, request.getRequestURI());
     writeRateLimitExceededResponse(response);
   }
 
@@ -155,60 +197,32 @@ public final class RateLimitingFilter implements HttpFilterHandler {
   public boolean checkRateLimit(final String clientIp, final boolean isAuthEndpoint) {
     final long currentSecond =
         clockReference.get().millis() / SecurityConstant.MILLIS_PER_SECOND;
-    final RateLimitCounterDto counter = requestCounters.asMap().compute(
+    final int[] observedCount = new int[CommonConstant.ONE];
+    requestCounters.asMap().compute(
         clientIp,
-        (key, existing) -> computeUpdatedCounter(existing, currentSecond)
-    );
-    if (Objects.isNull(counter)) {
-      return true;
-    }
+        (key, existing) ->
+            HttpRateLimitIdentityUtil.captureCounterUpdate(existing, currentSecond, observedCount));
     int maxAllowed = SecurityConstant.DEFAULT_RATE_LIMIT_PER_SECOND;
     if (isAuthEndpoint) {
       maxAllowed = SecurityConstant.RATE_LIMIT_AUTH_PER_SECOND;
     }
-    return counter.getCount().get() <= maxAllowed;
+    return observedCount[CommonConstant.ZERO] <= maxAllowed;
   }
 
-  /**
-   * Computes updated rate limit counter.
-   *
-   * @param existing existing counter
-   * @param currentSecond current epoch second
-   * @return updated counter
-   */
+  /** Resolves partition key preferring authenticated principal, API key, then client IP. */
+  public String resolveRateLimitPartitionKey(final DynamicHttpRequest request) {
+    return HttpRateLimitIdentityUtil.resolvePartitionKey(request, this.trustForwardedHeaders);
+  }
+
+  /** Computes updated rate limit counter. */
   public RateLimitCounterDto computeUpdatedCounter(
-      final RateLimitCounterDto existing,
-      final long currentSecond) {
-    if (Objects.isNull(existing)) {
-      return new RateLimitCounterDto(currentSecond, new AtomicInteger(CommonConstant.ONE));
-    }
-    if (existing.getEpochSecond() != currentSecond) {
-      return new RateLimitCounterDto(currentSecond, new AtomicInteger(CommonConstant.ONE));
-    }
-    existing.getCount().incrementAndGet();
-    return existing;
+      final RateLimitCounterDto existing, final long currentSecond) {
+    return HttpRateLimitIdentityUtil.computeUpdatedCounter(existing, currentSecond);
   }
 
-  /**
-   * Extracts real client IP address from proxy headers.
-   *
-   * @param request framework HTTP request
-   * @return client IP string
-   */
+  /** Extracts client IP safely, honoring {@code X-Forwarded-For} only when trusted. */
   public String extractClientIp(final DynamicHttpRequest request) {
-    final String forwarded = request.getHeader(HttpHeaderConstant.HEADER_FORWARDED_FOR);
-    if (Objects.isNull(forwarded)) {
-      return request.getRemoteAddr();
-    }
-    final String trimmed = forwarded.trim();
-    if (trimmed.isEmpty()) {
-      return request.getRemoteAddr();
-    }
-    final int commaIdx = trimmed.indexOf(CommonConstant.COMMA_SEPARATOR);
-    if (commaIdx > CommonConstant.ZERO) {
-      return trimmed.substring(CommonConstant.ZERO, commaIdx).trim();
-    }
-    return trimmed;
+    return HttpRateLimitIdentityUtil.extractClientIp(request, this.trustForwardedHeaders);
   }
 
   /**

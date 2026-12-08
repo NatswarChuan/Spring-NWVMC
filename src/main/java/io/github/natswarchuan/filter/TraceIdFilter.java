@@ -2,20 +2,24 @@ package io.github.natswarchuan.filter;
 
 import io.github.natswarchuan.common.util.LocaleContextUtil;
 import io.github.natswarchuan.common.util.LocaleResolutionUtil;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import java.util.Locale;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.context.DynamicFilterChain;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
+import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.OrderPriority;
 import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
 import io.github.natswarchuan.core.bridge.handler.HttpFilterHandler;
 import io.github.natswarchuan.module.tracing.dto.W3cTraceContextDto;
 import io.github.natswarchuan.module.tracing.helper.W3cTraceContextPropagatorHelper;
+import java.lang.reflect.Method;
 import java.util.Objects;
 import org.slf4j.MDC;
 
@@ -98,6 +102,7 @@ public class TraceIdFilter implements HttpFilterHandler {
     response.setHeader(HttpHeaderConstant.HEADER_TRACE_ID, context.getTraceId());
     response.setHeader(HttpHeaderConstant.HEADER_W3C_TRACEPARENT, context.toTraceparentHeader());
     response.setHeader(HttpHeaderConstant.HEADER_SPAN_ID, context.getSpanId());
+    appendHstsHeaderIfHttps(request, response);
 
     try {
       filterChain.doFilter(request, response);
@@ -144,5 +149,85 @@ public class TraceIdFilter implements HttpFilterHandler {
         incomingRequestId
     );
     return context.getTraceId();
+  }
+
+  /**
+   * Emits HTTP Strict-Transport-Security when the incoming request arrived over HTTPS.
+   *
+   * @param request active HTTP request abstraction
+   * @param response active HTTP response abstraction
+   */
+  public void appendHstsHeaderIfHttps(
+      final DynamicHttpRequest request, final DynamicHttpResponse response) {
+    if (!isHttpsRequest(request)) {
+      return;
+    }
+    response.setHeader(
+        SecurityConstant.HEADER_STRICT_TRANSPORT_SECURITY, SecurityConstant.HEADER_VALUE_HSTS);
+  }
+
+  /**
+   * Evaluates direct HTTPS scheme or trusted reverse-proxy forwarded HTTPS protocol header.
+   *
+   * @param request active HTTP request abstraction
+   * @return {@code true} when transport or trusted proxy protocol is HTTPS
+   */
+  public boolean isHttpsRequest(final DynamicHttpRequest request) {
+    if (Objects.isNull(request)) {
+      return false;
+    }
+    final String nativeScheme = resolveNativeRequestScheme(request);
+    if (HttpHeaderConstant.SCHEME_HTTPS.equalsIgnoreCase(nativeScheme)) {
+      return true;
+    }
+    if (!isTrustForwardedHeadersEnabled()) {
+      return false;
+    }
+    final String proto = request.getHeader(HttpHeaderConstant.HEADER_FORWARDED_PROTO);
+    return HttpHeaderConstant.SCHEME_HTTPS.equalsIgnoreCase(proto);
+  }
+
+  /**
+   * Resolves the underlying servlet URI scheme reflectively without compile-time servlet imports.
+   *
+   * @param request active HTTP request abstraction
+   * @return URI scheme string or {@code null} when unavailable
+   */
+  public String resolveNativeRequestScheme(final DynamicHttpRequest request) {
+    final Object nativeReq = request.getNativeRequest();
+    if (Objects.isNull(nativeReq)) {
+      return null;
+    }
+    try {
+      final Method getScheme =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              nativeReq.getClass(), HttpHeaderConstant.METHOD_GET_SCHEME);
+      if (Objects.isNull(getScheme)) {
+        return null;
+      }
+      final Object value = getScheme.invoke(nativeReq);
+      if (Objects.isNull(value)) {
+        return null;
+      }
+      return String.valueOf(value);
+    } catch (final Exception ex) {
+      return null;
+    }
+  }
+
+  /**
+   * Returns whether trusted reverse-proxy forwarded headers may indicate TLS termination.
+   *
+   * @return {@code true} when {@code X-Forwarded-Proto} is trusted
+   */
+  public boolean isTrustForwardedHeadersEnabled() {
+    if (Objects.isNull(this.frameworkProperties)) {
+      return false;
+    }
+    final SecurityPolicyProperties security = this.frameworkProperties.getSecurity();
+    if (Objects.isNull(security)) {
+      return false;
+    }
+    return security.isTrustForwardedHeaders();
   }
 }

@@ -256,21 +256,13 @@ public final class WebhookDispatcherHelper {
             .timestamp(payload.getTimestamp())
             .serializedJson(jsonBody)
             .signature(signature)
+            .secretHeader(payload.getSecretHeader())
             .startTimeMs(startTime)
             .build();
     return webhookHttpTransportProvider.dispatchPost(requestDto);
   }
 
-  /**
-   * Constructs a failed delivery receipt object.
-   *
-   * @param deliveryId unique delivery ID
-   * @param endpointUrl destination URL
-   * @param attempt attempt count
-   * @param errorMessage error message
-   * @param startTime start timestamp
-   * @return delivery receipt
-   */
+  /** Constructs a failed delivery receipt object. */
   public WebhookDeliveryReceiptDto buildFailedReceipt(
       final UUID deliveryId,
       final String endpointUrl,
@@ -281,18 +273,12 @@ public final class WebhookDispatcherHelper {
         deliveryId, endpointUrl, attempt, errorMessage, startTime);
   }
 
-  /**
-   * Returns unmodifiable view of delivery audit history.
-   *
-   * @return list of receipts
-   */
+  /** Returns unmodifiable view of delivery audit history. */
   public List<WebhookDeliveryReceiptDto> getDeliveryAuditHistory() {
     return Collections.unmodifiableList(new ArrayList<>(deliveryAuditHistory));
   }
 
-  /**
-   * Clears all subscriptions and history (for test isolation).
-   */
+  /** Clears all subscriptions and history (for test isolation). */
   public void clearAll() {
     subscriptionRegistry.clear();
     deliveryAuditHistory.clear();

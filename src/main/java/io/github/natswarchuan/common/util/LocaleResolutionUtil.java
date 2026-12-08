@@ -197,11 +197,37 @@ public final class LocaleResolutionUtil {
       return exact;
     }
     final int hyphenIdx = normalized.indexOf(I18nContextConstant.HYPHEN_STR);
-    if (hyphenIdx <= CommonConstant.ZERO) {
-      return null;
+    if (hyphenIdx > CommonConstant.ZERO) {
+      final Locale strippedMatch =
+          findSupportedLocale(
+              normalized.substring(CommonConstant.ZERO, hyphenIdx), supportedTags);
+      if (Objects.nonNull(strippedMatch)) {
+        return strippedMatch;
+      }
     }
-    return findSupportedLocale(
-        normalized.substring(CommonConstant.ZERO, hyphenIdx), supportedTags);
+    return findBySupportedPrimarySubtag(normalized, supportedTags);
+  }
+
+  /**
+   * Matches an incoming tag against supported regional tags whose primary subtag matches.
+   *
+   * @param candidate normalized incoming language tag
+   * @param supportedTags configured supported language tags
+   * @return matched {@link Locale} or {@code null}
+   */
+  public static Locale findBySupportedPrimarySubtag(
+      final String candidate, final List<String> supportedTags) {
+    return LocaleTagMatcherUtil.findBySupportedPrimarySubtag(candidate, supportedTags);
+  }
+
+  /**
+   * Extracts the lowercase primary language subtag preceding any hyphen or underscore delimiter.
+   *
+   * @param tag raw language tag
+   * @return primary subtag string
+   */
+  public static String extractPrimarySubtag(final String tag) {
+    return LocaleTagMatcherUtil.extractPrimarySubtag(tag);
   }
 
   /**
@@ -209,19 +235,11 @@ public final class LocaleResolutionUtil {
    *
    * @param candidate normalized BCP-47 language tag
    * @param supportedTags supported tags list
-   * @return matched {@link Locale} or null
+   * @return matched {@link Locale} or {@code null}
    */
   public static Locale findSupportedLocale(
       final String candidate, final List<String> supportedTags) {
-    for (final String supported : supportedTags) {
-      if (Objects.isNull(supported)) {
-        continue;
-      }
-      if (supported.equalsIgnoreCase(candidate)) {
-        return getOrCacheLocale(supported.trim().toLowerCase(Locale.ROOT));
-      }
-    }
-    return null;
+    return LocaleTagMatcherUtil.findSupportedLocale(candidate, supportedTags);
   }
 
   /**
@@ -270,18 +288,6 @@ public final class LocaleResolutionUtil {
    * @return {@code true} if safe for cache lookup and resource bundle resolution
    */
   public static boolean isSafeMessageKey(final String code) {
-    if (Objects.isNull(code)) {
-      return false;
-    }
-    if (code.isBlank()) {
-      return false;
-    }
-    if (code.length() > I18nContextConstant.MAX_MESSAGE_CODE_LENGTH) {
-      return false;
-    }
-    if (code.contains(I18nContextConstant.DOT_DOT_SEQUENCE)) {
-      return false;
-    }
-    return I18nContextConstant.PATTERN_SAFE_MESSAGE_KEY.matcher(code).matches();
+    return LocaleTagMatcherUtil.isSafeMessageKey(code);
   }
 }
