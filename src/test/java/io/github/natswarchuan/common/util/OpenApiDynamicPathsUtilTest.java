@@ -2,6 +2,7 @@ package io.github.natswarchuan.common.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.common.constant.StandardHttpMethodConstant;
 import io.github.natswarchuan.module.security.controller.AuthController;
@@ -86,7 +87,7 @@ class OpenApiDynamicPathsUtilTest {
     OpenApiDynamicPathsUtil.enrichOpenApiSpecification(openApi);
     OpenApiDynamicPathsUtil.synchronizeOpenApiBeanInContext(null);
 
-    assertThat(openApi.getInfo().getVersion()).isEqualTo("0.1.2");
+    assertThat(openApi.getInfo().getVersion()).isEqualTo(CommonConstant.FRAMEWORK_VERSION);
     assertThat(openApi.getComponents()).isNotNull();
     assertThat(openApi.getComponents().getSecuritySchemes())
         .containsKey(OpenApiConstant.SECURITY_SCHEME_BEARER);

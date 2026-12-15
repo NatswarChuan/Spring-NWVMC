@@ -655,6 +655,10 @@ public final class BridgeConstant {
   /** Method name on RedisSerializationContext$SerializationPair wrapping a RedisSerializer. */
   public static final String STR_FROM_SERIALIZER = "fromSerializer";
 
+  /** Fully qualified class name of Spring WebSocket WebSocketMessageBrokerConfigurer. */
+  public static final String CLASS_WEBSOCKET_MESSAGE_BROKER_CONFIGURER =
+      "org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer";
+
   /** Warning log template when SpEL keys lack javac {@code -parameters} metadata. */
   public static final String LOG_SPEL_MISSING_PARAM_NAMES =
       "Method [{}] lacks '-parameters' debug metadata; SpEL cache/lock keys may evaluate poorly unless compiled with '-parameters'.";

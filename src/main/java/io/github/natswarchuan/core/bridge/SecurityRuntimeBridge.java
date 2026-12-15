@@ -2,10 +2,10 @@ package io.github.natswarchuan.core.bridge;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.dto.ReflectiveInvocationRequestDto;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
-import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
-import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
-import io.github.natswarchuan.module.security.handler.CustomAuthenticationEntryPoint;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.module.security.dto.SecurityFilterChainBuildDto;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -230,51 +230,41 @@ public final class SecurityRuntimeBridge {
    * @return configured CorsConfigurationSource instance
    */
   public static Object createCorsConfigurationSource() {
-    return SecurityFilterChainBridge.createCorsConfigurationSource();
+    return SecurityFilterChainBridge.createCorsConfigurationSource(null);
+  }
+
+  /**
+   * Delegates configurable CORS configuration source initialization using host properties.
+   *
+   * @param properties bound framework configuration properties (nullable)
+   * @return configured CorsConfigurationSource instance
+   */
+  public static Object createCorsConfigurationSource(final ControllerToApiProperties properties) {
+    return SecurityFilterChainBridge.createCorsConfigurationSource(properties);
   }
 
   /**
    * Delegates stateless SecurityFilterChain building to {@link SecurityFilterChainBridge}.
    *
    * @param http HttpSecurity builder instance
-   * @param corsConfigurationSource CORS configuration source instance
-   * @param jwtAuthenticationFilter JWT authentication filter
-   * @param authenticationEntryPoint 401 unauthorized entry point
-   * @param accessDeniedHandler 403 access denied handler
+   * @param request bundled CORS source, JWT filter, and 401/403 security handlers
    * @return built SecurityFilterChain instance
    */
   public static Object buildSecurityFilterChain(
-      final Object http,
-      final Object corsConfigurationSource,
-      final JwtAuthenticationFilter jwtAuthenticationFilter,
-      final CustomAuthenticationEntryPoint authenticationEntryPoint,
-      final CustomAccessDeniedHandler accessDeniedHandler) {
-    return SecurityFilterChainBridge.buildSecurityFilterChain(
-        http,
-        corsConfigurationSource,
-        jwtAuthenticationFilter,
-        authenticationEntryPoint,
-        accessDeniedHandler);
+      final Object http, final SecurityFilterChainBuildDto request) {
+    return SecurityFilterChainBridge.buildSecurityFilterChain(http, request);
   }
 
   /**
    * Invokes an accessible method reflectively via {@link SecurityFilterChainBridge}.
    *
-   * @param target target instance
-   * @param methodName method name
-   * @param paramTypes parameter types
-   * @param args arguments
+   * @param request bundled target, method name, parameter types, and runtime arguments
    * @return invocation result
    * @throws Exception if invocation fails
    */
-  public static Object invokeAccessibleMethod(
-      final Object target,
-      final String methodName,
-      final Class<?>[] paramTypes,
-      final Object... args)
+  public static Object invokeAccessibleMethod(final ReflectiveInvocationRequestDto request)
       throws Exception {
-    return SecurityFilterChainBridge.invokeAccessibleMethod(
-        target, methodName, paramTypes, args);
+    return SecurityFilterChainBridge.invokeAccessibleMethod(request);
   }
 
   /**

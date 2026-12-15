@@ -33,5 +33,8 @@ public class IdempotentSaveRequestDto {
 
   /** Cache TTL validity duration in seconds. */
   private long ttlSeconds;
+
+  /** Exclusive UUIDv7 claim token held by completing execution (nullable). */
+  private String claimToken;
 }
 

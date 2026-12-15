@@ -8,6 +8,7 @@ import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
+import io.github.natswarchuan.module.security.dto.SecurityFilterChainBuildDto;
 import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
 import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
 import io.github.natswarchuan.module.security.handler.CustomAuthenticationEntryPoint;
@@ -91,10 +92,13 @@ public class SecurityFilterChainBridgeTest {
       final Object chain =
           SecurityFilterChainBridge.buildSecurityFilterChain(
               http,
-              SecurityFilterChainBridge.createCorsConfigurationSource(),
-              jwtFilter,
-              new CustomAuthenticationEntryPoint(mapper),
-              new CustomAccessDeniedHandler(mapper));
+              SecurityFilterChainBuildDto.builder()
+                  .corsConfigurationSource(
+                      SecurityFilterChainBridge.createCorsConfigurationSource())
+                  .jwtAuthenticationFilter(jwtFilter)
+                  .authenticationEntryPoint(new CustomAuthenticationEntryPoint(mapper))
+                  .accessDeniedHandler(new CustomAccessDeniedHandler(mapper))
+                  .build());
 
       assertThat(fixture.getCustomizerExecuted().get()).isTrue();
       assertThat(chain).isInstanceOf(SecurityFilterChain.class);

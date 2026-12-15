@@ -1,6 +1,13 @@
 # Migration Guide (`Spring-NWVMC`)
 
-Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2`.
+Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3`.
+
+## Upgrading `0.1.2` -> `0.1.3`
+
+1. **Update Maven / Gradle coordinate:** `io.github.natswarchuan:spring-nwvmc:0.1.3`.
+2. **Restrict REST CORS origins in production:** Set `app.framework.security.cors-allowed-origin-patterns` (comma-separated origins, e.g. `https://app.example.com`) alongside `websocket-allowed-origin-patterns`.
+3. **WebSocket/STOMP Auto-Configuration:** Simply keeping `spring-boot-starter-websocket` on the classpath now auto-registers the pure-Java `WebSocketMessageBrokerConfigurer` bridge for `/ws-connect/**` with JWT handshake enforcement and `@FieldSecurity` broadcast masking.
+4. **Distributed Multi-Pod `IdempotencyStoreProvider` SPI:** Minimal 3-method providers now transition keys out of `PROCESSING` via default `saveCompletedResponse(...)` delegation; production Redis/JDBC stores should also override `claimInFlightKeyWithToken`, `markInFlightKeyCompletedWithToken`, and `removeInFlightKeyOnFailureWithToken` for immediate failure cleanup and fenced claim ownership.
 
 ## Upgrading `0.1.1` -> `0.1.2`
 

@@ -2,6 +2,15 @@
 
 All notable changes to `io.github.natswarchuan:spring-nwvmc` are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-12-15
+
+### Security
+- **HSTS 1-Year Max-Age & Configurable REST CORS**: Fixed `SecurityHeadersPolicyBridge` HSTS `maxAgeInSeconds` to use `SecurityConstant.DEFAULT_HSTS_MAX_AGE_SECONDS` (`31536000L`); added `app.framework.security.cors-allowed-origin-patterns` wired through `SecurityConfig` and `SecurityFilterChainBridge`; added startup hardening warnings in `StartupDiagnosticsUtil` when permissive dev defaults remain enabled.
+- **WebSocket/STOMP Fail-Closed Handshake & Auto-Bridge**: Wired `WebSocketStompConfig` into Spring WebSocket via a pure-Java `WebSocketMessageBrokerConfigurer` `@AutoBean` proxy (cleanly backing off when `spring-websocket` is absent); permitted `/ws-connect/**` while locking `/ws/**` under strict mode in `SecurityExposurePolicyBridge`; changed `WebSocketSecurityUtil.isHandshakeAuthorized` to fail closed when properties are missing.
+
+### Fixed & Changed
+- **Idempotency Claim Fencing, Guard Rollback & Minimal SPI Support**: Ordered CircuitBreaker permission acquisition before `@Idempotent` slot acquisition in `ControllerProxyTelemetryUtil` with rollback release for both idempotency tokens and `HALF_OPEN` permits on guard failures; propagated exclusive UUIDv7 `claimToken` values end-to-end across `IdempotencyManagerHelper`, `IdempotencyAspect`, `ProxyIdempotencyGuardHelper`, and `IdempotentClaimFencingUtil` (including fenced failure eviction and null-`expiresAt` NPE protection); updated `IdempotencyStoreProvider#markInFlightKeyCompleted` default to delegate to `saveCompletedResponse` for minimal 3-method SPI providers.
+
 ## [0.1.2] - 2026-12-08
 
 ### Security

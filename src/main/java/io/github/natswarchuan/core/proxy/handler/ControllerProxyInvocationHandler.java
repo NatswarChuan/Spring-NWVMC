@@ -77,11 +77,13 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
    * @param method invoked method descriptor
    * @param methodName simple invoked method name
    * @param args invocation arguments
+   * @param <R> expected execution response type
+   * @param <A> invocation argument element type
    * @return execution response
    * @throws Throwable when execution fails
    */
-  public Object invokeProtectedOperation(
-      final Method method, final String methodName, final Object[] args) throws Throwable {
+  public <R, A> R invokeProtectedOperation(
+      final Method method, final String methodName, final A[] args) throws Throwable {
     log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_PROTECTED_DISPATCH);
     try {
       return invokeProtectedOperation(
@@ -99,10 +101,11 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
    * Executes unified security, resilience, datasource routing, masking, and metrics pipeline.
    *
    * @param request encapsulated proxy invocation context
+   * @param <R> expected execution response type
    * @return processed response payload
    * @throws Throwable propagated execution error
    */
-  public Object invokeProtectedOperation(final ProxyProtectedInvocationDto request)
+  public <R> R invokeProtectedOperation(final ProxyProtectedInvocationDto request)
       throws Throwable {
     final ProxyThreadLocalSnapshotDto snapshot =
         ProxyThreadLocalContextUtil.bindAndCapturePrevious(
@@ -115,7 +118,7 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
     ProxyGuardContextDto guards = null;
     try {
       guards = ControllerProxyTelemetryUtil.prepareProtectedGuards(entityClass, request, deps);
-      final Object result = executeWithRetryIfConfigured(request, guards.getRetry());
+      final R result = executeWithRetryIfConfigured(request, guards.getRetry());
       return ControllerProxyTelemetryUtil.finalizeGuardSuccess(guards, result, deps);
     } catch (final Throwable ex) {
       ControllerProxyTelemetryUtil.recordGuardFailure(guards, ex, deps);
@@ -135,11 +138,13 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
    * @param method target method descriptor
    * @param methodName simple method name
    * @param args method arguments
-   * @return response object
+   * @param <R> expected response type
+   * @param <A> argument element type
+   * @return response payload
    * @throws Throwable when execution fails
    */
-  public Object executeOperation(
-      final Method method, final String methodName, final Object[] args) throws Throwable {
+  public <R, A> R executeOperation(
+      final Method method, final String methodName, final A[] args) throws Throwable {
     log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_EXECUTE_OPERATION);
     try {
       return executeOperation(
@@ -157,32 +162,38 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
    * Dispatches Escape Hatch overrides, special routes, actions, or standard CRUD pipelines.
    *
    * @param request encapsulated proxy invocation context
-   * @return response object
+   * @param <R> expected response type
+   * @return response payload
    * @throws Throwable when override bean or service execution fails
    */
-  public Object executeOperation(final ProxyProtectedInvocationDto request) throws Throwable {
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public <R> R executeOperation(final ProxyProtectedInvocationDto request) throws Throwable {
     log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_EXECUTE_OPERATION);
     try {
       final Method defaultOverride =
           EscapeHatchResolutionUtil.resolveEffectiveDefaultMethod(
               controllerInterface, request.getMethod());
       if (Objects.nonNull(defaultOverride)) {
-        return ControllerProxyEscapeUtil.dispatchDefaultOverride(
-            request.getProxy(), defaultOverride, request.getArgs(), deps);
+        return (R)
+            ControllerProxyEscapeUtil.dispatchDefaultOverride(
+                request.getProxy(), defaultOverride, request.getArgs(), deps);
       }
       if (EscapeHatchResolutionUtil.shouldRouteAsSpecialRoute(
           controllerInterface, request.getMethod())) {
-        return ControllerProxySpecialRouteUtil.tryDispatchSpecialRoute(
-            entityClass, request.getMethod(), request.getArgs(), deps);
+        return (R)
+            ControllerProxySpecialRouteUtil.tryDispatchSpecialRoute(
+                entityClass, request.getMethod(), request.getArgs(), deps);
       }
       if (Objects.nonNull(
           EscapeHatchResolutionUtil.resolveActiveServiceOverride(
               controllerInterface, request.getMethod()))) {
-        return ControllerProxyEscapeUtil.dispatchServiceOverride(
-            request.getMethod(), request.getArgs(), deps);
+        return (R)
+            ControllerProxyEscapeUtil.dispatchServiceOverride(
+                request.getMethod(), request.getArgs(), deps);
       }
-      return ControllerProxyEscapeUtil.dispatchBusinessOrCrud(
-          entityClass, request.getMethod(), deps);
+      return (R)
+          ControllerProxyEscapeUtil.dispatchBusinessOrCrud(
+              entityClass, request.getMethod(), deps);
     } finally {
       log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_EXECUTE_OPERATION);
     }
@@ -220,10 +231,11 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
    *
    * @param request encapsulated proxy invocation context
    * @param retry resolved Resilience4j retry or {@code null}
+   * @param <R> expected execution response type
    * @return raw invocation result
    * @throws Throwable when execution fails
    */
-  public Object executeWithRetryIfConfigured(
+  public <R> R executeWithRetryIfConfigured(
       final ProxyProtectedInvocationDto request, final Retry retry) throws Throwable {
     log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_EXECUTE_RETRY);
     try {
@@ -243,9 +255,11 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
    * Executes a single retry attempt wrapping checked exceptions while preserving root cause.
    *
    * @param request encapsulated proxy invocation context
+   * @param <R> expected execution response type
    * @return raw execution result
+   * @throws ProxyInvocationException when target execution raises a checked exception
    */
-  public Object invokeForRetry(final ProxyProtectedInvocationDto request) {
+  public <R> R invokeForRetry(final ProxyProtectedInvocationDto request) {
     log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_INVOKE_RETRY);
     try {
       return executeOperation(request);

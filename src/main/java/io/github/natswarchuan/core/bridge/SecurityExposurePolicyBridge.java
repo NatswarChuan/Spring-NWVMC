@@ -58,7 +58,10 @@ public final class SecurityExposurePolicyBridge {
     } else {
       paths.add(SecurityConstant.PATH_ACTUATOR_HEALTH);
     }
-    paths.add(SecurityConstant.PATH_WS_ALL);
+    paths.add(SecurityConstant.PATH_WS_CONNECT_ALL);
+    if (!requireAuthenticatedApiPaths) {
+      paths.add(SecurityConstant.PATH_WS_ALL);
+    }
     paths.add(SecurityConstant.PATH_SWAGGER_UI);
     paths.add(SecurityConstant.PATH_SWAGGER_HTML);
     paths.add(SecurityConstant.PATH_API_DOCS);

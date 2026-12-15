@@ -9,6 +9,7 @@ import io.github.natswarchuan.common.util.ConstantTimeComparisonUtil;
 import io.github.natswarchuan.exception.ConflictBusinessException;
 import io.github.natswarchuan.module.idempotent.constant.IdempotencyCacheConstant;
 import io.github.natswarchuan.module.idempotent.constant.IdempotentConstant;
+import io.github.natswarchuan.module.idempotent.dto.IdempotentAopClaimRequestDto;
 import io.github.natswarchuan.module.idempotent.dto.IdempotentEntryComputeRequestDto;
 import io.github.natswarchuan.module.idempotent.dto.IdempotentRecordDto;
 import io.github.natswarchuan.module.idempotent.dto.IdempotentSaveRequestDto;
@@ -40,6 +41,7 @@ public final class IdempotentEntryComputationUtil {
    * Validates that incoming idempotency header key is neither null nor blank.
    *
    * @param idempotencyKey client idempotency key
+   * @throws IdempotencyException when {@code idempotencyKey} is missing or blank
    */
   public static void validateNonBlankKey(final String idempotencyKey) {
     log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_VALIDATE_NON_BLANK_KEY);
@@ -72,8 +74,7 @@ public final class IdempotentEntryComputationUtil {
     log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_COMPUTE_NEXT_ENTRY);
     try {
       if (isRecordStillValid(request.getExisting(), request.getNow())) {
-        validateExistingRecordConflict(
-            request.getKey(), request.getPayloadHash(), request.getExisting());
+        validateExistingRecordConflict(request.getPayloadHash(), request.getExisting());
         request.getHitHolder().set(request.getExisting());
         return request.getExisting();
       }
@@ -115,12 +116,12 @@ public final class IdempotentEntryComputationUtil {
   /**
    * Validates concurrent in-flight lock and payload integrity against existing record.
    *
-   * @param idempotencyKey client key
    * @param payloadHash incoming SHA-256 digest
    * @param existing active cached entry
+   * @throws IdempotencyException when existing entry is still in flight or payload hash differs
    */
   public static void validateExistingRecordConflict(
-      final String idempotencyKey, final String payloadHash, final IdempotentRecordDto existing) {
+      final String payloadHash, final IdempotentRecordDto existing) {
     log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_VALIDATE_EXISTING_CONFLICT);
     try {
       if (IdempotentConstant.STATUS_PROCESSING.equals(existing.getStatus())) {
@@ -207,7 +208,7 @@ public final class IdempotentEntryComputationUtil {
             .httpStatusCode(request.getHttpStatusCode())
             .createdAt(now)
             .expiresAt(now.plusSeconds(safeTtl))
-            .claimToken(IdempotentClaimFencingUtil.resolvePreservedClaimToken(existing))
+            .claimToken(request.getClaimToken())
             .build();
     final IdempotentRecordDto resolved =
         IdempotentClaimFencingUtil.applyFencedCompletion(existing, candidate, now);
@@ -222,23 +223,46 @@ public final class IdempotentEntryComputationUtil {
    * @param existing active cached entry or {@code null}
    * @param ttlSeconds configured TTL in seconds
    * @return fresh processing entry
+   * @throws ConflictBusinessException when key is already in flight or already completed in TTL
    */
   public static IdempotentRecordDto computeAopInFlightEntry(
       final String scopedKey, final IdempotentRecordDto existing, final long ttlSeconds) {
+    return computeAopInFlightEntry(
+        IdempotentAopClaimRequestDto.builder()
+            .scopedKey(scopedKey)
+            .existing(existing)
+            .ttlSeconds(ttlSeconds)
+            .mintedClaimToken(IdempotentClaimFencingUtil.generateClaimToken())
+            .build());
+  }
+
+  /**
+   * Computes an exclusive in-flight AOP lock entry carrying an explicit caller UUIDv7 claim token.
+   *
+   * @param request encapsulated claim parameters and minted token
+   * @return fresh processing entry bound to {@link IdempotentAopClaimRequestDto#getMintedClaimToken()}
+   * @throws ConflictBusinessException when key is already in flight or already completed in TTL
+   */
+  public static IdempotentRecordDto computeAopInFlightEntry(
+      final IdempotentAopClaimRequestDto request) {
     log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_COMPUTE_AOP_ENTRY);
     try {
       final Instant now = Instant.now();
-      if (isRecordStillValid(existing, now)) {
-        throwAopConflictException(existing);
+      if (isRecordStillValid(request.getExisting(), now)) {
+        throwAopConflictException(request.getExisting());
       }
-      final long safeTtl = resolveSafeTtl(ttlSeconds);
+      final long safeTtl = resolveSafeTtl(request.getTtlSeconds());
+      String claimToken = request.getMintedClaimToken();
+      if (Objects.isNull(claimToken)) {
+        claimToken = IdempotentClaimFencingUtil.generateClaimToken();
+      }
       return IdempotentRecordDto.builder()
-          .idempotencyKey(scopedKey)
-          .payloadHash(scopedKey)
+          .idempotencyKey(request.getScopedKey())
+          .payloadHash(request.getScopedKey())
           .status(IdempotentConstant.STATUS_PROCESSING)
           .createdAt(now)
           .expiresAt(now.plusSeconds(safeTtl))
-          .claimToken(IdempotentClaimFencingUtil.generateClaimToken())
+          .claimToken(claimToken)
           .build();
     } finally {
       log.debug(LogConstant.FINISH_METHOD, IdempotentConstant.OP_COMPUTE_AOP_ENTRY);
@@ -249,6 +273,7 @@ public final class IdempotentEntryComputationUtil {
    * Throws distinct 409 conflict exceptions for concurrent in-flight vs completed replays.
    *
    * @param existing existing conflicting entry
+   * @throws ConflictBusinessException always raised for active or completed conflicting entries
    */
   public static void throwAopConflictException(final IdempotentRecordDto existing) {
     log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_THROW_AOP_CONFLICT);

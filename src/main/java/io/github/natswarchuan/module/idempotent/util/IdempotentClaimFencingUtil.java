@@ -1,21 +1,25 @@
 package io.github.natswarchuan.module.idempotent.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.util.ConstantTimeComparisonUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.module.idempotent.constant.IdempotentConstant;
+import io.github.natswarchuan.module.idempotent.dto.IdempotentCompletionRequestDto;
 import io.github.natswarchuan.module.idempotent.dto.IdempotentRecordDto;
 import java.time.Instant;
 import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Pure stateless UUIDv7 claim-fencing utility preventing late or stale in-flight executions from
- * overwriting newer idempotency claims after expiry reclamation.
+ * overwriting or evicting newer idempotency claims after expiry reclamation.
  *
  * @author NatswarChuan
- * @version 0.1.2
+ * @version 0.1.3
  * @since 2026-12-08
  */
+@Slf4j
 public final class IdempotentClaimFencingUtil {
 
   private IdempotentClaimFencingUtil() {
@@ -28,12 +32,18 @@ public final class IdempotentClaimFencingUtil {
    *
    * @param existing prior entry in cache store (nullable)
    * @param completed newly finished record with {@code HIT} status
-   * @param now evaluation instant
+   * @param now evaluation instant (nullable)
    * @return updated completed record, or preserved {@code existing} when fenced out
    */
   public static IdempotentRecordDto applyFencedCompletion(
       final IdempotentRecordDto existing, final IdempotentRecordDto completed, final Instant now) {
     if (Objects.isNull(existing)) {
+      return completed;
+    }
+    if (Objects.isNull(now)) {
+      return existing;
+    }
+    if (Objects.isNull(existing.getExpiresAt())) {
       return completed;
     }
     if (now.isAfter(existing.getExpiresAt())) {
@@ -42,12 +52,17 @@ public final class IdempotentClaimFencingUtil {
     if (isSameExecutionOwner(existing, completed)) {
       return completed;
     }
+    log.warn(IdempotentConstant.LOG_WARN_IN_FLIGHT_CLAIM_LOST, existing.getIdempotencyKey());
     return existing;
   }
 
   /**
    * Checks whether {@code existing} matches the same payload hash (and claim token when both carry
    * tokens), permitting safe transition from {@code PROCESSING} to {@code HIT}.
+   *
+   * @param existing existing cache record
+   * @param completed candidate completion record
+   * @return {@code true} when execution ownership matches
    */
   public static boolean isSameExecutionOwner(
       final IdempotentRecordDto existing, final IdempotentRecordDto completed) {
@@ -61,45 +76,70 @@ public final class IdempotentClaimFencingUtil {
     if (Objects.isNull(completed.getClaimToken())) {
       return true;
     }
-    return Objects.equals(existing.getClaimToken(), completed.getClaimToken());
+    return ConstantTimeComparisonUtil.constantTimeEquals(
+        existing.getClaimToken(), completed.getClaimToken());
   }
 
-  /** Mints a new UUIDv7 fencing token for exclusive in-flight idempotency ownership. */
+  /**
+   * Mints a new UUIDv7 fencing token for exclusive in-flight idempotency ownership.
+   *
+   * @return newly minted UUIDv7 token string
+   */
   public static String generateClaimToken() {
     return UuidUtil.generateUuidV7().toString();
   }
 
   /**
-   * Transitions an in-flight AOP lock entry to {@code HIT} cleanly when matching active claim.
+   * Transitions an in-flight AOP lock entry to {@code HIT} cleanly when the caller holds the
+   * active claim token.
    *
-   * @param scopedKey prefixed AOP idempotency key
-   * @param existing current cached entry
-   * @param safeTtl resolved positive TTL in seconds
-   * @return completed record or preserved conflicting entry
+   * @param request fenced completion descriptor carrying caller claim token
+   * @return completed record or preserved conflicting entry when fenced out
    */
   public static IdempotentRecordDto completeAopEntryIfOwned(
-      final String scopedKey, final IdempotentRecordDto existing, final long safeTtl) {
+      final IdempotentCompletionRequestDto request) {
     final Instant now = Instant.now();
     final IdempotentRecordDto completed =
         IdempotentRecordDto.builder()
-            .idempotencyKey(scopedKey)
-            .payloadHash(scopedKey)
+            .idempotencyKey(request.getScopedKey())
+            .payloadHash(request.getScopedKey())
             .status(IdempotentConstant.STATUS_HIT)
             .createdAt(now)
-            .expiresAt(now.plusSeconds(safeTtl))
-            .claimToken(resolvePreservedClaimToken(existing))
+            .expiresAt(now.plusSeconds(request.getSafeTtl()))
+            .claimToken(request.getCallerClaimToken())
             .build();
-    return applyFencedCompletion(existing, completed, now);
+    return applyFencedCompletion(request.getExisting(), completed, now);
   }
 
-  /** Preserves an existing claim token across status transition when present. */
-  public static String resolvePreservedClaimToken(final IdempotentRecordDto existing) {
-    if (Objects.isNull(existing)) {
-      return generateClaimToken();
+  /**
+   * Evaluates conditional eviction inside a concurrent cache bucket compute-if-present callback so
+   * stale failed threads cannot delete an active entry reclaimed by a newer execution owner.
+   *
+   * @param existing live cached entry
+   * @param callerClaimToken UUIDv7 claim token held by failing caller (nullable for unfenced legacy)
+   * @return {@code null} to evict matching entry, or {@code existing} to preserve newer owner
+   */
+  public static IdempotentRecordDto resolveFailureEviction(
+      final IdempotentRecordDto existing, final String callerClaimToken) {
+    log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_FENCED_FAILURE_EVICTION);
+    try {
+      if (Objects.isNull(existing)) {
+        return null;
+      }
+      if (Objects.isNull(callerClaimToken)) {
+        return null;
+      }
+      if (Objects.isNull(existing.getClaimToken())) {
+        return null;
+      }
+      if (ConstantTimeComparisonUtil.constantTimeEquals(
+          existing.getClaimToken(), callerClaimToken)) {
+        return null;
+      }
+      log.warn(IdempotentConstant.LOG_WARN_IN_FLIGHT_CLAIM_LOST, existing.getIdempotencyKey());
+      return existing;
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, IdempotentConstant.OP_FENCED_FAILURE_EVICTION);
     }
-    if (Objects.nonNull(existing.getClaimToken())) {
-      return existing.getClaimToken();
-    }
-    return generateClaimToken();
   }
 }

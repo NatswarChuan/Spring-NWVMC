@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.studio.constant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import org.junit.jupiter.api.DisplayName;
@@ -31,7 +32,8 @@ class DevStudioConstantTest {
   @DisplayName("Should verify constant values")
   void shouldVerifyConstantValues() {
     assertThat(DevStudioConstant.PATH_STUDIO).isEqualTo("/system/studio");
-    assertThat(DevStudioConstant.STUDIO_VERSION_BADGE).isEqualTo("v0.1.2 (Java 21 LTS)");
+    assertThat(DevStudioConstant.STUDIO_VERSION_BADGE)
+        .isEqualTo("v" + CommonConstant.FRAMEWORK_VERSION + " (Java 21 LTS)");
     assertThat(DevStudioConstant.URL_SWAGGER_UI).isEqualTo("/swagger-ui/index.html");
     assertThat(DevStudioConstant.URL_TELEMETRY).isEqualTo("/api/v1/system/customizers");
   }

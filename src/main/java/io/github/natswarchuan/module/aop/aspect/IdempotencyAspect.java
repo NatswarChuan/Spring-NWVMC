@@ -106,13 +106,13 @@ public class IdempotencyAspect {
     final String scopedKey =
         IdempotencyKeyResolutionUtil.buildScopedKey(
             IdempotencyAspectUtil.resolveJoinPointScope(joinPoint), key);
-    checkAndRegisterKey(scopedKey, effectiveTtl);
+    final String claimToken = checkAndRegisterKeyWithToken(scopedKey, effectiveTtl);
     try {
       final Object result = joinPoint.proceed();
-      idempotencyStoreProvider.markInFlightKeyCompleted(scopedKey, effectiveTtl);
+      markKeyCompletedWithToken(scopedKey, effectiveTtl, claimToken);
       return result;
     } catch (final Throwable throwable) {
-      removeKeyOnFailure(scopedKey);
+      removeKeyOnFailureWithToken(scopedKey, claimToken);
       throw throwable;
     }
   }
@@ -129,6 +129,26 @@ public class IdempotencyAspect {
 
   /**
    * Validates key existence, prevents concurrent in-flight race execution, and records active
+   * processing token with explicit TTL duration returning the exclusive UUIDv7 claim token.
+   *
+   * @param key idempotency key token
+   * @param ttlSeconds configured time-to-live duration in seconds
+   * @return exclusive UUIDv7 fencing token bound to this in-flight execution
+   * @throws ConflictBusinessException if key is in-flight or within TTL window
+   */
+  public String checkAndRegisterKeyWithToken(final String key, final long ttlSeconds) {
+    log.debug(LogConstant.START_METHOD_WITH_PARAM, AopConstant.OP_IDEMPOTENCY, key);
+    final String claimToken = idempotencyStoreProvider.claimInFlightKeyWithToken(key, ttlSeconds);
+    if (Objects.isNull(claimToken)) {
+      throw new ConflictBusinessException(
+          AopConstant.HEADER_IDEMPOTENCY_KEY, AopConstant.MSG_IDEMPOTENCY_CONFLICT);
+    }
+    log.debug(LogConstant.FINISH_METHOD, AopConstant.OP_IDEMPOTENCY);
+    return claimToken;
+  }
+
+  /**
+   * Validates key existence, prevents concurrent in-flight race execution, and records active
    * processing token with explicit TTL duration.
    *
    * @param key idempotency key token
@@ -136,13 +156,7 @@ public class IdempotencyAspect {
    * @throws ConflictBusinessException if key is in-flight or within TTL window
    */
   public void checkAndRegisterKey(final String key, final long ttlSeconds) {
-    log.debug(LogConstant.START_METHOD_WITH_PARAM, AopConstant.OP_IDEMPOTENCY, key);
-    final boolean claimed = idempotencyStoreProvider.claimInFlightKey(key, ttlSeconds);
-    if (!claimed) {
-      throw new ConflictBusinessException(
-          AopConstant.HEADER_IDEMPOTENCY_KEY, AopConstant.MSG_IDEMPOTENCY_CONFLICT);
-    }
-    log.debug(LogConstant.FINISH_METHOD, AopConstant.OP_IDEMPOTENCY);
+    checkAndRegisterKeyWithToken(key, ttlSeconds);
   }
 
   /**
@@ -151,7 +165,7 @@ public class IdempotencyAspect {
    * @param key idempotency key token
    */
   public void markKeyCompleted(final String key) {
-    markKeyCompleted(key, resolveTtlSeconds());
+    markKeyCompletedWithToken(key, resolveTtlSeconds(), null);
   }
 
   /**
@@ -161,6 +175,18 @@ public class IdempotencyAspect {
    * @param ttlSeconds configured TTL duration in seconds
    */
   public void markKeyCompleted(final String key, final long ttlSeconds) {
+    markKeyCompletedWithToken(key, ttlSeconds, null);
+  }
+
+  /**
+   * Marks in-flight request completed only if owned by {@code claimToken}.
+   *
+   * @param key idempotency key token
+   * @param ttlSeconds configured TTL duration in seconds
+   * @param claimToken exclusive UUIDv7 claim token (nullable for legacy unfenced calls)
+   */
+  public void markKeyCompletedWithToken(
+      final String key, final long ttlSeconds, final String claimToken) {
     if (Objects.isNull(key)) {
       return;
     }
@@ -168,7 +194,7 @@ public class IdempotencyAspect {
     if (effectiveTtl <= CommonConstant.ZERO_LONG) {
       effectiveTtl = resolveTtlSeconds();
     }
-    idempotencyStoreProvider.markInFlightKeyCompleted(key, effectiveTtl);
+    idempotencyStoreProvider.markInFlightKeyCompletedWithToken(key, effectiveTtl, claimToken);
   }
 
   /**
@@ -177,8 +203,18 @@ public class IdempotencyAspect {
    * @param key idempotency key token
    */
   public void removeKeyOnFailure(final String key) {
+    removeKeyOnFailureWithToken(key, null);
+  }
+
+  /**
+   * Cleans up token on failure only when matching {@code claimToken} owns the active slot.
+   *
+   * @param key idempotency key token
+   * @param claimToken exclusive UUIDv7 claim token (nullable for legacy unfenced calls)
+   */
+  public void removeKeyOnFailureWithToken(final String key, final String claimToken) {
     if (Objects.nonNull(key)) {
-      idempotencyStoreProvider.removeInFlightKeyOnFailure(key);
+      idempotencyStoreProvider.removeInFlightKeyOnFailureWithToken(key, claimToken);
     }
   }
 

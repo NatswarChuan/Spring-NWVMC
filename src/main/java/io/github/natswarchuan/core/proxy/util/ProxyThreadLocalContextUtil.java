@@ -31,10 +31,11 @@ public final class ProxyThreadLocalContextUtil {
    * @param controllerInterface controller proxy interface
    * @param method invoked proxy method descriptor
    * @param args invocation arguments
+   * @param <A> invocation argument array element type
    * @return immutable snapshot DTO for {@code finally} restoration
    */
-  public static ProxyThreadLocalSnapshotDto bindAndCapturePrevious(
-      final Class<?> controllerInterface, final Method method, final Object[] args) {
+  public static <A> ProxyThreadLocalSnapshotDto bindAndCapturePrevious(
+      final Class<?> controllerInterface, final Method method, final A[] args) {
     log.debug(LogConstant.START_METHOD, LogConstant.OP_BIND_PROXY_THREAD_LOCALS);
     final ProxyThreadLocalSnapshotDto snapshot =
         ProxyThreadLocalSnapshotDto.builder()

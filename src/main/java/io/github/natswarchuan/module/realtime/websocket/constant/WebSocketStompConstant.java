@@ -72,5 +72,46 @@ public final class WebSocketStompConstant {
 
   /** Query parameter prefix carrying bearer JWT tokens on WebSocket handshake URLs. */
   public static final String QUERY_TOKEN_PREFIX = "token=";
+
+  /** Method name on WebSocketMessageBrokerConfigurer registering STOMP endpoints. */
+  public static final String METHOD_REGISTER_STOMP_ENDPOINTS = "registerStompEndpoints";
+
+  /** Method name on WebSocketMessageBrokerConfigurer configuring message broker prefixes. */
+  public static final String METHOD_CONFIGURE_MESSAGE_BROKER = "configureMessageBroker";
+
+  /** Method name on WebSocketMessageBrokerConfigurer configuring message converters. */
+  public static final String METHOD_CONFIGURE_MESSAGE_CONVERTERS = "configureMessageConverters";
+
+  /** Log message starting WebSocket allowed origin pattern resolution. */
+  public static final String LOG_START_RESOLVE_ORIGINS =
+      "Starting WebSocket allowed origin pattern resolution";
+
+  /** Log message finishing WebSocket allowed origin pattern resolution. */
+  public static final String LOG_FINISH_RESOLVE_ORIGINS =
+      "Finished WebSocket allowed origin pattern resolution with count={}";
+
+  /** Log message starting WebSocket handshake authorization validation. */
+  public static final String LOG_START_HANDSHAKE_AUTH =
+      "Starting WebSocket STOMP handshake authorization check";
+
+  /** Log message finishing WebSocket handshake authorization validation. */
+  public static final String LOG_FINISH_HANDSHAKE_AUTH =
+      "Finished WebSocket STOMP handshake authorization check: authorized={}";
+
+  /** Log message starting dynamic {@code HandshakeInterceptor} registration. */
+  public static final String LOG_START_ATTACH_INTERCEPTOR =
+      "Starting dynamic HandshakeInterceptor attachment on STOMP registration";
+
+  /** Log message finishing dynamic {@code HandshakeInterceptor} registration. */
+  public static final String LOG_FINISH_ATTACH_INTERCEPTOR =
+      "Finished dynamic HandshakeInterceptor attachment: attached={}";
+
+  /** Log message starting {@code WebSocketMessageBrokerConfigurer} proxy creation. */
+  public static final String LOG_START_BUILD_CONFIGURER_PROXY =
+      "Starting WebSocketMessageBrokerConfigurer dynamic proxy creation";
+
+  /** Log message finishing {@code WebSocketMessageBrokerConfigurer} proxy creation. */
+  public static final String LOG_FINISH_BUILD_CONFIGURER_PROXY =
+      "Finished WebSocketMessageBrokerConfigurer dynamic proxy creation: created={}";
 }
 

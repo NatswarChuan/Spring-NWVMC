@@ -106,6 +106,7 @@ public final class StartupDiagnosticsUtil {
       return;
     }
     assertJwtSecretEntropy(security);
+    warnPermissiveSecurityDefaults(security);
     if (!Objects.equals(security.getJwtSecret(), SecurityConstant.DEFAULT_JWT_SECRET)) {
       return;
     }
@@ -118,6 +119,43 @@ public final class StartupDiagnosticsUtil {
     final String ephemeralSecret = Base64.getEncoder().encodeToString(randomBytes);
     security.setJwtSecret(ephemeralSecret);
     log.warn(SecurityConstant.LOG_EPHEMERAL_JWT_SECRET);
+  }
+
+  /**
+   * Emits startup hardening advisories when declarative security is enabled alongside permissive
+   * development-friendly defaults.
+   *
+   * @param security security policy properties
+   */
+  public static void warnPermissiveSecurityDefaults(final SecurityPolicyProperties security) {
+    if (!security.isEnabled()) {
+      return;
+    }
+    if (!security.isDefaultDenyUnannotatedEntities()) {
+      log.warn(
+          SecurityConstant.LOG_WARN_PERMISSIVE_SECURITY_DEFAULT,
+          SecurityConstant.STR_DEFAULT_DENY_UNANNOTATED,
+          Boolean.FALSE);
+    }
+    if (!security.isRequireAuthenticatedApiPaths()) {
+      log.warn(
+          SecurityConstant.LOG_WARN_PERMISSIVE_SECURITY_DEFAULT,
+          SecurityConstant.STR_REQUIRE_AUTH_API_PATHS,
+          Boolean.FALSE);
+    }
+    if (Objects.equals(
+        security.getCorsAllowedOriginPatterns(), SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL)) {
+      log.warn(
+          SecurityConstant.LOG_WARN_PERMISSIVE_SECURITY_DEFAULT,
+          SecurityConstant.STR_CORS_ALLOWED_ORIGIN_PATTERNS,
+          SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL);
+    }
+    if (security.isGraphqlIntrospectionEnabled()) {
+      log.warn(
+          SecurityConstant.LOG_WARN_PERMISSIVE_SECURITY_DEFAULT,
+          SecurityConstant.STR_GRAPHQL_INTROSPECTION_ENABLED,
+          Boolean.TRUE);
+    }
   }
 
   /**

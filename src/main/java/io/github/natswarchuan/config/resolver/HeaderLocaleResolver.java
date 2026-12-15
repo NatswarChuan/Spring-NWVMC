@@ -86,6 +86,7 @@ public class HeaderLocaleResolver {
    * @param request servlet request
    * @param response servlet response
    * @param locale target locale
+   * @throws UnsupportedOperationException always thrown because locale resolution is header-only
    */
   public void setLocale(
       final HttpServletRequest request,
@@ -100,9 +101,11 @@ public class HeaderLocaleResolver {
    * Creates a dynamic proxy adapting this resolver into Spring's {@code LocaleResolver}.
    *
    * @param resolver resolver instance
-   * @return proxy object implementing Spring LocaleResolver
+   * @param <T> target Spring {@code LocaleResolver} contract type
+   * @return proxy object implementing Spring LocaleResolver, or {@code null} on bridge fallback
    */
-  public static Object createProxy(final HeaderLocaleResolver resolver) {
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static <T> T createProxy(final HeaderLocaleResolver resolver) {
     log.debug(LogConstant.START_METHOD, LogConstant.OP_CREATE_LOCALE_PROXY);
     try {
       final Class<?> targetInterface =
@@ -110,25 +113,26 @@ public class HeaderLocaleResolver {
       if (Objects.isNull(targetInterface)) {
         return null;
       }
-      return Proxy.newProxyInstance(
-          targetInterface.getClassLoader(),
-          new Class<?>[] {targetInterface},
-          (proxy, method, args) -> {
-            if (CommonConstant.STR_RESOLVE_LOCALE.equals(method.getName())) {
-              return resolver.resolveLocale((HttpServletRequest) args[CommonConstant.ZERO]);
-            }
-            if (CommonConstant.STR_SET_LOCALE.equals(method.getName())) {
-              resolver.setLocale(
-                  (HttpServletRequest) args[CommonConstant.ZERO],
-                  (HttpServletResponse) args[CommonConstant.ONE],
-                  (Locale) args[CommonConstant.TWO]);
-              return null;
-            }
-            return method.invoke(resolver, args);
-          });
+      return (T)
+          Proxy.newProxyInstance(
+              targetInterface.getClassLoader(),
+              new Class<?>[] {targetInterface},
+              (proxy, method, args) -> {
+                if (CommonConstant.STR_RESOLVE_LOCALE.equals(method.getName())) {
+                  return resolver.resolveLocale((HttpServletRequest) args[CommonConstant.ZERO]);
+                }
+                if (CommonConstant.STR_SET_LOCALE.equals(method.getName())) {
+                  resolver.setLocale(
+                      (HttpServletRequest) args[CommonConstant.ZERO],
+                      (HttpServletResponse) args[CommonConstant.ONE],
+                      (Locale) args[CommonConstant.TWO]);
+                  return null;
+                }
+                return method.invoke(resolver, args);
+              });
     } catch (final Exception ex) {
       log.warn(CommonConstant.STR_FAILED_TO_CREATE_SPRING_LOCALE_RESOL, ex.getMessage(), ex);
-      return resolver;
+      return null;
     } finally {
       log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_CREATE_LOCALE_PROXY);
     }

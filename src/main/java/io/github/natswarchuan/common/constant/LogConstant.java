@@ -297,6 +297,14 @@ public final class LogConstant {
   /** Log operation identifier for recording guard cleanup and failure metrics. */
   public static final String OP_RECORD_GUARD_FAILURE = "recordGuardFailure";
 
+  /** Log operation identifier for acquiring idempotency lock and datasource context cleanly. */
+  public static final String OP_ACQUIRE_IDEMPOTENCY_AND_DS =
+      "acquireIdempotencyAndBindDataSource";
+
+  /** Log operation identifier for releasing an acquired Resilience4j circuit breaker permit. */
+  public static final String OP_PROXY_RELEASE_CB_PERMIT =
+      "releaseCircuitBreakerPermissionIfAcquired";
+
   /** Log operation identifier for resolving request locale from HTTP headers. */
   public static final String OP_RESOLVE_LOCALE = "resolveLocale";
 

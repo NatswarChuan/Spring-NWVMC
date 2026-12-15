@@ -5,11 +5,13 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
+import io.github.natswarchuan.module.security.dto.SecurityFilterChainBuildDto;
 import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
 import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
 import io.github.natswarchuan.module.security.handler.CustomAuthenticationEntryPoint;
@@ -62,11 +64,12 @@ public class SecurityConfig {
       }
       return SecurityRuntimeBridge.buildSecurityFilterChain(
           http,
-          corsConfigurationSource(),
-          jwtAuthenticationFilter,
-          authenticationEntryPoint,
-          accessDeniedHandler
-      );
+          SecurityFilterChainBuildDto.builder()
+              .corsConfigurationSource(corsConfigurationSource())
+              .jwtAuthenticationFilter(jwtAuthenticationFilter)
+              .authenticationEntryPoint(authenticationEntryPoint)
+              .accessDeniedHandler(accessDeniedHandler)
+              .build());
     } catch (final InvalidConfigurationException ex) {
       throw ex;
     } catch (final Exception ex) {
@@ -83,6 +86,10 @@ public class SecurityConfig {
    */
   @AutoBean(targetTypeName = BridgeConstant.CLASS_CORS_CONFIGURATION_SOURCE)
   public Object corsConfigurationSource() {
-    return SecurityRuntimeBridge.createCorsConfigurationSource();
+    ControllerToApiProperties props = null;
+    if (Objects.nonNull(frameworkContext)) {
+      props = frameworkContext.getBean(ControllerToApiProperties.class);
+    }
+    return SecurityRuntimeBridge.createCorsConfigurationSource(props);
   }
 }

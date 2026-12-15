@@ -109,6 +109,9 @@ public final class IdempotentConstant {
   /** Operation name for validating non-blank client idempotency key. */
   public static final String OP_VALIDATE_NON_BLANK_KEY = "validateNonBlankKey";
 
+  /** Operation name for idempotency evaluation entry/exit trace logging. */
+  public static final String OP_EVALUATE_IDEMPOTENCY = "evaluateIdempotency";
+
   /** Operation name for computing concurrent idempotency bucket entry. */
   public static final String OP_COMPUTE_NEXT_ENTRY = "computeNextIdempotencyEntry";
 
@@ -144,5 +147,23 @@ public final class IdempotentConstant {
 
   /** Operation name for assembling completed idempotency response entries. */
   public static final String OP_BUILD_COMPLETED_RECORD = "buildCompletedRecordEntry";
+
+  /** Operation name for claiming in-flight AOP key and returning its UUIDv7 claim token. */
+  public static final String OP_CLAIM_IN_FLIGHT_WITH_TOKEN = "claimInFlightKeyWithToken";
+
+  /** Operation name for fenced completion of an AOP in-flight key matching the caller token. */
+  public static final String OP_MARK_IN_FLIGHT_COMPLETED_WITH_TOKEN =
+      "markInFlightKeyCompletedWithToken";
+
+  /** Operation name for fenced failure eviction of an AOP in-flight key matching the caller token. */
+  public static final String OP_REMOVE_IN_FLIGHT_FAILURE_WITH_TOKEN =
+      "removeInFlightKeyOnFailureWithToken";
+
+  /** Operation name for fenced conditional failure eviction evaluation inside bucket compute. */
+  public static final String OP_FENCED_FAILURE_EVICTION = "resolveFailureEviction";
+
+  /** Warning log template emitted when a fenced idempotency update detects stale ownership. */
+  public static final String LOG_WARN_IN_FLIGHT_CLAIM_LOST =
+      "Ignoring stale idempotency fencing update for key: {} (claim token mismatch)";
 }
 

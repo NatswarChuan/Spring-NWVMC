@@ -1,10 +1,12 @@
 package io.github.natswarchuan.module.realtime.websocket.config;
 
 
+import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
-import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.annotation.AutoBean;
+import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.module.realtime.websocket.constant.WebSocketStompConstant;
 import io.github.natswarchuan.module.realtime.websocket.util.WebSocketSecurityUtil;
 import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
@@ -15,15 +17,17 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Enterprise WebSocket and STOMP message broker configuration.
  *
- * <p>Enables full-duplex bi-directional communication allowing frontend clients to subscribe
- * to real-time entity updates, state transitions, and audit changes via {@code /topic/{entityName}/...}.
+ * <p>Enables full-duplex bi-directional communication allowing frontend clients to subscribe to
+ * real-time entity updates, state transitions, and audit changes via {@code /topic/{entityName}/...}
+ * and automatically bridges into Spring WebSocket's {@code WebSocketMessageBrokerConfigurer} when
+ * {@code spring-boot-starter-websocket} is on the classpath.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.3
  * @since 2026-11-07
  */
 @Slf4j
-@AutoComponent
+@AutoConfigurationBean
 public class WebSocketStompConfig {
 
   private final ControllerToApiProperties frameworkProperties;
@@ -40,6 +44,18 @@ public class WebSocketStompConfig {
       final JwtTokenProviderHelper jwtTokenProviderHelper) {
     this.frameworkProperties = frameworkProperties;
     this.jwtTokenProviderHelper = jwtTokenProviderHelper;
+  }
+
+  /**
+   * Registers the pure-Java {@code WebSocketMessageBrokerConfigurer} proxy bean when {@code
+   * spring-websocket} is available so STOMP endpoints, allowed origins, and JWT handshake checks
+   * activate automatically without compile-time Spring WebSocket imports.
+   *
+   * @return dynamic proxy implementing {@code WebSocketMessageBrokerConfigurer}, or {@code null}
+   */
+  @AutoBean(targetTypeName = BridgeConstant.CLASS_WEBSOCKET_MESSAGE_BROKER_CONFIGURER)
+  public Object webSocketMessageBrokerConfigurer() {
+    return WebSocketSecurityUtil.createMessageBrokerConfigurerProxy(this);
   }
 
   /**

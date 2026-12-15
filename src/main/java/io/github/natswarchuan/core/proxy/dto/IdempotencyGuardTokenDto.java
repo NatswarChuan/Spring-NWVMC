@@ -17,4 +17,5 @@ public final class IdempotencyGuardTokenDto {
 
   private final String key;
   private final long ttlSeconds;
+  private final String claimToken;
 }

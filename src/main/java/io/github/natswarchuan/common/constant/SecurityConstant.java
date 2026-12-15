@@ -44,6 +44,9 @@ public final class SecurityConstant {
   /** Path pattern matching WebSocket and STOMP real-time endpoints. */
   public static final String PATH_WS_ALL = "/ws/**";
 
+  /** Path pattern matching the STOMP handshake WebSocket endpoint ({@code /ws-connect/**}). */
+  public static final String PATH_WS_CONNECT_ALL = "/ws-connect/**";
+
   /** Browser default favicon path permitted publicly to avoid unauthenticated 401 console errors. */
   public static final String PATH_FAVICON = "/favicon.ico";
 
@@ -340,4 +343,20 @@ public final class SecurityConstant {
 
   /** Standard HSTS directive emitted on HTTPS responses. */
   public static final String HEADER_VALUE_HSTS = "max-age=31536000; includeSubDomains";
+
+  /** Startup warning logged when security is active with permissive development defaults. */
+  public static final String LOG_WARN_PERMISSIVE_SECURITY_DEFAULT =
+      "Security hardening advisory: app.framework.security.{} uses a permissive dev default ({}). Configure production values before internet exposure.";
+
+  /** Configuration flag key label for default-deny-unannotated-entities. */
+  public static final String STR_DEFAULT_DENY_UNANNOTATED = "default-deny-unannotated-entities";
+
+  /** Configuration flag key label for require-authenticated-api-paths. */
+  public static final String STR_REQUIRE_AUTH_API_PATHS = "require-authenticated-api-paths";
+
+  /** Configuration property key label for cors-allowed-origin-patterns. */
+  public static final String STR_CORS_ALLOWED_ORIGIN_PATTERNS = "cors-allowed-origin-patterns";
+
+  /** Configuration flag key label for graphql-introspection-enabled. */
+  public static final String STR_GRAPHQL_INTROSPECTION_ENABLED = "graphql-introspection-enabled";
 }

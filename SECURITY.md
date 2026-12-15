@@ -4,14 +4,14 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `0.1.x` (`0.1.2` latest) | Supported |
+| `0.1.x` (`0.1.3` latest) | Supported |
 | `< 0.1.0` (`0.0.x`) | End of support |
 
-## Production Security Hardening Checklist (`0.1.2`)
+## Production Security Hardening Checklist (`0.1.3`)
 
-When deploying `io.github.natswarchuan:spring-nwvmc:0.1.2` in production:
+When deploying `io.github.natswarchuan:spring-nwvmc:0.1.3` in production:
 
-1. **Configure a strong JWT signing secret, tenant claim enforcement, and proxy trust boundaries** (`SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS = 3600L`):
+1. **Configure a strong JWT signing secret, tenant claim enforcement, CORS/WebSocket origins, and proxy trust boundaries** (`SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS = 3600L`):
    ```yaml
    app:
      framework:
@@ -27,6 +27,7 @@ When deploying `io.github.natswarchuan:spring-nwvmc:0.1.2` in production:
          graphql-introspection-enabled: false
          graphql-max-query-depth: 6
          graphql-max-query-complexity: 128
+         cors-allowed-origin-patterns: https://app.example.com
          websocket-allowed-origin-patterns: https://app.example.com
    ```
    > **Important:** With `require-authenticated-api-paths: true`, Spring Security enforces authentication across `/api/v1/**`. Explicitly allowlist public read-only paths via a `SecurityIdentityCustomizer` bean (which executes prior to `.anyRequest().authenticated()`).

@@ -2,37 +2,34 @@ package io.github.natswarchuan.core.bridge;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
-import io.github.natswarchuan.common.context.DynamicFilterChain;
-import io.github.natswarchuan.common.util.MethodHandleCacheUtil;
+import io.github.natswarchuan.common.dto.ReflectiveInvocationRequestDto;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
-import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.exception.ProxyInvocationException;
 import io.github.natswarchuan.filter.TraceIdFilter;
+import io.github.natswarchuan.module.security.dto.SecurityExceptionHandlersDto;
+import io.github.natswarchuan.module.security.dto.SecurityFilterChainBuildDto;
+import io.github.natswarchuan.module.security.dto.TraceJwtFilterExecutionDto;
 import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
-import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
-import io.github.natswarchuan.module.security.handler.CustomAuthenticationEntryPoint;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
-import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 
 /**
  * Pure Java reflection bridge dedicated to building the host stateless SecurityFilterChain and
- * CORS configuration source via cached metadata lookups.
+ * delegating CORS configuration source construction via cached metadata lookups.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.3
  * @since 2026-11-08
  */
 @Slf4j
@@ -44,108 +41,67 @@ public final class SecurityFilterChainBridge {
 
   /**
    * Reflectively initializes the secure Cross-Origin Resource Sharing (CORS) configuration
-   * source.
+   * source using default wildcard origin patterns.
    *
    * @return configured CorsConfigurationSource instance
    */
   public static Object createCorsConfigurationSource() {
-    try {
-      final Class<?> corsConfigClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CORS_CONFIGURATION);
-      final Object config = MethodHandleCacheUtil.resolveConstructorHandle(corsConfigClass).invoke();
-      MethodHandleCacheUtil.resolveMethodHandle(
-              corsConfigClass, CommonConstant.STR_SET_ALLOWED_ORIGIN_PATTERNS, List.class)
-          .invoke(config, List.of(SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL));
-      MethodHandleCacheUtil.resolveMethodHandle(
-              corsConfigClass, CommonConstant.STR_SET_ALLOWED_METHODS, List.class)
-          .invoke(
-              config,
-              List.of(
-                  CommonConstant.HTTP_METHOD_GET,
-                  CommonConstant.HTTP_METHOD_POST,
-                  CommonConstant.HTTP_METHOD_PUT,
-                  CommonConstant.HTTP_METHOD_PATCH,
-                  CommonConstant.HTTP_METHOD_DELETE,
-                  CommonConstant.HTTP_METHOD_OPTIONS));
-      MethodHandleCacheUtil.resolveMethodHandle(
-              corsConfigClass, CommonConstant.STR_SET_ALLOWED_HEADERS, List.class)
-          .invoke(
-              config,
-              List.of(
-                  HttpHeaderConstant.HEADER_TRACE_ID,
-                  HttpHeaderConstant.HEADER_FORWARDED_FOR,
-                  HttpHeaderConstant.HEADER_USER_AGENT,
-                  SecurityConstant.HEADER_RETRY_AFTER,
-                  HttpHeaderConstant.HEADER_CONTENT_TYPE,
-                  HttpHeaderConstant.HEADER_AUTHORIZATION,
-                  HttpHeaderConstant.HEADER_ACCEPT,
-                  HttpHeaderConstant.HEADER_ACCEPT_LANGUAGE,
-                  HttpHeaderConstant.HEADER_CUSTOM_LANGUAGE,
-                  HttpHeaderConstant.HEADER_ORIGIN,
-                  HttpHeaderConstant.HEADER_REQUESTED_WITH,
-                  HttpHeaderConstant.HEADER_IDEMPOTENCY_KEY,
-                  HttpHeaderConstant.HEADER_X_IDEMPOTENCY_KEY,
-                  HttpHeaderConstant.HEADER_TENANT_ID,
-                  HttpHeaderConstant.HEADER_W3C_TRACEPARENT,
-                  HttpHeaderConstant.HEADER_W3C_TRACESTATE));
-      MethodHandleCacheUtil.resolveMethodHandle(
-              corsConfigClass, CommonConstant.STR_SET_EXPOSED_HEADERS, List.class)
-          .invoke(
-              config,
-              List.of(
-                  HttpHeaderConstant.HEADER_TRACE_ID,
-                  SecurityConstant.HEADER_RETRY_AFTER,
-                  HttpHeaderConstant.HEADER_W3C_TRACEPARENT));
-      MethodHandleCacheUtil.resolveMethodHandle(
-              corsConfigClass, CommonConstant.STR_SET_MAX_AGE, Long.class)
-          .invoke(config, SecurityConstant.CORS_MAX_AGE_SECONDS);
+    return createCorsConfigurationSource(null);
+  }
 
-      final Class<?> sourceClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_URL_BASED_CORS_SOURCE);
-      final Object source = MethodHandleCacheUtil.resolveConstructorHandle(sourceClass).invoke();
-      MethodHandleCacheUtil.resolveMethodHandle(
-              sourceClass,
-              CommonConstant.STR_REGISTER_CORS_CONFIGURATION,
-              String.class,
-              corsConfigClass)
-          .invoke(source, SecurityConstant.CORS_PATH_ALL, config);
-      return source;
-    } catch (final Throwable ex) {
-      log.error(CommonConstant.STR_REFLECTIVE_CREATE_CORS_CONFIGURATION, ex.getMessage(), ex);
-      throw new InvalidConfigurationException(
-          SecurityConstant.ERR_INVALID_CONFIGURATION, ex.getMessage());
-    }
+  /**
+   * Reflectively initializes the secure Cross-Origin Resource Sharing (CORS) configuration
+   * source using configured origin patterns from {@link ControllerToApiProperties}.
+   *
+   * @param properties bound framework properties (nullable; falls back to wildcard pattern)
+   * @return configured CorsConfigurationSource instance
+   */
+  public static Object createCorsConfigurationSource(final ControllerToApiProperties properties) {
+    return SecurityCorsConfigBridge.createCorsConfigurationSource(properties);
+  }
+
+  /**
+   * Resolves configured CORS allowed origin patterns from properties or defaults to wildcard.
+   *
+   * @param properties framework configuration properties (nullable)
+   * @return non-empty immutable list of origin patterns
+   */
+  public static List<String> resolveCorsOriginPatterns(final ControllerToApiProperties properties) {
+    return SecurityCorsConfigBridge.resolveCorsOriginPatterns(properties);
   }
 
   /**
    * Reflectively builds the stateless SecurityFilterChain with JWT authentication and OWASP
-   * headers, invoking registered {@code SecurityIdentityCustomizer} filter-chain hooks prior to build.
+   * headers, invoking registered {@code SecurityIdentityCustomizer} filter-chain hooks prior to
+   * build.
    *
    * @param http HttpSecurity builder instance
-   * @param corsConfigurationSource CORS configuration source instance
-   * @param jwtAuthenticationFilter JWT authentication filter
-   * @param authenticationEntryPoint 401 unauthorized entry point
-   * @param accessDeniedHandler 403 access denied handler
+   * @param request bundled CORS, JWT filter, and 401/403 security handlers
    * @return built SecurityFilterChain instance
    */
   public static Object buildSecurityFilterChain(
-      final Object http,
-      final Object corsConfigurationSource,
-      final JwtAuthenticationFilter jwtAuthenticationFilter,
-      final CustomAuthenticationEntryPoint authenticationEntryPoint,
-      final CustomAccessDeniedHandler accessDeniedHandler) {
+      final Object http, final SecurityFilterChainBuildDto request) {
     try {
       final Class<?> customizerClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SECURITY_CUSTOMIZER);
-      configureCsrfCorsAndSession(http, customizerClass, corsConfigurationSource);
+      configureCsrfCorsAndSession(http, customizerClass, request.getCorsConfigurationSource());
       SecurityHeadersPolicyBridge.configureExceptionHandlingReflectively(
-          http, customizerClass, authenticationEntryPoint, accessDeniedHandler);
-      registerTraceAndJwtFilter(http, jwtAuthenticationFilter);
+          http,
+          customizerClass,
+          SecurityExceptionHandlersDto.builder()
+              .authenticationEntryPoint(request.getAuthenticationEntryPoint())
+              .accessDeniedHandler(request.getAccessDeniedHandler())
+              .build());
+      registerTraceAndJwtFilter(http, request.getJwtAuthenticationFilter());
       SecurityHeadersPolicyBridge.configureSecurityHeadersReflectively(http, customizerClass);
       applyRegisteredSecurityCustomizers(http);
       SecurityHeadersPolicyBridge.configureAuthorizedRequestsReflectively(http, customizerClass);
       return invokeAccessibleMethod(
-          http, CommonConstant.STR_BUILD, new Class<?>[CommonConstant.ZERO]);
+          ReflectiveInvocationRequestDto.builder()
+              .target(http)
+              .methodName(CommonConstant.STR_BUILD)
+              .paramTypes(new Class<?>[CommonConstant.ZERO])
+              .build());
     } catch (final Exception ex) {
       log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
       throw new ProxyInvocationException(
@@ -181,29 +137,81 @@ public final class SecurityFilterChainBridge {
    * @param corsConfigurationSource CORS configuration source instance
    * @throws Exception if reflective configuration fails
    */
-  @SuppressWarnings({CommonConstant.SUPPRESS_UNCHECKED, CommonConstant.SUPPRESS_RAWTYPES})
   public static void configureCsrfCorsAndSession(
       final Object http, final Class<?> customizerClass, final Object corsConfigurationSource)
+      throws Exception {
+    configureCsrfDisable(http, customizerClass);
+    configureCorsSourcePolicy(http, customizerClass, corsConfigurationSource);
+    configureStatelessSessionPolicy(http, customizerClass);
+  }
+
+  /**
+   * Disables CSRF protection reflectively for stateless bearer JWT APIs.
+   *
+   * @param http HttpSecurity instance
+   * @param customizerClass Customizer interface class
+   * @throws Exception if reflective configuration fails
+   */
+  public static void configureCsrfDisable(final Object http, final Class<?> customizerClass)
       throws Exception {
     final Object csrfCustomizer = createCustomizerProxy(
         customizerClass,
         configurer -> invokeAccessibleMethod(
-            configurer, CommonConstant.STR_DISABLE, new Class<?>[CommonConstant.ZERO]));
+            ReflectiveInvocationRequestDto.builder()
+                .target(configurer)
+                .methodName(CommonConstant.STR_DISABLE)
+                .paramTypes(new Class<?>[CommonConstant.ZERO])
+                .build()));
     invokeAccessibleMethod(
-        http, CommonConstant.STR_CSRF, new Class<?>[] {customizerClass}, csrfCustomizer);
+        ReflectiveInvocationRequestDto.builder()
+            .target(http)
+            .methodName(CommonConstant.STR_CSRF)
+            .paramTypes(new Class<?>[] {customizerClass})
+            .args(new Object[] {csrfCustomizer})
+            .build());
+  }
 
+  /**
+   * Wires configured {@code CorsConfigurationSource} onto HttpSecurity.
+   *
+   * @param http HttpSecurity instance
+   * @param customizerClass Customizer interface class
+   * @param corsConfigurationSource CORS configuration source instance
+   * @throws Exception if reflective configuration fails
+   */
+  public static void configureCorsSourcePolicy(
+      final Object http, final Class<?> customizerClass, final Object corsConfigurationSource)
+      throws Exception {
     final Class<?> corsSourceInterface =
         ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CORS_CONFIGURATION_SOURCE);
     final Object corsCustomizer = createCustomizerProxy(
         customizerClass,
         configurer -> invokeAccessibleMethod(
-            configurer,
-            CommonConstant.STR_CONFIGURATION_SOURCE,
-            new Class<?>[] {corsSourceInterface},
-            corsConfigurationSource));
+            ReflectiveInvocationRequestDto.builder()
+                .target(configurer)
+                .methodName(CommonConstant.STR_CONFIGURATION_SOURCE)
+                .paramTypes(new Class<?>[] {corsSourceInterface})
+                .args(new Object[] {corsConfigurationSource})
+                .build()));
     invokeAccessibleMethod(
-        http, CommonConstant.STR_CORS, new Class<?>[] {customizerClass}, corsCustomizer);
+        ReflectiveInvocationRequestDto.builder()
+            .target(http)
+            .methodName(CommonConstant.STR_CORS)
+            .paramTypes(new Class<?>[] {customizerClass})
+            .args(new Object[] {corsCustomizer})
+            .build());
+  }
 
+  /**
+   * Configures stateless session management policy on HttpSecurity.
+   *
+   * @param http HttpSecurity instance
+   * @param customizerClass Customizer interface class
+   * @throws Exception if reflective configuration fails
+   */
+  @SuppressWarnings({CommonConstant.SUPPRESS_UNCHECKED, CommonConstant.SUPPRESS_RAWTYPES})
+  public static void configureStatelessSessionPolicy(
+      final Object http, final Class<?> customizerClass) throws Exception {
     final Class<?> policyEnumClass =
         ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SESSION_CREATION_POLICY);
     final Object statelessPolicy =
@@ -211,15 +219,19 @@ public final class SecurityFilterChainBridge {
     final Object sessionCustomizer = createCustomizerProxy(
         customizerClass,
         configurer -> invokeAccessibleMethod(
-            configurer,
-            CommonConstant.STR_SESSION_CREATION_POLICY,
-            new Class<?>[] {policyEnumClass},
-            statelessPolicy));
+            ReflectiveInvocationRequestDto.builder()
+                .target(configurer)
+                .methodName(CommonConstant.STR_SESSION_CREATION_POLICY)
+                .paramTypes(new Class<?>[] {policyEnumClass})
+                .args(new Object[] {statelessPolicy})
+                .build()));
     invokeAccessibleMethod(
-        http,
-        CommonConstant.STR_SESSION_MANAGEMENT,
-        new Class<?>[] {customizerClass},
-        sessionCustomizer);
+        ReflectiveInvocationRequestDto.builder()
+            .target(http)
+            .methodName(CommonConstant.STR_SESSION_MANAGEMENT)
+            .paramTypes(new Class<?>[] {customizerClass})
+            .args(new Object[] {sessionCustomizer})
+            .build());
   }
 
   /**
@@ -243,36 +255,35 @@ public final class SecurityFilterChainBridge {
     final Filter servletJwtFilter =
         (ServletRequest req, ServletResponse res, FilterChain chain) ->
             SecurityCustomizerProxyBridge.executeTraceAndJwtFilter(
-                activeTraceFilter, jwtAuthenticationFilter, req, res, chain);
+                TraceJwtFilterExecutionDto.builder()
+                    .traceIdFilter(activeTraceFilter)
+                    .jwtFilter(jwtAuthenticationFilter)
+                    .request(req)
+                    .response(res)
+                    .chain(chain)
+                    .build());
     final Class<?> usernameFilterClass =
         ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_USERNAME_PASSWORD_AUTH_FILTER);
     invokeAccessibleMethod(
-        http,
-        CommonConstant.STR_ADD_FILTER_BEFORE,
-        new Class<?>[] {Filter.class, Class.class},
-        servletJwtFilter,
-        usernameFilterClass);
+        ReflectiveInvocationRequestDto.builder()
+            .target(http)
+            .methodName(CommonConstant.STR_ADD_FILTER_BEFORE)
+            .paramTypes(new Class<?>[] {Filter.class, Class.class})
+            .args(new Object[] {servletJwtFilter, usernameFilterClass})
+            .build());
   }
 
   /**
    * Invokes a reflective method via cached lookup with accessibility enabled for package-private
    * DSL builders.
    *
-   * @param target target instance
-   * @param methodName method name
-   * @param paramTypes parameter types
-   * @param args arguments
+   * @param request bundled target, method name, parameter types, and runtime arguments
    * @return invocation result
    * @throws Exception if invocation fails
    */
-  public static Object invokeAccessibleMethod(
-      final Object target,
-      final String methodName,
-      final Class<?>[] paramTypes,
-      final Object... args)
+  public static Object invokeAccessibleMethod(final ReflectiveInvocationRequestDto request)
       throws Exception {
-    return SecurityCustomizerProxyBridge.invokeAccessibleMethod(
-        target, methodName, paramTypes, args);
+    return SecurityCustomizerProxyBridge.invokeAccessibleMethod(request);
   }
 
   /**

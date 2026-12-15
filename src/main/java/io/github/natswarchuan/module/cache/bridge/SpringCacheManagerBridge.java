@@ -19,7 +19,7 @@ import lombok.extern.slf4j.Slf4j;
  * backfill and synchronized invalidation.
  *
  * @author NatswarChuan
- * @version 0.1.2
+ * @version 0.1.3
  * @since 2026-12-08
  */
 @Slf4j
@@ -61,19 +61,20 @@ public final class SpringCacheManagerBridge {
    * @param regionName logical cache region name
    * @return non-null ordered list of Spring {@code Cache} objects
    */
-  public static List<Object> resolveRegionCaches(
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static <C> List<C> resolveRegionCaches(
       final Object cacheManager, final String regionName) {
-    final List<Object> resolved = new ArrayList<>();
+    final List<C> resolved = new ArrayList<>();
     if (Objects.isNull(cacheManager)) {
       return resolved;
     }
     final List<Object> delegates = extractCompositeManagers(cacheManager);
     if (delegates.isEmpty()) {
-      appendSingleRegionCache(cacheManager, regionName, resolved);
+      appendSingleRegionCache(cacheManager, regionName, (List<Object>) resolved);
       return resolved;
     }
     for (final Object delegate : delegates) {
-      appendSingleRegionCache(delegate, regionName, resolved);
+      appendSingleRegionCache(delegate, regionName, (List<Object>) resolved);
     }
     return resolved;
   }
@@ -153,17 +154,21 @@ public final class SpringCacheManagerBridge {
    *
    * @param caches ordered Spring {@code Cache} handles
    * @param key cache entry key
+   * @param <T> expected cached value type
+   * @param <C> Spring cache handle type
    * @return unwrapped cached value, or {@code null} on miss
    */
-  public static Object getValueAcrossTiers(final List<Object> caches, final String key) {
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static <T, C> T getValueAcrossTiers(final List<C> caches, final String key) {
     for (int i = CommonConstant.ZERO; i < caches.size(); i++) {
       final Object hitValue = SpringCacheTierOpsUtil.readSingleCacheValue(caches.get(i), key);
-      if (Objects.nonNull(hitValue)) {
-        if (i > CommonConstant.ZERO) {
-          SpringCacheTierOpsUtil.backfillUpperTiers(caches, key, hitValue);
-        }
-        return hitValue;
+      if (Objects.isNull(hitValue)) {
+        continue;
       }
+      if (i > CommonConstant.ZERO) {
+        SpringCacheTierOpsUtil.backfillUpperTiers(caches, key, hitValue);
+      }
+      return (T) hitValue;
     }
     return null;
   }

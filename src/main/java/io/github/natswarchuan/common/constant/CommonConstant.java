@@ -3007,7 +3007,7 @@ public final class CommonConstant {
   public static final String STR_IS_COMMITTED = "isCommitted";
 
   /** Current release version string of the Spring-NWVMC Enterprise Framework. */
-  public static final String FRAMEWORK_VERSION = "0.1.2";
+  public static final String FRAMEWORK_VERSION = "0.1.3";
 
   /** SLF4J message placeholder braces replaced when building user-facing diagnostic hints. */
   public static final String PLACEHOLDER_BRACES = "{}";

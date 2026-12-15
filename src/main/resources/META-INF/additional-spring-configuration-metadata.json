@@ -174,6 +174,11 @@
       "description": "Maximum allowed query selection complexity score enforced before executing GraphQL queries."
     },
     {
+      "name": "app.framework.security.cors-allowed-origin-patterns",
+      "defaultValue": "*",
+      "description": "Comma-separated allowed Origin patterns for REST CORS requests; restrict to explicit origins in production profiles."
+    },
+    {
       "name": "app.framework.security.websocket-allowed-origin-patterns",
       "defaultValue": "",
       "description": "Comma-separated allowed Origin patterns for STOMP WebSocket handshakes; defaults to strict loopback patterns when blank."

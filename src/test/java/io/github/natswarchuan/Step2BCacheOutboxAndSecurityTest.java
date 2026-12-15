@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.cache.Cache;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.cache.support.CompositeCacheManager;
@@ -74,10 +75,10 @@ public class Step2BCacheOutboxAndSecurityTest {
 
     l2.getCache(Step2BTestConstant.CACHE_REGION_PRODUCTS)
         .put(Step2BTestConstant.CACHE_KEY_PRODUCT_42, Step2BTestConstant.CACHED_VALUE_PRIMARY);
-    final List<Object> caches =
+    final List<Cache> caches =
         SpringCacheManagerBridge.resolveRegionCaches(
             composite, Step2BTestConstant.CACHE_REGION_PRODUCTS);
-    final Object loaded =
+    final String loaded =
         SpringCacheManagerBridge.getValueAcrossTiers(
             caches, Step2BTestConstant.CACHE_KEY_PRODUCT_42);
     assertThat(loaded).isEqualTo(Step2BTestConstant.CACHED_VALUE_PRIMARY);
@@ -253,7 +254,7 @@ public class Step2BCacheOutboxAndSecurityTest {
             Step2BTestConstant.METHOD_TO_CAMEL_CASE, String.class);
     final ProxyThreadLocalSnapshotDto outer =
         ProxyThreadLocalContextUtil.bindAndCapturePrevious(
-            String.class, method, new Object[CommonConstant.ZERO]);
+            String.class, method, new String[CommonConstant.ZERO]);
     try {
       DataSourceContextHolder.setDataSourceKey(Step2BTestConstant.DS_INNER);
       assertThat(SpelExpressionEvaluationUtil.resolveParameterNames(method)).isNotNull();

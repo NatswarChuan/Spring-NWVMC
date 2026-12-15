@@ -103,6 +103,9 @@ public class SecurityPolicyProperties {
   private int graphqlMaxQueryComplexity =
       io.github.natswarchuan.common.constant.SecurityConstant.DEFAULT_GRAPHQL_MAX_COMPLEXITY;
 
+  /** Comma-separated allowed CORS origin patterns for stateless HTTP REST endpoints. */
+  private String corsAllowedOriginPatterns = SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL;
+
   /** Comma-separated allowed CORS origin patterns for WebSocket STOMP handshake endpoints. */
   private String websocketAllowedOriginPatterns =
       io.github.natswarchuan.common.constant.CommonConstant.EMPTY_STRING;

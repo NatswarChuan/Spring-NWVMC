@@ -57,6 +57,9 @@ public final class AutoBeanFactoryRegistrarBridge {
   public static void registerSingleFactoryMethodBean(
       final Object beanFactory, final String configBeanName, final Method method) {
     final AutoBean autoBean = method.getAnnotation(AutoBean.class);
+    if (isOptionalTargetTypeUnavailable(autoBean)) {
+      return;
+    }
     final String[] names = autoBean.value();
     String primaryName = method.getName();
     if (names.length > CommonConstant.ZERO) {
@@ -80,6 +83,25 @@ public final class AutoBeanFactoryRegistrarBridge {
     }
     registerRootFactoryBeanDefinition(
         beanFactory, configBeanName, method, autoBean, primaryName, targetBeanClass);
+  }
+
+  /**
+   * Checks whether {@link AutoBean#targetTypeName()} names an optional external class absent from
+   * the current classpath so conditional integration beans (such as WebSocket STOMP configurers)
+   * back off cleanly when their starter dependency is excluded.
+   *
+   * @param autoBean AutoBean factory metadata
+   * @return {@code true} when target type is explicitly named yet missing on the classpath
+   */
+  public static boolean isOptionalTargetTypeUnavailable(final AutoBean autoBean) {
+    final String typeName = autoBean.targetTypeName();
+    if (Objects.isNull(typeName)) {
+      return false;
+    }
+    if (typeName.isEmpty()) {
+      return false;
+    }
+    return Objects.isNull(ReflectionMetadataCacheUtil.resolveClass(typeName));
   }
 
   /**

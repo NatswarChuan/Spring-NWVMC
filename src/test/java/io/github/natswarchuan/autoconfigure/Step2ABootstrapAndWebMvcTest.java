@@ -147,12 +147,12 @@ public class Step2ABootstrapAndWebMvcTest {
     }
     final Path fatJar = tempDir.resolve("app-boot.jar");
     try (final JarOutputStream outerOut = new JarOutputStream(new FileOutputStream(fatJar.toFile()))) {
-      outerOut.putNextEntry(new JarEntry("BOOT-INF/lib/spring-nwvmc-0.1.2.jar"));
+      outerOut.putNextEntry(new JarEntry("BOOT-INF/lib/spring-nwvmc-0.1.3.jar"));
       outerOut.write(innerBytes.toByteArray());
       outerOut.closeEntry();
     }
     final String urlSpec =
-        "jar:nested:" + fatJar.toUri().getPath() + "/!BOOT-INF/lib/spring-nwvmc-0.1.2.jar!/com/example/demo";
+        "jar:nested:" + fatJar.toUri().getPath() + "/!BOOT-INF/lib/spring-nwvmc-0.1.3.jar!/com/example/demo";
     final List<String> found =
         NestedJarScannerUtil.collectNestedJarClassNamesFromSpec(urlSpec, "com/example/demo");
     assertThat(found).containsExactly("com.example.demo.DemoController");

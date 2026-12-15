@@ -84,9 +84,13 @@ public final class ProxyIdempotencyGuardHelper {
             buildMethodScope(controllerInterface, method), rawKey);
     log.debug(LogConstant.START_METHOD_WITH_PARAM, AopConstant.OP_PROXY_IDEMPOTENCY, scopedKey);
     final long ttlSeconds = idempotencyAspect.resolveEffectiveTtlSeconds(effective);
-    idempotencyAspect.checkAndRegisterKey(scopedKey, ttlSeconds);
+    final String claimToken = idempotencyAspect.checkAndRegisterKeyWithToken(scopedKey, ttlSeconds);
     log.debug(LogConstant.FINISH_METHOD_WITH_RESULT, AopConstant.OP_PROXY_IDEMPOTENCY, scopedKey);
-    return IdempotencyGuardTokenDto.builder().key(scopedKey).ttlSeconds(ttlSeconds).build();
+    return IdempotencyGuardTokenDto.builder()
+        .key(scopedKey)
+        .ttlSeconds(ttlSeconds)
+        .claimToken(claimToken)
+        .build();
   }
 
   /**
@@ -194,8 +198,20 @@ public final class ProxyIdempotencyGuardHelper {
    * @param ttlSeconds resolved TTL seconds from annotation or framework defaults
    */
   public void completeSafely(final String key, final long ttlSeconds) {
+    completeSafely(key, ttlSeconds, null);
+  }
+
+  /**
+   * Marks a guarded idempotent proxy execution as completed preserving TTL and fencing token.
+   *
+   * @param key active idempotency key token (nullable)
+   * @param ttlSeconds resolved TTL seconds from annotation or framework defaults
+   * @param claimToken exclusive UUIDv7 fencing token (nullable)
+   */
+  public void completeSafely(
+      final String key, final long ttlSeconds, final String claimToken) {
     if (Objects.nonNull(idempotencyAspect)) {
-      idempotencyAspect.markKeyCompleted(key, ttlSeconds);
+      idempotencyAspect.markKeyCompletedWithToken(key, ttlSeconds, claimToken);
     }
   }
 
@@ -205,8 +221,18 @@ public final class ProxyIdempotencyGuardHelper {
    * @param key active idempotency key token (nullable)
    */
   public void releaseSafely(final String key) {
+    releaseSafely(key, null);
+  }
+
+  /**
+   * Releases an in-flight idempotency key lock on failure only when matching {@code claimToken}.
+   *
+   * @param key active idempotency key token (nullable)
+   * @param claimToken exclusive UUIDv7 fencing token (nullable)
+   */
+  public void releaseSafely(final String key, final String claimToken) {
     if (Objects.nonNull(idempotencyAspect)) {
-      idempotencyAspect.removeKeyOnFailure(key);
+      idempotencyAspect.removeKeyOnFailureWithToken(key, claimToken);
     }
   }
 }

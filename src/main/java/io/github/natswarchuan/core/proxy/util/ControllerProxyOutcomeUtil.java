@@ -1,6 +1,7 @@
 package io.github.natswarchuan.core.proxy.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
 import io.github.natswarchuan.core.proxy.dto.IdempotencyGuardTokenDto;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
@@ -10,15 +11,17 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
 import java.lang.reflect.Method;
 import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Pure Java stateless utility handling post-invocation transforms, resilience handles, datasource
  * context propagation, and idempotency cleanup around dynamic controller proxy calls.
  *
  * @author NatswarChuan
- * @version 0.1.1
+ * @version 0.1.3
  * @since 2026-12-03
  */
+@Slf4j
 public final class ControllerProxyOutcomeUtil {
 
   private ControllerProxyOutcomeUtil() {
@@ -165,6 +168,24 @@ public final class ControllerProxyOutcomeUtil {
   }
 
   /**
+   * Releases an unused Resilience4j execution permit when subsequent guard setup fails prior to
+   * downstream invocation.
+   *
+   * @param circuitBreaker target circuit breaker instance (nullable)
+   */
+  public static void releaseCircuitBreakerPermissionIfAcquired(final CircuitBreaker circuitBreaker) {
+    log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_RELEASE_CB_PERMIT);
+    try {
+      if (Objects.isNull(circuitBreaker)) {
+        return;
+      }
+      circuitBreaker.releasePermission();
+    } finally {
+      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_PROXY_RELEASE_CB_PERMIT);
+    }
+  }
+
+  /**
    * Acquires an idempotency guard token descriptor when active for controller, entity, or method.
    *
    * @param entityClass managed entity class
@@ -215,7 +236,7 @@ public final class ControllerProxyOutcomeUtil {
   }
 
   /**
-   * Marks an active dynamic proxy idempotency token completed preserving its resolved TTL.
+   * Marks an active dynamic proxy idempotency token completed preserving TTL and claim ownership.
    *
    * @param token acquired guard token (nullable)
    * @param deps bundled runtime dependencies
@@ -228,11 +249,12 @@ public final class ControllerProxyOutcomeUtil {
     if (Objects.isNull(deps.getProxyIdempotencyGuardHelper())) {
       return;
     }
-    deps.getProxyIdempotencyGuardHelper().completeSafely(token.getKey(), token.getTtlSeconds());
+    deps.getProxyIdempotencyGuardHelper()
+        .completeSafely(token.getKey(), token.getTtlSeconds(), token.getClaimToken());
   }
 
   /**
-   * Releases an in-flight dynamic proxy idempotency token on execution failure.
+   * Releases an in-flight dynamic proxy idempotency token on execution failure when matching owner.
    *
    * @param token acquired guard token (nullable)
    * @param deps bundled runtime dependencies
@@ -245,7 +267,7 @@ public final class ControllerProxyOutcomeUtil {
     if (Objects.isNull(deps.getProxyIdempotencyGuardHelper())) {
       return;
     }
-    deps.getProxyIdempotencyGuardHelper().releaseSafely(token.getKey());
+    deps.getProxyIdempotencyGuardHelper().releaseSafely(token.getKey(), token.getClaimToken());
   }
 
   /**

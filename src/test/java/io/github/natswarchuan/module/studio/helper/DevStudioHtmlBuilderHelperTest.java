@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.studio.helper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.LocaleContextUtil;
 import io.github.natswarchuan.module.studio.constant.DevStudioI18nConstant;
 import java.util.Locale;
@@ -47,7 +48,7 @@ class DevStudioHtmlBuilderHelperTest {
     assertThat(html).isNotNull();
     assertThat(html).contains("<!DOCTYPE html><html lang=\"en\" dir=\"ltr\">");
     assertThat(html).contains("Spring-NWVMC Developer Live Studio");
-    assertThat(html).contains("v0.1.2 (Java 21 LTS)");
+    assertThat(html).contains("v" + CommonConstant.FRAMEWORK_VERSION + " (Java 21 LTS)");
     assertThat(html).contains("ONLINE - READY");
     assertThat(html).contains("id=\"langSelector\"");
     assertThat(html).contains("/swagger-ui/index.html");

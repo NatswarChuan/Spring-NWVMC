@@ -59,11 +59,12 @@ public final class SpringCacheTierOpsUtil {
    * @param caches ordered list of Spring {@code Cache} handles
    * @param key cache entry key
    * @param value resolved value to backfill
+   * @param <C> Spring cache handle type
    */
-  public static void backfillUpperTiers(
-      final List<Object> caches, final String key, final Object value) {
+  public static <C> void backfillUpperTiers(
+      final List<C> caches, final String key, final Object value) {
     for (int i = CommonConstant.ZERO; i < caches.size(); i++) {
-      final Object cache = caches.get(i);
+      final C cache = caches.get(i);
       if (Objects.nonNull(readSingleCacheValue(cache, key))) {
         break;
       }
@@ -77,10 +78,11 @@ public final class SpringCacheTierOpsUtil {
    * @param caches ordered list of Spring {@code Cache} handles
    * @param key cache entry key
    * @param value cached value
+   * @param <C> Spring cache handle type
    */
-  public static void putValueAcrossTiers(
-      final List<Object> caches, final String key, final Object value) {
-    for (final Object cache : caches) {
+  public static <C> void putValueAcrossTiers(
+      final List<C> caches, final String key, final Object value) {
+    for (final C cache : caches) {
       writeSingleCacheValue(cache, key, value);
     }
   }
@@ -110,9 +112,10 @@ public final class SpringCacheTierOpsUtil {
    *
    * @param caches ordered list of Spring {@code Cache} handles
    * @param key cache entry key to evict
+   * @param <C> Spring cache handle type
    */
-  public static void evictKeyAcrossTiers(final List<Object> caches, final String key) {
-    for (final Object cache : caches) {
+  public static <C> void evictKeyAcrossTiers(final List<C> caches, final String key) {
+    for (final C cache : caches) {
       try {
         final Method evictMethod = ReflectionMetadataCacheUtil.resolveMethod(
             cache.getClass(), BridgeConstant.STR_EVICT, Object.class);
@@ -130,10 +133,11 @@ public final class SpringCacheTierOpsUtil {
    *
    * @param caches ordered list of Spring {@code Cache} handles
    * @param entityPrefix optional key prefix to evict selectively
+   * @param <C> Spring cache handle type
    */
-  public static void evictPrefixOrClearTiers(
-      final List<Object> caches, final String entityPrefix) {
-    for (final Object cache : caches) {
+  public static <C> void evictPrefixOrClearTiers(
+      final List<C> caches, final String entityPrefix) {
+    for (final C cache : caches) {
       if (tryEvictPrefixFromNativeCaffeine(cache, entityPrefix)) {
         continue;
       }
