@@ -5,9 +5,7 @@ import io.github.natswarchuan.common.constant.PolicyConstant;
 import io.github.natswarchuan.common.dto.HumanFieldMaskPolicyDto;
 import io.github.natswarchuan.common.dto.HumanPolicyDefinitionDto;
 import io.github.natswarchuan.common.dto.HumanPolicySummaryDto;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -152,87 +150,31 @@ public final class HumanLanguagePolicyTextUtil {
     final String rolePart = sentence.substring(index + length).trim();
     for (final String token : rolePart.split(PolicyConstant.REGEX_TOKEN_DELIMITER)) {
       final String cleaned = cleanToken(token);
-      if (!cleaned.isEmpty()) {
+      if (isValidRoleToken(cleaned)) {
         roles.add(normalizeRoleName(cleaned));
       }
     }
   }
 
-  /**
-   * Parses a single field-masking or nullifying statement into the target mask map.
-   *
-   * @param sentence natural language masking sentence
-   * @param masks destination field mask policy map
-   */
+  /** Parses a single field-masking or nullifying statement into the target mask map. */
   public static void parseSingleMaskingSentence(
       final String sentence, final Map<String, HumanFieldMaskPolicyDto> masks) {
-    final String trimmedSentence = sentence.trim();
-    final String lower = trimmedSentence.toLowerCase(Locale.ROOT);
-    if (!isMaskingOrNullifyStatement(lower)) {
-      return;
-    }
-    final String[] tokens = trimmedSentence.split(CommonConstant.STR_S_2);
-    if (tokens.length < CommonConstant.TWO) {
-      return;
-    }
-    final String fieldName = cleanToken(tokens[CommonConstant.ONE]);
-    final Set<String> roles = new HashSet<>();
-    for (int i = CommonConstant.TWO; i < tokens.length; i = i + CommonConstant.ONE) {
-      collectMaskRoleToken(tokens[i], roles);
-    }
-    final HumanFieldMaskPolicyDto maskDto = HumanFieldMaskPolicyDto.builder()
-        .fieldName(fieldName)
-        .viewRoles(roles)
-        .maskPattern(PolicyConstant.DEFAULT_MASK_PATTERN)
-        .nullifyInsteadOfMask(lower.startsWith(PolicyConstant.KEYWORD_NULLIFY))
-        .build();
-    masks.put(fieldName, maskDto);
+    HumanLanguagePolicyMaskUtil.parseSingleMaskingSentence(sentence, masks);
   }
 
-  /**
-   * Checks whether a lowercase sentence begins with nullify, mask, or hide directives.
-   *
-   * @param lowerSentence lowercase trimmed sentence
-   * @return {@code true} when sentence defines a masking rule
-   */
+  /** Checks whether a lowercase sentence begins with nullify, mask, or hide directives. */
   public static boolean isMaskingOrNullifyStatement(final String lowerSentence) {
-    if (lowerSentence.startsWith(PolicyConstant.KEYWORD_NULLIFY)) {
-      return true;
-    }
-    if (lowerSentence.startsWith(PolicyConstant.KEYWORD_MASK)) {
-      return true;
-    }
-    return lowerSentence.startsWith(PolicyConstant.KEYWORD_HIDE);
+    return HumanLanguagePolicyMaskUtil.isMaskingOrNullifyStatement(lowerSentence);
   }
 
-  /**
-   * Strips optional negation prefix from a role token and appends it when valid.
-   *
-   * @param rawInput raw token text
-   * @param roles destination role set
-   */
+  /** Strips optional negation prefix from a role token and appends it when valid. */
   public static void collectMaskRoleToken(final String rawInput, final Set<String> roles) {
-    final String token = cleanToken(stripNegationPrefix(rawInput.trim()));
-    if (isValidRoleToken(token)) {
-      roles.add(normalizeRoleName(token));
-    }
+    HumanLanguagePolicyMaskUtil.collectMaskRoleToken(rawInput, roles);
   }
 
-  /**
-   * Removes leading {@code non-} or {@code non} prefix case-insensitively.
-   *
-   * @param token trimmed token
-   * @return token without negation prefix
-   */
+  /** Removes leading {@code non-} or {@code non} prefix case-insensitively. */
   public static String stripNegationPrefix(final String token) {
-    final String lowerToken = token.toLowerCase(Locale.ROOT);
-    if (lowerToken.startsWith(CommonConstant.STR_NON)) {
-      return token.substring(CommonConstant.FOUR);
-    }
-    if (lowerToken.startsWith(CommonConstant.STR_NON_2)) {
-      return token.substring(CommonConstant.THREE);
-    }
-    return token;
+    return HumanLanguagePolicyMaskUtil.stripNegationPrefix(token);
   }
 
   /**
@@ -254,10 +196,34 @@ public final class HumanLanguagePolicyTextUtil {
     if (token.equalsIgnoreCase(CommonConstant.STR_WITH_2)) {
       return false;
     }
+    if (token.equalsIgnoreCase(CommonConstant.STR_AND)) {
+      return false;
+    }
+    if (token.equalsIgnoreCase(CommonConstant.STR_OR)) {
+      return false;
+    }
     if (token.equalsIgnoreCase(CommonConstant.STR_ASTERISKS)) {
       return false;
     }
+    if (isStopwordToken(token)) {
+      return false;
+    }
     return !token.equalsIgnoreCase(CommonConstant.STR_REGULAR);
+  }
+
+  /** Rejects common English filler words parsed out of human-language security sentences. */
+  public static boolean isStopwordToken(final String token) {
+    final String lower = token.toLowerCase(Locale.ROOT);
+    if (Objects.equals(lower, PolicyConstant.STOPWORD_ONLY)) {
+      return true;
+    }
+    if (Objects.equals(lower, PolicyConstant.STOPWORD_THE)) {
+      return true;
+    }
+    if (Objects.equals(lower, PolicyConstant.STOPWORD_BY)) {
+      return true;
+    }
+    return Objects.equals(lower, PolicyConstant.STOPWORD_USERS);
   }
 
   /**

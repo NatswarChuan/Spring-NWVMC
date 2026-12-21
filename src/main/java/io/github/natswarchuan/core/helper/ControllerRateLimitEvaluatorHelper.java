@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.RateLimitConstant;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.common.util.SpelExpressionEvaluationUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.RateLimit;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
@@ -32,27 +33,28 @@ public final class ControllerRateLimitEvaluatorHelper {
 
   private final RateLimiterProvider rateLimiterHelper;
   private final DynamicEntityMetricsHelper metricsHelper;
+  private final ControllerToApiProperties frameworkProperties;
 
-  /**
-   * Initializes rate limit evaluator without metrics recording for isolated unit tests.
-   *
-   * @param rateLimiterHelper sliding window rate limiter provider
-   */
+  /** Initializes rate limit evaluator without metrics or properties for unit tests. */
   public ControllerRateLimitEvaluatorHelper(final RateLimiterProvider rateLimiterHelper) {
-    this(rateLimiterHelper, null);
+    this(rateLimiterHelper, null, null);
   }
 
-  /**
-   * Initializes rate limit evaluator with rate limiter provider and Micrometer rejection counter.
-   *
-   * @param rateLimiterHelper sliding window rate limiter provider
-   * @param metricsHelper observability metrics helper
-   */
+  /** Initializes rate limit evaluator with metrics helper without bound properties. */
   public ControllerRateLimitEvaluatorHelper(
       final RateLimiterProvider rateLimiterHelper,
       final DynamicEntityMetricsHelper metricsHelper) {
+    this(rateLimiterHelper, metricsHelper, null);
+  }
+
+  /** Primary DI constructor honoring {@code security.trustForwardedHeaders}. */
+  public ControllerRateLimitEvaluatorHelper(
+      final RateLimiterProvider rateLimiterHelper,
+      final DynamicEntityMetricsHelper metricsHelper,
+      final ControllerToApiProperties frameworkProperties) {
     this.rateLimiterHelper = rateLimiterHelper;
     this.metricsHelper = metricsHelper;
+    this.frameworkProperties = frameworkProperties;
   }
 
   /**
@@ -111,24 +113,14 @@ public final class ControllerRateLimitEvaluatorHelper {
         + partitionKey;
   }
 
-  /**
-   * Records a rate-limit rejection count when Micrometer metrics are enabled.
-   *
-   * @param partitionPolicy partition dimension policy string
-   */
+  /** Records a rate-limit rejection count when Micrometer metrics are enabled. */
   public void recordRateLimitRejectionMetric(final String partitionPolicy) {
     if (Objects.nonNull(metricsHelper)) {
       metricsHelper.recordRateLimitRejected(partitionPolicy);
     }
   }
 
-  /**
-   * Resolves effective RateLimit annotation with method-level precedence over interface-level.
-   *
-   * @param controllerInterface controller interface class
-   * @param method invoked method
-   * @return RateLimit annotation or null if absent
-   */
+  /** Resolves effective RateLimit annotation with method-level precedence over interface. */
   public RateLimit resolveRateLimitAnnotation(final Class<?> controllerInterface, final Method method) {
     if (method.isAnnotationPresent(RateLimit.class)) {
       return method.getAnnotation(RateLimit.class);
@@ -139,12 +131,7 @@ public final class ControllerRateLimitEvaluatorHelper {
     return null;
   }
 
-  /**
-   * Resolves partition key identity based on policy type without method arguments.
-   *
-   * @param partitionPolicy policy identifier ("IP", "clientIp", "tenant", "#expr", or literal)
-   * @return resolved string key
-   */
+  /** Resolves partition key identity based on policy type without method arguments. */
   public String resolvePartitionKey(final String partitionPolicy) {
     return resolvePartitionKey(partitionPolicy, null, null);
   }
@@ -238,6 +225,9 @@ public final class ControllerRateLimitEvaluatorHelper {
     }
     final String lookupKey =
         partitionPolicy.trim().replace(CommonConstant.HASH_SYMBOL, CommonConstant.EMPTY_STRING);
+    if (RateLimitPartitionUtil.isUntrustedApiKeyHeader(lookupKey)) {
+      return resolveClientIpOrDefaultPartitionKey();
+    }
     final String headerVal = request.getHeader(lookupKey);
     if (RateLimitPartitionUtil.isPresentText(headerVal)) {
       return headerVal.trim();
@@ -249,11 +239,7 @@ public final class ControllerRateLimitEvaluatorHelper {
     return resolveClientIpOrDefaultPartitionKey();
   }
 
-  /**
-   * Resolves the active tenant identifier or falls back to client IP/default key.
-   *
-   * @return resolved partition key
-   */
+  /** Resolves the active tenant identifier or falls back to client IP/default key. */
   public String resolveTenantOrFallbackPartitionKey() {
     if (TenantContextHolder.isTenantBound()) {
       return TenantContextHolder.getTenantId();
@@ -261,36 +247,26 @@ public final class ControllerRateLimitEvaluatorHelper {
     return resolveClientIpOrDefaultPartitionKey();
   }
 
-  /**
-   * Resolves the HTTP client IP partition key or the framework default partition key.
-   *
-   * @return resolved client IP or default key
-   */
+  /** Resolves the HTTP client IP partition key or the framework default partition key. */
   public String resolveClientIpOrDefaultPartitionKey() {
+    final boolean trusted =
+        RateLimitPartitionUtil.isForwardedHeaderTrusted(this.frameworkProperties);
     final String clientIp =
-        RateLimitPartitionUtil.resolveClientIp(SpringRuntimeBridge.getCurrentHttpRequest());
+        RateLimitPartitionUtil.resolveClientIp(
+            SpringRuntimeBridge.getCurrentHttpRequest(), trusted);
     if (Objects.nonNull(clientIp)) {
       return clientIp;
     }
     return RateLimitConstant.DEFAULT_PARTITION_KEY;
   }
 
-  /**
-   * Injects remaining token and reset timestamp headers into the current HTTP response.
-   *
-   * @param remaining remaining allowed token count
-   * @param windowSeconds configured window duration in seconds
-   */
+  /** Injects remaining token and reset timestamp headers into the current HTTP response. */
   public void injectRateLimitHeaders(final int remaining, final int windowSeconds) {
     final DynamicHttpResponse response = SpringRuntimeBridge.getCurrentHttpResponse();
     RateLimitPartitionUtil.injectAllowedHeaders(response, remaining, windowSeconds);
   }
 
-  /**
-   * Injects zero remaining, reset timestamp, and RFC 6585 {@code Retry-After} headers on rejection.
-   *
-   * @param windowSeconds configured window duration in seconds
-   */
+  /** Injects zero remaining, reset timestamp, and RFC 6585 {@code Retry-After} headers. */
   public void injectRejectedHeaders(final int windowSeconds) {
     final DynamicHttpResponse response = SpringRuntimeBridge.getCurrentHttpResponse();
     RateLimitPartitionUtil.injectRejectedHeaders(response, windowSeconds);

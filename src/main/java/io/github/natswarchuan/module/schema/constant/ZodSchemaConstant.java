@@ -134,6 +134,17 @@ public final class ZodSchemaConstant {
           + "  }\n"
           + "  const target = `${options?.baseUrl ?? ''}${url}`;\n"
           + "  const response = await fetch(target, { ...init, headers, signal: options?.signal });\n"
+          + "  if (!response.ok) {\n"
+          + "    const errText = await response.text().catch(() => '');\n"
+          + "    throw new Error(`HTTP ${response.status} ${response.statusText}: ${errText}`);\n"
+          + "  }\n"
+          + "  if (response.status === 204 || response.status === 304) {\n"
+          + "    return { code: String(response.status), message: response.statusText || 'No Content', data: undefined as T };\n"
+          + "  }\n"
+          + "  const contentType = response.headers.get('content-type') ?? '';\n"
+          + "  if (!contentType.toLowerCase().includes('application/json')) {\n"
+          + "    throw new Error(`Expected application/json response but received: ${contentType || 'unknown'}`);\n"
+          + "  }\n"
           + "  return (await response.json()) as ApiEnvelope<T>;\n"
           + "}\n\n";
 

@@ -134,22 +134,7 @@ public final class AutoBeanFactoryRegistrarBridge {
 
   /** Checks whether {@code typeName} is an overridable starter infrastructure contract type. */
   public static boolean isOverridableStarterBeanType(final String typeName) {
-    if (Objects.equals(typeName, com.fasterxml.jackson.databind.ObjectMapper.class.getName())) {
-      return true;
-    }
-    if (Objects.equals(typeName, BridgeConstant.CLASS_OPENAPI)) {
-      return true;
-    }
-    if (Objects.equals(typeName, BridgeConstant.CLASS_ASYNC_TASK_EXECUTOR)) {
-      return true;
-    }
-    if (Objects.equals(typeName, BridgeConstant.CLASS_TASK_EXECUTOR)) {
-      return true;
-    }
-    if (Objects.equals(typeName, BridgeConstant.CLASS_FILE_STORAGE_SERVICE)) {
-      return true;
-    }
-    return Objects.equals(typeName, BridgeConstant.CLASS_FILE_STORAGE_PROVIDER);
+    return BridgeConstant.OVERRIDABLE_STARTER_BEAN_TYPES.contains(typeName);
   }
 
   /**

@@ -2,6 +2,7 @@ package io.github.natswarchuan.subresource.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
+import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.exception.SubResourceNotFoundException;
 import jakarta.persistence.ElementCollection;
@@ -46,16 +47,17 @@ public final class SubResourceSecurityGuardUtil {
     if (Objects.isNull(target)) {
       return;
     }
-    final Field field = ReflectionMetadataCacheUtil.resolveFieldByName(target.getClass(), fieldName);
+    final Class<?> targetClass = JpaProxyUnwrapUtil.resolveRealEntityClass(target);
+    final Field field = ReflectionMetadataCacheUtil.resolveFieldByName(targetClass, fieldName);
     if (Objects.isNull(field)) {
       return;
     }
     if (isScalarFieldType(field.getType())) {
-      throw new SubResourceNotFoundException(target.getClass().getSimpleName(), fieldName);
+      throw new SubResourceNotFoundException(targetClass.getSimpleName(), fieldName);
     }
-    if (target.getClass().isAnnotationPresent(Entity.class)) {
+    if (targetClass.isAnnotationPresent(Entity.class)) {
       if (!isJpaAssociationField(field)) {
-        throw new SubResourceNotFoundException(target.getClass().getSimpleName(), fieldName);
+        throw new SubResourceNotFoundException(targetClass.getSimpleName(), fieldName);
       }
     }
   }

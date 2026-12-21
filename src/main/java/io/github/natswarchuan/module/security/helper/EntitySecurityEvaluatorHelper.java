@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.dto.EntitySecurityMetadataDto;
 import io.github.natswarchuan.common.dto.HumanPolicyDefinitionDto;
+import io.github.natswarchuan.module.security.util.EntitySecurityPolicyMergeUtil;
 import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.EntitySecurity;
@@ -222,17 +223,10 @@ public final class EntitySecurityEvaluatorHelper {
   public EntitySecurityMetadataDto computeSecurityMetadata(final Class<?> entityClass) {
     final EntitySecurity security =
         AnnotationReflectionUtil.findAnnotation(entityClass, EntitySecurity.class);
-    if (Objects.nonNull(security)) {
-      return EntitySecurityMetadataDto.builder()
-          .hasSecurityAnnotation(true)
-          .permitAll(security.permitAll())
-          .readRoles(security.readRoles())
-          .writeRoles(security.writeRoles())
-          .deleteRoles(security.deleteRoles())
-          .permissions(security.permissions())
-          .build();
-    }
     final EntitySecurityMetadataDto policyMetadata = resolveHumanPolicyMetadata(entityClass);
+    if (Objects.nonNull(security)) {
+      return EntitySecurityPolicyMergeUtil.mergeSecurityWithPolicy(security, policyMetadata);
+    }
     if (Objects.nonNull(policyMetadata)) {
       return policyMetadata;
     }

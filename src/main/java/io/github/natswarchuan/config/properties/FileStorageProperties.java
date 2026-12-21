@@ -35,6 +35,13 @@ public class FileStorageProperties {
   /** Optional list of permitted file extensions (e.g. ["pdf", "png", "jpg", "csv"]). */
   private List<String> allowedExtensions = new ArrayList<>();
 
+  /** Blocked active script/markup extensions rejected by default to prevent stored XSS. */
+  private List<String> blockedExtensions =
+      new ArrayList<>(StorageConstant.DEFAULT_BLOCKED_EXTENSIONS);
+
+  /** Namespaces uploaded object keys and enforces tenant/owner isolation on read/write routes. */
+  private boolean tenantNamespacedKeys = true;
+
   /** Configuration specifics for Local Disk storage. */
   @NestedConfigurationProperty
   private LocalStorageProperties local = new LocalStorageProperties();

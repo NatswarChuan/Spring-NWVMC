@@ -136,6 +136,9 @@ public final class ExceptionClassificationUtil {
     if (exName.contains(CommonConstant.STR_NO_RESOURCE_FOUND_EXCEPTION)) {
       return handler.handleNoResourceFound((Exception) ex);
     }
+    if (exName.contains(io.github.natswarchuan.common.constant.ErrorConstant.STR_RESPONSE_STATUS_EXCEPTION)) {
+      return ResponseStatusExceptionDispatchUtil.dispatchResponseStatusException(handler, ex);
+    }
     return null;
   }
 

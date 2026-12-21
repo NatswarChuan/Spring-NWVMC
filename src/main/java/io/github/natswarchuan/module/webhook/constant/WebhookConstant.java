@@ -212,5 +212,44 @@ public final class WebhookConstant {
 
   /** Payload map key recording ISO-8601 timestamp when {@code includeFullPayload=false}. */
   public static final String KEY_TIMESTAMP = "timestamp";
+
+  /** Standard JSSE endpoint identification algorithm enforcing TLS hostname verification. */
+  public static final String TLS_ENDPOINT_IDENTIFICATION_HTTPS = "HTTPS";
+
+  /** Default TCP port for HTTPS webhook targets. */
+  public static final int DEFAULT_HTTPS_PORT = 443;
+
+  /** Default TCP port for HTTP webhook targets. */
+  public static final int DEFAULT_HTTP_PORT = 80;
+
+  /** HTTP/1.1 POST request-line prefix. */
+  public static final String HTTP11_POST_PREFIX = "POST ";
+
+  /** HTTP/1.1 protocol suffix terminating request lines. */
+  public static final String HTTP11_SUFFIX = " HTTP/1.1\r\n";
+
+  /** HTTP/1.1 Host header prefix. */
+  public static final String HTTP_HEADER_HOST = "Host: ";
+
+  /** HTTP/1.1 Connection close header line eliminating pooled socket reuse across IPs. */
+  public static final String HTTP_HEADER_CONNECTION_CLOSE = "Connection: close\r\n";
+
+  /** HTTP/1.1 Content-Length header prefix. */
+  public static final String HTTP_HEADER_CONTENT_LENGTH = "Content-Length: ";
+
+  /** HTTP header name-value separator. */
+  public static final String HTTP_HEADER_KV_SEP = ": ";
+
+  /** Standard HTTP CRLF line terminator. */
+  public static final String CRLF = "\r\n";
+
+  /** Regex matching whitespace tokens in HTTP status lines. */
+  public static final String REGEX_WHITESPACE = "\\s+";
+
+  /** Diagnostic error when remote webhook endpoint closes socket without status line. */
+  public static final String ERR_EMPTY_HTTP_STATUS = "Empty HTTP response status line";
+
+  /** Diagnostic error when remote webhook endpoint sends malformed HTTP status line. */
+  public static final String ERR_MALFORMED_HTTP_STATUS = "Malformed HTTP status line: ";
 }
 

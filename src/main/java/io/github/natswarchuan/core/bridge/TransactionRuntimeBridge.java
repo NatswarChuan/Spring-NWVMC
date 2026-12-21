@@ -2,9 +2,10 @@ package io.github.natswarchuan.core.bridge;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.bridge.handler.TransactionCallbackHandler;
-import io.github.natswarchuan.core.bridge.handler.TransactionSynchronizationHandler;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -46,14 +47,49 @@ public final class TransactionRuntimeBridge {
     if (Objects.isNull(context)) {
       return callback.doInTransaction();
     }
-    if (!context.containsBean(CommonConstant.STR_TRANSACTION_TEMPLATE)) {
-      return callback.doInTransaction();
-    }
-    final Object txTemplate = context.getBean(CommonConstant.STR_TRANSACTION_TEMPLATE);
+    final Object txTemplate = resolveOrCreateDefaultTemplate(context);
     if (Objects.isNull(txTemplate)) {
-      return callback.doInTransaction();
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION,
+          CommonConstant.STR_TRANSACTION_TEMPLATE_REFLECTION_FAIL);
     }
     return executeViaTransactionTemplate(txTemplate, callback);
+  }
+
+  /** Resolves {@code transactionTemplate} or creates one from {@code PlatformTransactionManager}. */
+  public static Object resolveOrCreateDefaultTemplate(final RuntimeContext context) {
+    if (context.containsBean(CommonConstant.STR_TRANSACTION_TEMPLATE)) {
+      final Object existing = context.getBean(CommonConstant.STR_TRANSACTION_TEMPLATE);
+      if (Objects.nonNull(existing)) {
+        return existing;
+      }
+    }
+    final Class<?> ptmClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_PLATFORM_TRANSACTION_MANAGER);
+    final Class<?> tplClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_TRANSACTION_TEMPLATE);
+    if (Objects.isNull(ptmClass)) {
+      return null;
+    }
+    if (Objects.isNull(tplClass)) {
+      return null;
+    }
+    final Object txManager = context.getBean(ptmClass);
+    if (Objects.isNull(txManager)) {
+      return null;
+    }
+    try {
+      final Constructor<?> ctor = ReflectionMetadataCacheUtil.resolveConstructor(tplClass, ptmClass);
+      if (Objects.isNull(ctor)) {
+        return null;
+      }
+      return ctor.newInstance(txManager);
+    } catch (final Exception ex) {
+      log.debug(
+          CommonConstant.STR_TRANSACTION_TEMPLATE_REFLECTION_FAIL,
+          SpringRuntimeBridge.extractThrowableMessage(ex));
+      return null;
+    }
   }
 
   /**
@@ -153,7 +189,7 @@ public final class TransactionRuntimeBridge {
    * @return execution result
    * @throws Throwable when callback or transaction execution raises an error
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T> T executeViaTransactionTemplate(
       final Object txTemplate,
       final TransactionCallback<T> callback
@@ -185,7 +221,7 @@ public final class TransactionRuntimeBridge {
    * @return transaction execution result
    * @throws Throwable when underlying execution fails
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T> T invokeTemplateWithProxy(
       final Object txTemplate,
       final Method executeMethod,
@@ -213,77 +249,19 @@ public final class TransactionRuntimeBridge {
     }
   }
 
-  /**
-   * Schedules a task to execute immediately after the current transaction successfully commits.
-   * If no transaction is active or Spring Transaction is unavailable, executes immediately.
-   *
-   * @param task runnable task to execute
-   */
+  /** Executes a task immediately after the active transaction commits, or inline if inactive. */
   public static void executeAfterCommit(final Runnable task) {
-    if (Objects.isNull(task)) {
-      return;
-    }
-    if (!tryRegisterAfterCommitSynchronization(task)) {
-      task.run();
-    }
+    TransactionSynchronizationBridge.executeAfterCommit(task);
   }
 
-  /**
-   * Attempts to register a cached reflective {@code TransactionSynchronization} when a host
-   * transaction is currently active.
-   *
-   * @param task runnable callback to run after commit
-   * @return {@code true} when registered for deferred post-commit execution; {@code false} otherwise
-   */
+  /** Attempts to register a reflective {@code TransactionSynchronization} when active. */
   public static boolean tryRegisterAfterCommitSynchronization(final Runnable task) {
-    try {
-      final Class<?> syncManagerClass = ReflectionMetadataCacheUtil.resolveClass(
-          BridgeConstant.CLASS_TRANSACTION_SYNCHRONIZATION_MANAGER);
-      if (Objects.isNull(syncManagerClass)) {
-        return false;
-      }
-      final Method isSyncActiveMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          syncManagerClass, CommonConstant.STR_IS_SYNCHRONIZATION_ACTIVE);
-      if (Objects.isNull(isSyncActiveMethod)) {
-        return false;
-      }
-      if (!Boolean.TRUE.equals(isSyncActiveMethod.invoke(null))) {
-        return false;
-      }
-      return registerSynchronizationProxy(syncManagerClass, task);
-    } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_TRANSACTION_SYNCHRONIZATION_SKIPPED,
-          SpringRuntimeBridge.extractThrowableMessage(ex));
-      return false;
-    }
+    return TransactionSynchronizationBridge.tryRegisterAfterCommitSynchronization(task);
   }
 
-  /**
-   * Creates and registers the {@code TransactionSynchronization} dynamic proxy on the active
-   * transaction synchronization manager.
-   *
-   * @param syncManagerClass host {@code TransactionSynchronizationManager} class
-   * @param task post-commit task
-   * @return {@code true} when registration succeeded
-   * @throws Exception when reflective registration fails
-   */
+  /** Registers the {@code TransactionSynchronization} dynamic proxy on the active manager. */
   public static boolean registerSynchronizationProxy(
       final Class<?> syncManagerClass, final Runnable task) throws Exception {
-    final Class<?> syncClass =
-        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_TRANSACTION_SYNCHRONIZATION);
-    if (Objects.isNull(syncClass)) {
-      return false;
-    }
-    final Method regMethod = ReflectionMetadataCacheUtil.resolveMethod(
-        syncManagerClass, CommonConstant.STR_REGISTER_SYNCHRONIZATION, syncClass);
-    if (Objects.isNull(regMethod)) {
-      return false;
-    }
-    final Object syncProxy = Proxy.newProxyInstance(
-        syncClass.getClassLoader(),
-        new Class<?>[] {syncClass},
-        new TransactionSynchronizationHandler(task));
-    regMethod.invoke(null, syncProxy);
-    return true;
+    return TransactionSynchronizationBridge.registerSynchronizationProxy(syncManagerClass, task);
   }
 }

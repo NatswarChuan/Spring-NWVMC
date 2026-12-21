@@ -4,20 +4,16 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.util.OriginPatternUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
-import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.module.realtime.websocket.config.WebSocketStompConfig;
 import io.github.natswarchuan.module.realtime.websocket.constant.WebSocketStompConstant;
 import io.github.natswarchuan.module.realtime.websocket.dto.WebSocketHandshakeProxyRequestDto;
 import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
-import java.lang.reflect.Array;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 
@@ -78,27 +74,9 @@ public final class WebSocketSecurityUtil {
     };
   }
 
-  /**
-   * Splits comma-delimited origin patterns while trimming blank segments cleanly.
-   *
-   * @param csv comma-separated allowed origin patterns
-   * @return trimmed non-empty origin pattern array
-   */
+  /** Splits comma-delimited origin patterns cleanly via {@link OriginPatternUtil}. */
   public static String[] splitOriginsCsv(final String csv) {
-    if (Objects.isNull(csv)) {
-      return new String[CommonConstant.ZERO];
-    }
-    if (csv.isBlank()) {
-      return new String[CommonConstant.ZERO];
-    }
-    final List<String> parsed = new ArrayList<>();
-    for (final String token : csv.split(CommonConstant.COMMA_SEPARATOR)) {
-      final String trimmed = token.trim();
-      if (!trimmed.isEmpty()) {
-        parsed.add(trimmed);
-      }
-    }
-    return parsed.toArray(new String[CommonConstant.ZERO]);
+    return OriginPatternUtil.splitOriginsCsv(csv);
   }
 
   /**
@@ -179,6 +157,9 @@ public final class WebSocketSecurityUtil {
    * @return extracted Bearer token or {@code null} when absent
    */
   public static String extractBearerFromUpgradeHeaders(final Object request) {
+    if (Objects.isNull(request)) {
+      return null;
+    }
     try {
       final Method getHeaders =
           ReflectionMetadataCacheUtil.resolveMethod(
@@ -187,6 +168,9 @@ public final class WebSocketSecurityUtil {
         return null;
       }
       final Object headers = getHeaders.invoke(request);
+      if (Objects.isNull(headers)) {
+        return null;
+      }
       final Method getFirst =
           ReflectionMetadataCacheUtil.resolveMethod(
               headers.getClass(), WebSocketStompConstant.METHOD_GET_FIRST, String.class);
@@ -239,244 +223,62 @@ public final class WebSocketSecurityUtil {
     }
   }
 
-  /**
-   * Attaches a dynamic proxy {@code HandshakeInterceptor} when spring-websocket is present.
-   *
-   * @param registration Spring {@code StompWebSocketEndpointRegistration} instance
-   * @param properties bound framework configuration properties
-   * @param jwtHelper optional JWT validation helper
-   */
+  /** Attaches a dynamic proxy {@code HandshakeInterceptor} when spring-websocket is present. */
   public static void attachHandshakeInterceptorIfPresent(
       final Object registration,
       final ControllerToApiProperties properties,
       final JwtTokenProviderHelper jwtHelper) {
-    log.debug(WebSocketStompConstant.LOG_START_ATTACH_INTERCEPTOR);
-    final Class<?> interceptorClass =
-        ReflectionMetadataCacheUtil.resolveClass(WebSocketStompConstant.CLASS_HANDSHAKE_INTERCEPTOR);
-    if (Objects.isNull(interceptorClass)) {
-      log.debug(WebSocketStompConstant.LOG_FINISH_ATTACH_INTERCEPTOR, false);
-      return;
-    }
-    final Class<?> arrayClass = Array.newInstance(interceptorClass, CommonConstant.ZERO).getClass();
-    final Method addInterceptors =
-        ReflectionMetadataCacheUtil.resolveMethod(
-            registration.getClass(), WebSocketStompConstant.METHOD_ADD_INTERCEPTORS, arrayClass);
-    if (Objects.isNull(addInterceptors)) {
-      log.debug(WebSocketStompConstant.LOG_FINISH_ATTACH_INTERCEPTOR, false);
-      return;
-    }
-    final WebSocketHandshakeProxyRequestDto contextTemplate =
-        WebSocketHandshakeProxyRequestDto.builder()
-            .properties(properties)
-            .jwtHelper(jwtHelper)
-            .build();
-    final boolean attached =
-        registerHandshakeInterceptorArray(
-            registration, addInterceptors, contextTemplate);
-    log.debug(WebSocketStompConstant.LOG_FINISH_ATTACH_INTERCEPTOR, attached);
+    WebSocketHandshakeInterceptorUtil.attachHandshakeInterceptorIfPresent(
+        registration, properties, jwtHelper);
   }
 
-  /**
-   * Instantiates and registers a dynamic proxy {@code HandshakeInterceptor} array on STOMP.
-   *
-   * @param registration STOMP registration instance
-   * @param addInterceptors resolved {@code addInterceptors} reflection method
-   * @param contextTemplate security properties and JWT helper template
-   * @return {@code true} when registration succeeded
-   */
+  /** Registers a dynamic proxy {@code HandshakeInterceptor} array on STOMP. */
   public static boolean registerHandshakeInterceptorArray(
       final Object registration,
       final Method addInterceptors,
       final WebSocketHandshakeProxyRequestDto contextTemplate) {
-    try {
-      final Class<?> interceptorClass =
-          ReflectionMetadataCacheUtil.resolveClass(
-              WebSocketStompConstant.CLASS_HANDSHAKE_INTERCEPTOR);
-      final Object proxy =
-          Proxy.newProxyInstance(
-              interceptorClass.getClassLoader(),
-              new Class<?>[] {interceptorClass},
-              (p, method, args) ->
-                  handleInterceptorInvocation(
-                      WebSocketHandshakeProxyRequestDto.builder()
-                          .proxy(p)
-                          .method(method)
-                          .args(args)
-                          .properties(contextTemplate.getProperties())
-                          .jwtHelper(contextTemplate.getJwtHelper())
-                          .build()));
-      final Object typedArray = Array.newInstance(interceptorClass, CommonConstant.ONE);
-      Array.set(typedArray, CommonConstant.ZERO, proxy);
-      addInterceptors.invoke(registration, typedArray);
-      return true;
-    } catch (final Exception ignored) {
-      return false;
-    }
+    return WebSocketHandshakeInterceptorUtil.registerHandshakeInterceptorArray(
+        registration, addInterceptors, contextTemplate);
   }
 
-  /**
-   * Handles dynamic proxy invocations on {@code HandshakeInterceptor}.
-   *
-   * @param request bundled proxy invocation and security context
-   * @return authorization decision boolean, {@link Object} method result, or {@code null}
-   */
+  /** Handles dynamic proxy invocations on {@code HandshakeInterceptor}. */
   public static Object handleInterceptorInvocation(final WebSocketHandshakeProxyRequestDto request) {
-    if (Objects.isNull(request)) {
-      return null;
-    }
-    final Method method = request.getMethod();
-    if (Objects.isNull(method)) {
-      return null;
-    }
-    if (ControllerProxyObjectUtil.isObjectStandardMethod(method.getName())) {
-      return handleProxyObjectMethod(request, WebSocketStompConstant.CLASS_HANDSHAKE_INTERCEPTOR);
-    }
-    if (Objects.equals(method.getName(), WebSocketStompConstant.METHOD_BEFORE_HANDSHAKE)) {
-      final Object req = extractFirstArgument(request.getArgs());
-      return Boolean.valueOf(
-          isHandshakeAuthorized(req, request.getProperties(), request.getJwtHelper()));
-    }
-    return null;
+    return WebSocketHandshakeInterceptorUtil.handleInterceptorInvocation(request);
   }
 
   /**
-   * Builds a pure Java dynamic proxy implementing Spring's {@code WebSocketMessageBrokerConfigurer}
-   * delegating STOMP endpoint registration and broker prefixes to {@link WebSocketStompConfig}.
-   *
-   * @param config framework WebSocket STOMP configuration component
-   * @return proxy implementing {@code WebSocketMessageBrokerConfigurer}, or {@code null} if
-   *     {@code spring-websocket} is absent from the classpath
+   * Builds a pure Java dynamic proxy implementing {@code WebSocketMessageBrokerConfigurer}.
    */
   public static Object createMessageBrokerConfigurerProxy(final WebSocketStompConfig config) {
-    log.debug(WebSocketStompConstant.LOG_START_BUILD_CONFIGURER_PROXY);
-    if (Objects.isNull(config)) {
-      log.debug(WebSocketStompConstant.LOG_FINISH_BUILD_CONFIGURER_PROXY, false);
-      return null;
-    }
-    final Class<?> configurerInterface =
-        ReflectionMetadataCacheUtil.resolveClass(
-            BridgeConstant.CLASS_WEBSOCKET_MESSAGE_BROKER_CONFIGURER);
-    if (Objects.isNull(configurerInterface)) {
-      log.debug(WebSocketStompConstant.LOG_FINISH_BUILD_CONFIGURER_PROXY, false);
-      return null;
-    }
-    final Object proxy =
-        Proxy.newProxyInstance(
-            configurerInterface.getClassLoader(),
-            new Class<?>[] {configurerInterface},
-            (p, method, args) ->
-                dispatchBrokerConfigurerCall(
-                    config,
-                    WebSocketHandshakeProxyRequestDto.builder()
-                        .proxy(p)
-                        .method(method)
-                        .args(args)
-                        .build()));
-    log.debug(WebSocketStompConstant.LOG_FINISH_BUILD_CONFIGURER_PROXY, true);
-    return proxy;
+    return WebSocketStompConfigProxyUtil.createMessageBrokerConfigurerProxy(config);
   }
 
-  /**
-   * Routes a dynamic {@code WebSocketMessageBrokerConfigurer} method call cleanly.
-   *
-   * @param config target framework STOMP config
-   * @param request bundled proxy, method, and arguments invocation request
-   * @return method return value
-   */
+  /** Routes a dynamic {@code WebSocketMessageBrokerConfigurer} method call cleanly. */
   public static Object dispatchBrokerConfigurerCall(
       final WebSocketStompConfig config, final WebSocketHandshakeProxyRequestDto request) {
-    if (Objects.isNull(request)) {
-      return null;
-    }
-    final Method method = request.getMethod();
-    if (Objects.isNull(method)) {
-      return null;
-    }
-    if (ControllerProxyObjectUtil.isObjectStandardMethod(method.getName())) {
-      return handleProxyObjectMethod(request, WebSocketStompConfig.class.getName());
-    }
-    return handleBrokerConfigurerInvocation(config, method, request.getArgs());
+    return WebSocketStompConfigProxyUtil.dispatchBrokerConfigurerCall(config, request);
   }
 
-  /**
-   * Handles standard {@link Object} methods ({@code hashCode}, {@code equals}, {@code toString}) on
-   * dynamic {@code WebSocketMessageBrokerConfigurer} bean proxies so Spring post-processors using
-   * hash-based registries do not trigger primitive unboxing {@code NullPointerException}.
-   *
-   * @param proxy dynamic configurer proxy instance
-   * @param method invoked {@link Object} method
-   * @param args invocation arguments
-   * @return identity hash code, reference equality boolean, or symbolic proxy string
-   */
+  /** Handles standard {@link Object} methods on dynamic broker configurer proxies. */
   public static Object handleBrokerConfigurerObjectMethod(
       final Object proxy, final Method method, final Object[] args) {
-    return handleProxyObjectMethod(
-        WebSocketHandshakeProxyRequestDto.builder().proxy(proxy).method(method).args(args).build(),
-        WebSocketStompConfig.class.getName());
+    return WebSocketStompConfigProxyUtil.handleBrokerConfigurerObjectMethod(proxy, method, args);
   }
 
-  /**
-   * Handles standard {@link Object} methods uniformly on dynamic WebSocket proxies.
-   *
-   * @param request bundled proxy instance, {@link Object} method, and arguments
-   * @param label string representation returned by {@code toString}
-   * @return identity hash code, reference equality boolean, or symbolic proxy string
-   */
+  /** Handles standard {@link Object} methods uniformly on dynamic WebSocket proxies. */
   public static Object handleProxyObjectMethod(
       final WebSocketHandshakeProxyRequestDto request, final String label) {
-    final Object proxy = request.getProxy();
-    final String methodName = request.getMethod().getName();
-    if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, request.getArgs());
-    }
-    if (Objects.equals(methodName, CommonConstant.METHOD_TO_STRING)) {
-      return label;
-    }
-    return Integer.valueOf(System.identityHashCode(proxy));
+    return WebSocketStompConfigProxyUtil.handleProxyObjectMethod(request, label);
   }
 
-  /**
-   * Dispatches {@code WebSocketMessageBrokerConfigurer} proxy invocations to {@link
-   * WebSocketStompConfig} or safe default interface behavior.
-   *
-   * @param config target framework STOMP config
-   * @param method invoked configurer method
-   * @param args invocation arguments
-   * @return configurer return value ({@code Boolean.TRUE} for boolean defaults, else {@code null})
-   */
+  /** Dispatches configurer calls to {@link WebSocketStompConfig} or safe defaults. */
   public static Object handleBrokerConfigurerInvocation(
       final WebSocketStompConfig config, final Method method, final Object[] args) {
-    if (Objects.isNull(method)) {
-      return null;
-    }
-    final String methodName = method.getName();
-    if (Objects.equals(methodName, WebSocketStompConstant.METHOD_REGISTER_STOMP_ENDPOINTS)) {
-      config.registerStompEndpoints(extractFirstArgument(args));
-      return null;
-    }
-    if (Objects.equals(methodName, WebSocketStompConstant.METHOD_CONFIGURE_MESSAGE_BROKER)) {
-      config.configureMessageBroker(extractFirstArgument(args));
-      return null;
-    }
-    if (Objects.equals(method.getReturnType(), boolean.class)) {
-      return Boolean.TRUE;
-    }
-    return null;
+    return WebSocketStompConfigProxyUtil.handleBrokerConfigurerInvocation(config, method, args);
   }
 
-  /**
-   * Safely extracts the first argument from a reflective proxy invocation array.
-   *
-   * @param args raw argument array (nullable)
-   * @return first element or {@code null} when absent
-   */
+  /** Safely extracts the first argument from a reflective proxy invocation array. */
   public static Object extractFirstArgument(final Object[] args) {
-    if (Objects.isNull(args)) {
-      return null;
-    }
-    if (args.length <= CommonConstant.ZERO) {
-      return null;
-    }
-    return args[CommonConstant.ZERO];
+    return WebSocketStompConfigProxyUtil.extractFirstArgument(args);
   }
 }

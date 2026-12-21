@@ -200,11 +200,10 @@ public final class AwsS3RequestBuilderUtil {
     if (Objects.nonNull(requestDto.getContentBytes())) {
       return requestDto.getContentBytes();
     }
-    final InputStream stream = requestDto.getContentStream();
-    if (Objects.isNull(stream)) {
+    if (Objects.isNull(requestDto.getContentStream())) {
       return new byte[CommonConstant.ZERO];
     }
-    try {
+    try (final InputStream stream = requestDto.getContentStream()) {
       return stream.readAllBytes();
     } catch (final Exception ex) {
       throw new StorageException(

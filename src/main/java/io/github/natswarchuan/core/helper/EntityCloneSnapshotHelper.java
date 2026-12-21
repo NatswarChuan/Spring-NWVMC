@@ -2,6 +2,7 @@ package io.github.natswarchuan.core.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -40,9 +41,13 @@ public final class EntityCloneSnapshotHelper {
       return null;
     }
     log.debug(LogConstant.START_METHOD, LogConstant.OP_CLONE_SNAPSHOT);
-    final Class<E> entityClass = (Class<E>) source.getClass();
+    final E unwrapped = (E) JpaProxyUnwrapUtil.unwrapIfProxy(source);
+    final Class<E> entityClass = (Class<E>) JpaProxyUnwrapUtil.resolveRealEntityClass(unwrapped);
+    if (Objects.isNull(entityClass)) {
+      return unwrapped;
+    }
     final E copy = instantiateEmptyInstance(entityClass);
-    copyAllDeclaredFields(entityClass, source, copy);
+    copyAllDeclaredFields(entityClass, unwrapped, copy);
     log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_CLONE_SNAPSHOT);
     return copy;
   }
@@ -87,6 +92,9 @@ public final class EntityCloneSnapshotHelper {
         continue;
       }
       final String propName = field.getName();
+      if (!JpaProxyUnwrapUtil.isLoaded(source, propName)) {
+        continue;
+      }
       if (!PureJavaBeanAccessorUtil.isReadableProperty(source, propName)) {
         continue;
       }

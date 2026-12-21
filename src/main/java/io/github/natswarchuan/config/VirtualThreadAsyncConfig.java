@@ -7,6 +7,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.helper.VirtualThreadTaskDecoratorHelper;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
@@ -89,8 +90,25 @@ public class VirtualThreadAsyncConfig {
       final Object proxy,
       final Method method,
       final Object[] args) {
-    if (Objects.equals(method.getName(), CommonConstant.STR_DECORATE)) {
-      return taskDecorator.decorate((Runnable) args[0]);
+    if (Objects.isNull(method)) {
+      return null;
+    }
+    final String methodName = method.getName();
+    if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+    }
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, CommonConstant.STR_DECORATE, methodName);
+    }
+    if (Objects.equals(methodName, CommonConstant.STR_DECORATE)) {
+      if (Objects.isNull(args)) {
+        return null;
+      }
+      if (args.length < CommonConstant.ONE) {
+        return null;
+      }
+      return taskDecorator.decorate((Runnable) args[CommonConstant.ZERO]);
     }
     return null;
   }

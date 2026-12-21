@@ -14,7 +14,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
-import org.springframework.core.annotation.Order;
+import jakarta.annotation.Priority;
 
 /**
  * Aspect orchestrating declarative distributed lock acquisition around annotated methods.
@@ -29,7 +29,7 @@ import org.springframework.core.annotation.Order;
 @Slf4j
 @Aspect
 @AutoComponent
-@Order(AspectOrderConstant.ORDER_DISTRIBUTED_LOCK)
+@Priority(AspectOrderConstant.ORDER_DISTRIBUTED_LOCK)
 @RequiredArgsConstructor
 public class DistributedLockAspect {
 

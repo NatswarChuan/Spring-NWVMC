@@ -62,12 +62,23 @@ public final class SecurityExposurePolicyBridge {
     if (!requireAuthenticatedApiPaths) {
       paths.add(SecurityConstant.PATH_WS_ALL);
     }
-    paths.add(SecurityConstant.PATH_SWAGGER_UI);
-    paths.add(SecurityConstant.PATH_SWAGGER_HTML);
-    paths.add(SecurityConstant.PATH_API_DOCS);
+    if (shouldExposeSwaggerPublicly(studioEnabled, requireAuthenticatedApiPaths)) {
+      paths.add(SecurityConstant.PATH_SWAGGER_UI);
+      paths.add(SecurityConstant.PATH_SWAGGER_HTML);
+      paths.add(SecurityConstant.PATH_API_DOCS);
+    }
     paths.add(SecurityConstant.PATH_ERROR);
     paths.add(SecurityConstant.PATH_FAVICON);
     return paths.toArray(new String[CommonConstant.ZERO]);
+  }
+
+  /** Exposes Swagger/OpenAPI endpoints publicly only when Studio is enabled or APIs are open. */
+  public static boolean shouldExposeSwaggerPublicly(
+      final boolean studioEnabled, final boolean requireAuthenticatedApiPaths) {
+    if (studioEnabled) {
+      return true;
+    }
+    return !requireAuthenticatedApiPaths;
   }
 
   /**

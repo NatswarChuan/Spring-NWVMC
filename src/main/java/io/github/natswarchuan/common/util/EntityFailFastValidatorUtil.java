@@ -2,9 +2,11 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.DiagnosticsFailFastConstant;
+import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.core.annotation.CustomQuery;
 import io.github.natswarchuan.core.annotation.HumanPolicy;
 import io.github.natswarchuan.core.annotation.MultiTenant;
+import io.github.natswarchuan.core.annotation.StateMachine;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.module.security.util.DatabaseRbacFailFastValidatorUtil;
 import java.lang.reflect.Field;
@@ -126,8 +128,35 @@ public final class EntityFailFastValidatorUtil {
     }
     validateMultiTenantAnnotation(entityClass);
     validateHumanPolicyAnnotation(entityClass);
+    validateStateMachineAnnotations(entityClass);
     ComputedFieldFailFastUtil.validateComputedFieldsInHierarchy(entityClass);
     DatabaseRbacFailFastValidatorUtil.validateDatabaseRbacAnnotations(entityClass);
+  }
+
+  /**
+   * Validates {@link StateMachine} transition rule syntax ({@code FROM:TO1,TO2}) on entity fields.
+   *
+   * @param entityClass JPA entity class to inspect
+   * @throws InvalidConfigurationException when any transition rule omits colon or endpoints
+   */
+  public static void validateStateMachineAnnotations(final Class<?> entityClass) {
+    for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass)) {
+      if (!field.isAnnotationPresent(StateMachine.class)) {
+        continue;
+      }
+      final StateMachine machine = field.getAnnotation(StateMachine.class);
+      for (final String rule : machine.transitions()) {
+        if (!EntityStateMachineUtil.isValidTransitionRuleSyntax(rule)) {
+          throw new InvalidConfigurationException(
+              ErrorConstant.ERR_STATE_MACHINE_CONFIG,
+              String.format(
+                  ErrorConstant.MSG_STATE_MACHINE_INVALID_RULE,
+                  entityClass.getSimpleName(),
+                  field.getName(),
+                  String.valueOf(rule)));
+        }
+      }
+    }
   }
 
   /**

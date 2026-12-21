@@ -83,4 +83,15 @@ public final class AiConstant {
   /** Bounded compiled regex cache keyed by expression pattern avoiding per-request compilation. */
   public static final Cache<String, Pattern> AI_PATTERN_CACHE =
       Caffeine.newBuilder().maximumSize(PATTERN_CACHE_MAX_SIZE).build();
+
+  /** Regex word-boundary token preventing substring field-name collisions in AI prompts. */
+  public static final String REGEX_WORD_BOUNDARY = "\\b";
+
+  /** Error message emitted when the AI subsystem is disabled via properties. */
+  public static final String MSG_AI_DISABLED =
+      "AI engine is disabled via app.framework.ai.enabled=false";
+
+  /** Error message emitted when natural language querying is disabled via properties. */
+  public static final String MSG_NL_QUERY_DISABLED =
+      "Natural language querying is disabled via app.framework.ai.natural-language-query-enabled=false";
 }

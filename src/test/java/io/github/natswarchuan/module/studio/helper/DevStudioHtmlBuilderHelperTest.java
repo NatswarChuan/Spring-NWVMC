@@ -57,6 +57,8 @@ class DevStudioHtmlBuilderHelperTest {
     assertThat(html).contains("/api/v1/students");
     assertThat(html).contains("/api/v1/students/schema/typescript");
     assertThat(html).contains("/api/v1/students/schema/json");
+    assertThat(html).contains("/system/studio/eject?target=Student");
+    assertThat(html).contains("#047857");
     assertThat(html).contains("Live In-Browser API Tester");
     assertThat(html).contains("loadCreateProductPreset()");
     assertThat(html).doesNotContain("\\\"skuCode\\\"");

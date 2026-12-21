@@ -157,8 +157,14 @@ public final class DynamicCriteriaPredicateBuilderHelper {
       final DynamicQueryRequestDto queryRequest) {
     final String pattern = CriteriaPredicateOperatorUtil.buildSearchLikePattern(queryRequest);
     final List<String> targetFields = resolveSearchTargetFields(root, queryRequest);
+    final boolean explicitSearchFields = !queryRequest.getSearchFields().isEmpty();
     final List<Predicate> orPredicates = new ArrayList<>();
     for (final String fieldPath : targetFields) {
+      if (!explicitSearchFields) {
+        if (!joinAndSortHelper.isFieldPathReadable(root.getJavaType(), fieldPath)) {
+          continue;
+        }
+      }
       final Path<String> path = resolveAttributePath(root, fieldPath);
       if (Objects.equals(path.getJavaType(), String.class)) {
         orPredicates.add(

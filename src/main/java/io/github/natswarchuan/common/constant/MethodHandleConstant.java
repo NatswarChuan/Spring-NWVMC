@@ -72,6 +72,13 @@ public final class MethodHandleConstant {
   /** Single-argument arity threshold for standard JavaBean setter methods. */
   public static final int SETTER_PARAM_COUNT = 1;
 
+  /** System property set by GraalVM Native Image at build/runtime. */
+  public static final String PROPERTY_NATIVE_IMAGE_CODE = "org.graalvm.nativeimage.imagecode";
+
+  /** Debug log message emitted when skipping LambdaMetafactory inside a native image. */
+  public static final String LOG_NATIVE_IMAGE_LAMBDA_SKIP =
+      "Skipping LambdaMetafactory inside native image for {}; using MethodHandle fallback";
+
   /** Erased SAM method signature for {@link Function#apply}. */
   public static final MethodType SAM_FUNCTION_TYPE =
       MethodType.methodType(Object.class, Object.class);

@@ -124,6 +124,72 @@ public final class DevStudioI18nConstant {
   /** Message key for JS error prefix. */
   public static final String KEY_JS_ERROR = "studio.js.error";
 
+  /** Message key for diagnostics bar locale label. */
+  public static final String KEY_DIAG_LOCALE = "studio.diag.locale";
+
+  /** Message key for diagnostics bar direction label. */
+  public static final String KEY_DIAG_DIR = "studio.diag.dir";
+
+  /** Message key for diagnostics bar bundle count label. */
+  public static final String KEY_DIAG_BUNDLES = "studio.diag.bundles";
+
+  /** Message key for diagnostics bar missing keys label. */
+  public static final String KEY_DIAG_MISSING = "studio.diag.missing";
+
+  /** Message key for Copy Token action button. */
+  public static final String KEY_BTN_COPY_TOKEN = "studio.tester.btn.copy_token";
+
+  /** Message key for Copy cURL action button. */
+  public static final String KEY_BTN_COPY_CURL = "studio.tester.btn.copy_curl";
+
+  /** Message key for Eject Code action button. */
+  public static final String KEY_BTN_EJECT = "studio.card.btn.eject";
+
+  /** Message key for HTTP method selector aria-label. */
+  public static final String KEY_ARIA_METHOD = "studio.aria.method";
+
+  /** Message key for JWT input aria-label. */
+  public static final String KEY_ARIA_JWT = "studio.aria.jwt";
+
+  /** Message key for target URL input aria-label. */
+  public static final String KEY_ARIA_URL = "studio.aria.url";
+
+  /** Message key for JSON body textarea aria-label. */
+  public static final String KEY_ARIA_BODY = "studio.aria.body";
+
+  /** Default English diagnostics locale label. */
+  public static final String DEF_DIAG_LOCALE = "i18n DX \u00b7 Locale";
+
+  /** Default English diagnostics direction label. */
+  public static final String DEF_DIAG_DIR = "Dir";
+
+  /** Default English diagnostics bundle count label. */
+  public static final String DEF_DIAG_BUNDLES = "Bundles";
+
+  /** Default English diagnostics missing keys label. */
+  public static final String DEF_DIAG_MISSING = "Missing keys";
+
+  /** Default English Copy Token button label. */
+  public static final String DEF_BTN_COPY_TOKEN = "Copy Token";
+
+  /** Default English Copy cURL button label. */
+  public static final String DEF_BTN_COPY_CURL = "Copy cURL";
+
+  /** Default English Eject Code button label. */
+  public static final String DEF_BTN_EJECT = "Eject Code";
+
+  /** Default English HTTP method aria-label. */
+  public static final String DEF_ARIA_METHOD = "HTTP Method";
+
+  /** Default English JWT input aria-label. */
+  public static final String DEF_ARIA_JWT = "Bearer JWT Token";
+
+  /** Default English target URL aria-label. */
+  public static final String DEF_ARIA_URL = "Endpoint URL";
+
+  /** Default English JSON body aria-label. */
+  public static final String DEF_ARIA_BODY = "JSON Request Body";
+
   /** Default English controller grid section heading. */
   public static final String DEF_SECTION_CONTROLLERS = "Active Controller Proxies & Endpoints";
 
@@ -138,10 +204,10 @@ public final class DevStudioI18nConstant {
   public static final String DEF_LANG_LABEL = "Language";
 
   /** Default endpoint count value interpolated into Studio card badges. */
-  public static final String DEF_CARD_ENDPOINT_COUNT = "38";
+  public static final String DEF_CARD_ENDPOINT_COUNT = "40";
 
   /** Formatted fallback English card endpoint badge matching bundle pattern. */
-  public static final String DEF_CARD_BADGE_FALLBACK = "38 Endpoints";
+  public static final String DEF_CARD_BADGE_FALLBACK = "40 Endpoints";
 
   /** Default English card endpoint badge pattern. */
   public static final String DEF_CARD_BADGE = "{0} Endpoints";

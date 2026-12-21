@@ -6,7 +6,9 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.webhook.constant.WebhookConstant;
 import io.github.natswarchuan.module.webhook.dto.WebhookDeliveryReceiptDto;
 import io.github.natswarchuan.module.webhook.dto.WebhookDispatchRequestDto;
+import io.github.natswarchuan.module.webhook.util.PinnedWebhookHttpUtil;
 import io.github.natswarchuan.module.webhook.util.WebhookSsrfGuardUtil;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -58,11 +60,13 @@ public final class JavaHttpClientWebhookTransportProvider implements WebhookHttp
     Objects.requireNonNull(request);
     final long startTime = request.getStartTimeMs();
     try {
-      WebhookSsrfGuardUtil.assertDispatchSafe(request.getEndpointUrl(), allowLoopback);
-      final HttpRequest httpRequest = buildSignedPostRequest(request);
-      final HttpResponse<Void> response =
-          httpClient.send(httpRequest, HttpResponse.BodyHandlers.discarding());
-      return mapHttpResponseToReceipt(request, response.statusCode(), startTime);
+      final InetAddress pinnedAddress =
+          WebhookSsrfGuardUtil.resolveAndValidatePinnedAddress(
+              request.getEndpointUrl(), allowLoopback);
+      final URI targetUri = URI.create(request.getEndpointUrl().trim());
+      final int statusCode =
+          PinnedWebhookHttpUtil.executePinnedPost(targetUri, pinnedAddress, request);
+      return mapHttpResponseToReceipt(request, statusCode, startTime);
     } catch (final Exception ex) {
       if (ex instanceof InterruptedException) {
         Thread.currentThread().interrupt();

@@ -2,7 +2,9 @@ package io.github.natswarchuan.module.security.helper;
 
 import io.github.natswarchuan.common.dto.AiQueryExecutionResultDto;
 import io.github.natswarchuan.common.response.PageResponse;
-import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.module.security.dto.FieldMaskingTraversalDto;
+import io.github.natswarchuan.module.security.helper.FieldMaskingExecutionHelper;
+import io.github.natswarchuan.module.security.util.FieldMaskingGraphUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.FieldSecurity;
@@ -204,27 +206,22 @@ public final class FieldSecurityMaskingHelper {
     if (Objects.isNull(items)) {
       return;
     }
+    final FieldMaskingTraversalDto state = FieldMaskingTraversalDto.create(userRoles);
     for (final Object item : items) {
-      maskSingleObject(item, userRoles);
+      FieldMaskingGraphUtil.maskObjectGraph(this.executionHelper, item, state);
     }
   }
 
   /**
    * Inspects declared fields via cached metadata lookups and applies annotation, human-policy, and
-   * dynamic database permission masks.
+   * dynamic database permission masks recursively across expanded child relations.
    *
    * @param target object instance to inspect
    * @param userRoles active caller authorities
    */
   public void maskSingleObject(final Object target, final Set<String> userRoles) {
-    if (Objects.isNull(target)) {
-      return;
-    }
-    for (final Field field :
-        ReflectionMetadataCacheUtil.resolveAnnotatedFields(target.getClass(), FieldSecurity.class)) {
-      this.executionHelper.evaluateAnnotationMask(target, field, userRoles);
-    }
-    this.executionHelper.evaluateDynamicHierarchyMasks(target, userRoles);
+    FieldMaskingGraphUtil.maskObjectGraph(
+        this.executionHelper, target, FieldMaskingTraversalDto.create(userRoles));
   }
 
   /**

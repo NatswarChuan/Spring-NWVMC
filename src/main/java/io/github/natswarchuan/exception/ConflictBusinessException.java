@@ -31,4 +31,17 @@ public class ConflictBusinessException extends BaseBusinessException {
     );
     this.conflictField = conflictField;
   }
+
+  /**
+   * Initializes a new conflict exception carrying an explicit error code key.
+   *
+   * @param errorCode localized i18n error code key
+   * @param conflictField name of the conflicting header, field, or constraint
+   * @param detailMessage human-readable description of the conflict cause
+   */
+  public ConflictBusinessException(
+      final String errorCode, final String conflictField, final String detailMessage) {
+    super(StandardHttpStatus.CONFLICT, errorCode, List.of(conflictField, detailMessage));
+    this.conflictField = conflictField;
+  }
 }

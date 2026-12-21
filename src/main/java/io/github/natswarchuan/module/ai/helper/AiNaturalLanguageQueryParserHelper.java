@@ -10,9 +10,13 @@ import io.github.natswarchuan.common.dto.AiQueryRequestDto;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.EntityMetadataDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
+import io.github.natswarchuan.config.properties.AiEngineProperties;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.core.service.DynamicEntityCrudService;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
+import io.github.natswarchuan.module.ai.util.AiQueryResponseUtil;
 import io.github.natswarchuan.module.ai.util.AiRegexPatternCacheUtil;
+import io.github.natswarchuan.module.security.helper.EntitySecurityEvaluatorHelper;
 import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import io.github.natswarchuan.module.security.helper.RowLevelSecurityFilterHelper;
 import io.github.natswarchuan.module.security.helper.TenantSecurityFilterHelper;
@@ -42,13 +46,14 @@ public final class AiNaturalLanguageQueryParserHelper {
   private final TenantSecurityFilterHelper tenantSecurityFilterHelper;
   private final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper;
   private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+  private final EntitySecurityEvaluatorHelper entitySecurityEvaluatorHelper;
 
   /** Backward-compatible constructor for tests without security filter helpers. */
   public AiNaturalLanguageQueryParserHelper(
       final DynamicEntityCrudService crudService,
       final EntityMetadataIntrospectorHelper metadataHelper,
       final ControllerToApiProperties frameworkProperties) {
-    this(crudService, metadataHelper, frameworkProperties, null, null, null);
+    this(crudService, metadataHelper, frameworkProperties, null, null, null, null);
   }
 
   /** Backward-compatible constructor wiring tenant and RLS filters without field guard. */
@@ -64,10 +69,11 @@ public final class AiNaturalLanguageQueryParserHelper {
         frameworkProperties,
         tenantSecurityFilterHelper,
         rowLevelSecurityFilterHelper,
+        null,
         null);
   }
 
-  /** Primary DI constructor enforcing tenant, RLS, and {@code @FieldSecurity} on AI queries. */
+  /** Backward-compatible constructor enforcing tenant, RLS, and {@code @FieldSecurity}. */
   public AiNaturalLanguageQueryParserHelper(
       final DynamicEntityCrudService crudService,
       final EntityMetadataIntrospectorHelper metadataHelper,
@@ -75,12 +81,32 @@ public final class AiNaturalLanguageQueryParserHelper {
       final TenantSecurityFilterHelper tenantSecurityFilterHelper,
       final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper,
       final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this(
+        crudService,
+        metadataHelper,
+        frameworkProperties,
+        tenantSecurityFilterHelper,
+        rowLevelSecurityFilterHelper,
+        fieldSecurityMaskingHelper,
+        null);
+  }
+
+  /** Primary DI constructor enforcing RBAC, tenant, RLS, masking, and AI feature flags. */
+  public AiNaturalLanguageQueryParserHelper(
+      final DynamicEntityCrudService crudService,
+      final EntityMetadataIntrospectorHelper metadataHelper,
+      final ControllerToApiProperties frameworkProperties,
+      final TenantSecurityFilterHelper tenantSecurityFilterHelper,
+      final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper,
+      final EntitySecurityEvaluatorHelper entitySecurityEvaluatorHelper) {
     this.crudService = crudService;
     this.metadataHelper = metadataHelper;
     this.frameworkProperties = frameworkProperties;
     this.tenantSecurityFilterHelper = tenantSecurityFilterHelper;
     this.rowLevelSecurityFilterHelper = rowLevelSecurityFilterHelper;
     this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+    this.entitySecurityEvaluatorHelper = entitySecurityEvaluatorHelper;
   }
 
   /**
@@ -95,10 +121,15 @@ public final class AiNaturalLanguageQueryParserHelper {
       final Class<T> entityClass,
       final AiQueryRequestDto requestDto) {
     log.info(LogConstant.START_METHOD_WITH_PARAM, AiConstant.OP_AI_NL_QUERY, entityClass.getSimpleName());
+    assertNaturalLanguageQueryEnabled();
+    if (Objects.nonNull(entitySecurityEvaluatorHelper)) {
+      entitySecurityEvaluatorHelper.evaluateSecurity(entityClass, AiConstant.METHOD_AI_QUERY);
+    }
 
     final DynamicQueryRequestDto queryDto = translatePromptToDynamicQuery(entityClass, requestDto);
     final DynamicQueryRequestDto securedQuery = applySecurityFilters(entityClass, queryDto);
-    final PageResponse<T> pageResponse = crudService.findPage(entityClass, securedQuery);
+    final PageResponse<T> rawPage = crudService.findPage(entityClass, securedQuery);
+    final PageResponse<T> pageResponse = detachAndMaskPage(rawPage);
 
     final String interpretation = generateExplanation(entityClass, securedQuery);
     log.info(LogConstant.FINISH_METHOD, AiConstant.OP_AI_NL_QUERY);
@@ -108,6 +139,30 @@ public final class AiNaturalLanguageQueryParserHelper {
         .appliedFilters(securedQuery.getFilters())
         .pageData(pageResponse)
         .build();
+  }
+
+  /** Fails closed when AI engine or natural-language querying is disabled in properties. */
+  public void assertNaturalLanguageQueryEnabled() {
+    if (Objects.isNull(frameworkProperties)) {
+      return;
+    }
+    final AiEngineProperties aiProps = frameworkProperties.getAi();
+    if (Objects.isNull(aiProps)) {
+      return;
+    }
+    if (!aiProps.isEnabled()) {
+      throw new AccessDeniedBusinessException(
+          AiConstant.OP_AI_NL_QUERY, AiConstant.MSG_AI_DISABLED);
+    }
+    if (!aiProps.isNaturalLanguageQueryEnabled()) {
+      throw new AccessDeniedBusinessException(
+          AiConstant.OP_AI_NL_QUERY, AiConstant.MSG_NL_QUERY_DISABLED);
+    }
+  }
+
+  /** Detaches and applies caller-scoped {@code @FieldSecurity} masking to AI query results. */
+  public <T> PageResponse<T> detachAndMaskPage(final PageResponse<T> rawPage) {
+    return AiQueryResponseUtil.detachAndMaskPage(rawPage, fieldSecurityMaskingHelper);
   }
 
   /** Applies active multi-tenant and Row-Level Security filters to AI query criteria. */
@@ -137,8 +192,7 @@ public final class AiNaturalLanguageQueryParserHelper {
     final List<FilterCriteriaDto> filters = new ArrayList<>();
     final EntityMetadataDto metadata = metadataHelper.extractEntityMetadata(entityClass);
 
-    final String rawPrompt = requestDto.getPrompt();
-    final String prompt = normalizePrompt(rawPrompt);
+    final String prompt = normalizePrompt(requestDto.getPrompt());
 
     if (Objects.nonNull(metadata.getBasicFields())) {
       for (final String field : metadata.getBasicFields()) {
@@ -175,7 +229,7 @@ public final class AiNaturalLanguageQueryParserHelper {
       final String field,
       final List<FilterCriteriaDto> filters) {
     final String lowerField = field.toLowerCase(Locale.ROOT);
-    if (!prompt.contains(lowerField)) {
+    if (!AiRegexPatternCacheUtil.containsWholeFieldToken(prompt, lowerField)) {
       return;
     }
     AiRegexPatternCacheUtil.detectFieldOperators(prompt, lowerField, field, filters);
@@ -226,19 +280,8 @@ public final class AiNaturalLanguageQueryParserHelper {
     return rawPrompt.toLowerCase(Locale.ROOT).trim();
   }
 
-  /**
-   * Builds human-readable narrative explaining interpreted query filters.
-   *
-   * @param entityClass target entity class
-   * @param queryDto dynamic query DTO
-   * @return explanation string
-   */
+  /** Builds human-readable narrative explaining interpreted query filters. */
   public String generateExplanation(final Class<?> entityClass, final DynamicQueryRequestDto queryDto) {
-    final StringBuilder sb = new StringBuilder();
-    sb.append(CommonConstant.STR_NATURAL_LANGUAGE_QUERY_TRANSLATED_FO);
-    sb.append(entityClass.getSimpleName());
-    sb.append(CommonConstant.STR_WITH_FILTER_COUNT);
-    sb.append(queryDto.getFilters().size());
-    return sb.toString();
+    return AiQueryResponseUtil.generateExplanation(entityClass, queryDto);
   }
 }

@@ -3,6 +3,7 @@ package io.github.natswarchuan.config.resolver;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ResolverConstant;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
 import io.github.natswarchuan.common.util.AutoResolverTargetGuardUtil;
 import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
@@ -31,6 +32,18 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public class AutoVariableMethodArgumentResolver implements DynamicMethodArgumentResolver {
+
+  private final ControllerToApiProperties frameworkProperties;
+
+  /** Default constructor keeping backward compatibility with standalone resolver instantiation. */
+  public AutoVariableMethodArgumentResolver() {
+    this(null);
+  }
+
+  /** DI constructor honoring {@code app.framework.aop.fail-fast-missing-parameters-flag}. */
+  public AutoVariableMethodArgumentResolver(final ControllerToApiProperties frameworkProperties) {
+    this.frameworkProperties = frameworkProperties;
+  }
 
   /** {@inheritDoc} */
   @Override
@@ -104,7 +117,7 @@ public class AutoVariableMethodArgumentResolver implements DynamicMethodArgument
    * @param webRequest native request
    * @return map of URI variables or null
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public Map<String, String> extractUriTemplateVariables(final Object webRequest) {
     if (Objects.isNull(webRequest)) {
       return null;
@@ -170,8 +183,19 @@ public class AutoVariableMethodArgumentResolver implements DynamicMethodArgument
       return valueAttr;
     }
     final String reflected = extractParameterName(parameter);
-    AutoResolverTargetGuardUtil.warnIfMissingParametersFlag(reflected);
+    AutoResolverTargetGuardUtil.handleMissingParametersFlag(reflected, resolveFailFastParameters());
     return reflected;
+  }
+
+  /** Reads optional {@code failFastMissingParametersFlag} from injected framework properties. */
+  public boolean resolveFailFastParameters() {
+    if (Objects.isNull(this.frameworkProperties)) {
+      return false;
+    }
+    if (Objects.isNull(this.frameworkProperties.getAop())) {
+      return false;
+    }
+    return this.frameworkProperties.getAop().isFailFastMissingParametersFlag();
   }
 
   /**

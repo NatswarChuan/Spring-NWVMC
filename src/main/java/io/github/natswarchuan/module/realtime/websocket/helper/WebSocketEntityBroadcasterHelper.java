@@ -4,7 +4,9 @@ package io.github.natswarchuan.module.realtime.websocket.helper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.annotation.MultiTenant;
 import io.github.natswarchuan.module.realtime.websocket.constant.WebSocketStompConstant;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import java.lang.reflect.Method;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -71,6 +73,25 @@ public final class WebSocketEntityBroadcasterHelper {
   }
 
   /**
+   * Broadcasts an entity lifecycle event using tenant-namespaced topics when {@code entityClass}
+   * carries {@link MultiTenant} and a tenant context is bound.
+   */
+  public void broadcastEntityEvent(
+      final Class<?> entityClass, final String eventType, final Object payload) {
+    if (Objects.isNull(entityClass)) {
+      return;
+    }
+    if (Objects.isNull(eventType)) {
+      return;
+    }
+    if (Objects.isNull(messagingTemplate)) {
+      return;
+    }
+    final String topicDestination = buildTopicDestination(entityClass, eventType);
+    dispatchToDestination(topicDestination, entityClass.getSimpleName(), payload);
+  }
+
+  /**
    * Broadcasts an entity lifecycle event to the corresponding STOMP topic destination.
    *
    * @param entityName simple entity class name (e.g. Product, Order)
@@ -91,6 +112,12 @@ public final class WebSocketEntityBroadcasterHelper {
       return;
     }
     final String topicDestination = buildTopicDestination(entityName, eventType);
+    dispatchToDestination(topicDestination, entityName, payload);
+  }
+
+  /** Dispatches serialized payload onto the computed STOMP destination reflectively. */
+  public void dispatchToDestination(
+      final String topicDestination, final String entityName, final Object payload) {
     log.info(WebSocketStompConstant.LOG_START_WS_BROADCAST, topicDestination, entityName);
     try {
       final Method sendMethod = findConvertAndSendMethod(messagingTemplate.getClass());
@@ -104,6 +131,29 @@ public final class WebSocketEntityBroadcasterHelper {
   }
 
   /**
+   * Builds {@code /topic/{tenantId}/{entity}/{event}} for {@link MultiTenant} entities with a
+   * bound tenant, or {@code /topic/{entity}/{event}} for global entities.
+   */
+  public String buildTopicDestination(final Class<?> entityClass, final String eventType) {
+    final String baseSuffix = buildRelativeTopicSuffix(entityClass.getSimpleName(), eventType);
+    if (!entityClass.isAnnotationPresent(MultiTenant.class)) {
+      return WebSocketStompConstant.TOPIC_PREFIX + CommonConstant.SLASH_SEPARATOR + baseSuffix;
+    }
+    final String tenantId = TenantContextHolder.getTenantId();
+    if (Objects.isNull(tenantId)) {
+      return WebSocketStompConstant.TOPIC_PREFIX + CommonConstant.SLASH_SEPARATOR + baseSuffix;
+    }
+    if (tenantId.isBlank()) {
+      return WebSocketStompConstant.TOPIC_PREFIX + CommonConstant.SLASH_SEPARATOR + baseSuffix;
+    }
+    return WebSocketStompConstant.TOPIC_PREFIX
+        + CommonConstant.SLASH_SEPARATOR
+        + tenantId.trim()
+        + CommonConstant.SLASH_SEPARATOR
+        + baseSuffix;
+  }
+
+  /**
    * Constructs the full topic destination path for an entity lifecycle event.
    *
    * @param entityName simple entity class name
@@ -111,11 +161,18 @@ public final class WebSocketEntityBroadcasterHelper {
    * @return formatted STOMP topic URI path
    */
   public String buildTopicDestination(final String entityName, final String eventType) {
+    return WebSocketStompConstant.TOPIC_PREFIX
+        + CommonConstant.SLASH_SEPARATOR
+        + buildRelativeTopicSuffix(entityName, eventType);
+  }
+
+  /** Builds lowercase {@code {entity}/{event}} suffix stripping redundant {@code entity} prefix. */
+  public String buildRelativeTopicSuffix(final String entityName, final String eventType) {
     final String lowerEntity = entityName.toLowerCase();
     String lowerEvent = eventType.toLowerCase();
     if (lowerEvent.startsWith(CommonConstant.STR_ENTITY)) {
       lowerEvent = lowerEvent.substring(CommonConstant.STR_ENTITY.length());
     }
-    return WebSocketStompConstant.TOPIC_PREFIX + CommonConstant.SLASH_SEPARATOR + lowerEntity + CommonConstant.SLASH_SEPARATOR + lowerEvent;
+    return lowerEntity + CommonConstant.SLASH_SEPARATOR + lowerEvent;
   }
 }

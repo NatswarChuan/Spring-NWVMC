@@ -280,9 +280,13 @@ public final class IdempotentEntryComputationUtil {
     log.debug(LogConstant.FINISH_METHOD, IdempotentConstant.OP_THROW_AOP_CONFLICT);
     if (Objects.equals(existing.getStatus(), IdempotentConstant.STATUS_PROCESSING)) {
       throw new ConflictBusinessException(
-          AopConstant.HEADER_IDEMPOTENCY_KEY, ErrorConstant.MSG_CONCURRENT_IDEMPOTENT_IN_FLIGHT);
+          ErrorConstant.ERR_CONCURRENT_IDEMPOTENT_IN_FLIGHT,
+          AopConstant.HEADER_IDEMPOTENCY_KEY,
+          ErrorConstant.MSG_CONCURRENT_IDEMPOTENT_IN_FLIGHT);
     }
     throw new ConflictBusinessException(
-        AopConstant.HEADER_IDEMPOTENCY_KEY, AopConstant.MSG_IDEMPOTENCY_CONFLICT);
+        ErrorConstant.ERR_IDEMPOTENCY_CONFLICT,
+        AopConstant.HEADER_IDEMPOTENCY_KEY,
+        AopConstant.MSG_IDEMPOTENCY_CONFLICT);
   }
 }

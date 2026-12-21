@@ -26,6 +26,45 @@ public final class FieldSecurityQueryGuardUtil {
   }
 
   /**
+   * Non-throwing check returning {@code true} when every segment of {@code fieldPath} is readable
+   * by the active caller.
+   *
+   * @param maskingHelper active field-security helper (nullable in isolated unit tests)
+   * @param rootClass root JPA entity class
+   * @param fieldPath dot-separated attribute path
+   * @return {@code true} when caller may read/search/filter every segment
+   */
+  public static boolean isFieldPathReadable(
+      final FieldSecurityMaskingHelper maskingHelper,
+      final Class<?> rootClass,
+      final String fieldPath) {
+    if (Objects.isNull(maskingHelper)) {
+      return true;
+    }
+    if (Objects.isNull(rootClass)) {
+      return true;
+    }
+    if (Objects.isNull(fieldPath)) {
+      return false;
+    }
+    if (fieldPath.isBlank()) {
+      return false;
+    }
+    final String[] segments = fieldPath.split(CommonConstant.DOT_REGEX);
+    Class<?> currentClass = rootClass;
+    for (final String segment : segments) {
+      if (Objects.isNull(currentClass)) {
+        return true;
+      }
+      if (!maskingHelper.canCallerViewField(currentClass, segment)) {
+        return false;
+      }
+      currentClass = resolveNextSegmentClass(currentClass, segment);
+    }
+    return true;
+  }
+
+  /**
    * Asserts that every segment of {@code fieldPath} on {@code rootClass} is viewable by the caller.
    *
    * @param maskingHelper active field-security helper (nullable in isolated unit tests)

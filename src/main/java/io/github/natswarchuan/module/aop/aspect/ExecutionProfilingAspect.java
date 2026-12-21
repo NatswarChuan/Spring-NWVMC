@@ -14,7 +14,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import io.github.natswarchuan.core.annotation.AutoComponent;
-import org.springframework.core.annotation.Order;
+import jakarta.annotation.Priority;
 
 /**
  * Aspect measuring execution latency of dynamic proxy controller actions
@@ -27,7 +27,7 @@ import org.springframework.core.annotation.Order;
 @Slf4j
 @Aspect
 @AutoComponent
-@Order(AspectOrderConstant.ORDER_EXECUTION_PROFILING)
+@Priority(AspectOrderConstant.ORDER_EXECUTION_PROFILING)
 @RequiredArgsConstructor
 public class ExecutionProfilingAspect {
 

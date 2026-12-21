@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.RateLimitConstant;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import java.util.Objects;
 
@@ -147,21 +148,46 @@ public final class RateLimitPartitionUtil {
     return !value.isBlank();
   }
 
-  /**
-   * Resolves the client IP partition key from {@code X-Forwarded-For} or remote address.
-   *
-   * @param request active dynamic HTTP request (may be {@code null})
-   * @return resolved client IP or {@code null} when outside HTTP context
-   */
+  /** Resolves client IP safely ignoring spoofed {@code X-Forwarded-For} headers by default. */
   public static String resolveClientIp(final DynamicHttpRequest request) {
+    return resolveClientIp(request, false);
+  }
+
+  /** Resolves client IP honoring {@code X-Forwarded-For} only when explicitly trusted. */
+  public static String resolveClientIp(
+      final DynamicHttpRequest request, final boolean trustForwardedHeaders) {
     if (Objects.isNull(request)) {
       return null;
     }
-    final String forwardedFor = request.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR);
-    if (isPresentText(forwardedFor)) {
-      return extractFirstForwardedIp(forwardedFor);
+    if (trustForwardedHeaders) {
+      final String forwardedFor = request.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR);
+      if (isPresentText(forwardedFor)) {
+        return extractFirstForwardedIp(forwardedFor);
+      }
     }
     return request.getRemoteAddr();
+  }
+
+  /** Reads {@code security.trustForwardedHeaders} safely, defaulting to {@code false}. */
+  public static boolean isForwardedHeaderTrusted(final ControllerToApiProperties properties) {
+    if (Objects.isNull(properties)) {
+      return false;
+    }
+    if (Objects.isNull(properties.getSecurity())) {
+      return false;
+    }
+    return properties.getSecurity().isTrustForwardedHeaders();
+  }
+
+  /** Returns {@code true} when an unauthenticated caller tries to partition on raw {@code X-API-Key}. */
+  public static boolean isUntrustedApiKeyHeader(final String lookupKey) {
+    if (Objects.isNull(lookupKey)) {
+      return false;
+    }
+    if (!RateLimitConstant.HEADER_API_KEY.equalsIgnoreCase(lookupKey)) {
+      return false;
+    }
+    return !SecurityRuntimeBridge.isAuthenticated();
   }
 
   /**

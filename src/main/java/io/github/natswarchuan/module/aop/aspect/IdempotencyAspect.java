@@ -4,6 +4,7 @@ package io.github.natswarchuan.module.aop.aspect;
 import io.github.natswarchuan.common.constant.AopConstant;
 import io.github.natswarchuan.common.constant.AspectOrderConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
@@ -20,7 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
-import org.springframework.core.annotation.Order;
+import jakarta.annotation.Priority;
 
 /**
  * Aspect enforcing distributed idempotency semantics using HTTP {@code X-Idempotency-Key} backed
@@ -35,7 +36,7 @@ import org.springframework.core.annotation.Order;
 @Slf4j
 @Aspect
 @AutoComponent
-@Order(AspectOrderConstant.ORDER_IDEMPOTENCY)
+@Priority(AspectOrderConstant.ORDER_IDEMPOTENCY)
 public class IdempotencyAspect {
 
   private final ControllerToApiProperties frameworkProperties;
@@ -106,7 +107,7 @@ public class IdempotencyAspect {
     final String scopedKey =
         IdempotencyKeyResolutionUtil.buildScopedKey(
             IdempotencyAspectUtil.resolveJoinPointScope(joinPoint), key);
-    final String claimToken = checkAndRegisterKeyWithToken(scopedKey, effectiveTtl);
+    final String claimToken = checkAndRegisterKeyWithToken(scopedKey, effectiveTtl, headerName);
     try {
       final Object result = joinPoint.proceed();
       markKeyCompletedWithToken(scopedKey, effectiveTtl, claimToken);
@@ -137,11 +138,31 @@ public class IdempotencyAspect {
    * @throws ConflictBusinessException if key is in-flight or within TTL window
    */
   public String checkAndRegisterKeyWithToken(final String key, final long ttlSeconds) {
+    return checkAndRegisterKeyWithToken(key, ttlSeconds, AopConstant.HEADER_IDEMPOTENCY_KEY);
+  }
+
+  /**
+   * Validates key existence with explicit header name for actionable 409 conflict messages.
+   *
+   * @param key idempotency key token
+   * @param ttlSeconds configured TTL duration in seconds
+   * @param headerName active idempotency HTTP header name
+   * @return exclusive UUIDv7 fencing token bound to this execution
+   */
+  public String checkAndRegisterKeyWithToken(
+      final String key, final long ttlSeconds, final String headerName) {
     log.debug(LogConstant.START_METHOD_WITH_PARAM, AopConstant.OP_IDEMPOTENCY, key);
-    final String claimToken = idempotencyStoreProvider.claimInFlightKeyWithToken(key, ttlSeconds);
+    final String claimToken;
+    try {
+      claimToken = idempotencyStoreProvider.claimInFlightKeyWithToken(key, ttlSeconds);
+    } catch (final ConflictBusinessException ex) {
+      throw IdempotencyAspectUtil.rethrowWithHeaderName(ex, headerName);
+    }
     if (Objects.isNull(claimToken)) {
       throw new ConflictBusinessException(
-          AopConstant.HEADER_IDEMPOTENCY_KEY, AopConstant.MSG_IDEMPOTENCY_CONFLICT);
+          ErrorConstant.ERR_IDEMPOTENCY_CONFLICT,
+          headerName,
+          AopConstant.MSG_IDEMPOTENCY_CONFLICT);
     }
     log.debug(LogConstant.FINISH_METHOD, AopConstant.OP_IDEMPOTENCY);
     return claimToken;
@@ -206,34 +227,19 @@ public class IdempotencyAspect {
     removeKeyOnFailureWithToken(key, null);
   }
 
-  /**
-   * Cleans up token on failure only when matching {@code claimToken} owns the active slot.
-   *
-   * @param key idempotency key token
-   * @param claimToken exclusive UUIDv7 claim token (nullable for legacy unfenced calls)
-   */
+  /** Cleans up token on failure when matching {@code claimToken} owns the active slot. */
   public void removeKeyOnFailureWithToken(final String key, final String claimToken) {
     if (Objects.nonNull(key)) {
       idempotencyStoreProvider.removeInFlightKeyOnFailureWithToken(key, claimToken);
     }
   }
 
-  /**
-   * Resolves effective {@link Idempotent} metadata with method precedence over declaring target.
-   *
-   * @param joinPoint intercepted AOP join point
-   * @return resolved {@link Idempotent} annotation or {@code null}
-   */
+  /** Resolves effective {@link Idempotent} metadata with method precedence. */
   public Idempotent resolveEffectiveIdempotent(final ProceedingJoinPoint joinPoint) {
     return IdempotencyAspectUtil.resolveEffectiveIdempotent(joinPoint);
   }
 
-  /**
-   * Resolves HTTP header name from {@link Idempotent} or framework default header.
-   *
-   * @param idempotent annotation metadata (nullable)
-   * @return HTTP header name containing the idempotency token
-   */
+  /** Resolves HTTP header name from {@link Idempotent} or framework default header. */
   public String resolveHeaderName(final Idempotent idempotent) {
     return IdempotencyAspectUtil.resolveHeaderName(idempotent);
   }
@@ -274,33 +280,13 @@ public class IdempotencyAspect {
     return IdempotencyKeyResolutionUtil.extractIdempotencyKey(request, headerName);
   }
 
-  /**
-   * Resolves configured default time-to-live duration in seconds.
-   *
-   * @return ttl duration in seconds
-   */
+  /** Resolves configured default time-to-live duration in seconds. */
   public long resolveTtlSeconds() {
-    if (Objects.isNull(frameworkProperties)) {
-      return AopConstant.DEFAULT_IDEMPOTENCY_TTL_SECONDS;
-    }
-    if (Objects.isNull(frameworkProperties.getAop())) {
-      return AopConstant.DEFAULT_IDEMPOTENCY_TTL_SECONDS;
-    }
-    return frameworkProperties.getAop().getIdempotencyTtlSeconds();
+    return IdempotencyAspectUtil.resolveTtlSeconds(frameworkProperties);
   }
 
-  /**
-   * Checks whether idempotency feature is enabled globally.
-   *
-   * @return {@code true} if active
-   */
+  /** Checks whether idempotency key enforcement is active for the current properties. */
   public boolean isIdempotencyActive() {
-    if (Objects.isNull(frameworkProperties)) {
-      return false;
-    }
-    if (Objects.isNull(frameworkProperties.getAop())) {
-      return false;
-    }
-    return frameworkProperties.getAop().isIdempotencyEnabled();
+    return IdempotencyAspectUtil.isIdempotencyActive(frameworkProperties);
   }
 }

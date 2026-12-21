@@ -3,12 +3,11 @@ package io.github.natswarchuan.common.util;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.CustomQuery;
+import jakarta.persistence.Tuple;
+import jakarta.persistence.TupleElement;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -132,11 +131,32 @@ public final class CustomSqlResultMappingUtil {
     if (targetClass.equals(Map.class)) {
       return row;
     }
+    if (row instanceof Tuple tuple) {
+      final Map<String, Object> tupleMap = extractTupleMap(tuple);
+      final Map<String, Object> normalized = normalizeMapKeys(tupleMap);
+      return objectMapper.convertValue(normalized, targetClass);
+    }
     if (row instanceof Map<?, ?> rawMap) {
       final Map<String, Object> normalizedMap = normalizeMapKeys((Map<String, Object>) rawMap);
       return objectMapper.convertValue(normalizedMap, targetClass);
     }
     return objectMapper.convertValue(row, targetClass);
+  }
+
+  /** Converts a JPA {@link Tuple} into an alias-keyed map cleanly without raw casts. */
+  public static Map<String, Object> extractTupleMap(final Tuple tuple) {
+    final Map<String, Object> values = new HashMap<>();
+    int idx = CommonConstant.ZERO;
+    for (final TupleElement<?> element : tuple.getElements()) {
+      final String alias = element.getAlias();
+      String key = String.valueOf(idx);
+      if (Objects.nonNull(alias)) {
+        key = alias;
+      }
+      values.put(key, tuple.get(idx));
+      idx = idx + CommonConstant.ONE;
+    }
+    return values;
   }
 
   /**
@@ -201,86 +221,31 @@ public final class CustomSqlResultMappingUtil {
     sb.append(c);
   }
 
-  /**
-   * Resolves target DTO class from {@link CustomQuery#resultClass()} or generic method return type.
-   *
-   * @param customQuery annotation descriptor
-   * @param method method descriptor
-   * @return target result class
-   */
+  /** Resolves target DTO class from {@link CustomQuery#resultClass()} or generic return type. */
   public static Class<?> resolveResultClass(
       final CustomQuery customQuery, final Method method) {
-    if (!customQuery.resultClass().equals(Void.class)) {
-      return customQuery.resultClass();
-    }
-    final Class<?> unwrapped = unwrapParameterizedReturnType(method.getGenericReturnType());
-    if (Objects.nonNull(unwrapped)) {
-      return unwrapped;
-    }
-    return method.getReturnType();
+    return CustomSqlReturnTypeUtil.resolveResultClass(customQuery, method);
   }
 
-  /** Unwraps nested generic type argument (e.g. {@code ApiResponse<List<Dto>>}) when concrete. */
-  public static Class<?> unwrapParameterizedReturnType(final Type returnType) {
-    if (!(returnType instanceof ParameterizedType pType)) {
-      return null;
-    }
-    final Type[] args = pType.getActualTypeArguments();
-    if (args.length <= CommonConstant.ZERO) {
-      return null;
-    }
-    final Type unwrappedInner = unwrapSingleGenericArgument(args[CommonConstant.ZERO]);
-    if (unwrappedInner instanceof Class<?> clazz) {
-      return clazz;
-    }
-    return null;
+  /** Unwraps nested generic type argument when concrete. */
+  public static Class<?> unwrapParameterizedReturnType(final java.lang.reflect.Type returnType) {
+    return CustomSqlReturnTypeUtil.unwrapParameterizedReturnType(returnType);
   }
 
-  /** Unwraps one nested level of {@link ParameterizedType} if present. */
-  public static Type unwrapSingleGenericArgument(final Type candidate) {
-    if (!(candidate instanceof ParameterizedType innerPType)) {
-      return candidate;
-    }
-    final Type[] innerArgs = innerPType.getActualTypeArguments();
-    if (innerArgs.length <= CommonConstant.ZERO) {
-      return candidate;
-    }
-    return innerArgs[CommonConstant.ZERO];
+  /** Unwraps one nested level of {@link java.lang.reflect.ParameterizedType} if present. */
+  public static java.lang.reflect.Type unwrapSingleGenericArgument(
+      final java.lang.reflect.Type candidate) {
+    return CustomSqlReturnTypeUtil.unwrapSingleGenericArgument(candidate);
   }
 
-  /**
-   * Checks whether the method return type represents a collection.
-   *
-   * @param method method descriptor
-   * @return {@code true} if returning a collection/list
-   */
+  /** Checks whether the method return type represents a collection. */
   public static boolean isCollectionReturnType(final Method method) {
-    if (Collection.class.isAssignableFrom(method.getReturnType())) {
-      return true;
-    }
-    final Type returnType = method.getGenericReturnType();
-    if (!(returnType instanceof ParameterizedType pType)) {
-      return false;
-    }
-    if (isRawCollectionType(pType.getRawType())) {
-      return true;
-    }
-    final Type[] args = pType.getActualTypeArguments();
-    if (args.length <= CommonConstant.ZERO) {
-      return false;
-    }
-    if (!(args[CommonConstant.ZERO] instanceof ParameterizedType innerPType)) {
-      return false;
-    }
-    return isRawCollectionType(innerPType.getRawType());
+    return CustomSqlReturnTypeUtil.isCollectionReturnType(method);
   }
 
-  /** Checks whether raw {@link Type} is assignable to {@link Collection}. */
-  public static boolean isRawCollectionType(final Type rawType) {
-    if (!(rawType instanceof Class<?> rawClass)) {
-      return false;
-    }
-    return Collection.class.isAssignableFrom(rawClass);
+  /** Checks whether raw {@link java.lang.reflect.Type} is assignable to collection. */
+  public static boolean isRawCollectionType(final java.lang.reflect.Type rawType) {
+    return CustomSqlReturnTypeUtil.isRawCollectionType(rawType);
   }
 }
 

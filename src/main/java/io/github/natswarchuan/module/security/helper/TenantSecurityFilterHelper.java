@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
+import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.MultiTenant;
@@ -171,13 +172,15 @@ public final class TenantSecurityFilterHelper {
    * @param entityClass managed domain entity class
    * @throws AccessDeniedBusinessException on missing tenant context or cross-tenant IDOR mismatch
    */
-  public <E> void assertTenantOwnership(final E entity, final Class<?> entityClass) {
-    if (Objects.isNull(entity)) {
+  public <E> void assertTenantOwnership(final E rawEntity, final Class<?> rawEntityClass) {
+    if (Objects.isNull(rawEntity)) {
       return;
     }
+    final Class<?> entityClass = resolveEffectiveClass(rawEntityClass, rawEntity);
     if (Objects.isNull(entityClass)) {
       return;
     }
+    final Object entity = JpaProxyUnwrapUtil.unwrapIfProxy(rawEntity);
     final MultiTenant multiTenant = entityClass.getAnnotation(MultiTenant.class);
     if (Objects.isNull(multiTenant)) {
       return;
@@ -198,6 +201,17 @@ public final class TenantSecurityFilterHelper {
           entityClass.getSimpleName(), LogConstant.OP_ASSERT_TENANT_OWNERSHIP);
     }
     log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_ASSERT_TENANT_OWNERSHIP);
+  }
+
+  /** Resolves the real persistent class behind a Hibernate proxy. */
+  public Class<?> resolveEffectiveClass(final Class<?> rawClass, final Object rawEntity) {
+    if (JpaProxyUnwrapUtil.isProxyClass(rawClass)) {
+      return JpaProxyUnwrapUtil.resolveRealEntityClass(rawEntity);
+    }
+    if (Objects.nonNull(rawClass)) {
+      return rawClass;
+    }
+    return JpaProxyUnwrapUtil.resolveRealEntityClass(rawEntity);
   }
 
   /**

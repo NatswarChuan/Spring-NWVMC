@@ -15,6 +15,7 @@ import io.github.natswarchuan.core.helper.DynamicJpaPatchHelper;
 import io.github.natswarchuan.core.helper.EntityBusinessRuleEngineHelper;
 import io.github.natswarchuan.core.hook.helper.EntityLifecycleHookRegistryHelper;
 import io.github.natswarchuan.core.service.DynamicEntityCrudService;
+import io.github.natswarchuan.module.security.util.FieldDetachedCopyUtil;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
 import io.github.natswarchuan.module.event.helper.EntityEventPublisherHelper;
 import jakarta.persistence.EntityManager;
@@ -129,8 +130,9 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
     log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_FIND_BY_ID, entityClass.getSimpleName(), id);
     final E found = jpaExecutionHelper.findByIdWithEagerRelations(entityClass, id)
         .orElseThrow(() -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString()));
+    final E detached = FieldDetachedCopyUtil.createDetachedCopy(found);
     log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_FIND_BY_ID, entityClass.getSimpleName());
-    return found;
+    return detached;
   }
 
   /** {@inheritDoc} */

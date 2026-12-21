@@ -28,5 +28,8 @@ public class GraphQLResponseDto {
   /** List of errors encountered during GraphQL document parsing, validation, or execution. */
   @Builder.Default
   private List<String> errors = Collections.emptyList();
+
+  /** Optional typed error extension metadata (e.g. mapped HTTP status for 401/403). */
+  private GraphQLErrorExtensionDto extensions;
 }
 

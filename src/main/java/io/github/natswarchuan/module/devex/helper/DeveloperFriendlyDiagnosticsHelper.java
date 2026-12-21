@@ -1,18 +1,21 @@
 package io.github.natswarchuan.module.devex.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.DiagnosticsFailFastConstant;
+import io.github.natswarchuan.common.constant.ErrorConstant;
+import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.util.EntityFailFastValidatorUtil;
-import io.github.natswarchuan.common.util.FrameworkVersionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.module.devex.constant.DevExConstant;
 import io.github.natswarchuan.module.devex.dto.EntityValidationDiagnosticDto;
+import io.github.natswarchuan.module.devex.util.DevExBannerUtil;
 import jakarta.persistence.Id;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Objects;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 
@@ -31,11 +34,7 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 @AutoComponent
 public final class DeveloperFriendlyDiagnosticsHelper {
 
-  /**
-   * Listens for application ready events reflectively and prints welcome banner.
-   *
-   * @param event application event instance
-   */
+  /** Listens for application ready events reflectively and prints welcome banner. */
   public void onApplicationEvent(final Object event) {
     if (Objects.isNull(event)) {
       return;
@@ -63,83 +62,39 @@ public final class DeveloperFriendlyDiagnosticsHelper {
   }
 
   /**
-   * Prints an encouraging welcome banner and direct URLs to Swagger and Telemetry.
+   * Prints an encouraging welcome banner and direct URLs gated by runtime availability.
    *
    * @param environment active environment object
    */
   public void printWelcomeBanner(final Object environment) {
-    final String port = resolveServerPort(environment);
-    final String contextPath = resolveContextPath(environment);
-
-    log.info(DevExConstant.BANNER_LINE);
-    log.info(
-        DevExConstant.BANNER_TITLE_PREFIX
-            + FrameworkVersionUtil.resolveVersion()
-            + DevExConstant.BANNER_TITLE_SUFFIX);
-    log.info(DevExConstant.BANNER_DOCS, port, contextPath);
-    log.info(DevExConstant.BANNER_STUDIO, port, contextPath);
-    log.info(DevExConstant.BANNER_TELEMETRY, port, contextPath);
-    log.info(DevExConstant.BANNER_SUMMARY);
-    log.info(DevExConstant.BANNER_TIP);
-    log.info(DevExConstant.BANNER_LINE);
+    printWelcomeBanner(environment, null);
   }
 
-  /**
-   * Resolves the configured HTTP server port or defaults to 8080.
-   *
-   * @param environment environment object
-   * @return server port string
-   */
+  /** Prints welcome banner gating Swagger UI and Dev Studio on runtime availability. */
+  public void printWelcomeBanner(
+      final Object environment, final ControllerToApiProperties properties) {
+    DevExBannerUtil.printWelcomeBanner(environment, properties);
+  }
+
+  /** Logs Swagger UI URL only when springdoc is detected on the classpath. */
+  public void logSwaggerBannerLine(final String port, final String contextPath) {
+    DevExBannerUtil.logSwaggerBannerLine(port, contextPath);
+  }
+
+  /** Logs Dev Studio URL when enabled, or concise opt-in instructions when disabled. */
+  public void logStudioBannerLine(
+      final String port, final String contextPath, final ControllerToApiProperties properties) {
+    DevExBannerUtil.logStudioBannerLine(port, contextPath, properties);
+  }
+
+  /** Resolves the configured HTTP server port or defaults to 8080. */
   public String resolveServerPort(final Object environment) {
-    if (Objects.isNull(environment)) {
-      return DevExConstant.DEFAULT_SERVER_PORT;
-    }
-    try {
-      final Method getPropMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(
-              environment.getClass(), CommonConstant.STR_GET_PROPERTY, String.class);
-      if (Objects.isNull(getPropMethod)) {
-        return DevExConstant.DEFAULT_SERVER_PORT;
-      }
-      final Object portObj = getPropMethod.invoke(environment, DevExConstant.PROP_SERVER_PORT);
-      if (Objects.isNull(portObj)) {
-        return DevExConstant.DEFAULT_SERVER_PORT;
-      }
-      final String trimmed = portObj.toString().trim();
-      if (!trimmed.isEmpty()) {
-        return trimmed;
-      }
-    } catch (final Exception ignored) {
-      // Ignored - fallback to default port
-    }
-    return DevExConstant.DEFAULT_SERVER_PORT;
+    return DevExBannerUtil.resolveServerPort(environment);
   }
 
-  /**
-   * Resolves the configured servlet context path or defaults to empty string.
-   *
-   * @param environment environment object
-   * @return context path string
-   */
+  /** Resolves the configured servlet context path or defaults to empty string. */
   public String resolveContextPath(final Object environment) {
-    if (Objects.isNull(environment)) {
-      return CommonConstant.EMPTY_STRING;
-    }
-    try {
-      final Method getPropMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(
-              environment.getClass(), CommonConstant.STR_GET_PROPERTY, String.class);
-      if (Objects.isNull(getPropMethod)) {
-        return CommonConstant.EMPTY_STRING;
-      }
-      final Object ctxObj = getPropMethod.invoke(environment, DevExConstant.PROP_CONTEXT_PATH);
-      if (Objects.nonNull(ctxObj)) {
-        return ctxObj.toString().trim();
-      }
-    } catch (final Exception ignored) {
-      // Ignored - fallback to empty string
-    }
-    return CommonConstant.EMPTY_STRING;
+    return DevExBannerUtil.resolveContextPath(environment);
   }
 
   /**
@@ -185,6 +140,20 @@ public final class DeveloperFriendlyDiagnosticsHelper {
           .build();
     }
 
+    if (!hasUuidPrimaryKeyNamedId(idField)) {
+      return EntityValidationDiagnosticDto.builder()
+          .entityName(name)
+          .hasIdAnnotation(true)
+          .hasDefaultConstructor(true)
+          .primaryKeyFieldName(idField.getName())
+          .fullyCompliant(false)
+          .recommendedFix(String.format(ErrorConstant.MSG_ENTITY_PRIMARY_KEY_TYPE, name))
+          .build();
+    }
+    if (!BaseAuditEntity.class.isAssignableFrom(entityClass)) {
+      log.warn(ErrorConstant.MSG_ENTITY_NON_AUDIT_WARN, name);
+    }
+
     try {
       EntityFailFastValidatorUtil.validateEntityAnnotations(entityClass);
     } catch (final InvalidConfigurationException ex) {
@@ -206,6 +175,19 @@ public final class DeveloperFriendlyDiagnosticsHelper {
         .primaryKeyFieldName(idField.getName())
         .fullyCompliant(true)
         .build();
+  }
+
+  /**
+   * Checks whether an entity {@code @Id} field is named {@code id} and typed as {@link UUID}.
+   *
+   * @param idField annotated primary key field
+   * @return {@code true} when compliant with dynamic UUIDv7 CRUD routing
+   */
+  public boolean hasUuidPrimaryKeyNamedId(final Field idField) {
+    if (!Objects.equals(idField.getName(), CommonConstant.FIELD_ID)) {
+      return false;
+    }
+    return UUID.class.equals(idField.getType());
   }
 
   /**

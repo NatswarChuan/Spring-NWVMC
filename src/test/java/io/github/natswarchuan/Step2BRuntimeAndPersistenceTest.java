@@ -93,7 +93,7 @@ public class Step2BRuntimeAndPersistenceTest {
   }
 
   @Test
-  @DisplayName("Rate limit partition ignores untrusted XFF and prefers principal or API key")
+  @DisplayName("Rate limit partition ignores untrusted XFF and unauthenticated X-API-Key")
   public void rateLimitPartition_IgnoresUntrustedXffAndHonorsApiKey() {
     final DynamicHttpRequest request = mock(DynamicHttpRequest.class);
     when(request.getRemoteAddr()).thenReturn("10.1.2.3");
@@ -102,8 +102,7 @@ public class Step2BRuntimeAndPersistenceTest {
 
     assertThat(HttpRateLimitIdentityUtil.extractClientIp(request, false)).isEqualTo("10.1.2.3");
     assertThat(HttpRateLimitIdentityUtil.extractClientIp(request, true)).isEqualTo("203.0.113.9");
-    assertThat(HttpRateLimitIdentityUtil.resolvePartitionKey(request, false))
-        .isEqualTo(RateLimitConstant.PARTITION_API_KEY_PREFIX + "api-key-123");
+    assertThat(HttpRateLimitIdentityUtil.resolvePartitionKey(request, false)).isEqualTo("10.1.2.3");
 
     SecurityContextHolder.getContext()
         .setAuthentication(

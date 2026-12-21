@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
 import jakarta.servlet.http.HttpServletResponse;
@@ -122,15 +123,12 @@ public final class WebMvcExceptionResolverBridge {
       final Throwable ex = (Throwable) args[CommonConstant.THREE];
       return handleAndWriteExceptionResponse(exceptionHandler, objectMapper, response, ex, mavClass);
     }
-    if (Objects.equals(methodName, CommonConstant.METHOD_HASH_CODE)) {
-      return System.identityHashCode(proxy);
-    }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return Objects.equals(
-          System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
     }
-    if (Objects.equals(methodName, CommonConstant.METHOD_TO_STRING)) {
-      return CommonConstant.STR_DYNAMIC_GLOBAL_HANDLER_EXCEPTION_RES;
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, CommonConstant.STR_DYNAMIC_GLOBAL_HANDLER_EXCEPTION_RES, methodName);
     }
     return null;
   }

@@ -78,14 +78,21 @@ class ControllerRateLimitEvaluatorHelperTest {
   }
 
   @Test
-  @DisplayName("Should resolve client IP from HttpServletRequest with X-Forwarded-For")
+  @DisplayName("Should ignore spoofed X-Forwarded-For by default and honor it only when trusted")
   void shouldResolveClientIpFromForwardedHeader() {
     final MockHttpServletRequest request = new MockHttpServletRequest();
+    request.setRemoteAddr("198.51.100.10");
     request.addHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR, "203.0.113.195, 70.41.3.18");
     RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
 
-    final String key = evaluatorHelper.resolvePartitionKey("clientIp");
-    assertThat(key).isEqualTo("203.0.113.195");
+    assertThat(evaluatorHelper.resolvePartitionKey("clientIp")).isEqualTo("198.51.100.10");
+
+    final io.github.natswarchuan.config.properties.ControllerToApiProperties props =
+        new io.github.natswarchuan.config.properties.ControllerToApiProperties();
+    props.getSecurity().setTrustForwardedHeaders(true);
+    final ControllerRateLimitEvaluatorHelper trustedEvaluator =
+        new ControllerRateLimitEvaluatorHelper(rateLimiterHelper, null, props);
+    assertThat(trustedEvaluator.resolvePartitionKey("clientIp")).isEqualTo("203.0.113.195");
   }
 
   @Test

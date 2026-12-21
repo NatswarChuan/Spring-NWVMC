@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.dto.ReflectiveInvocationRequestDto;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.MethodHandleCacheUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.security.dto.TraceJwtFilterExecutionDto;
 import io.github.natswarchuan.module.security.util.SecurityErrorResponseUtil;
@@ -44,6 +45,9 @@ public final class SecurityCustomizerProxyBridge {
       return null;
     }
     final Object target = request.getTarget();
+    if (Objects.isNull(target)) {
+      return null;
+    }
     final String methodName = request.getMethodName();
     final java.lang.invoke.MethodHandle handle =
         MethodHandleCacheUtil.resolveMethodHandle(
@@ -108,17 +112,26 @@ public final class SecurityCustomizerProxyBridge {
     final Object proxy = call.getTarget();
     final String methodName = call.getMethodName();
     final Object[] args = call.getArgs();
-    if (Objects.equals(methodName, CommonConstant.STR_CUSTOMIZE)) {
-      callback.customize(args[CommonConstant.ZERO]);
+    if (Objects.isNull(methodName)) {
       return null;
     }
-    if (Objects.equals(methodName, CommonConstant.METHOD_HASH_CODE)) {
-      return System.identityHashCode(proxy);
-    }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return Objects.equals(
-          System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
     }
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, CommonConstant.STR_CUSTOMIZE, methodName);
+    }
+    if (!Objects.equals(methodName, CommonConstant.STR_CUSTOMIZE)) {
+      return null;
+    }
+    if (Objects.isNull(args)) {
+      return null;
+    }
+    if (args.length < CommonConstant.ONE) {
+      return null;
+    }
+    callback.customize(args[CommonConstant.ZERO]);
     return null;
   }
 

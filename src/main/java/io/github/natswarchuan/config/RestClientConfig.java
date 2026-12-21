@@ -7,6 +7,7 @@ import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.constant.StandardMediaTypeConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
@@ -91,7 +92,24 @@ public class RestClientConfig {
       final Object proxy,
       final Method method,
       final Object[] args) throws Exception {
-    if (Objects.equals(method.getName(), CommonConstant.STR_INTERCEPT)) {
+    if (Objects.isNull(method)) {
+      return null;
+    }
+    final String methodName = method.getName();
+    if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+    }
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, CommonConstant.STR_INTERCEPT, methodName);
+    }
+    if (Objects.equals(methodName, CommonConstant.STR_INTERCEPT)) {
+      if (Objects.isNull(args)) {
+        return null;
+      }
+      if (args.length < CommonConstant.THREE) {
+        return null;
+      }
       return interceptAndPropagateTraceId(
           args[CommonConstant.ZERO], args[CommonConstant.ONE], args[CommonConstant.TWO]);
     }

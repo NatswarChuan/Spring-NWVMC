@@ -8,8 +8,6 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.module.security.dto.SecurityExceptionHandlersDto;
 import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
 import io.github.natswarchuan.module.security.handler.CustomAuthenticationEntryPoint;
-import java.lang.reflect.Proxy;
-import java.util.Objects;
 
 /**
  * Pure Java reflection bridge configuring Spring Security 401/403 exception handlers, OWASP HTTP
@@ -25,100 +23,30 @@ public final class SecurityHeadersPolicyBridge {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /**
-   * Configures 401 and 403 exception handlers on HttpSecurity.
-   *
-   * @param http HttpSecurity instance
-   * @param customizerClass Customizer interface class
-   * @param handlers bundled 401 and 403 exception handlers
-   * @throws Exception if configuration fails
-   */
+  /** Configures 401 and 403 exception handlers on HttpSecurity. */
   public static void configureExceptionHandlingReflectively(
       final Object http,
       final Class<?> customizerClass,
       final SecurityExceptionHandlersDto handlers)
       throws Exception {
-    final Class<?> entryPointInterface =
-        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_AUTHENTICATION_ENTRY_POINT);
-    final Class<?> deniedHandlerInterface =
-        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_ACCESS_DENIED_HANDLER);
-    final Object entryPointProxy =
-        createAuthenticationEntryPointProxy(entryPointInterface, handlers.getAuthenticationEntryPoint());
-    final Object deniedHandlerProxy =
-        createAccessDeniedHandlerProxy(deniedHandlerInterface, handlers.getAccessDeniedHandler());
-    final Object exCustomizer = SecurityFilterChainBridge.createCustomizerProxy(
-        customizerClass,
-        configurer -> {
-          SecurityFilterChainBridge.invokeAccessibleMethod(
-              ReflectiveInvocationRequestDto.builder()
-                  .target(configurer)
-                  .methodName(CommonConstant.STR_AUTHENTICATION_ENTRY_POINT)
-                  .paramTypes(new Class<?>[] {entryPointInterface})
-                  .args(new Object[] {entryPointProxy})
-                  .build());
-          SecurityFilterChainBridge.invokeAccessibleMethod(
-              ReflectiveInvocationRequestDto.builder()
-                  .target(configurer)
-                  .methodName(CommonConstant.STR_ACCESS_DENIED_HANDLER)
-                  .paramTypes(new Class<?>[] {deniedHandlerInterface})
-                  .args(new Object[] {deniedHandlerProxy})
-                  .build());
-        });
-    SecurityFilterChainBridge.invokeAccessibleMethod(
-        ReflectiveInvocationRequestDto.builder()
-            .target(http)
-            .methodName(CommonConstant.STR_EXCEPTION_HANDLING)
-            .paramTypes(new Class<?>[] {customizerClass})
-            .args(new Object[] {exCustomizer})
-            .build());
+    SecurityExceptionHandlerProxyBridge.configureExceptionHandlingReflectively(
+        http, customizerClass, handlers);
   }
 
-  /**
-   * Builds a dynamic proxy adapting {@link CustomAuthenticationEntryPoint} to Spring Security.
-   *
-   * @param entryPointInterface Spring {@code AuthenticationEntryPoint} class
-   * @param authenticationEntryPoint framework 401 handler
-   * @return dynamic proxy implementing {@code AuthenticationEntryPoint}
-   */
+  /** Builds a dynamic proxy adapting {@link CustomAuthenticationEntryPoint}. */
   public static Object createAuthenticationEntryPointProxy(
       final Class<?> entryPointInterface,
       final CustomAuthenticationEntryPoint authenticationEntryPoint) {
-    return Proxy.newProxyInstance(
-        entryPointInterface.getClassLoader(),
-        new Class<?>[] {entryPointInterface},
-        (proxy, method, args) -> {
-          if (Objects.equals(method.getName(), CommonConstant.STR_COMMENCE)) {
-            authenticationEntryPoint.commence(
-                args[CommonConstant.ZERO],
-                args[CommonConstant.ONE],
-                (Exception) args[CommonConstant.TWO]);
-          }
-          return null;
-        });
+    return SecurityExceptionHandlerProxyBridge.createAuthenticationEntryPointProxy(
+        entryPointInterface, authenticationEntryPoint);
   }
 
-  /**
-   * Builds a dynamic proxy adapting {@link CustomAccessDeniedHandler} to Spring Security.
-   *
-   * @param deniedHandlerInterface Spring {@code AccessDeniedHandler} class
-   * @param accessDeniedHandler framework 403 handler
-   * @return dynamic proxy implementing {@code AccessDeniedHandler}
-   */
+  /** Builds a dynamic proxy adapting {@link CustomAccessDeniedHandler}. */
   public static Object createAccessDeniedHandlerProxy(
       final Class<?> deniedHandlerInterface,
       final CustomAccessDeniedHandler accessDeniedHandler) {
-    return Proxy.newProxyInstance(
-        deniedHandlerInterface.getClassLoader(),
-        new Class<?>[] {deniedHandlerInterface},
-        (proxy, method, args) -> {
-          if (Objects.equals(method.getName(), CommonConstant.STR_HANDLE)) {
-            accessDeniedHandler.handle(
-                args[CommonConstant.ZERO],
-                args[CommonConstant.ONE],
-                (Exception) args[CommonConstant.TWO]);
-          }
-          return null;
-        });
+    return SecurityExceptionHandlerProxyBridge.createAccessDeniedHandlerProxy(
+        deniedHandlerInterface, accessDeniedHandler);
   }
 
   /**
@@ -322,70 +250,18 @@ public final class SecurityHeadersPolicyBridge {
         http, customizerClass, SecurityExposurePolicyBridge.resolveStudioEnabled(http));
   }
 
-  /**
-   * Configures public permit-all routes with explicit Developer Studio route exposure policy.
-   *
-   * @param http HttpSecurity instance
-   * @param customizerClass Customizer interface class
-   * @param studioEnabled {@code true} to allow unauthenticated GET access to {@code /system/**}
-   * @throws Exception if reflective configuration fails
-   */
+  /** Configures public permit-all routes and requires authentication on remaining endpoints. */
   public static void configureAuthorizedRequestsReflectively(
       final Object http, final Class<?> customizerClass, final boolean studioEnabled)
       throws Exception {
-    final boolean requireAuth =
-        SecurityExposurePolicyBridge.resolveRequireAuthenticatedApiPaths(http);
-    final String[] publicPaths =
-        SecurityExposurePolicyBridge.resolvePublicPaths(studioEnabled, requireAuth);
-    final Object authCustomizer =
-        SecurityFilterChainBridge.createCustomizerProxy(
-            customizerClass, auth -> configureAuthorizedMatcherRules(auth, publicPaths));
-    SecurityFilterChainBridge.invokeAccessibleMethod(
-        ReflectiveInvocationRequestDto.builder()
-            .target(http)
-            .methodName(CommonConstant.STR_AUTHORIZE_HTTP_REQUESTS)
-            .paramTypes(new Class<?>[] {customizerClass})
-            .args(new Object[] {authCustomizer})
-            .build());
+    SecurityAuthorizationPolicyBridge.configureAuthorizedRequestsReflectively(
+        http, customizerClass, studioEnabled);
   }
 
-  /**
-   * Binds public {@code requestMatchers(...).permitAll()} rules followed by authenticated
-   * catch-all rules on Spring Security's authorization registry.
-   *
-   * @param auth {@code AuthorizeHttpRequestsConfigurer.AuthorizationManagerRequestMatcherRegistry}
-   * @param publicPaths public allowlisted URL patterns
-   * @throws Exception if reflective configuration fails
-   */
+  /** Binds public {@code requestMatchers(...).permitAll()} rules followed by authenticated. */
   public static void configureAuthorizedMatcherRules(
       final Object auth, final String[] publicPaths) throws Exception {
-    final Object matcherUrl =
-        SecurityFilterChainBridge.invokeAccessibleMethod(
-            ReflectiveInvocationRequestDto.builder()
-                .target(auth)
-                .methodName(CommonConstant.STR_REQUEST_MATCHERS)
-                .paramTypes(new Class<?>[] {String[].class})
-                .args(new Object[] {publicPaths})
-                .build());
-    SecurityFilterChainBridge.invokeAccessibleMethod(
-        ReflectiveInvocationRequestDto.builder()
-            .target(matcherUrl)
-            .methodName(CommonConstant.STR_PERMIT_ALL)
-            .paramTypes(new Class<?>[CommonConstant.ZERO])
-            .build());
-    final Object anyReq =
-        SecurityFilterChainBridge.invokeAccessibleMethod(
-            ReflectiveInvocationRequestDto.builder()
-                .target(auth)
-                .methodName(CommonConstant.STR_ANY_REQUEST)
-                .paramTypes(new Class<?>[CommonConstant.ZERO])
-                .build());
-    SecurityFilterChainBridge.invokeAccessibleMethod(
-        ReflectiveInvocationRequestDto.builder()
-            .target(anyReq)
-            .methodName(CommonConstant.STR_AUTHENTICATED)
-            .paramTypes(new Class<?>[CommonConstant.ZERO])
-            .build());
+    SecurityAuthorizationPolicyBridge.configureAuthorizedMatcherRules(auth, publicPaths);
   }
 }
 

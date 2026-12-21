@@ -229,24 +229,70 @@ public final class DevStudioHtmlMarkupConstant {
       "<div id=\"studioI18nDiagBar\" style=\"margin-bottom:0.85rem;padding:0.55rem 0.9rem;border-radius:8px;border:1px solid #334155;background:#0f172a;font-size:0.82rem;color:#94a3b8;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;\">";
 
   /** Active locale badge prefix inside Studio i18n diagnostics strip. */
-  public static final String DIAG_BAR_LOCALE_PREFIX = "<span>i18n DX &middot; Locale: <strong style=\"color:#38bdf8;\">";
+  public static final String DIAG_BAR_LOCALE_PREFIX = "<span>";
+
+  /** Mid markup separating localized label and value badge. */
+  public static final String DIAG_BAR_LABEL_VALUE_OPEN = ": <strong style=\"color:#38bdf8;\">";
 
   /** Direction badge mid markup inside Studio i18n diagnostics strip. */
-  public static final String DIAG_BAR_DIR_PREFIX = "</strong></span><span>Dir: <strong style=\"color:#a78bfa;\">";
+  public static final String DIAG_BAR_DIR_PREFIX = "</strong></span><span>";
+
+  /** Direction value opener inside Studio i18n diagnostics strip. */
+  public static final String DIAG_BAR_DIR_VALUE_OPEN = ": <strong style=\"color:#a78bfa;\">";
 
   /** Supported locales badge suffix inside Studio i18n diagnostics strip. */
-  public static final String DIAG_BAR_LOCALES_COUNT = "</strong></span><span>Bundles: <strong style=\"color:#4ade80;\">20</strong></span>";
+  public static final String DIAG_BAR_LOCALES_VALUE = ": <strong style=\"color:#4ade80;\">20</strong></span>";
 
   /** Zero missing keys indicator markup inside Studio i18n diagnostics strip. */
-  public static final String DIAG_BAR_MISSING_ZERO =
-      "<span style=\"color:#4ade80;\">Missing keys: <strong>0</strong></span>";
+  public static final String DIAG_BAR_MISSING_ZERO_OPEN =
+      "<span class=\"studio-ok\">";
+
+  /** Zero missing keys strong value closer. */
+  public static final String DIAG_BAR_MISSING_ZERO_CLOSE = ": <strong>0</strong></span>";
 
   /** Missing translation keys warning prefix inside Studio i18n diagnostics strip. */
   public static final String DIAG_BAR_MISSING_WARN_PREFIX =
-      "<span style=\"color:#fbbf24;\">Missing keys (";
+      "<span class=\"studio-warn\">";
 
   /** Missing translation keys warning separator inside Studio i18n diagnostics strip. */
+  public static final String DIAG_BAR_MISSING_WARN_OPEN_COUNT = " (";
+
+  /** Missing translation keys warning mid markup before code list. */
   public static final String DIAG_BAR_MISSING_WARN_MID = "): <code dir=\"ltr\">";
+
+  /** Copy Token button HTML fragment using 44px touch target. */
+  public static final String BTN_COPY_TOKEN_OPEN =
+      "<button id=\"btnCopyToken\" type=\"button\" onclick=\"copyToken()\" class=\"btn btn-secondary studio-touch\">";
+
+  /** Copy cURL button HTML fragment using 44px touch target. */
+  public static final String BTN_COPY_CURL_OPEN =
+      "<button id=\"btnCopyCurl\" type=\"button\" onclick=\"copyCurl()\" class=\"btn btn-secondary studio-touch\">";
+
+  /** Eject Code card link path prefix matching {@code DevEjectionController}. */
+  public static final String PATH_EJECT_PREFIX = "/system/studio/eject?target=";
+
+  /** Warning-styled secondary card action link class for Eject Code button. */
+  public static final String LINK_WARN_OPEN =
+      "\" class=\"btn btn-secondary studio-warn-btn\" onclick=\"return executeStudioLink(event,this.getAttribute('href'));\">";
+
+  /** Accessible label attribute prefix. */
+  public static final String ATTR_ARIA_LABEL_OPEN = " aria-label=\"";
+
+  /** Accessible label attribute closing quote. */
+  public static final String ATTR_ARIA_LABEL_CLOSE = "\"";
+
+  /** Stitch-verified WCAG AA responsive, dark/light, and 44px touch-target CSS overrides. */
+  public static final String CSS_WCAG_RESPONSIVE_OVERRIDE =
+      ".btn,button,select,input,textarea{min-height:44px;box-sizing:border-box;}"
+          + ".btn-primary{background:#047857 !important;color:#ffffff !important;}"
+          + ".btn-primary:hover{background:#065f46 !important;}"
+          + ".studio-touch{min-width:44px;min-height:44px;}"
+          + ".studio-ok{color:#4ade80;}"
+          + ".studio-warn{color:#fbbf24;}"
+          + ".studio-warn-btn{border-color:#92400e;color:#fbbf24;}"
+          + "#testOutput{direction:ltr;text-align:left;unicode-bidi:isolate;font-family:monospace;overflow-x:auto;}"
+          + "@media (max-width:640px){.navbar{flex-direction:column;gap:0.75rem;align-items:stretch;}.grid{grid-template-columns:1fr;}#jwtTokenInput{width:100% !important;}}"
+          + "@media (prefers-color-scheme:light){body{background:#ffffff;color:#0f172a;}.navbar,.card,.tester-box,#studioI18nDiagBar{background:#ffffff !important;color:#0f172a !important;border-color:#cbd5e1 !important;}.btn-primary{background:#be185d !important;color:#ffffff !important;}.btn-secondary{background:#f1f5f9 !important;color:#0f172a !important;border-color:#94a3b8 !important;}.studio-ok{color:#166534;}.studio-warn,.studio-warn-btn{color:#92400e;border-color:#92400e;}pre,#testOutput,textarea,input{background:#f8fafc !important;color:#0f172a !important;border-color:#cbd5e1 !important;}p{color:#334155 !important;}}";
 
   /** Dynamic section count badge opener inside Studio controllers heading. */
   public static final String SECTION_COUNT_BADGE_OPEN =

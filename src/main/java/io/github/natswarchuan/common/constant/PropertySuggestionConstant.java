@@ -23,7 +23,7 @@ public final class PropertySuggestionConstant {
   public static final String PREFIX_APP_FRAMEWORK_DOT = "app.framework.";
 
   /** Dot-suffixed prefix identifying properties under {@code app.framework.storage}. */
-  public static final String PREFIX_APP_STORAGE_DOT = "app.storage.";
+  public static final String PREFIX_APP_STORAGE_DOT = "app.framework.storage.";
 
   /** Legacy environment variable prefix aliases permitted on storage config properties. */
   public static final String GET_PREFIX_BOOLEAN = "is";
@@ -43,7 +43,6 @@ public final class PropertySuggestionConstant {
   /** Map and dynamic sub-key prefixes whose child keys are arbitrary user identifiers. */
   public static final Set<String> DYNAMIC_MAP_PREFIXES =
       Set.of(
-          "app.framework.security.oauth2.",
           "app.framework.human-policies.",
           "spring-nwvmc.human-policies.");
 

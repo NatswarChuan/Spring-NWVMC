@@ -4,9 +4,11 @@ package io.github.natswarchuan.module.storage.helper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.config.properties.FileStorageProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.module.storage.constant.StorageConstant;
 import io.github.natswarchuan.module.storage.dto.FileUploadRequestDto;
 import io.github.natswarchuan.module.storage.exception.StorageConfigurationException;
 import io.github.natswarchuan.module.storage.exception.StoragePayloadLimitExceededException;
+import io.github.natswarchuan.module.storage.util.StorageMagicByteUtil;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +43,30 @@ public final class StorageValidationHelper {
     if (isSizeLimitExceeded(effectiveSize, maxAllowed)) {
       throw new StoragePayloadLimitExceededException(effectiveSize, maxAllowed);
     }
+    final String ext = pathSanitizerHelper.extractExtension(requestDto.getOriginalFileName());
+    validateNotBlockedExtension(ext, properties.getBlockedExtensions());
     validateExtensionIfConfigured(requestDto.getOriginalFileName(), properties.getAllowedExtensions());
+    StorageMagicByteUtil.assertMagicBytesMatchExtension(ext, requestDto.getContentBytes());
+  }
+
+  /** Rejects active markup/script extensions unless explicitly removed from {@code blockedExtensions}. */
+  public void validateNotBlockedExtension(
+      final String extension, final List<String> blockedExtensions) {
+    if (Objects.isNull(extension)) {
+      return;
+    }
+    if (extension.isBlank()) {
+      return;
+    }
+    if (Objects.isNull(blockedExtensions)) {
+      return;
+    }
+    final boolean blocked = blockedExtensions.stream().anyMatch(e -> e.equalsIgnoreCase(extension));
+    if (blocked) {
+      throw new StorageConfigurationException(
+          CommonConstant.STR_ALLOWED_EXTENSIONS,
+          StorageConstant.ERR_BLOCKED_EXTENSION + extension);
+    }
   }
 
   /** Returns byte array length when pre-buffered bytes exist, otherwise {@code fallbackSize}. */

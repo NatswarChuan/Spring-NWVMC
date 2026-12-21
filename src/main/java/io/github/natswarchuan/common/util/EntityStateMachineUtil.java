@@ -147,6 +147,37 @@ public final class EntityStateMachineUtil {
   }
 
   /**
+   * Validates that a {@link StateMachine} transition rule matches {@code FROM:TO1,TO2} with
+   * non-blank source and at least one non-blank target state.
+   *
+   * @param rule raw rule entry
+   * @return {@code true} when syntax is valid
+   */
+  public static boolean isValidTransitionRuleSyntax(final String rule) {
+    if (Objects.isNull(rule)) {
+      return false;
+    }
+    final int colonIndex = rule.indexOf(EnterpriseOperationConstant.COLON_SEPARATOR);
+    if (colonIndex <= CommonConstant.ZERO) {
+      return false;
+    }
+    final String sourcePart = rule.substring(CommonConstant.ZERO, colonIndex).trim();
+    if (sourcePart.isEmpty()) {
+      return false;
+    }
+    final String targetsPart = rule.substring(colonIndex + CommonConstant.ONE).trim();
+    if (targetsPart.isEmpty()) {
+      return false;
+    }
+    for (final String target : targetsPart.split(CommonConstant.COMMA_SEPARATOR)) {
+      if (target.trim().isEmpty()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
    * Matches a single trimmed {@code FROM:TO1,TO2} transition declaration against trimmed source and
    * target states.
    *

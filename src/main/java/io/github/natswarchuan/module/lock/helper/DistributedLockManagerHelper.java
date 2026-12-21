@@ -33,6 +33,8 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
 
   private final ConcurrentMap<String, DistributedLockLeaseDto> lockRegistry =
       new ConcurrentHashMap<>();
+  private final java.util.concurrent.atomic.AtomicBoolean localWarningLogged =
+      new java.util.concurrent.atomic.AtomicBoolean(false);
 
   /** {@inheritDoc} */
   @Override
@@ -48,6 +50,9 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
   @Override
   public boolean tryAcquireLock(final String lockKey, final long waitMs, final long leaseMs) {
     Objects.requireNonNull(lockKey);
+    if (localWarningLogged.compareAndSet(false, true)) {
+      log.warn(DistributedLockConstant.LOG_JVM_LOCAL_LOCK_WARNING);
+    }
     log.info(DistributedLockConstant.LOG_ACQUIRING_LOCK, lockKey, waitMs, leaseMs);
     evictExpiredEntriesIfOverCapacity();
     final DistributedLockLeaseDto lease = reserveLeaseByKey(lockKey);

@@ -1,19 +1,22 @@
 package io.github.natswarchuan.module.graphql.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.module.graphql.constant.GraphQLConstant;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.time.temporal.Temporal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
  * Helper component synthesizing GraphQL Schema Definition Language (SDL) dynamically from JPA entities.
@@ -27,10 +30,24 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class DynamicGraphQLSchemaGeneratorHelper {
 
   private final EntityMetadataIntrospectorHelper introspectorHelper;
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+
+  /** Backward-compatible constructor for tests without field-level masking. */
+  public DynamicGraphQLSchemaGeneratorHelper(
+      final EntityMetadataIntrospectorHelper introspectorHelper) {
+    this(introspectorHelper, null);
+  }
+
+  /** Primary DI constructor stripping {@code @FieldSecurity}-restricted fields from SDL output. */
+  public DynamicGraphQLSchemaGeneratorHelper(
+      final EntityMetadataIntrospectorHelper introspectorHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.introspectorHelper = introspectorHelper;
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
 
   /**
    * Generates the complete GraphQL Schema Definition Language (SDL) string for all registered entities.
@@ -47,7 +64,6 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
       appendInputTypeDefinition(sdl, entityClass);
     }
     appendRootQueryDefinition(sdl, entities.values());
-    appendRootMutationDefinition(sdl, entities.values());
 
     return sdl.toString();
   }
@@ -64,15 +80,12 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
   }
 
   /**
-   * Appends GraphQL Object Type definition for a single entity class.
-   *
-   * @param sdl target string builder
-   * @param entityClass target JPA entity class
+   * Appends GraphQL Object Type definition walking full superclass hierarchy (e.g. BaseAuditEntity)
+   * while omitting restricted {@code @FieldSecurity} attributes for the active caller.
    */
   public void appendEntityTypeDefinition(final StringBuilder sdl, final Class<?> entityClass) {
     sdl.append(CommonConstant.STR_TYPE).append(entityClass.getSimpleName()).append(CommonConstant.STR_N);
-    final Field[] fields = entityClass.getDeclaredFields();
-    for (final Field field : fields) {
+    for (final Field field : resolveVisibleHierarchyFields(entityClass)) {
       final String scalar = mapJavaTypeToGraphQLScalar(field.getType());
       sdl.append(CommonConstant.STR_SYMBOL_16).append(field.getName()).append(CommonConstant.STR_SYMBOL_17).append(scalar).append(CommonConstant.NEW_LINE);
     }
@@ -80,15 +93,11 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
   }
 
   /**
-   * Appends GraphQL Input Type definition for creating or updating an entity.
-   *
-   * @param sdl target string builder
-   * @param entityClass target JPA entity class
+   * Appends GraphQL Input Type definition walking full hierarchy and skipping id/audit/restricted fields.
    */
   public void appendInputTypeDefinition(final StringBuilder sdl, final Class<?> entityClass) {
     sdl.append(CommonConstant.STR_INPUT).append(entityClass.getSimpleName()).append(CommonConstant.STR_INPUT_N);
-    final Field[] fields = entityClass.getDeclaredFields();
-    for (final Field field : fields) {
+    for (final Field field : resolveVisibleHierarchyFields(entityClass)) {
       if (isAuditOrIdField(field.getName())) {
         continue;
       }
@@ -96,6 +105,39 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
       sdl.append(CommonConstant.STR_SYMBOL_16).append(field.getName()).append(CommonConstant.STR_SYMBOL_17).append(scalar).append(CommonConstant.NEW_LINE);
     }
     sdl.append(CommonConstant.STR_N_N);
+  }
+
+  /** Collects non-static, non-synthetic declared fields across class and superclasses. */
+  public List<Field> resolveVisibleHierarchyFields(final Class<?> entityClass) {
+    final List<Field> fields = new ArrayList<>();
+    Class<?> current = entityClass;
+    while (Objects.nonNull(current)) {
+      if (Objects.equals(current, Object.class)) {
+        break;
+      }
+      for (final Field field : current.getDeclaredFields()) {
+        if (Modifier.isStatic(field.getModifiers())) {
+          continue;
+        }
+        if (field.isSynthetic()) {
+          continue;
+        }
+        if (isFieldHiddenFromCaller(entityClass, field.getName())) {
+          continue;
+        }
+        fields.add(field);
+      }
+      current = current.getSuperclass();
+    }
+    return fields;
+  }
+
+  /** Returns {@code true} when active field-security masking denies caller visibility. */
+  public boolean isFieldHiddenFromCaller(final Class<?> entityClass, final String fieldName) {
+    if (Objects.isNull(fieldSecurityMaskingHelper)) {
+      return false;
+    }
+    return !fieldSecurityMaskingHelper.canCallerViewField(entityClass, fieldName);
   }
 
   /**

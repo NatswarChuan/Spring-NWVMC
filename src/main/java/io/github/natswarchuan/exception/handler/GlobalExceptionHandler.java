@@ -11,6 +11,7 @@ import io.github.natswarchuan.common.response.ValidationErrorDetail;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.github.natswarchuan.exception.BaseBusinessException;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import io.github.natswarchuan.exception.util.ExceptionClassificationUtil;
 import io.github.natswarchuan.exception.util.ExceptionResponseFactoryUtil;
 import io.github.natswarchuan.exception.util.ValidationErrorExtractorUtil;
@@ -79,11 +80,11 @@ public class GlobalExceptionHandler {
    */
   public Object handleMissingServletRequestParameter(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
-    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper,
-        StandardHttpStatus.BAD_REQUEST.value(),
-        ErrorConstant.ERR_INVALID_PARAMETER,
-        ErrorConstant.MSG_INVALID_PARAMETER);
+    final BaseBusinessException paramEx =
+        new InvalidParameterException(
+            CommonConstant.STR_REQUEST_PARAMETER, ErrorConstant.MSG_INVALID_PARAMETER);
+    return ExceptionResponseFactoryUtil.buildLocalizedBusinessErrorEntity(
+        messageHelper, StandardHttpStatus.BAD_REQUEST.value(), paramEx);
   }
 
   /**
@@ -94,11 +95,11 @@ public class GlobalExceptionHandler {
    */
   public Object handleMethodArgumentTypeMismatch(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
-    return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper,
-        StandardHttpStatus.BAD_REQUEST.value(),
-        ErrorConstant.ERR_INVALID_PARAMETER,
-        ErrorConstant.MSG_INVALID_PARAMETER);
+    final BaseBusinessException paramEx =
+        new InvalidParameterException(
+            CommonConstant.STR_REQUEST_PARAMETER, ErrorConstant.MSG_INVALID_PARAMETER);
+    return ExceptionResponseFactoryUtil.buildLocalizedBusinessErrorEntity(
+        messageHelper, StandardHttpStatus.BAD_REQUEST.value(), paramEx);
   }
 
   /**
@@ -127,12 +128,7 @@ public class GlobalExceptionHandler {
         messageHelper, status, SecurityConstant.ERR_UNAUTHORIZED, SecurityConstant.MSG_UNAUTHORIZED);
   }
 
-  /**
-   * Catches HTTP method not supported exceptions (HTTP 405 Method Not Allowed).
-   *
-   * @param ex HTTP request method not supported exception
-   * @return response entity with status 405 Method Not Allowed
-   */
+  /** Catches HTTP method not supported exceptions (405). */
   public Object handleHttpRequestMethodNotSupported(final Exception ex) {
     final int status = StandardHttpStatus.METHOD_NOT_ALLOWED.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ex.getMessage(), ex);
@@ -140,12 +136,7 @@ public class GlobalExceptionHandler {
         messageHelper, status, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ErrorConstant.MSG_METHOD_NOT_ALLOWED);
   }
 
-  /**
-   * Catches unsupported HTTP media type exceptions (HTTP 415 Unsupported Media Type).
-   *
-   * @param ex unsupported media type exception
-   * @return response entity with status 415 Unsupported Media Type
-   */
+  /** Catches unsupported HTTP media type exceptions (415). */
   public Object handleHttpMediaTypeNotSupported(final Exception ex) {
     final int status = StandardHttpStatus.UNSUPPORTED_MEDIA_TYPE.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ex.getMessage(), ex);
@@ -153,12 +144,7 @@ public class GlobalExceptionHandler {
         messageHelper, status, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ErrorConstant.MSG_UNSUPPORTED_MEDIA_TYPE);
   }
 
-  /**
-   * Catches malformed or unreadable JSON request body exceptions (HTTP 400 Bad Request).
-   *
-   * @param ex message not readable exception
-   * @return response entity with status 400 Bad Request
-   */
+  /** Catches malformed or unreadable JSON request body exceptions (400). */
   public Object handleHttpMessageNotReadable(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
@@ -168,12 +154,7 @@ public class GlobalExceptionHandler {
         ErrorConstant.MSG_MALFORMED_JSON);
   }
 
-  /**
-   * Catches concurrency failures including locking conflicts (HTTP 409 Conflict with Retry-After).
-   *
-   * @param ex concurrency failure exception
-   * @return response entity with status 409 Conflict and retry headers
-   */
+  /** Catches concurrency failures including locking conflicts (409 with Retry-After). */
   public Object handleConcurrencyFailure(final Exception ex) {
     final int status = StandardHttpStatus.CONFLICT.value();
     log.warn(LogConstant.LOG_CONCURRENCY_CONFLICT, status, ex.getMessage(), ex);
@@ -186,12 +167,7 @@ public class GlobalExceptionHandler {
         status, ErrorConstant.ERR_CONCURRENCY_CONFLICT, msg);
   }
 
-  /**
-   * Catches database data integrity violations (HTTP 409 Conflict).
-   *
-   * @param ex data integrity violation exception
-   * @return response entity with status 409 Conflict
-   */
+  /** Catches database data integrity violations (409). */
   public Object handleDataIntegrityViolation(final Exception ex) {
     final int status = StandardHttpStatus.CONFLICT.value();
     log.warn(LogConstant.LOG_DATA_INTEGRITY_VIOLATION, status, ex.getMessage(), ex);
@@ -202,12 +178,7 @@ public class GlobalExceptionHandler {
         ErrorConstant.MSG_DATA_INTEGRITY_VIOLATION);
   }
 
-  /**
-   * Catches request payload size exceeded exceptions (HTTP 413 Payload Too Large).
-   *
-   * @param ex max upload size exceeded exception
-   * @return response entity with status 413 Payload Too Large
-   */
+  /** Catches request payload size exceeded exceptions (413). */
   public Object handleMaxUploadSizeExceeded(final Exception ex) {
     final int status = StandardHttpStatus.PAYLOAD_TOO_LARGE.value();
     log.warn(LogConstant.LOG_PAYLOAD_TOO_LARGE, status, ex.getMessage(), ex);
@@ -218,12 +189,7 @@ public class GlobalExceptionHandler {
         ErrorConstant.MSG_PAYLOAD_TOO_LARGE);
   }
 
-  /**
-   * Catches Resilience4j circuit breaker trip rejections (HTTP 503 Service Unavailable).
-   *
-   * @param ex call not permitted exception
-   * @return response entity with status 503 Service Unavailable
-   */
+  /** Catches Resilience4j circuit breaker trip rejections (503). */
   public Object handleCallNotPermitted(final CallNotPermittedException ex) {
     final int status = StandardHttpStatus.SERVICE_UNAVAILABLE.value();
     log.warn(LogConstant.LOG_CIRCUIT_BREAKER_OPEN, status, ex.getMessage(), ex);
@@ -236,36 +202,21 @@ public class GlobalExceptionHandler {
         status, ErrorConstant.ERR_CIRCUIT_BREAKER_OPEN, msg);
   }
 
-  /**
-   * Catches Spring handler method validation exceptions (HTTP 400 Bad Request).
-   *
-   * @param ex handler method validation exception
-   * @return response entity with status 400 Bad Request
-   */
+  /** Catches Spring handler method validation exceptions (400). */
   public Object handleHandlerMethodValidation(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedValidationEntity(
         messageHelper, ValidationErrorExtractorUtil.extractAllFieldErrors(ex));
   }
 
-  /**
-   * Catches Spring resource not found exceptions (HTTP 404 Not Found).
-   *
-   * @param ex no resource found exception
-   * @return response entity with status 404 Not Found
-   */
+  /** Catches Spring resource not found exceptions (404). */
   public Object handleNoResourceFound(final Exception ex) {
     final int status = StandardHttpStatus.NOT_FOUND.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_RESOURCE_NOT_FOUND, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedNotFoundEntity(messageHelper);
   }
 
-  /**
-   * Catches unhandled system exceptions and maps them to HTTP 500 Internal Server Error.
-   *
-   * @param ex unexpected system exception
-   * @return response entity with HTTP 500 Internal Server Error
-   */
+  /** Catches unhandled system exceptions (500). */
   public Object handleUnexpectedException(final Exception ex) {
     log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
@@ -275,24 +226,12 @@ public class GlobalExceptionHandler {
         ErrorConstant.MSG_INTERNAL_SERVER);
   }
 
-  /**
-   * Universally catches and dispatches any Throwable to the appropriate handler method.
-   *
-   * @param ex throwable instance
-   * @return bridged HTTP response entity
-   */
+  /** Universally dispatches any Throwable to the matching handler method. */
   public Object handleAnyException(final Throwable ex) {
     return ExceptionClassificationUtil.dispatchThrowable(this, ex);
   }
 
-  /**
-   * Standardizes response entity packaging with integer status code and trace ID header.
-   *
-   * @param <T> data type
-   * @param statusCode HTTP status code integer
-   * @param response ApiResponse instance
-   * @return response entity with trace ID header
-   */
+  /** Packages an {@link ApiResponse} with HTTP status code and trace ID header. */
   public <T> Object buildResponse(final int statusCode, final ApiResponse<T> response) {
     return SpringRuntimeBridge.createResponseEntity(statusCode, response.getTraceId(), response);
   }

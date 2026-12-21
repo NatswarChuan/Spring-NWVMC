@@ -62,10 +62,11 @@ public class SecurityConfig {
             SecurityConstant.ERR_INVALID_CONFIGURATION,
             CommonConstant.STR_HTTP_SECURITY_PROTOTYPE_BEAN_NOT_AVA);
       }
+      final Object corsSource = resolveHostOrDefaultCorsSource();
       return SecurityRuntimeBridge.buildSecurityFilterChain(
           http,
           SecurityFilterChainBuildDto.builder()
-              .corsConfigurationSource(corsConfigurationSource())
+              .corsConfigurationSource(corsSource)
               .jwtAuthenticationFilter(jwtAuthenticationFilter)
               .authenticationEntryPoint(authenticationEntryPoint)
               .accessDeniedHandler(accessDeniedHandler)
@@ -77,6 +78,21 @@ public class SecurityConfig {
       throw new InvalidConfigurationException(
           SecurityConstant.ERR_INVALID_CONFIGURATION, ex.getMessage());
     }
+  }
+
+  /** Resolves host-supplied {@code CorsConfigurationSource} bean if registered, else default. */
+  public Object resolveHostOrDefaultCorsSource() {
+    if (Objects.nonNull(frameworkContext)) {
+      final Class<?> corsClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CORS_CONFIGURATION_SOURCE);
+      if (Objects.nonNull(corsClass)) {
+        final Object hostCors = frameworkContext.getBean(corsClass);
+        if (Objects.nonNull(hostCors)) {
+          return hostCors;
+        }
+      }
+    }
+    return corsConfigurationSource();
   }
 
   /**

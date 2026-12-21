@@ -6,7 +6,7 @@
 
   <groupId>io.github.natswarchuan</groupId>
   <artifactId>spring-nwvmc</artifactId>
-  <version>0.1.3</version>
+  <version>0.1.4</version>
   <name>Spring-NWVMC Enterprise Framework (Next-Wave Virtual Multi-Controller)</name>
   <description>Zero-Boilerplate Declarative Java Dynamic Proxy RESTful API Framework for Spring Boot 3 &amp; Java 21 Virtual Threads</description>
   <url>https://github.com/NatswarChuan/Spring-NWVMC</url>
@@ -46,7 +46,7 @@
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <project.build.outputTimestamp>2026-12-15T00:00:00Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2026-12-21T00:00:00Z</project.build.outputTimestamp>
     <spring-boot.version>3.3.5</spring-boot.version>
     <lombok.version>1.18.38</lombok.version>
     <uuid-creator.version>6.0.0</uuid-creator.version>
@@ -138,10 +138,15 @@
       <optional>true</optional>
     </dependency>
 
-    <!-- Battle-Tested Libraries: Resilience4j -->
+    <!-- Battle-Tested Libraries: Resilience4j Core Modules -->
     <dependency>
       <groupId>io.github.resilience4j</groupId>
-      <artifactId>resilience4j-spring-boot3</artifactId>
+      <artifactId>resilience4j-circuitbreaker</artifactId>
+      <version>${resilience4j.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.resilience4j</groupId>
+      <artifactId>resilience4j-retry</artifactId>
       <version>${resilience4j.version}</version>
     </dependency>
 
@@ -219,6 +224,7 @@
         <directory>${project.basedir}</directory>
         <includes>
           <include>LICENSE</include>
+          <include>NOTICE</include>
         </includes>
         <targetPath>META-INF</targetPath>
       </resource>

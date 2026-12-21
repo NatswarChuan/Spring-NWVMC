@@ -40,5 +40,11 @@ public class AopAuditProperties {
    * Cache retention time-to-live for idempotency keys in seconds.
    */
   private long idempotencyTtlSeconds = AopConstant.DEFAULT_IDEMPOTENCY_TTL_SECONDS;
+
+  /**
+   * Fails startup/resolution fast when bytecode lacks javac {@code -parameters} names instead of
+   * emitting a warning log. Defaults to {@code false} for gradual adoption.
+   */
+  private boolean failFastMissingParametersFlag = false;
 }
 

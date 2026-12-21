@@ -1,5 +1,7 @@
 package io.github.natswarchuan.module.timetravel.constant;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
+
 /**
  * Constants for the Audit Trail Time-Travel and State Reconstruction Subsystem.
  * Contains query parameters, error codes, and logging formats.
@@ -9,7 +11,7 @@ package io.github.natswarchuan.module.timetravel.constant;
 public final class TimeTravelConstant {
 
   private TimeTravelConstant() {
-    // Private constructor to prevent instantiation in utility class
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
   /**
@@ -86,5 +88,27 @@ public final class TimeTravelConstant {
    * Description for OpenAPI documentation.
    */
   public static final String OPENAPI_TIME_TRAVEL_DESCRIPTION = "Traverses CDC audit trail diffs backward to reconstruct exact historical state at asOf timestamp.";
+
+  /** Maximum bounded audit records retained in default in-memory time-travel store. */
+  public static final int MAX_IN_MEMORY_AUDIT_ENTRIES = 10_000;
+
+  /** Audit action label marking entity deletion tombstones. */
+  public static final String ACTION_DELETE = "DELETE";
+
+  /** Audit field diff classification when a property changed between states. */
+  public static final String CHANGE_TYPE_MODIFIED = "MODIFIED";
+
+  /** Audit field diff classification when a property was introduced on CREATE. */
+  public static final String CHANGE_TYPE_ADDED = "ADDED";
+
+  /** Audit field diff classification when a property was cleared on DELETE. */
+  public static final String CHANGE_TYPE_REMOVED = "REMOVED";
+
+  /** Validation error detail when client timestamp query parameter is malformed ISO-8601. */
+  public static final String MSG_INVALID_TIMESTAMP =
+      "Invalid ISO-8601 UTC timestamp format (expected e.g. 2026-12-21T00:00:00Z)";
+
+  /** Query parameter name accepted for time-travel timestamp lookups. */
+  public static final String PARAM_TIMESTAMP = "timestamp";
 }
 

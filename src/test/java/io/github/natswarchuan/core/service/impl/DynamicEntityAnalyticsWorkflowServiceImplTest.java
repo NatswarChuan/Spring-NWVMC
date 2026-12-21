@@ -16,6 +16,7 @@ import io.github.natswarchuan.core.helper.DynamicJpaBatchAndCloneHelper;
 import io.github.natswarchuan.core.helper.DynamicJpaEnterpriseOperationsHelper;
 import io.github.natswarchuan.core.helper.DynamicJpaWorkflowHelper;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
+import io.github.natswarchuan.core.helper.EntityMetadataVisibilityHelper;
 import io.github.natswarchuan.testapp.entity.Product;
 import java.math.BigDecimal;
 import java.util.List;
@@ -46,6 +47,8 @@ public class DynamicEntityAnalyticsWorkflowServiceImplTest {
   @Mock private DynamicJpaAnalyticsAndExportHelper analyticsAndExportHelper;
 
   @Mock private EntityMetadataIntrospectorHelper metadataIntrospectorHelper;
+
+  @Mock private EntityMetadataVisibilityHelper metadataVisibilityHelper;
 
   @InjectMocks private DynamicEntityAnalyticsWorkflowServiceImpl analyticsWorkflowService;
 
@@ -140,11 +143,13 @@ public class DynamicEntityAnalyticsWorkflowServiceImplTest {
   }
 
   @Test
-  @DisplayName("getEntityMetadata: returns EntityMetadataDto from IntrospectorHelper")
+  @DisplayName("getEntityMetadata: returns caller-filtered EntityMetadataDto post-cache")
   public void getEntityMetadata_ValidClass_ReturnsMetadata() {
     final EntityMetadataDto expected =
         EntityMetadataDto.builder().entityName(Product.class.getSimpleName()).build();
     given(metadataIntrospectorHelper.extractEntityMetadata(Product.class)).willReturn(expected);
+    given(metadataVisibilityHelper.filterMetadataForCaller(Product.class, expected))
+        .willReturn(expected);
 
     assertThat(analyticsWorkflowService.getEntityMetadata(Product.class)).isSameAs(expected);
   }

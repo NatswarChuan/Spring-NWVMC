@@ -6,6 +6,7 @@ import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.module.graphql.constant.GraphQLConstant;
 import io.github.natswarchuan.module.graphql.dto.GraphQLSchemaIntrospectionDto;
 import io.github.natswarchuan.module.graphql.dto.GraphQLTypeDescriptorDto;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -38,17 +39,7 @@ public final class GraphQLQueryIntrospectionUtil {
    */
   public static String substituteVariables(final String query, final Map<String, ?> variables) {
     final String unwrapped = unwrapRootOperationBlock(query);
-    if (Objects.isNull(variables)) {
-      return unwrapped;
-    }
-    if (variables.isEmpty()) {
-      return unwrapped;
-    }
-    String resolved = unwrapped;
-    for (final Map.Entry<String, ?> entry : variables.entrySet()) {
-      resolved = replaceSingleVariable(resolved, entry.getKey(), entry.getValue());
-    }
-    return resolved;
+    return GraphQLQueryParserUtil.substituteVariablesSinglePass(unwrapped, variables);
   }
 
   /**
@@ -170,6 +161,18 @@ public final class GraphQLQueryIntrospectionUtil {
     return allowedFields;
   }
 
+  /** Builds caller-scoped schema introspection stripping restricted {@code @FieldSecurity} fields. */
+  public static GraphQLSchemaIntrospectionDto buildSchemaIntrospection(
+      final EntityMetadataIntrospectorHelper introspectorHelper,
+      final FieldSecurityMaskingHelper maskingHelper) {
+    final Map<String, Class<?>> registered = introspectorHelper.getAllRegisteredEntities();
+    final List<GraphQLTypeDescriptorDto> types = new ArrayList<>();
+    for (final Class<?> entityClass : registered.values()) {
+      types.add(buildTypeDescriptor(introspectorHelper, entityClass, maskingHelper));
+    }
+    return GraphQLSchemaIntrospectionDto.builder().types(types).build();
+  }
+
   /**
    * Builds a {@link GraphQLSchemaIntrospectionDto} enumerating all registered domain entities.
    *
@@ -178,23 +181,14 @@ public final class GraphQLQueryIntrospectionUtil {
    */
   public static GraphQLSchemaIntrospectionDto buildSchemaIntrospection(
       final EntityMetadataIntrospectorHelper introspectorHelper) {
-    final Map<String, Class<?>> registered = introspectorHelper.getAllRegisteredEntities();
-    final List<GraphQLTypeDescriptorDto> types = new ArrayList<>();
-    for (final Class<?> entityClass : registered.values()) {
-      types.add(buildTypeDescriptor(introspectorHelper, entityClass));
-    }
-    return GraphQLSchemaIntrospectionDto.builder().types(types).build();
+    return buildSchemaIntrospection(introspectorHelper, null);
   }
 
-  /**
-   * Resolves a single {@link GraphQLTypeDescriptorDto} for a {@code __type(name: "...")} query.
-   *
-   * @param introspectorHelper metadata introspector helper
-   * @param argsString GraphQL argument string
-   * @return matching type descriptor, or {@code null} when unresolved
-   */
+  /** Resolves caller-scoped type introspection stripping restricted fields. */
   public static GraphQLTypeDescriptorDto resolveTypeIntrospection(
-      final EntityMetadataIntrospectorHelper introspectorHelper, final String argsString) {
+      final EntityMetadataIntrospectorHelper introspectorHelper,
+      final String argsString,
+      final FieldSecurityMaskingHelper maskingHelper) {
     if (Objects.isNull(argsString)) {
       return null;
     }
@@ -207,7 +201,53 @@ public final class GraphQLQueryIntrospectionUtil {
     if (Objects.isNull(entityClass)) {
       return null;
     }
-    return buildTypeDescriptor(introspectorHelper, entityClass);
+    return buildTypeDescriptor(introspectorHelper, entityClass, maskingHelper);
+  }
+
+  /**
+   * Resolves a single {@link GraphQLTypeDescriptorDto} for a {@code __type(name: "...")} query.
+   *
+   * @param introspectorHelper metadata introspector helper
+   * @param argsString GraphQL argument string
+   * @return matching type descriptor, or {@code null} when unresolved
+   */
+  public static GraphQLTypeDescriptorDto resolveTypeIntrospection(
+      final EntityMetadataIntrospectorHelper introspectorHelper, final String argsString) {
+    return resolveTypeIntrospection(introspectorHelper, argsString, null);
+  }
+
+  /** Extracts caller-scoped type descriptor omitting restricted fields. */
+  public static GraphQLTypeDescriptorDto buildTypeDescriptor(
+      final EntityMetadataIntrospectorHelper introspectorHelper,
+      final Class<?> entityClass,
+      final FieldSecurityMaskingHelper maskingHelper) {
+    final EntityMetadataDto metadata = introspectorHelper.extractEntityMetadata(entityClass);
+    final List<String> fields = filterVisibleFields(entityClass, metadata.getBasicFields(), maskingHelper);
+    return GraphQLTypeDescriptorDto.builder()
+        .name(metadata.getEntityName())
+        .endpointBasePath(metadata.getEndpointBasePath())
+        .fields(fields)
+        .build();
+  }
+
+  /** Filters entity basic field names against {@link FieldSecurityMaskingHelper} when active. */
+  public static List<String> filterVisibleFields(
+      final Class<?> entityClass,
+      final List<String> basicFields,
+      final FieldSecurityMaskingHelper maskingHelper) {
+    if (Objects.isNull(basicFields)) {
+      return List.of();
+    }
+    if (Objects.isNull(maskingHelper)) {
+      return basicFields;
+    }
+    final List<String> visible = new ArrayList<>(basicFields.size());
+    for (final String field : basicFields) {
+      if (maskingHelper.canCallerViewField(entityClass, field)) {
+        visible.add(field);
+      }
+    }
+    return visible;
   }
 
   /**
@@ -219,11 +259,6 @@ public final class GraphQLQueryIntrospectionUtil {
    */
   public static GraphQLTypeDescriptorDto buildTypeDescriptor(
       final EntityMetadataIntrospectorHelper introspectorHelper, final Class<?> entityClass) {
-    final EntityMetadataDto metadata = introspectorHelper.extractEntityMetadata(entityClass);
-    return GraphQLTypeDescriptorDto.builder()
-        .name(metadata.getEntityName())
-        .endpointBasePath(metadata.getEndpointBasePath())
-        .fields(metadata.getBasicFields())
-        .build();
+    return buildTypeDescriptor(introspectorHelper, entityClass, null);
   }
 }

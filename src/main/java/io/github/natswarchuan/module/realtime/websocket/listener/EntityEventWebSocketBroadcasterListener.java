@@ -77,10 +77,10 @@ public class EntityEventWebSocketBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final String entityName = event.getEntityClass().getSimpleName();
+    final Class<?> entityClass = event.getEntityClass();
     final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
     TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityName, event.getEventType(), sanitizedPayload)
+        broadcasterHelper.broadcastEntityEvent(entityClass, event.getEventType(), sanitizedPayload)
     );
   }
 
@@ -93,10 +93,10 @@ public class EntityEventWebSocketBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final String entityName = event.getEntityClass().getSimpleName();
+    final Class<?> entityClass = event.getEntityClass();
     final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
     TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityName, event.getEventType(), sanitizedPayload)
+        broadcasterHelper.broadcastEntityEvent(entityClass, event.getEventType(), sanitizedPayload)
     );
   }
 
@@ -109,10 +109,10 @@ public class EntityEventWebSocketBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final String entityName = event.getEntityClass().getSimpleName();
+    final Class<?> entityClass = event.getEntityClass();
     final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
     TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityName, event.getEventType(), sanitizedPayload)
+        broadcasterHelper.broadcastEntityEvent(entityClass, event.getEventType(), sanitizedPayload)
     );
   }
 
@@ -125,10 +125,11 @@ public class EntityEventWebSocketBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final String entityName = event.getEntityClass().getSimpleName();
+    final Class<?> entityClass = event.getEntityClass();
     final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
     TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityName, CommonConstant.STR_STATE_CHANGED, sanitizedPayload)
+        broadcasterHelper.broadcastEntityEvent(
+            entityClass, CommonConstant.STR_STATE_CHANGED, sanitizedPayload)
     );
   }
 }

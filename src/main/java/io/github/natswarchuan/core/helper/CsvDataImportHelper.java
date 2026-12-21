@@ -94,6 +94,7 @@ public final class CsvDataImportHelper {
     BatchExecutionResultDto executionResult = null;
     if (!validEntities.isEmpty()) {
       ControllerProxyContextUtil.injectTenantIdForListIfPresent(deps, validEntities);
+      CsvImportSecurityGuardUtil.injectOwnerFieldForListIfActive(entityClass, deps, validEntities);
       executionResult =
           deps.getBatchProcessingService().executeChunkedBatch(entityClass, validEntities, chunkSize);
     }

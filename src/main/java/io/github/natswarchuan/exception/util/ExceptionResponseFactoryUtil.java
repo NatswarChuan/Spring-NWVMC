@@ -102,6 +102,21 @@ public final class ExceptionResponseFactoryUtil {
   }
 
   /**
+   * Builds a localized HTTP error {@code ResponseEntity} interpolating positional message arguments.
+   *
+   * @param messageHelper i18n message helper
+   * @param statusCode HTTP status code
+   * @param ex business exception supplying error code and message arguments
+   * @return bridged HTTP response entity with {@code X-Request-ID} trace header
+   */
+  public static Object buildLocalizedBusinessErrorEntity(
+      final MessageHelper messageHelper, final int statusCode, final BaseBusinessException ex) {
+    final String localized = resolveBusinessMessage(messageHelper, ex);
+    final ApiResponse<Void> payload = ApiResponse.error(ex.getErrorCode(), localized);
+    return SpringRuntimeBridge.createResponseEntity(statusCode, payload.getTraceId(), payload);
+  }
+
+  /**
    * Builds a localized HTTP 400 validation error entity carrying extracted field details.
    *
    * @param messageHelper i18n message helper

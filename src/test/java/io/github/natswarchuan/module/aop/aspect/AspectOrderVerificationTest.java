@@ -15,7 +15,7 @@ import org.springframework.aop.interceptor.ExposeInvocationInterceptor;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
+import org.springframework.core.annotation.OrderUtils;
 
 /**
  * Verifies deterministic Spring {@link Order} precedence across framework AOP aspects and confirms
@@ -30,21 +30,27 @@ public class AspectOrderVerificationTest {
   @Test
   @DisplayName("Framework aspects execute in strict DataSource -> Lock -> Idempotency -> AutoCache -> Tx order")
   public void aspectOrderAnnotations_AreStrictlyOrderedBeforeTransactional() {
-    final Order dsOrder = DataSourceRoutingAspect.class.getAnnotation(Order.class);
-    final Order lockOrder = DistributedLockAspect.class.getAnnotation(Order.class);
-    final Order idempOrder = IdempotencyAspect.class.getAnnotation(Order.class);
-    final Order cacheOrder = AutoCacheAspect.class.getAnnotation(Order.class);
+    final Integer dsOrder = OrderUtils.getOrder(DataSourceRoutingAspect.class);
+    final Integer lockOrder = OrderUtils.getOrder(DistributedLockAspect.class);
+    final Integer idempOrder = OrderUtils.getOrder(IdempotencyAspect.class);
+    final Integer cacheOrder = OrderUtils.getOrder(AutoCacheAspect.class);
+    final Integer profilingOrder = OrderUtils.getOrder(ExecutionProfilingAspect.class);
+    final Integer auditOrder = OrderUtils.getOrder(EntityAuditTrailAspect.class);
 
-    assertThat(dsOrder.value()).isEqualTo(AspectOrderConstant.ORDER_DATASOURCE_ROUTING);
-    assertThat(dsOrder.value()).isGreaterThan(ExposeInvocationInterceptor.INSTANCE.getOrder());
-    assertThat(lockOrder.value()).isEqualTo(AspectOrderConstant.ORDER_DISTRIBUTED_LOCK);
-    assertThat(idempOrder.value()).isEqualTo(AspectOrderConstant.ORDER_IDEMPOTENCY);
-    assertThat(cacheOrder.value()).isEqualTo(AspectOrderConstant.ORDER_AUTO_CACHE);
+    assertThat(dsOrder).isEqualTo(AspectOrderConstant.ORDER_DATASOURCE_ROUTING);
+    assertThat(dsOrder).isGreaterThan(ExposeInvocationInterceptor.INSTANCE.getOrder());
+    assertThat(lockOrder).isEqualTo(AspectOrderConstant.ORDER_DISTRIBUTED_LOCK);
+    assertThat(idempOrder).isEqualTo(AspectOrderConstant.ORDER_IDEMPOTENCY);
+    assertThat(cacheOrder).isEqualTo(AspectOrderConstant.ORDER_AUTO_CACHE);
+    assertThat(profilingOrder).isEqualTo(AspectOrderConstant.ORDER_EXECUTION_PROFILING);
+    assertThat(auditOrder).isEqualTo(AspectOrderConstant.ORDER_AUDIT_TRAIL);
 
-    assertThat(dsOrder.value()).isLessThan(lockOrder.value());
-    assertThat(lockOrder.value()).isLessThan(idempOrder.value());
-    assertThat(idempOrder.value()).isLessThan(cacheOrder.value());
-    assertThat(cacheOrder.value()).isLessThan(Ordered.LOWEST_PRECEDENCE);
+    assertThat(dsOrder).isLessThan(lockOrder);
+    assertThat(lockOrder).isLessThan(idempOrder);
+    assertThat(idempOrder).isLessThan(cacheOrder);
+    assertThat(cacheOrder).isLessThan(profilingOrder);
+    assertThat(profilingOrder).isLessThan(auditOrder);
+    assertThat(auditOrder).isLessThan(Ordered.LOWEST_PRECEDENCE);
   }
 
   @Test

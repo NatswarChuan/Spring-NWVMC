@@ -98,11 +98,11 @@ public final class QueryFilterParameterUtil {
     }
     if (SecurityConstant.PATTERN_MALICIOUS_SQL.matcher(value).matches()) {
       log.warn(LogConstant.LOG_MALICIOUS_QUERY, key, value);
-      throw new InvalidParameterException(key, ErrorConstant.ERR_MALICIOUS_QUERY_DETECTED);
+      throw new InvalidParameterException(key, SecurityConstant.MSG_MALICIOUS_SQL_DETECTED);
     }
     if (SecurityConstant.PATTERN_XSS.matcher(value).matches()) {
       log.warn(LogConstant.LOG_MALICIOUS_QUERY, key, value);
-      throw new InvalidParameterException(key, ErrorConstant.ERR_MALICIOUS_QUERY_DETECTED);
+      throw new InvalidParameterException(key, SecurityConstant.MSG_XSS_PATTERN_DETECTED);
     }
   }
 

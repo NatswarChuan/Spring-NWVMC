@@ -47,7 +47,36 @@ public final class WebhookSsrfGuardUtil {
    */
   public static void assertDispatchSafe(
       final String endpointUrl, final boolean allowLoopback) {
-    validateEndpointInternal(endpointUrl, allowLoopback, false);
+    resolveAndValidatePinnedAddress(endpointUrl, allowLoopback);
+  }
+
+  /**
+   * Resolves DNS once, validates every returned address against SSRF rules, and returns the
+   * pinned {@link InetAddress} to eliminate TOCTOU DNS-rebinding windows at socket connect time.
+   *
+   * @param endpointUrl destination callback URI
+   * @param allowLoopback whether loopback hosts are permitted (explicit test override only)
+   * @return single validated {@link InetAddress} safe for pinned socket connection
+   */
+  public static InetAddress resolveAndValidatePinnedAddress(
+      final String endpointUrl, final boolean allowLoopback) {
+    final URI uri = parseAndValidateSchemeHost(endpointUrl);
+    final String host = uri.getHost().trim().toLowerCase(Locale.ROOT);
+    assertNotLocalhost(host, endpointUrl, allowLoopback);
+    try {
+      final InetAddress[] addresses = InetAddress.getAllByName(host);
+      if (addresses.length == CommonConstant.ZERO) {
+        throw ssrfBlockedException(endpointUrl);
+      }
+      for (final InetAddress addr : addresses) {
+        if (isRestrictedNetworkAddress(addr, allowLoopback)) {
+          throw ssrfBlockedException(endpointUrl);
+        }
+      }
+      return addresses[CommonConstant.ZERO];
+    } catch (final UnknownHostException ex) {
+      throw ssrfBlockedException(endpointUrl);
+    }
   }
 
   /**
@@ -152,130 +181,37 @@ public final class WebhookSsrfGuardUtil {
     return Objects.equals(lower, WebhookConstant.SCHEME_HTTP);
   }
 
-  /**
-   * Checks whether resolved IP targets internal, loopback, link-local, multicast, or ULA ranges.
-   *
-   * @param address resolved host IP address
-   * @param allowLoopback whether loopback addresses are permitted
-   * @return {@code true} when target address must be rejected
-   */
+  /** Checks whether resolved IP targets internal, loopback, link-local, multicast, or ULA ranges. */
   public static boolean isRestrictedNetworkAddress(
       final InetAddress address, final boolean allowLoopback) {
-    if (address.isAnyLocalAddress()) {
-      return true;
-    }
-    if (address.isLinkLocalAddress()) {
-      return true;
-    }
-    if (address.isSiteLocalAddress()) {
-      return true;
-    }
-    if (address.isMulticastAddress()) {
-      return true;
-    }
-    if (isDisallowedLoopbackAddress(address, allowLoopback)) {
-      return true;
-    }
-    if (isIpv6UniqueLocalAddress(address)) {
-      return true;
-    }
-    if (isIpv4MappedIpv6Restricted(address, allowLoopback)) {
-      return true;
-    }
-    return isIpv4CgnatAddress(address);
+    return WebhookIpRangeUtil.isRestrictedNetworkAddress(address, allowLoopback);
   }
 
-  /**
-   * Unwraps IPv4-mapped IPv6 addresses ({@code ::ffff:0:0/96}) and checks embedded IPv4 bytes
-   * against loopback, RFC1918, link-local, multicast, and RFC 6598 CGNAT ranges.
-   */
+  /** Unwraps IPv4-mapped IPv6 addresses and checks embedded IPv4 bytes against SSRF ranges. */
   public static boolean isIpv4MappedIpv6Restricted(
       final InetAddress address, final boolean allowLoopback) {
-    final byte[] raw = address.getAddress();
-    if (raw.length != WebhookConstant.IPV6_BYTE_LENGTH) {
-      return false;
-    }
-    if (!hasMappedIpv6Prefix(raw)) {
-      return false;
-    }
-    final byte[] ipv4Bytes = new byte[WebhookConstant.IPV4_BYTE_LENGTH];
-    System.arraycopy(
-        raw,
-        WebhookConstant.IPV6_MAPPED_IPV4_OFFSET,
-        ipv4Bytes,
-        CommonConstant.ZERO,
-        WebhookConstant.IPV4_BYTE_LENGTH);
-    try {
-      final InetAddress embedded = InetAddress.getByAddress(ipv4Bytes);
-      return isRestrictedNetworkAddress(embedded, allowLoopback);
-    } catch (final UnknownHostException ex) {
-      return true;
-    }
+    return WebhookIpRangeUtil.isIpv4MappedIpv6Restricted(address, allowLoopback);
   }
 
   /** Returns {@code true} when 16-byte address carries the {@code ::ffff:0:0/96} prefix. */
   public static boolean hasMappedIpv6Prefix(final byte[] raw) {
-    for (int i = CommonConstant.ZERO; i < WebhookConstant.IPV6_MAPPED_ZERO_BYTES; i++) {
-      if (raw[i] != CommonConstant.ZERO) {
-        return false;
-      }
-    }
-    if ((raw[WebhookConstant.IPV6_MAPPED_FF_ONE] & WebhookConstant.BYTE_UNSIGNED_MASK)
-        != WebhookConstant.BYTE_UNSIGNED_MASK) {
-      return false;
-    }
-    return (raw[WebhookConstant.IPV6_MAPPED_FF_TWO] & WebhookConstant.BYTE_UNSIGNED_MASK)
-        == WebhookConstant.BYTE_UNSIGNED_MASK;
+    return WebhookIpRangeUtil.hasMappedIpv6Prefix(raw);
   }
 
-  /**
-   * Checks whether loopback IP targets are blocked under current SSRF policy.
-   *
-   * @param address resolved IP address
-   * @param allowLoopback whether loopback addresses are permitted
-   * @return {@code true} when target address is loopback and blocked
-   */
+  /** Checks whether loopback IP targets are blocked under current SSRF policy. */
   public static boolean isDisallowedLoopbackAddress(
       final InetAddress address, final boolean allowLoopback) {
-    if (allowLoopback) {
-      return false;
-    }
-    return address.isLoopbackAddress();
+    return WebhookIpRangeUtil.isDisallowedLoopbackAddress(address, allowLoopback);
   }
 
-  /**
-   * Detects IPv6 Unique Local Addresses ({@code fc00::/7}).
-   *
-   * @param address resolved IP address
-   * @return {@code true} when address belongs to {@code fc00::/7}
-   */
+  /** Detects IPv6 Unique Local Addresses ({@code fc00::/7}). */
   public static boolean isIpv6UniqueLocalAddress(final InetAddress address) {
-    final byte[] raw = address.getAddress();
-    if (raw.length != WebhookConstant.IPV6_BYTE_LENGTH) {
-      return false;
-    }
-    final int firstByte = raw[CommonConstant.ZERO] & WebhookConstant.BYTE_UNSIGNED_MASK;
-    return (firstByte & WebhookConstant.IPV6_ULA_MASK) == WebhookConstant.IPV6_ULA_PREFIX;
+    return WebhookIpRangeUtil.isIpv6UniqueLocalAddress(address);
   }
 
-  /**
-   * Detects IPv4 RFC 6598 Carrier-Grade NAT addresses ({@code 100.64.0.0/10}).
-   *
-   * @param address resolved IP address
-   * @return {@code true} when address belongs to {@code 100.64.0.0/10}
-   */
+  /** Detects IPv4 RFC 6598 Carrier-Grade NAT addresses ({@code 100.64.0.0/10}). */
   public static boolean isIpv4CgnatAddress(final InetAddress address) {
-    final byte[] raw = address.getAddress();
-    if (raw.length != WebhookConstant.IPV4_BYTE_LENGTH) {
-      return false;
-    }
-    final int firstOctet = raw[CommonConstant.ZERO] & WebhookConstant.BYTE_UNSIGNED_MASK;
-    if (firstOctet != WebhookConstant.CGNAT_FIRST_OCTET) {
-      return false;
-    }
-    final int secondOctet = raw[CommonConstant.ONE] & WebhookConstant.BYTE_UNSIGNED_MASK;
-    return (secondOctet & WebhookConstant.CGNAT_SECOND_MASK)
-        == WebhookConstant.CGNAT_SECOND_PREFIX;
+    return WebhookIpRangeUtil.isIpv4CgnatAddress(address);
   }
 
   /**

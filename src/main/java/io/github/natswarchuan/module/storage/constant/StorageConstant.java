@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.storage.constant;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import java.util.List;
 
 /**
  * Centralized constant definitions for the enterprise multi-provider File Storage subsystem.
@@ -56,6 +57,112 @@ public final class StorageConstant {
 
   /** Default MIME content type for arbitrary binary streams. */
   public static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
+
+  /** MIME token identifying script-executable JavaScript payloads. */
+  public static final String TOKEN_MIME_JAVASCRIPT = "javascript";
+
+  /** Default active web extensions blocked unless explicitly overridden by configuration. */
+  public static final List<String> DEFAULT_BLOCKED_EXTENSIONS =
+      List.of("html", "htm", "svg", "js", "mjs", "xhtml");
+
+  /** Relative parent directory token rejected inside S3 object keys. */
+  public static final String KEY_TRAVERSAL_DOUBLE_DOT = "..";
+
+  /** Backslash path separator rejected inside S3 object keys. */
+  public static final String KEY_TRAVERSAL_BACKSLASH = "\\";
+
+  /** File extension token for PNG images. */
+  public static final String EXT_PNG = "png";
+
+  /** File extension token for JPEG images (short form). */
+  public static final String EXT_JPG = "jpg";
+
+  /** File extension token for JPEG images (long form). */
+  public static final String EXT_JPEG = "jpeg";
+
+  /** File extension token for GIF images. */
+  public static final String EXT_GIF = "gif";
+
+  /** File extension token for PDF documents. */
+  public static final String EXT_PDF = "pdf";
+
+  /** File extension token for ZIP archives. */
+  public static final String EXT_ZIP = "zip";
+
+  /** Diagnostic error text when active script/markup extension upload is rejected. */
+  public static final String ERR_BLOCKED_EXTENSION =
+      "Active content extension is blocked by default security policy: ";
+
+  /** Diagnostic error text when file header magic bytes contradict declared extension. */
+  public static final String ERR_MIME_MAGIC_MISMATCH =
+      "File content signature does not match declared extension: ";
+
+  /** Error token for cross-tenant or cross-owner file access denial. */
+  public static final String ERR_STORAGE_ACCESS_DENIED = "storage.access.denied";
+
+  /** Diagnostic label for storage object ownership checks. */
+  public static final String OP_STORAGE_TENANT_ACCESS = "storageAccess";
+
+  /** OpenAPI summary for multipart upload endpoint. */
+  public static final String OPENAPI_UPLOAD_SUMMARY = "Upload binary file";
+
+  /** OpenAPI description for multipart upload endpoint. */
+  public static final String OPENAPI_UPLOAD_DESC =
+      "Uploads a multipart file to the configured storage medium (Local, AWS S3, or GCS)";
+
+  /** OpenAPI parameter description for multipart file payload. */
+  public static final String OPENAPI_PARAM_FILE_DESC = "Multipart binary file to persist";
+
+  /** OpenAPI parameter description for optional storage subfolder. */
+  public static final String OPENAPI_PARAM_FOLDER_DESC = "Optional sub-folder or category partition";
+
+  /** OpenAPI summary for download endpoint. */
+  public static final String OPENAPI_DOWNLOAD_SUMMARY = "Download stored file";
+
+  /** OpenAPI description for download endpoint. */
+  public static final String OPENAPI_DOWNLOAD_DESC =
+      "Retrieves stored file content with appropriate Content-Disposition and MIME headers";
+
+  /** OpenAPI parameter description for file identifier. */
+  public static final String OPENAPI_PARAM_FILE_ID_DESC =
+      "Unique file identifier or relative storage path";
+
+  /** OpenAPI summary for metadata endpoint. */
+  public static final String OPENAPI_METADATA_SUMMARY = "Get file metadata";
+
+  /** OpenAPI description for metadata endpoint. */
+  public static final String OPENAPI_METADATA_DESC =
+      "Retrieves size, MIME type, checksum, and timestamps for a stored file";
+
+  /** OpenAPI summary for delete endpoint. */
+  public static final String OPENAPI_DELETE_SUMMARY = "Delete stored file";
+
+  /** OpenAPI description for delete endpoint. */
+  public static final String OPENAPI_DELETE_DESC =
+      "Permanently deletes a file from the active storage medium";
+
+  /** OpenAPI summary for presigned URL endpoint. */
+  public static final String OPENAPI_PRESIGNED_SUMMARY = "Generate presigned access URL";
+
+  /** OpenAPI description for presigned URL endpoint. */
+  public static final String OPENAPI_PRESIGNED_DESC =
+      "Generates a temporary signed URL for direct GET download or PUT upload";
+
+  /** OpenAPI summary for file existence endpoint. */
+  public static final String OPENAPI_EXISTS_SUMMARY = "Check file existence";
+
+  /** OpenAPI description for file existence endpoint. */
+  public static final String OPENAPI_EXISTS_DESC =
+      "Verifies whether a file exists in the active storage provider";
+
+  /** OpenAPI multipart form parameter name for uploaded file. */
+  public static final String PARAM_FILE = "file";
+
+  /** OpenAPI query/form parameter name for destination folder. */
+  public static final String PARAM_FOLDER = "folder";
+
+  /** Path variable name for storage file identifier. */
+  public static final String PARAM_FILE_ID = "fileId";
 
   /** SHA-256 message digest algorithm name. */
   public static final String ALGORITHM_SHA256 = "SHA-256";
@@ -169,7 +276,7 @@ public final class StorageConstant {
   public static final String HTTP_METHOD_HEAD = "HEAD";
 
   /** Configuration property name identifying GCS service account credentials path. */
-  public static final String CONFIG_GCS_CREDENTIALS = "app.framework.storage.gcs.credentialsPath";
+  public static final String CONFIG_GCS_CREDENTIALS = "app.framework.storage.gcs.credentials-path";
 
   /** Reason reported when the storage subsystem is explicitly disabled via configuration. */
   public static final String ERR_STORAGE_DISABLED =
@@ -204,5 +311,8 @@ public final class StorageConstant {
 
   /** Literal tilde unreserved character per RFC 3986. */
   public static final String TILDE = "~";
+
+  /** Query string delimiter stripped from presigned URLs before writing diagnostic logs. */
+  public static final String QUERY_STRING_DELIMITER = "?";
 }
 

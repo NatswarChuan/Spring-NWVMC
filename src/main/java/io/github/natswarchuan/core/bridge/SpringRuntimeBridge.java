@@ -129,7 +129,7 @@ public final class SpringRuntimeBridge {
    * @param requiredType required class type
    * @return bean instance or {@code null}
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T> T getBean(final Object applicationContext, final Class<T> requiredType) {
     if (Objects.isNull(applicationContext)) {
       return null;

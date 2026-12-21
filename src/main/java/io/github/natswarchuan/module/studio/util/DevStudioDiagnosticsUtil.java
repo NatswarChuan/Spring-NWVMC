@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.I18nContextConstant;
 import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.module.studio.constant.DevStudioHtmlMarkupConstant;
+import io.github.natswarchuan.module.studio.constant.DevStudioI18nConstant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -78,33 +79,71 @@ public final class DevStudioDiagnosticsUtil {
     final String activeLang = DevStudioTemplateUtil.resolveActiveLanguageTag(messageHelper);
     final String direction = DevStudioHeadUtil.resolveDirection(activeLang);
     final List<String> missingKeys = snapshotMissingI18nKeys();
+    final String lblLocale =
+        DevStudioTemplateUtil.msg(
+            messageHelper, DevStudioI18nConstant.KEY_DIAG_LOCALE, DevStudioI18nConstant.DEF_DIAG_LOCALE);
+    final String lblDir =
+        DevStudioTemplateUtil.msg(
+            messageHelper, DevStudioI18nConstant.KEY_DIAG_DIR, DevStudioI18nConstant.DEF_DIAG_DIR);
+    final String lblBundles =
+        DevStudioTemplateUtil.msg(
+            messageHelper,
+            DevStudioI18nConstant.KEY_DIAG_BUNDLES,
+            DevStudioI18nConstant.DEF_DIAG_BUNDLES);
+    final String lblMissing =
+        DevStudioTemplateUtil.msg(
+            messageHelper,
+            DevStudioI18nConstant.KEY_DIAG_MISSING,
+            DevStudioI18nConstant.DEF_DIAG_MISSING);
 
     sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_OPEN)
         .append(DevStudioHtmlMarkupConstant.DIAG_BAR_LOCALE_PREFIX)
+        .append(DevStudioHeadUtil.escapeHtml(lblLocale))
+        .append(DevStudioHtmlMarkupConstant.DIAG_BAR_LABEL_VALUE_OPEN)
         .append(DevStudioHeadUtil.escapeHtml(activeLang))
         .append(DevStudioHtmlMarkupConstant.DIAG_BAR_DIR_PREFIX)
+        .append(DevStudioHeadUtil.escapeHtml(lblDir))
+        .append(DevStudioHtmlMarkupConstant.DIAG_BAR_DIR_VALUE_OPEN)
         .append(DevStudioHeadUtil.escapeHtml(direction))
-        .append(DevStudioHtmlMarkupConstant.DIAG_BAR_LOCALES_COUNT);
-    appendMissingKeysSummary(sb, missingKeys);
+        .append(DevStudioHtmlMarkupConstant.DIAG_BAR_DIR_PREFIX)
+        .append(DevStudioHeadUtil.escapeHtml(lblBundles))
+        .append(DevStudioHtmlMarkupConstant.DIAG_BAR_LOCALES_VALUE);
+    appendMissingKeysSummary(sb, missingKeys, lblMissing);
     sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_CLOSE);
   }
 
   /**
    * Appends either a zero-missing badge or an escaped missing-key list inside the DX telemetry
-   * strip.
+   * strip using default English missing label.
    *
    * @param sb destination HTML buffer
    * @param missingKeys snapshot of missing i18n keys
    */
   public static void appendMissingKeysSummary(
       final StringBuilder sb, final List<String> missingKeys) {
+    appendMissingKeysSummary(sb, missingKeys, DevStudioI18nConstant.DEF_DIAG_MISSING);
+  }
+
+  /**
+   * Appends either a zero-missing badge or an escaped missing-key list with localized label.
+   *
+   * @param sb destination HTML buffer
+   * @param missingKeys snapshot of missing i18n keys
+   * @param missingLabel localized label text
+   */
+  public static void appendMissingKeysSummary(
+      final StringBuilder sb, final List<String> missingKeys, final String missingLabel) {
     if (missingKeys.isEmpty()) {
-      sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_MISSING_ZERO);
+      sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_MISSING_ZERO_OPEN)
+          .append(DevStudioHeadUtil.escapeHtml(missingLabel))
+          .append(DevStudioHtmlMarkupConstant.DIAG_BAR_MISSING_ZERO_CLOSE);
       return;
     }
     final String joined =
         String.join(DevStudioHtmlMarkupConstant.DIAG_BAR_COMMA_SPACE, missingKeys);
     sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_MISSING_WARN_PREFIX)
+        .append(DevStudioHeadUtil.escapeHtml(missingLabel))
+        .append(DevStudioHtmlMarkupConstant.DIAG_BAR_MISSING_WARN_OPEN_COUNT)
         .append(missingKeys.size())
         .append(DevStudioHtmlMarkupConstant.DIAG_BAR_MISSING_WARN_MID)
         .append(DevStudioHeadUtil.escapeHtml(joined))

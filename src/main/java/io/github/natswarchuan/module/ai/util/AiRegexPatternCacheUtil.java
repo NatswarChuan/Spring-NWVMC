@@ -104,30 +104,43 @@ public final class AiRegexPatternCacheUtil {
       final String lowerField,
       final String field,
       final List<FilterCriteriaDto> filters) {
+    final String boundedField =
+        AiConstant.REGEX_WORD_BOUNDARY
+            + Pattern.quote(lowerField)
+            + AiConstant.REGEX_WORD_BOUNDARY;
     detectSingleOperator(
         prompt,
-        lowerField + CommonConstant.STR_S_GREATER_THAN_MORE_THAN_ABOVE_LON_H,
+        boundedField + CommonConstant.STR_S_GREATER_THAN_MORE_THAN_ABOVE_LON_H,
         field,
         FilterOperatorConstant.OP_GT,
         filters);
     detectSingleOperator(
         prompt,
-        lowerField + CommonConstant.STR_S_LESS_THAN_UNDER_BELOW_NHO_HON_DUOI,
+        boundedField + CommonConstant.STR_S_LESS_THAN_UNDER_BELOW_NHO_HON_DUOI,
         field,
         FilterOperatorConstant.OP_LT,
         filters);
     detectSingleOperator(
         prompt,
-        lowerField + CommonConstant.STR_S_EQUALS_IS_BANG_LA_S_A_Z_A_Z0_9,
+        boundedField + CommonConstant.STR_S_EQUALS_IS_BANG_LA_S_A_Z_A_Z0_9,
         field,
         FilterOperatorConstant.OP_EQ,
         filters);
     detectSingleOperator(
         prompt,
-        lowerField + CommonConstant.STR_S_CONTAINS_CONTAINING_LIKE_CHUA_CO_S,
+        boundedField + CommonConstant.STR_S_CONTAINS_CONTAINING_LIKE_CHUA_CO_S,
         field,
         FilterOperatorConstant.OP_LIKE,
         filters);
+  }
+
+  /** Returns {@code true} when {@code lowerField} appears as a standalone word inside {@code prompt}. */
+  public static boolean containsWholeFieldToken(final String prompt, final String lowerField) {
+    final String boundedRegex =
+        AiConstant.REGEX_WORD_BOUNDARY
+            + Pattern.quote(lowerField)
+            + AiConstant.REGEX_WORD_BOUNDARY;
+    return resolveOrCompilePattern(boundedRegex).matcher(prompt).find();
   }
 
   /**

@@ -1,6 +1,7 @@
 package io.github.natswarchuan.core.helper;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
@@ -9,6 +10,7 @@ import io.github.natswarchuan.common.dto.BatchExecutionResultDto;
 import io.github.natswarchuan.common.dto.BatchRowErrorDto;
 import io.github.natswarchuan.common.util.ControllerProxyContextUtil;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
+import io.github.natswarchuan.core.util.CsvImportSecurityGuardUtil;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -74,6 +76,7 @@ public final class JsonlDataImportHelper {
     if (rawLines.isEmpty()) {
       return buildEmptyBatchResult();
     }
+    CsvImportSecurityGuardUtil.validateImportRowLimit(rawLines.size());
 
     final List<E> validEntities = new ArrayList<>();
     final List<BatchRowErrorDto> errors = new ArrayList<>();
@@ -141,7 +144,9 @@ public final class JsonlDataImportHelper {
       final List<E> validEntities,
       final List<BatchRowErrorDto> errors) {
     try {
-      final E entity = objectMapper.readValue(line, entityClass);
+      final JsonNode payloadNode = objectMapper.readTree(line);
+      CsvImportSecurityGuardUtil.assertJsonlPayloadAllowed(entityClass, payloadNode);
+      final E entity = objectMapper.treeToValue(payloadNode, entityClass);
       validEntities.add(entity);
     } catch (JsonProcessingException e) {
       final BatchRowErrorDto errorDto = BatchRowErrorDto.builder()
@@ -186,6 +191,7 @@ public final class JsonlDataImportHelper {
     }
 
     ControllerProxyContextUtil.injectTenantIdForListIfPresent(deps, validEntities);
+    CsvImportSecurityGuardUtil.injectOwnerFieldForListIfActive(entityClass, deps, validEntities);
     final BatchExecutionResultDto batchResult = deps.getBatchProcessingService()
         .executeChunkedBatch(entityClass, validEntities, chunkSize);
 

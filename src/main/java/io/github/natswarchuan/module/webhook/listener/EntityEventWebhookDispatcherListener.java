@@ -1,5 +1,8 @@
 package io.github.natswarchuan.module.webhook.listener;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
+
+import io.github.natswarchuan.common.helper.VirtualThreadTaskDecoratorHelper;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.TransactionRuntimeBridge;
@@ -194,7 +197,7 @@ public class EntityEventWebhookDispatcherListener {
   public EntityStateChangedEvent<Object> buildDetachedStateEvent(
       final EntityStateChangedEvent<?> stateEvent) {
     final Object maskedEntity = maskDetachedEntity(stateEvent.getEntity());
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
     final Class<Object> targetClass = (Class<Object>) stateEvent.getEntityClass();
     return new EntityStateChangedEvent<>(
         maskedEntity,
@@ -211,7 +214,9 @@ public class EntityEventWebhookDispatcherListener {
    * @param payload immutable webhook payload envelope
    */
   public <T> void scheduleAsyncDispatch(final WebhookPayloadDto<T> payload) {
-    Thread.startVirtualThread(() -> dispatchSafely(payload));
+    final Runnable decorated =
+        new VirtualThreadTaskDecoratorHelper().decorate(() -> dispatchSafely(payload));
+    Thread.startVirtualThread(decorated);
   }
 
   /**

@@ -37,9 +37,12 @@ public @interface HttpCacheable {
   /**
    * Whether the cache is private (only cacheable by client browser, not shared CDNs).
    *
+   * <p>Defaults to {@code true} to prevent cross-tenant or authenticated response leakage in shared
+   * proxies; set to {@code false} explicitly only for anonymous public resources.
+   *
    * @return true for private cache
    */
-  boolean isPrivate() default false;
+  boolean isPrivate() default true;
 
   /**
    * Whether to append the {@code must-revalidate} directive.

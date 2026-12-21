@@ -1,9 +1,11 @@
 package io.github.natswarchuan.module.timetravel.helper;
 
-
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
 import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import io.github.natswarchuan.module.timetravel.constant.TimeTravelConstant;
 import io.github.natswarchuan.module.timetravel.dto.HistoricalEntitySnapshotDto;
 import io.github.natswarchuan.module.timetravel.exception.TimeTravelReconstructionException;
@@ -17,30 +19,20 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.github.natswarchuan.common.constant.StandardHttpStatus;
-import io.github.natswarchuan.core.annotation.AutoComponent;
 
 /**
- * Helper class for reconstructing the exact historical state of an entity at a given timestamp.
- * Inverts CDC audit trail diff entries to travel backward in time.
+ * Helper class reconstructing the exact historical state of an entity at a given timestamp by
+ * inverting CDC audit trail diff entries including inclusive boundaries and DELETE tombstones.
  *
  * @author NatswarChuan
+ * @version 0.1.4
  */
 @AutoComponent
 @RequiredArgsConstructor
 @Slf4j
 public final class EntityTimeTravelReconstructionHelper {
 
-  /**
-   * Reconstructs historical field state given the current live state and chronological audit diffs.
-   *
-   * @param entityId unique entity UUID
-   * @param entityName name of entity
-   * @param currentState current live key-value state of entity
-   * @param auditRecords list of audit trail entries associated with entity
-   * @param asOf target historical timestamp
-   * @return snapshot DTO representing the reconstructed state
-   */
+  /** Reconstructs historical field state from live state and chronological audit diffs. */
   public HistoricalEntitySnapshotDto reconstructStateAtTimestamp(
       final UUID entityId,
       final String entityName,
@@ -48,76 +40,41 @@ public final class EntityTimeTravelReconstructionHelper {
       final List<EntityAuditRecordDto> auditRecords,
       final Instant asOf) {
     log.info(TimeTravelConstant.LOG_RECONSTRUCTION_START, entityName, entityId, asOf);
+    validateReconstructionInputs(entityId, asOf);
 
-    if (Objects.isNull(entityId)) {
-      throw new TimeTravelReconstructionException(
-          StandardHttpStatus.BAD_REQUEST,
-          TimeTravelConstant.ERR_ENTITY_NOT_FOUND,
-          CommonConstant.STR_ENTITY_ID_CANNOT_BE_NULL
-      );
-    }
-
-    if (Objects.isNull(asOf)) {
-      throw new TimeTravelReconstructionException(
-          StandardHttpStatus.BAD_REQUEST,
-          TimeTravelConstant.ERR_INVALID_TIMESTAMP_FORMAT,
-          CommonConstant.STR_TARGET_AS_OF_TIMESTAMP_CANNOT_BE_NUL
-      );
-    }
-
-    Instant now = Instant.now();
-    if (asOf.isAfter(now)) {
-      throw new TimeTravelReconstructionException(
-          StandardHttpStatus.BAD_REQUEST,
-          TimeTravelConstant.ERR_FUTURE_TIMESTAMP,
-          CommonConstant.STR_CANNOT_TIME_TRAVEL_TO_A_FUTURE_TIMES
-      );
-    }
-
-    Map<String, String> reconstructed = new HashMap<>();
+    final Map<String, String> reconstructed = new HashMap<>();
     if (Objects.nonNull(currentState)) {
       reconstructed.putAll(currentState);
     }
+    final List<EntityAuditRecordDto> safeAudits = sortDescendingByTimestamp(auditRecords);
 
-    List<EntityAuditRecordDto> safeAudits = new ArrayList<>();
-    if (Objects.nonNull(auditRecords)) {
-      safeAudits.addAll(auditRecords);
-    }
+    int inverseAppliedCount = CommonConstant.ZERO;
+    boolean existedAtTimestamp = !reconstructed.isEmpty();
 
-    // Sort descending by timestamp to rollback modifications from present backwards to asOf
-    safeAudits.sort((a, b) -> parseInstantSafe(b.getTimestamp()).compareTo(parseInstantSafe(a.getTimestamp())));
-
-    int inverseAppliedCount = 0;
-    boolean existedAtTimestamp = true;
-
-    for (EntityAuditRecordDto record : safeAudits) {
-      Instant recordTime = parseInstantSafe(record.getTimestamp());
-      if (recordTime.isBefore(asOf)) {
-        // Record occurred before or at asOf target, stop rolling back
+    for (final EntityAuditRecordDto record : safeAudits) {
+      final Instant recordTime = parseInstantSafe(record.getTimestamp());
+      if (!recordTime.isAfter(asOf)) {
+        if (isDeleteAction(record.getAction())) {
+          existedAtTimestamp = false;
+          reconstructed.clear();
+        }
         break;
       }
-
-      // If record is CREATION and occurred after asOf, then entity did not exist yet!
-      if (CommonConstant.STR_CREATE_2.equalsIgnoreCase(record.getAction())) {
+      if (isCreateAction(record.getAction())) {
         existedAtTimestamp = false;
         reconstructed.clear();
-        inverseAppliedCount++;
+        inverseAppliedCount = inverseAppliedCount + CommonConstant.ONE;
         break;
       }
-      if (CommonConstant.STR_INSERT.equalsIgnoreCase(record.getAction())) {
-        existedAtTimestamp = false;
-        reconstructed.clear();
-        inverseAppliedCount++;
-        break;
+      if (isDeleteAction(record.getAction())) {
+        existedAtTimestamp = true;
       }
-
-      // Rollback modification: restore oldValue for each field diff
-      inverseAppliedCount += applyInverseDiffs(reconstructed, record.getFieldDiffs());
+      inverseAppliedCount =
+          inverseAppliedCount + applyInverseDiffs(reconstructed, record.getFieldDiffs());
     }
 
     log.info(
         TimeTravelConstant.LOG_RECONSTRUCTION_COMPLETE, entityName, entityId, inverseAppliedCount);
-
     return HistoricalEntitySnapshotDto.builder()
         .entityId(entityId)
         .entityName(entityName)
@@ -128,13 +85,54 @@ public final class EntityTimeTravelReconstructionHelper {
         .build();
   }
 
-  /**
-   * Restores historical field values from a list of inverse field diffs.
-   *
-   * @param reconstructed target reconstructed field map
-   * @param diffs field diff entries
-   * @return number of field diffs applied
-   */
+  /** Validates entity identifier, non-null timestamp, and non-future target time. */
+  public void validateReconstructionInputs(final UUID entityId, final Instant asOf) {
+    if (Objects.isNull(entityId)) {
+      throw new TimeTravelReconstructionException(
+          StandardHttpStatus.BAD_REQUEST,
+          TimeTravelConstant.ERR_ENTITY_NOT_FOUND,
+          CommonConstant.STR_ENTITY_ID_CANNOT_BE_NULL);
+    }
+    if (Objects.isNull(asOf)) {
+      throw new TimeTravelReconstructionException(
+          StandardHttpStatus.BAD_REQUEST,
+          TimeTravelConstant.ERR_INVALID_TIMESTAMP_FORMAT,
+          CommonConstant.STR_TARGET_AS_OF_TIMESTAMP_CANNOT_BE_NUL);
+    }
+    if (asOf.isAfter(Instant.now())) {
+      throw new TimeTravelReconstructionException(
+          StandardHttpStatus.BAD_REQUEST,
+          TimeTravelConstant.ERR_FUTURE_TIMESTAMP,
+          CommonConstant.STR_CANNOT_TIME_TRAVEL_TO_A_FUTURE_TIMES);
+    }
+  }
+
+  /** Copies and sorts audit records descending by parsed ISO-8601 timestamp. */
+  public List<EntityAuditRecordDto> sortDescendingByTimestamp(
+      final List<EntityAuditRecordDto> auditRecords) {
+    final List<EntityAuditRecordDto> safeAudits = new ArrayList<>();
+    if (Objects.nonNull(auditRecords)) {
+      safeAudits.addAll(auditRecords);
+    }
+    safeAudits.sort(
+        (a, b) -> parseInstantSafe(b.getTimestamp()).compareTo(parseInstantSafe(a.getTimestamp())));
+    return safeAudits;
+  }
+
+  /** Returns {@code true} for CREATE or INSERT audit actions. */
+  public boolean isCreateAction(final String action) {
+    if (CommonConstant.STR_CREATE_2.equalsIgnoreCase(action)) {
+      return true;
+    }
+    return CommonConstant.STR_INSERT.equalsIgnoreCase(action);
+  }
+
+  /** Returns {@code true} for DELETE tombstone audit actions. */
+  public boolean isDeleteAction(final String action) {
+    return TimeTravelConstant.ACTION_DELETE.equalsIgnoreCase(action);
+  }
+
+  /** Restores historical field values from a list of inverse field diffs. */
   public int applyInverseDiffs(
       final Map<String, String> reconstructed, final List<EntityFieldDiffDto> diffs) {
     if (Objects.isNull(diffs)) {
@@ -144,20 +142,18 @@ public final class EntityTimeTravelReconstructionHelper {
     for (final EntityFieldDiffDto diff : diffs) {
       final String fieldName = diff.getFieldName();
       if (Objects.nonNull(fieldName)) {
-        reconstructed.put(fieldName, diff.getOldValue());
-        count++;
+        if (Objects.isNull(diff.getOldValue())) {
+          reconstructed.remove(fieldName);
+        } else {
+          reconstructed.put(fieldName, diff.getOldValue());
+        }
+        count = count + CommonConstant.ONE;
       }
     }
     return count;
   }
 
-  /**
-   * Resolves an optional client timestamp query string to a target {@link Instant}, defaulting to
-   * one second prior to the current instant when blank or omitted.
-   *
-   * @param timestamp optional ISO-8601 timestamp string
-   * @return resolved target {@link Instant}
-   */
+  /** Resolves optional ISO-8601 timestamp string or rejects malformed input with HTTP 400. */
   public Instant resolveTargetInstant(final String timestamp) {
     if (Objects.isNull(timestamp)) {
       return Instant.now().minusSeconds(CommonConstant.ONE);
@@ -166,22 +162,22 @@ public final class EntityTimeTravelReconstructionHelper {
     if (trimmed.isEmpty()) {
       return Instant.now().minusSeconds(CommonConstant.ONE);
     }
-    return parseInstantSafe(trimmed);
+    try {
+      return Instant.parse(trimmed);
+    } catch (final DateTimeParseException ex) {
+      throw new InvalidParameterException(
+          TimeTravelConstant.PARAM_TIMESTAMP, TimeTravelConstant.MSG_INVALID_TIMESTAMP);
+    }
   }
 
-  /**
-   * Safely parses an ISO-8601 timestamp string into an Instant.
-   *
-   * @param timestampStr ISO-8601 string
-   * @return Instant or EPOCH if invalid/null
-   */
+  /** Safely parses an ISO-8601 timestamp string into an Instant, falling back to EPOCH. */
   public Instant parseInstantSafe(final String timestampStr) {
     if (Objects.isNull(timestampStr)) {
       return Instant.EPOCH;
     }
     try {
       return Instant.parse(timestampStr);
-    } catch (DateTimeParseException ex) {
+    } catch (final DateTimeParseException ex) {
       return Instant.EPOCH;
     }
   }

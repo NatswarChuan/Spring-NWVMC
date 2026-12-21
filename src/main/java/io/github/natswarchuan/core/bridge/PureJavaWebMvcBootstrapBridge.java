@@ -9,6 +9,7 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.resolver.AutoBodyMethodArgumentResolver;
 import io.github.natswarchuan.config.resolver.AutoParamMethodArgumentResolver;
 import io.github.natswarchuan.config.handler.AutoResponseBodyMethodReturnValueHandler;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.FileStorageProperties;
 import io.github.natswarchuan.config.resolver.AutoVariableMethodArgumentResolver;
 import io.github.natswarchuan.core.annotation.AutoRestController;
@@ -36,12 +37,7 @@ public final class PureJavaWebMvcBootstrapBridge {
     // Utility bridge helper - prevent instantiation
   }
 
-  /**
-   * Pre-pends pure Java argument resolvers and return value handlers into RequestMappingHandlerAdapter
-   * so framework controllers take precedence over default view name handlers.
-   *
-   * @param applicationContext host ApplicationContext
-   */
+  /** Pre-pends pure Java resolvers and handlers into RequestMappingHandlerAdapter. */
   public static void wireWebMvcAdapterResolversAndHandlers(final Object applicationContext) {
     try {
       final Class<?> adapterClass =
@@ -55,7 +51,10 @@ public final class PureJavaWebMvcBootstrapBridge {
       }
       final ObjectMapper objectMapper = resolveObjectMapper(applicationContext);
       final Object validator = resolveHostValidator(applicationContext);
-      prependAdapterArgumentResolvers(adapterClass, adapter, objectMapper, validator);
+      final ControllerToApiProperties frameworkProps =
+          SpringRuntimeBridge.getBean(applicationContext, ControllerToApiProperties.class);
+      prependAdapterArgumentResolversWithProps(
+          adapterClass, adapter, buildArgumentResolvers(objectMapper, validator, frameworkProps));
       prependAdapterReturnValueHandlers(adapterClass, adapter, objectMapper);
     } catch (final Exception ex) {
       log.debug(CommonConstant.STR_REQUEST_MAPPING_HANDLER_ADAPTER_WIRI, ex.getMessage(), ex);
@@ -71,31 +70,45 @@ public final class PureJavaWebMvcBootstrapBridge {
    * @param validator host Validator instance
    * @throws Exception if reflective invocation fails
    */
-  @SuppressWarnings("unchecked")
-  public static void prependAdapterArgumentResolvers(
-      final Class<?> adapterClass,
-      final Object adapter,
+  /** Builds ordered pure-Java framework argument resolvers with bound properties. */
+  public static List<Object> buildArgumentResolvers(
       final ObjectMapper objectMapper,
-      final Object validator) throws Exception {
-    final List<Object> existing = (List<Object>) ReflectionMetadataCacheUtil
-        .resolveMethod(adapterClass, CommonConstant.STR_GET_ARGUMENT_RESOLVERS)
-        .invoke(adapter);
-    final List<Object> merged = new ArrayList<>();
-    merged.add(DynamicWebMvcBridge.createArgumentResolverProxy(
-        new AutoBodyMethodArgumentResolver(objectMapper, validator)
-    ));
-    merged.add(DynamicWebMvcBridge.createArgumentResolverProxy(
-        new AutoParamMethodArgumentResolver()
-    ));
-    merged.add(DynamicWebMvcBridge.createArgumentResolverProxy(
-        new AutoVariableMethodArgumentResolver()
-    ));
+      final Object validator,
+      final ControllerToApiProperties frameworkProperties) {
+    return List.of(
+        DynamicWebMvcBridge.createArgumentResolverProxy(
+            new AutoBodyMethodArgumentResolver(objectMapper, validator)),
+        DynamicWebMvcBridge.createArgumentResolverProxy(
+            new AutoParamMethodArgumentResolver(frameworkProperties)),
+        DynamicWebMvcBridge.createArgumentResolverProxy(
+            new AutoVariableMethodArgumentResolver(frameworkProperties)));
+  }
+
+  /** Prepends prebuilt argument resolvers ahead of default Spring MVC resolvers. */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static void prependAdapterArgumentResolversWithProps(
+      final Class<?> adapterClass, final Object adapter, final List<Object> frameworkResolvers)
+      throws Exception {
+    final List<Object> existing =
+        (List<Object>)
+            ReflectionMetadataCacheUtil
+                .resolveMethod(adapterClass, CommonConstant.STR_GET_ARGUMENT_RESOLVERS)
+                .invoke(adapter);
+    final List<Object> merged = new ArrayList<>(frameworkResolvers);
     if (Objects.nonNull(existing)) {
       merged.addAll(existing);
     }
     ReflectionMetadataCacheUtil
         .resolveMethod(adapterClass, CommonConstant.STR_SET_ARGUMENT_RESOLVERS, List.class)
         .invoke(adapter, merged);
+  }
+
+  /** Backward-compatible 4-arg helper delegating with default resolver properties. */
+  public static void prependAdapterArgumentResolvers(
+      final Class<?> adapterClass, final Object adapter, final ObjectMapper om, final Object val)
+      throws Exception {
+    prependAdapterArgumentResolversWithProps(
+        adapterClass, adapter, buildArgumentResolvers(om, val, null));
   }
 
   /**
@@ -106,7 +119,7 @@ public final class PureJavaWebMvcBootstrapBridge {
    * @param objectMapper Jackson ObjectMapper
    * @throws Exception if reflective invocation fails
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static void prependAdapterReturnValueHandlers(
       final Class<?> adapterClass,
       final Object adapter,
@@ -131,7 +144,7 @@ public final class PureJavaWebMvcBootstrapBridge {
    *
    * @param applicationContext host ApplicationContext
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static void wireGlobalExceptionHandlerResolver(final Object applicationContext) {
     try {
       final GlobalExceptionHandler exceptionHandler = SpringRuntimeBridge.getBean(

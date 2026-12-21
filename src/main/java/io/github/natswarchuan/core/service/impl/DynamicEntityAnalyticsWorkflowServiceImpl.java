@@ -7,13 +7,13 @@ import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.EntityMetadataDto;
 import io.github.natswarchuan.common.dto.GroupByAnalyticsDto;
 import io.github.natswarchuan.core.annotation.AutoCacheEvict;
-import io.github.natswarchuan.core.annotation.AutoCacheable;
 import io.github.natswarchuan.core.annotation.AutoService;
 import io.github.natswarchuan.core.helper.DynamicJpaAnalyticsAndExportHelper;
 import io.github.natswarchuan.core.helper.DynamicJpaBatchAndCloneHelper;
 import io.github.natswarchuan.core.helper.DynamicJpaEnterpriseOperationsHelper;
 import io.github.natswarchuan.core.helper.DynamicJpaWorkflowHelper;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
+import io.github.natswarchuan.core.helper.EntityMetadataVisibilityHelper;
 import io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService;
 import org.springframework.transaction.annotation.Transactional;
 import java.lang.reflect.Method;
@@ -44,6 +44,7 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
   private final DynamicJpaBatchAndCloneHelper batchAndCloneHelper;
   private final DynamicJpaAnalyticsAndExportHelper analyticsAndExportHelper;
   private final EntityMetadataIntrospectorHelper metadataIntrospectorHelper;
+  private final EntityMetadataVisibilityHelper metadataVisibilityHelper;
 
   /** {@inheritDoc} */
   @Override
@@ -277,7 +278,6 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
 
   /** {@inheritDoc} */
   @Override
-  @AutoCacheable(value = CacheConstant.CACHE_ENTITY_METADATA, key = CacheConstant.SPEL_KEY_ENTITY_NAME)
   public <E> EntityMetadataDto getEntityMetadata(final Class<E> entityClass) {
     Objects.requireNonNull(entityClass);
     log.info(
@@ -285,8 +285,10 @@ public class DynamicEntityAnalyticsWorkflowServiceImpl
         LogConstant.OP_GET_ENTITY_METADATA,
         entityClass.getSimpleName(),
         entityClass.getName());
-    final EntityMetadataDto metadata =
+    final EntityMetadataDto cachedMetadata =
         metadataIntrospectorHelper.extractEntityMetadata(entityClass);
+    final EntityMetadataDto metadata =
+        metadataVisibilityHelper.filterMetadataForCaller(entityClass, cachedMetadata);
     log.info(
         LogConstant.FINISH_ENTITY_OPERATION,
         LogConstant.OP_GET_ENTITY_METADATA,

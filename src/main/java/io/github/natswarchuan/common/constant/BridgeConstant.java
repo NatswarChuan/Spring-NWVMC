@@ -114,6 +114,10 @@ public final class BridgeConstant {
   public static final String CLASS_CONTEXT_REFRESHED_EVENT =
       "org.springframework.context.event.ContextRefreshedEvent";
 
+  /** Fully qualified class name of host ContextClosedEvent. */
+  public static final String CLASS_CONTEXT_CLOSED_EVENT =
+      "org.springframework.context.event.ContextClosedEvent";
+
   /** Fully qualified class name of host ApplicationReadyEvent. */
   public static final String CLASS_APPLICATION_READY_EVENT =
       "org.springframework.boot.context.event.ApplicationReadyEvent";
@@ -649,6 +653,25 @@ public final class BridgeConstant {
   /** Method name on Cache returning its underlying native store (e.g. Caffeine Cache). */
   public static final String STR_GET_NATIVE_CACHE = "getNativeCache";
 
+  /** Method name on Spring Cache returning its configured region name. */
+  public static final String STR_GET_NAME = "getName";
+
+  /** Method name on Spring Data RedisCache returning its RedisCacheConfiguration. */
+  public static final String STR_GET_CACHE_CONFIGURATION = "getCacheConfiguration";
+
+  /** Method name on RedisCacheConfiguration computing key prefix for a cache region. */
+  public static final String STR_GET_KEY_PREFIX_FOR = "getKeyPrefixFor";
+
+  /** Method name on RedisCacheWriter deleting keys matching a byte pattern. */
+  public static final String STR_CLEAN = "clean";
+
+  /** Fully qualified class name of Spring Data RedisCacheWriter. */
+  public static final String CLASS_REDIS_CACHE_WRITER =
+      "org.springframework.data.redis.cache.RedisCacheWriter";
+
+  /** Redis glob wildcard suffix for prefix-scoped SCAN/DEL invalidation. */
+  public static final String REDIS_WILDCARD = "*";
+
   /** Method name on RedisCacheConfiguration configuring value SerializationPair. */
   public static final String STR_SERIALIZE_VALUES_WITH = "serializeValuesWith";
 
@@ -658,6 +681,71 @@ public final class BridgeConstant {
   /** Fully qualified class name of Spring WebSocket WebSocketMessageBrokerConfigurer. */
   public static final String CLASS_WEBSOCKET_MESSAGE_BROKER_CONFIGURER =
       "org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer";
+
+  /** Fully qualified class name of Spring SmartInstantiationAwareBeanPostProcessor. */
+  public static final String CLASS_SMART_INSTANTIATION_AWARE_BPP =
+      "org.springframework.beans.factory.config.SmartInstantiationAwareBeanPostProcessor";
+
+  /** Fully qualified class name of Spring BeanPostProcessor. */
+  public static final String CLASS_BEAN_POST_PROCESSOR =
+      "org.springframework.beans.factory.config.BeanPostProcessor";
+
+  /** Method name on ConfigurableBeanFactory registering a BeanPostProcessor. */
+  public static final String METHOD_ADD_BEAN_POST_PROCESSOR = "addBeanPostProcessor";
+
+  /** Method name on SmartInstantiationAwareBeanPostProcessor resolving constructors. */
+  public static final String METHOD_DETERMINE_CANDIDATE_CONSTRUCTORS =
+      "determineCandidateConstructors";
+
+  /** Method name on BeanPostProcessor invoked before initialization. */
+  public static final String METHOD_POST_PROCESS_BEFORE_INIT = "postProcessBeforeInitialization";
+
+  /** Method name on BeanPostProcessor invoked after initialization. */
+  public static final String METHOD_POST_PROCESS_AFTER_INIT = "postProcessAfterInitialization";
+
+  /** Method name on SmartInstantiationAwareBeanPostProcessor returning early bean references. */
+  public static final String METHOD_GET_EARLY_BEAN_REFERENCE = "getEarlyBeanReference";
+
+  /** Method name on InstantiationAwareBeanPostProcessor post-processing property values. */
+  public static final String METHOD_POST_PROCESS_PROPERTIES = "postProcessProperties";
+
+  /** Method name on InstantiationAwareBeanPostProcessor invoked before instantiation. */
+  public static final String METHOD_POST_PROCESS_BEFORE_INSTANTIATION =
+      "postProcessBeforeInstantiation";
+
+  /** Method name on InstantiationAwareBeanPostProcessor invoked after instantiation. */
+  public static final String METHOD_POST_PROCESS_AFTER_INSTANTIATION =
+      "postProcessAfterInstantiation";
+
+  /** Package prefix for JDK classes skipped by AOP proxyability checks. */
+  public static final String PREFIX_JAVA_DOT = "java.";
+
+  /** Package prefix for Spring Framework classes skipped by AOP proxyability checks. */
+  public static final String PREFIX_SPRING_DOT = "org.springframework.";
+
+  /** Overridable starter contract FQCNs where host beans take precedence over auto-beans. */
+  public static final java.util.Set<String> OVERRIDABLE_STARTER_BEAN_TYPES =
+      java.util.Set.of(
+          "com.fasterxml.jackson.databind.ObjectMapper",
+          CLASS_OPENAPI,
+          CLASS_ASYNC_TASK_EXECUTOR,
+          CLASS_TASK_EXECUTOR,
+          CLASS_FILE_STORAGE_SERVICE,
+          CLASS_FILE_STORAGE_PROVIDER,
+          CLASS_CACHE_MANAGER,
+          CLASS_LOCALE_RESOLVER,
+          CLASS_MESSAGE_SOURCE,
+          CLASS_AUDITOR_AWARE,
+          CLASS_REST_CLIENT,
+          CLASS_CORS_CONFIGURATION_SOURCE);
+
+  /** Diagnostic proxy label for the framework constructor-resolution BeanPostProcessor proxy. */
+  public static final String PROXY_LABEL_CONSTRUCTOR_RESOLVER_BPP =
+      "NwvmcSmartInstantiationAwareBeanPostProcessorProxy";
+
+  /** Debug log emitted when constructor-resolver BeanPostProcessor registration is skipped. */
+  public static final String LOG_CONSTRUCTOR_RESOLVER_BPP_SKIPPED =
+      "Skipped SmartInstantiationAwareBeanPostProcessor proxy registration: {}";
 
   /** Warning log template when SpEL keys lack javac {@code -parameters} metadata. */
   public static final String LOG_SPEL_MISSING_PARAM_NAMES =

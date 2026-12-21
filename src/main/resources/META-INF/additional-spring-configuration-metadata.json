@@ -7,11 +7,7 @@
     {
       "name": "app.framework.default-page-size",
       "defaultValue": 20,
-      "deprecation": {
-        "level": "warning",
-        "reason": "Superseded by query-guardrails configuration; kept for backward compatibility.",
-        "replacement": "app.framework.default-page-size"
-      }
+      "description": "Default page size applied when REST list endpoints omit the size parameter."
     },
     {
       "name": "app.framework.max-page-size",

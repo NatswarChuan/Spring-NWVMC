@@ -119,7 +119,7 @@ public final class SseEmitterRegistryHelper {
    * @param entityName name entity class
    * @return initialized SseEmitter instance or null if disabled or runtime unavailable
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <T> T createEmitter(final String entityName) {
     final String channelKey =
         SseEmitterReflectionUtil.resolveScopedChannelKey(

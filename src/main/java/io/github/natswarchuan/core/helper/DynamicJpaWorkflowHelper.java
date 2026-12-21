@@ -4,6 +4,8 @@ import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.entity.EntityBusinessLifecycle;
+import io.github.natswarchuan.common.entity.BaseAuditEntity;
+import io.github.natswarchuan.common.util.EntityBeanMergeUtil;
 import io.github.natswarchuan.common.util.EntityNumericWorkflowUtil;
 import io.github.natswarchuan.common.util.EntityStateMachineUtil;
 import io.github.natswarchuan.common.util.PureJavaBeanAccessorUtil;
@@ -11,19 +13,18 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.BusinessAction;
 import io.github.natswarchuan.core.annotation.StateMachine;
+import io.github.natswarchuan.core.util.DynamicJpaWriteLockUtil;
 import io.github.natswarchuan.exception.BusinessRuleViolationException;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
 import io.github.natswarchuan.module.event.helper.EntityEventPublisherHelper;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Helper executing state transitions, atomic numeric adjustments, and declarative business actions.
@@ -77,6 +78,7 @@ public final class DynamicJpaWorkflowHelper {
       final Class<E> entityClass,
       final UUID id,
       final String targetState) {
+    assertNonNullEntityId(id);
     final E existing = jpaExecutionHelper.findByIdWithEagerRelations(entityClass, id)
         .orElseThrow(
             () -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString())
@@ -123,17 +125,18 @@ public final class DynamicJpaWorkflowHelper {
       final Class<E> entityClass,
       final UUID id,
       final Map<String, String> queryParams) {
+    assertNonNullEntityId(id);
     if (Objects.isNull(queryParams)) {
       throw new InvalidParameterException(
           ApiEndpointConstant.PARAM_FIELD,
-          CommonConstant.EMPTY_STRING
+          CommonConstant.MSG_QUERY_PARAMS_REQUIRED
       );
     }
     final String fieldName = queryParams.get(ApiEndpointConstant.PARAM_FIELD);
     if (!businessRuleEngineHelper.isNotBlankString(fieldName)) {
       throw new InvalidParameterException(
           ApiEndpointConstant.PARAM_FIELD,
-          CommonConstant.EMPTY_STRING
+          CommonConstant.MSG_FIELD_NAME_REQUIRED
       );
     }
     final BigDecimal delta = parseDeltaBigDecimal(queryParams.get(ApiEndpointConstant.PARAM_DELTA));
@@ -171,20 +174,28 @@ public final class DynamicJpaWorkflowHelper {
     return triggerBeforeUpdateAndMerge(existing);
   }
 
-  /** Loads entity with {@link LockModeType#PESSIMISTIC_WRITE}, falling back safely on mocks. */
+  /**
+   * Loads an active entity under {@link LockModeType#PESSIMISTIC_WRITE}, rejecting soft-deleted
+   * records ({@code 404}) and translating lock contention into {@code 409 Conflict}.
+   */
   public <E> E loadEntityWithWriteLock(final Class<E> entityClass, final UUID id) {
-    try {
-      final E locked = entityManager.find(entityClass, id, LockModeType.PESSIMISTIC_WRITE);
-      if (Objects.nonNull(locked)) {
-        return locked;
-      }
-    } catch (final RuntimeException ex) {
-      // Fallback for mocked or transactionless invocation
+    assertNonNullEntityId(id);
+    if (Objects.isNull(entityManager.getCriteriaBuilder())) {
+      final E mocked =
+          jpaExecutionHelper
+              .findByIdWithEagerRelations(entityClass, id)
+              .orElseThrow(
+                  () -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString()));
+      assertNotSoftDeleted(entityClass, id, mocked);
+      return mocked;
     }
-    return jpaExecutionHelper
-        .findByIdWithEagerRelations(entityClass, id)
-        .orElseThrow(
-            () -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString()));
+    return DynamicJpaWriteLockUtil.queryLockedActiveEntity(entityManager, entityClass, id);
+  }
+
+  /** Rejects soft-deleted entities loaded during write-lock transitions. */
+  public <E> void assertNotSoftDeleted(
+      final Class<E> entityClass, final UUID id, final E entity) {
+    DynamicJpaWriteLockUtil.assertNotSoftDeleted(entityClass, id, entity);
   }
 
   /**
@@ -248,12 +259,20 @@ public final class DynamicJpaWorkflowHelper {
     businessRuleEngineHelper.writeFieldValue(stateField, existing, targetState);
   }
 
+  /** Guards against missing path-variable IDs caused by absent javac {@code -parameters}. */
+  public void assertNonNullEntityId(final UUID id) {
+    if (Objects.isNull(id)) {
+      throw new InvalidParameterException(
+          CommonConstant.FIELD_ID, CommonConstant.MSG_FIELD_NAME_REQUIRED);
+    }
+  }
+
   /**
-   * Invokes the {@link EntityBusinessLifecycle#onBeforeUpdate()} lifecycle hook and merges the entity.
+   * Invokes the {@link EntityBusinessLifecycle#onBeforeUpdate()} lifecycle hook and merges.
    *
-   * @param <E> the entity type
-   * @param existing the entity to merge
-   * @return the persisted entity instance
+   * @param <E> entity type
+   * @param existing entity to merge
+   * @return persisted entity instance
    */
   public <E> E triggerBeforeUpdateAndMerge(final E existing) {
     if (existing instanceof EntityBusinessLifecycle lifecycle) {

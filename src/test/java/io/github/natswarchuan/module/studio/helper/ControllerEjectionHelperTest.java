@@ -69,7 +69,9 @@ public class ControllerEjectionHelperTest {
         bundle
             .getGeneratedFiles()
             .get("SampleAotEntity" + EscapeHatchConstant.SUFFIX_EJECTED_SERVICE_IMPL_FILE);
-    assertThat(serviceImplSource).contains("request.toBuilder().id(id).build().toEntity()");
+    assertThat(serviceImplSource)
+        .contains("request.applyMutableFields(existing)")
+        .contains("ResponseStatusException(HttpStatus.NOT_FOUND");
   }
 
   @Test

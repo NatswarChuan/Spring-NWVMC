@@ -153,6 +153,9 @@ public final class OpenApiConstant {
   /** HTTP 201 status code key in OpenAPI responses. */
   public static final String RESPONSE_201_CODE = "201";
 
+  /** Default description for HTTP 201 responses in OpenAPI. */
+  public static final String RESPONSE_201_DESC = "Resource created successfully";
+
   /** HTTP 400 status code key in OpenAPI responses. */
   public static final String RESPONSE_400_CODE = "400";
 

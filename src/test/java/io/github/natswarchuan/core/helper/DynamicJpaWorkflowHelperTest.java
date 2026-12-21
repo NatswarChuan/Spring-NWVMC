@@ -8,7 +8,14 @@ import static org.mockito.Mockito.when;
 
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.exception.BusinessRuleViolationException;
+import io.github.natswarchuan.exception.ConflictBusinessException;
+import io.github.natswarchuan.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.PessimisticLockException;
+import jakarta.persistence.TypedQuery;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 import java.lang.reflect.Method;
 import java.util.Optional;
 import java.util.UUID;
@@ -89,5 +96,37 @@ public class DynamicJpaWorkflowHelperTest {
                 workflowHelper.executeDeclarativeBusinessAction(
                     SampleWorkflowActionTargetFixture.class, failingDomainMethod, new UUID[] {id}))
         .isInstanceOf(BusinessRuleViolationException.class);
+  }
+
+  @Test
+  @DisplayName("loadEntityWithWriteLock rejects soft-deleted records with 404 and maps lock contention to 409")
+  @SuppressWarnings("unchecked")
+  public void loadEntityWithWriteLock_RejectsDeletedAndMapsLockContention() {
+    final UUID id = UuidUtil.generateUuidV7();
+    final SampleWorkflowActionTargetFixture deleted =
+        SampleWorkflowActionTargetFixture.builder().id(id).status("DRAFT").deleted(true).build();
+    when(jpaExecutionHelper.findByIdWithEagerRelations(
+            SampleWorkflowActionTargetFixture.class, id))
+        .thenReturn(Optional.of(deleted));
+    assertThatThrownBy(
+            () -> workflowHelper.loadEntityWithWriteLock(SampleWorkflowActionTargetFixture.class, id))
+        .isInstanceOf(ResourceNotFoundException.class);
+
+    final CriteriaBuilder cb = mock(CriteriaBuilder.class);
+    final CriteriaQuery<SampleWorkflowActionTargetFixture> cq = mock(CriteriaQuery.class);
+    final Root<SampleWorkflowActionTargetFixture> root = mock(Root.class);
+    final TypedQuery<SampleWorkflowActionTargetFixture> query = mock(TypedQuery.class);
+    when(entityManager.getCriteriaBuilder()).thenReturn(cb);
+    when(cb.createQuery(SampleWorkflowActionTargetFixture.class)).thenReturn(cq);
+    when(cq.from(SampleWorkflowActionTargetFixture.class)).thenReturn(root);
+    when(cq.select(root)).thenReturn(cq);
+    when(cq.where(any(jakarta.persistence.criteria.Predicate[].class))).thenReturn(cq);
+    when(entityManager.createQuery(cq)).thenReturn(query);
+    when(query.setLockMode(any())).thenReturn(query);
+    when(query.getResultList()).thenThrow(new PessimisticLockException("lock busy"));
+
+    assertThatThrownBy(
+            () -> workflowHelper.loadEntityWithWriteLock(SampleWorkflowActionTargetFixture.class, id))
+        .isInstanceOf(ConflictBusinessException.class);
   }
 }

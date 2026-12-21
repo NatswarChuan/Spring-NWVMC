@@ -23,7 +23,8 @@ public final class HttpRateLimitIdentityUtil {
   }
 
   /**
-   * Resolves partition key preferring authenticated principal, then API key header, then client IP.
+   * Resolves partition key preferring authenticated principal, otherwise client IP (never
+   * unauthenticated caller-supplied {@code X-API-Key}).
    *
    * @param request framework HTTP request
    * @param trustForwardedHeaders whether {@code X-Forwarded-For} may override remote IP
@@ -34,15 +35,6 @@ public final class HttpRateLimitIdentityUtil {
     final String principal = RateLimitPartitionUtil.resolveAuthenticatedPrincipalOrNull();
     if (Objects.nonNull(principal)) {
       return RateLimitConstant.PARTITION_USER_PREFIX + principal;
-    }
-    if (Objects.nonNull(request)) {
-      final String apiKey = request.getHeader(RateLimitConstant.HEADER_API_KEY);
-      if (Objects.nonNull(apiKey)) {
-        final String trimmedKey = apiKey.trim();
-        if (!trimmedKey.isEmpty()) {
-          return RateLimitConstant.PARTITION_API_KEY_PREFIX + trimmedKey;
-        }
-      }
     }
     return extractClientIp(request, trustForwardedHeaders);
   }

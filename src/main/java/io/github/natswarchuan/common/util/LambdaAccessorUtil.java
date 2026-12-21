@@ -7,10 +7,8 @@ import java.lang.invoke.LambdaMetafactory;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -44,7 +42,7 @@ public final class LambdaAccessorUtil {
    * @param <R> property return type
    * @return compiled {@link Function} getter, or {@code null} when fallback is required
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T, R> Function<T, R> resolveLambdaGetter(
       final Class<T> targetClass, final String propertyName) {
     if (Objects.isNull(targetClass)) {
@@ -74,13 +72,17 @@ public final class LambdaAccessorUtil {
    * @param <R> boxed return type
    * @return compiled {@link Function}, or {@code null} on metafactory fallback
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T, R> Function<T, R> compileLambdaGetter(
       final Class<T> targetClass, final Method getterMethod, final String cacheKey) {
     if (Objects.isNull(getterMethod)) {
       return null;
     }
     if (Modifier.isStatic(getterMethod.getModifiers())) {
+      return null;
+    }
+    if (Objects.nonNull(System.getProperty(MethodHandleConstant.PROPERTY_NATIVE_IMAGE_CODE))) {
+      log.debug(MethodHandleConstant.LOG_NATIVE_IMAGE_LAMBDA_SKIP, cacheKey);
       return null;
     }
     try {
@@ -114,7 +116,7 @@ public final class LambdaAccessorUtil {
    * @param <V> property value type
    * @return compiled {@link BiConsumer} setter, or {@code null} when fallback is required
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T, V> BiConsumer<T, V> resolveLambdaSetter(
       final Class<T> targetClass, final String propertyName) {
     if (Objects.isNull(targetClass)) {
@@ -144,7 +146,7 @@ public final class LambdaAccessorUtil {
    * @param <V> property value type
    * @return compiled {@link BiConsumer}, or {@code null} on metafactory fallback
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T, V> BiConsumer<T, V> compileLambdaSetter(
       final Class<T> targetClass, final Method setterMethod, final String cacheKey) {
     if (Objects.isNull(setterMethod)) {
@@ -154,6 +156,10 @@ public final class LambdaAccessorUtil {
       return null;
     }
     if (setterMethod.getParameterCount() != MethodHandleConstant.SETTER_PARAM_COUNT) {
+      return null;
+    }
+    if (Objects.nonNull(System.getProperty(MethodHandleConstant.PROPERTY_NATIVE_IMAGE_CODE))) {
+      log.debug(MethodHandleConstant.LOG_NATIVE_IMAGE_LAMBDA_SKIP, cacheKey);
       return null;
     }
     try {
@@ -179,120 +185,37 @@ public final class LambdaAccessorUtil {
     }
   }
 
-  /**
-   * Resolves a zero-argument getter {@link Method} using {@code getX}, {@code isX}, or record naming.
-   *
-   * @param targetClass target class
-   * @param propertyName property identifier
-   * @return resolved getter {@link Method}, or {@code null} if not found
-   */
+  /** Resolves a zero-argument getter {@link Method} using {@code getX}, {@code isX}, or record naming. */
   public static Method resolveBeanGetterMethod(
       final Class<?> targetClass, final String propertyName) {
-    final String capitalized = capitalizePropertyName(propertyName);
-    final Method standardGetter =
-        ReflectionMetadataCacheUtil.resolveMethod(
-            targetClass, MethodHandleConstant.PREFIX_GET + capitalized);
-    if (Objects.nonNull(standardGetter)) {
-      return standardGetter;
-    }
-    final Method booleanGetter =
-        ReflectionMetadataCacheUtil.resolveMethod(
-            targetClass, MethodHandleConstant.PREFIX_IS + capitalized);
-    if (Objects.nonNull(booleanGetter)) {
-      return booleanGetter;
-    }
-    return ReflectionMetadataCacheUtil.resolveMethod(targetClass, propertyName);
+    return LambdaBeanMethodLookupUtil.resolveBeanGetterMethod(targetClass, propertyName);
   }
 
-  /**
-   * Resolves a single-argument setter {@link Method} matching field type or public overload.
-   *
-   * @param targetClass target class
-   * @param propertyName property identifier
-   * @return resolved setter {@link Method}, or {@code null} if not found
-   */
+  /** Resolves a single-argument setter {@link Method} matching field type or public overload. */
   public static Method resolveBeanSetterMethod(
       final Class<?> targetClass, final String propertyName) {
-    final String setterName = MethodHandleConstant.PREFIX_SET + capitalizePropertyName(propertyName);
-    final Field field = ReflectionMetadataCacheUtil.resolveFieldByName(targetClass, propertyName);
-    if (Objects.isNull(field)) {
-      return findSingleArgPublicMethod(targetClass, setterName);
-    }
-    final Method typedSetter =
-        ReflectionMetadataCacheUtil.resolveMethod(targetClass, setterName, field.getType());
-    if (Objects.nonNull(typedSetter)) {
-      return typedSetter;
-    }
-    return findSingleArgPublicMethod(targetClass, setterName);
+    return LambdaBeanMethodLookupUtil.resolveBeanSetterMethod(targetClass, propertyName);
   }
 
-  /**
-   * Finds the first public non-static single-argument method matching the target name.
-   *
-   * @param targetClass target class
-   * @param methodName exact setter method name
-   * @return matching {@link Method}, or {@code null} if absent
-   */
+  /** Finds the first public non-static single-argument method matching the target name. */
   public static Method findSingleArgPublicMethod(
       final Class<?> targetClass, final String methodName) {
-    for (final Method candidate : targetClass.getMethods()) {
-      if (isMatchingSingleArgSetter(candidate, methodName)) {
-        return candidate;
-      }
-    }
-    return null;
+    return LambdaBeanMethodLookupUtil.findSingleArgPublicMethod(targetClass, methodName);
   }
 
-  /**
-   * Validates whether a candidate method is a non-static single-argument method with matching name.
-   *
-   * @param candidate candidate public method
-   * @param methodName expected method name
-   * @return {@code true} if candidate qualifies as a JavaBean setter
-   */
+  /** Validates whether a candidate method is a non-static single-argument setter. */
   public static boolean isMatchingSingleArgSetter(
       final Method candidate, final String methodName) {
-    if (Modifier.isStatic(candidate.getModifiers())) {
-      return false;
-    }
-    if (candidate.getParameterCount() != MethodHandleConstant.SETTER_PARAM_COUNT) {
-      return false;
-    }
-    return Objects.equals(candidate.getName(), methodName);
+    return LambdaBeanMethodLookupUtil.isMatchingSingleArgSetter(candidate, methodName);
   }
 
-  /**
-   * Resolves wrapper class for primitive types during {@link LambdaMetafactory} compilation.
-   *
-   * @param candidateType primitive or reference class
-   * @return boxed reference class when primitive, otherwise {@code candidateType}
-   */
+  /** Resolves wrapper class for primitive types during {@code LambdaMetafactory} compilation. */
   public static Class<?> boxType(final Class<?> candidateType) {
-    if (Objects.isNull(candidateType)) {
-      return null;
-    }
-    final Class<?> boxed = MethodHandleConstant.PRIMITIVE_WRAPPER_TYPES.get(candidateType);
-    if (Objects.nonNull(boxed)) {
-      return boxed;
-    }
-    return candidateType;
+    return LambdaBeanMethodLookupUtil.boxType(candidateType);
   }
 
-  /**
-   * Capitalizes the first character of a JavaBean property name using root locale rules.
-   *
-   * @param propertyName raw property name
-   * @return capitalized property suffix
-   */
+  /** Capitalizes the first character of a JavaBean property name using root locale rules. */
   public static String capitalizePropertyName(final String propertyName) {
-    if (Objects.isNull(propertyName)) {
-      return CommonConstant.EMPTY_STRING;
-    }
-    if (propertyName.isEmpty()) {
-      return CommonConstant.EMPTY_STRING;
-    }
-    final String firstUpper =
-        propertyName.substring(CommonConstant.ZERO, CommonConstant.ONE).toUpperCase(Locale.ROOT);
-    return firstUpper + propertyName.substring(CommonConstant.ONE);
+    return LambdaBeanMethodLookupUtil.capitalizePropertyName(propertyName);
   }
 }

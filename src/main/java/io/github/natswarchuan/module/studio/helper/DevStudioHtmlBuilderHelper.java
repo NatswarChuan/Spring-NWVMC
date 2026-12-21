@@ -132,7 +132,11 @@ public final class DevStudioHtmlBuilderHelper {
         .append(DevStudioHeadUtil.escapeHtml(status))
         .append(CommonConstant.STR_SPAN);
     DevStudioHeadUtil.appendLanguageSelector(sb, activeLang, langLabel);
-    appendNavButton(sb, DevStudioConstant.URL_SWAGGER_UI, swagger);
+    if (Objects.nonNull(
+        io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil.resolveClass(
+            io.github.natswarchuan.common.constant.ErrorConstant.CLASS_SPRINGDOC_SWAGGER_UI))) {
+      appendNavButton(sb, DevStudioConstant.URL_SWAGGER_UI, swagger);
+    }
     appendNavButton(sb, DevStudioConstant.URL_TELEMETRY, telemetry);
     sb.append(CommonConstant.STR_DIV_2);
   }

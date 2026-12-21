@@ -77,6 +77,7 @@ public class DynamicEntityMetricsHelperTest {
         .thenReturn(DynamicEntityMetricsTestConstant.CACHE_MAX_AGE_SECONDS);
     when(cacheable.isPrivate()).thenReturn(false);
     when(cacheable.mustRevalidate()).thenReturn(true);
+    when(cacheable.generateETag()).thenReturn(true);
 
     final MockHttpServletRequest request = new MockHttpServletRequest();
     request.setRequestURI(DynamicEntityMetricsTestConstant.SAMPLE_REQUEST_URI);

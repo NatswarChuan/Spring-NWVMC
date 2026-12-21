@@ -9,6 +9,7 @@ import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.module.realtime.websocket.constant.WebSocketStompConstant;
 import io.github.natswarchuan.module.realtime.websocket.util.WebSocketSecurityUtil;
+import io.github.natswarchuan.module.realtime.websocket.util.WebSocketStompChannelAuthUtil;
 import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
 import java.lang.reflect.Method;
 import java.util.Objects;
@@ -105,5 +106,16 @@ public class WebSocketStompConfig {
     } catch (final Exception ex) {
       log.debug(CommonConstant.STR_REFLECTIVE_MESSAGE_BROKER_CONFIGURAT, ex.getMessage(), ex);
     }
+  }
+
+  /**
+   * Registers the pure-Java {@code ChannelInterceptor} enforcing STOMP frame authentication and
+   * tenant topic namespace isolation on inbound client channels.
+   *
+   * @param registration Spring {@code ChannelRegistration} instance
+   */
+  public void configureClientInboundChannel(final Object registration) {
+    WebSocketStompChannelAuthUtil.attachChannelAuthInterceptor(
+        registration, this.frameworkProperties, this.jwtTokenProviderHelper);
   }
 }

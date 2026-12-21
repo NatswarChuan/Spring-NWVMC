@@ -9,6 +9,7 @@ import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
 import io.github.natswarchuan.common.util.MultipartFileReflectionUtil;
 import io.github.natswarchuan.common.util.ScalarTypeConversionUtil;
 import io.github.natswarchuan.common.util.WebRequestParameterUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoParam;
 import io.github.natswarchuan.core.resolver.DynamicMethodArgumentResolver;
 import io.github.natswarchuan.exception.InvalidParameterException;
@@ -32,6 +33,29 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentResolver {
+
+  private final ControllerToApiProperties frameworkProperties;
+
+  /** Standalone no-arg constructor defaulting strict {@code -parameters} fail-fast to false. */
+  public AutoParamMethodArgumentResolver() {
+    this(null);
+  }
+
+  /** Runtime constructor wiring {@code aop.failFastMissingParametersFlag} enforcement. */
+  public AutoParamMethodArgumentResolver(final ControllerToApiProperties frameworkProperties) {
+    this.frameworkProperties = frameworkProperties;
+  }
+
+  /** Resolves whether missing javac {@code -parameters} metadata must fail fast. */
+  public boolean isFailFastMissingParametersFlag() {
+    if (Objects.isNull(frameworkProperties)) {
+      return false;
+    }
+    if (Objects.isNull(frameworkProperties.getAop())) {
+      return false;
+    }
+    return frameworkProperties.getAop().isFailFastMissingParametersFlag();
+  }
 
   /** {@inheritDoc} */
   @Override
@@ -210,7 +234,8 @@ public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentRes
       return valueAttr;
     }
     final String reflected = extractParameterName(parameter);
-    AutoResolverTargetGuardUtil.warnIfMissingParametersFlag(reflected);
+    AutoResolverTargetGuardUtil.handleMissingParametersFlag(
+        reflected, isFailFastMissingParametersFlag());
     return reflected;
   }
 
@@ -234,13 +259,7 @@ public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentRes
     return defaultValue;
   }
 
-  /**
-   * Converts a raw string value into target scalar type.
-   *
-   * @param rawValue raw input string
-   * @param targetType target parameter type class
-   * @return converted typed instance
-   */
+  /** Converts a raw string value into target scalar type. */
   public Object convertScalarValue(final String rawValue, final Class<?> targetType) {
     if (Objects.isNull(rawValue)) {
       return null;
@@ -249,33 +268,18 @@ public class AutoParamMethodArgumentResolver implements DynamicMethodArgumentRes
         rawValue.trim(), targetType, CommonConstant.STR_AUTO_PARAM);
   }
 
-  /**
-   * Extracts parameter annotations via cached reflection.
-   *
-   * @param parameter parameter metadata
-   * @return array of annotations
-   */
+  /** Extracts parameter annotations via cached reflection. */
   public Annotation[] extractParameterAnnotations(final Object parameter) {
     return MethodParameterReflectionUtil.resolveParameterAnnotations(parameter);
   }
 
-  /**
-   * Extracts parameter type class via cached reflection.
-   *
-   * @param parameter parameter metadata
-   * @return parameter type
-   */
+  /** Extracts parameter type class via cached reflection. */
   public Class<?> extractParameterType(final Object parameter) {
     return Objects.requireNonNullElse(
         MethodParameterReflectionUtil.resolveParameterType(parameter), Object.class);
   }
 
-  /**
-   * Extracts parameter name via cached reflection.
-   *
-   * @param parameter parameter metadata
-   * @return parameter name string
-   */
+  /** Extracts parameter name via cached reflection. */
   public String extractParameterName(final Object parameter) {
     return Objects.requireNonNullElse(
         MethodParameterReflectionUtil.resolveParameterName(parameter),

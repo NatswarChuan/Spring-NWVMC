@@ -6,10 +6,13 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
+import java.io.IOException;
+import java.io.Writer;
 import java.util.List;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.module.security.util.FieldDetachedCopyUtil;
 
 /**
  * Enterprise bulk data egestion helper providing high-performance JSON Lines (JSONL / NDJSON)
@@ -89,6 +92,48 @@ public final class JsonlDataExportHelper {
   }
 
   /**
+   * Streams JSON Lines export directly to a {@link Writer} without accumulating full output in RAM.
+   *
+   * @param <E> entity type
+   * @param entityClass target entity class
+   * @param queryRequest dynamic filter and sorting parameters
+   * @param writer target output writer
+   * @throws IOException when writing fails
+   */
+  public <E> void executeJsonlExport(
+      final Class<E> entityClass,
+      final DynamicQueryRequestDto queryRequest,
+      final Writer writer)
+      throws IOException {
+    Objects.requireNonNull(entityClass);
+    Objects.requireNonNull(queryRequest);
+    Objects.requireNonNull(writer);
+    log.info(
+        LogConstant.START_ENTITY_OPERATION,
+        LogConstant.OP_EXPORT_JSONL,
+        entityClass.getSimpleName(),
+        queryRequest.getSortField());
+    final List<E> records = jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
+    if (Objects.nonNull(records)) {
+      for (final E record : records) {
+        if (Objects.isNull(record)) {
+          continue;
+        }
+        final String json = serializeObjectToJson(sanitizeRecordForExport(record));
+        if (!json.isEmpty()) {
+          writer.write(json);
+          writer.write(CommonConstant.NEW_LINE);
+        }
+      }
+    }
+    writer.flush();
+    log.info(
+        LogConstant.FINISH_ENTITY_OPERATION,
+        LogConstant.OP_EXPORT_JSONL,
+        entityClass.getSimpleName());
+  }
+
+  /**
    * Iterates through all matching records and appends each as a JSON line.
    *
    * @param <E> entity type
@@ -139,6 +184,8 @@ public final class JsonlDataExportHelper {
     E candidate = record;
     if (Objects.nonNull(cloneSnapshotHelper)) {
       candidate = cloneSnapshotHelper.createDetachedShallowCopy(record);
+    } else {
+      candidate = FieldDetachedCopyUtil.createDetachedCopy(record);
     }
     if (Objects.nonNull(fieldSecurityMaskingHelper)) {
       candidate = fieldSecurityMaskingHelper.applyMasking(candidate);

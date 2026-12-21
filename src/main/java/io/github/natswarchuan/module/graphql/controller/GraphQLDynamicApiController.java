@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.graphql.controller;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
+import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.common.util.SurfaceAccessGuardrailUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoBody;
@@ -10,7 +11,9 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoPost;
 import io.github.natswarchuan.core.annotation.AutoRestController;
+import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.github.natswarchuan.module.graphql.constant.GraphQLConstant;
+import io.github.natswarchuan.module.graphql.dto.GraphQLErrorExtensionDto;
 import io.github.natswarchuan.module.graphql.dto.GraphQLRequestDto;
 import io.github.natswarchuan.module.graphql.dto.GraphQLResponseDto;
 import io.github.natswarchuan.module.graphql.helper.DynamicGraphQLExecutionHelper;
@@ -20,6 +23,7 @@ import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -134,8 +138,21 @@ public class GraphQLDynamicApiController {
         description = OpenApiConstant.RESPONSE_500_DESC)
   })
   public GraphQLResponseDto executeGraphQLQuery(@AutoBody final GraphQLRequestDto request) {
+    if (Objects.isNull(request)) {
+      log.info(GraphQLConstant.LOG_START_NULL_QUERY);
+      return executionHelper.executeGraphQL(null);
+    }
     log.info(GraphQLConstant.LOG_START_QUERY_EXECUTION, request.getQuery());
     final GraphQLResponseDto response = executionHelper.executeGraphQL(request);
+    final DynamicHttpResponse httpResponse = SpringRuntimeBridge.getCurrentHttpResponse();
+    if (Objects.nonNull(httpResponse)) {
+      final GraphQLErrorExtensionDto ext = response.getExtensions();
+      if (Objects.nonNull(ext)) {
+        if (Objects.nonNull(ext.getHttpStatus())) {
+          httpResponse.setStatus(ext.getHttpStatus());
+        }
+      }
+    }
     log.info(GraphQLConstant.LOG_FINISH_QUERY_EXECUTION);
     return response;
   }

@@ -10,7 +10,10 @@ import lombok.Setter;
  * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
+ * @deprecated Unused legacy OAuth2 provider property container retained for {@code 0.1.x} binary
+ *     compatibility only; scheduled for removal in {@code 0.2.0}.
  */
+@Deprecated(since = "0.1.4", forRemoval = true)
 @Getter
 @Setter
 public class OAuth2ProviderProperties {

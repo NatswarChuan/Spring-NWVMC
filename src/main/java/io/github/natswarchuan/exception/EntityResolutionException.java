@@ -44,10 +44,27 @@ public class EntityResolutionException extends BaseBusinessException {
     super(
         StandardHttpStatus.INTERNAL_SERVER_ERROR,
         ErrorConstant.ERR_ENTITY_RESOLUTION,
+        formatResolutionDetail(controllerName, discoveredEntities));
+    this.controllerName = controllerName;
+  }
+
+  /**
+   * Formats resolution diagnostics appending an {@code @EntityScan} hint when metamodel is empty.
+   *
+   * @param controllerName controller interface simple name
+   * @param discoveredEntities discovered JPA entity names
+   * @return actionable error message string
+   */
+  public static String formatResolutionDetail(
+      final String controllerName, final List<String> discoveredEntities) {
+    final String base =
         String.format(
             CommonConstant.MSG_ENTITY_RESOLUTION_DETAIL,
             controllerName,
-            String.join(CommonConstant.COMMA_SPACE_SEPARATOR, discoveredEntities)));
-    this.controllerName = controllerName;
+            String.join(CommonConstant.COMMA_SPACE_SEPARATOR, discoveredEntities));
+    if (discoveredEntities.isEmpty()) {
+      return base + ErrorConstant.MSG_EMPTY_ENTITY_METAMODEL_HINT;
+    }
+    return base;
   }
 }

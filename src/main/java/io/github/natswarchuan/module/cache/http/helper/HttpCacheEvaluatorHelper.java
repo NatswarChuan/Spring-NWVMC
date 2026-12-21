@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.DynamicResponseUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.github.natswarchuan.module.cache.http.annotation.HttpCacheable;
 import io.github.natswarchuan.module.cache.http.constant.HttpCacheConstant;
 import io.github.natswarchuan.module.cache.http.dto.HttpCacheEvaluationResultDto;
@@ -67,7 +69,12 @@ public final class HttpCacheEvaluatorHelper {
     }
     try {
       final byte[] serializedBytes = serializePayload(payload);
+      if (Objects.isNull(serializedBytes)) {
+        return null;
+      }
+      final String identitySalt = resolveIdentityCacheSalt();
       final MessageDigest digest = MessageDigest.getInstance(HttpCacheConstant.HASH_ALGORITHM);
+      digest.update(identitySalt.getBytes(StandardCharsets.UTF_8));
       final byte[] hashBytes = digest.digest(serializedBytes);
       final String hex = HttpCacheConstant.HEX_FORMATTER.formatHex(hashBytes);
       final String eTag = HttpCacheConstant.PREFIX_WEAK_ETAG + hex + HttpCacheConstant.SUFFIX_ETAG;
@@ -80,10 +87,24 @@ public final class HttpCacheEvaluatorHelper {
   }
 
   /**
-   * Serializes the payload safely into UTF-8 bytes for hashing.
+   * Resolves caller tenant and authority fingerprint mixed into ETags to prevent cross-tenant hits.
+   *
+   * @return stable identity salt string
+   */
+  public String resolveIdentityCacheSalt() {
+    final String tenant =
+        Objects.requireNonNullElse(TenantContextHolder.getTenantId(), CommonConstant.EMPTY_STRING);
+    final String principal =
+        Objects.requireNonNullElse(
+            SecurityRuntimeBridge.getCurrentPrincipal(), CommonConstant.EMPTY_STRING);
+    return tenant + CommonConstant.COLON_SEPARATOR + principal + CommonConstant.COLON_SEPARATOR;
+  }
+
+  /**
+   * Serializes the payload safely into UTF-8 bytes for hashing, returning {@code null} on failure.
    *
    * @param payload response body
-   * @return byte array representation
+   * @return byte array representation or {@code null}
    */
   public byte[] serializePayload(final Object payload) {
     try {
@@ -92,7 +113,8 @@ public final class HttpCacheEvaluatorHelper {
       }
       return objectMapper.writeValueAsBytes(payload);
     } catch (final Exception ex) {
-      return payload.toString().getBytes(StandardCharsets.UTF_8);
+      log.warn(CommonConstant.STR_FAILED_TO_COMPUTE_ETAG_HASH, ex);
+      return null;
     }
   }
 
@@ -123,9 +145,15 @@ public final class HttpCacheEvaluatorHelper {
       final HttpCacheable cacheable,
       final String incomingIfNoneMatch,
       final Object payload) {
-
-    final String eTag = computePayloadHash(payload);
     final String cacheControl = buildCacheControlDirective(cacheable);
+    if (!cacheable.generateETag()) {
+      return HttpCacheEvaluationResultDto.builder()
+          .eTag(null)
+          .cacheControl(cacheControl)
+          .notModified(false)
+          .build();
+    }
+    final String eTag = computePayloadHash(payload);
     final boolean notModified = isIfNoneMatchMatching(incomingIfNoneMatch, eTag);
 
     return HttpCacheEvaluationResultDto.builder()
@@ -143,7 +171,7 @@ public final class HttpCacheEvaluatorHelper {
    * @param originalResponse original response entity
    * @return enriched response or HTTP 304
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <T> T applyHttpCaching(final HttpCacheable cacheable, final T originalResponse) {
     if (Objects.isNull(cacheable)) {
       return originalResponse;

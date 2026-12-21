@@ -1,0 +1,125 @@
+package io.github.natswarchuan.module.storage.util;
+
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.config.properties.FileStorageProperties;
+import io.github.natswarchuan.exception.AccessDeniedBusinessException;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
+import io.github.natswarchuan.module.storage.constant.StorageConstant;
+import java.nio.file.Path;
+import java.util.Objects;
+
+/**
+ * Pure stateless tenant-scoping utility enforcing namespace prefixes on storage keys and blocking
+ * cross-tenant object read/delete/metadata/presign access across Local Disk and AWS S3 providers.
+ *
+ * @author NatswarChuan
+ * @version 0.1.4
+ * @since 2026-12-21
+ */
+public final class StorageTenantAclUtil {
+
+  private StorageTenantAclUtil() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /** Returns trimmed active tenant identifier when tenant-namespaced keys are enabled, else null. */
+  public static String resolveActiveNamespace(final FileStorageProperties properties) {
+    if (Objects.isNull(properties)) {
+      return null;
+    }
+    if (!properties.isTenantNamespacedKeys()) {
+      return null;
+    }
+    if (!TenantContextHolder.isTenantBound()) {
+      return null;
+    }
+    final String tenantId = TenantContextHolder.getTenantId();
+    if (Objects.isNull(tenantId)) {
+      return null;
+    }
+    final String trimmed = tenantId.trim();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  /** Prefixes a relative storage folder with the active tenant namespace when present. */
+  public static String applyTenantFolderPrefix(
+      final FileStorageProperties properties, final String rawFolder) {
+    final String tenant = resolveActiveNamespace(properties);
+    if (Objects.isNull(tenant)) {
+      return rawFolder;
+    }
+    if (Objects.isNull(rawFolder)) {
+      return tenant;
+    }
+    final String trimmed = rawFolder.trim();
+    if (trimmed.isEmpty()) {
+      return tenant;
+    }
+    if (trimmed.equals(tenant)) {
+      return trimmed;
+    }
+    if (trimmed.startsWith(tenant + CommonConstant.SLASH_SEPARATOR)) {
+      return trimmed;
+    }
+    return tenant + CommonConstant.SLASH_SEPARATOR + trimmed;
+  }
+
+  /** Verifies that a resolved local file path stays strictly beneath the active tenant directory. */
+  public static void assertLocalPathInTenantNamespace(
+      final FileStorageProperties properties,
+      final Path baseDirectory,
+      final Path resolvedFilePath,
+      final String fileIdentifier) {
+    final String tenant = resolveActiveNamespace(properties);
+    if (Objects.isNull(tenant)) {
+      return;
+    }
+    final Path tenantRoot = baseDirectory.toAbsolutePath().normalize().resolve(tenant).normalize();
+    final Path normalizedTarget = resolvedFilePath.toAbsolutePath().normalize();
+    if (!normalizedTarget.startsWith(tenantRoot)) {
+      throw new AccessDeniedBusinessException(
+          StorageTenantAclUtil.class.getSimpleName(), fileIdentifier);
+    }
+  }
+
+  /** Verifies that an S3 object key belongs to the active tenant namespace without traversal. */
+  public static void assertObjectKeyInTenantNamespace(
+      final FileStorageProperties properties, final String objectKey) {
+    final String tenant = resolveActiveNamespace(properties);
+    if (Objects.isNull(tenant)) {
+      return;
+    }
+    if (Objects.isNull(objectKey)) {
+      throw new AccessDeniedBusinessException(
+          StorageTenantAclUtil.class.getSimpleName(), CommonConstant.STR_NULL);
+    }
+    assertNoTraversalSegments(objectKey);
+    if (!objectKey.startsWith(tenant + CommonConstant.SLASH_SEPARATOR)) {
+      throw new AccessDeniedBusinessException(
+          StorageTenantAclUtil.class.getSimpleName(), objectKey);
+    }
+  }
+
+  /** Rejects relative parent traversal, backslashes, NUL bytes, and absolute-root S3 keys. */
+  public static void assertNoTraversalSegments(final String objectKey) {
+    if (objectKey.startsWith(CommonConstant.SLASH_SEPARATOR)) {
+      throw new AccessDeniedBusinessException(
+          StorageTenantAclUtil.class.getSimpleName(), objectKey);
+    }
+    if (objectKey.contains(StorageConstant.KEY_TRAVERSAL_DOUBLE_DOT)) {
+      throw new AccessDeniedBusinessException(
+          StorageTenantAclUtil.class.getSimpleName(), objectKey);
+    }
+    if (objectKey.contains(StorageConstant.KEY_TRAVERSAL_BACKSLASH)) {
+      throw new AccessDeniedBusinessException(
+          StorageTenantAclUtil.class.getSimpleName(), objectKey);
+    }
+    if (objectKey.indexOf(CommonConstant.ZERO) >= CommonConstant.ZERO) {
+      throw new AccessDeniedBusinessException(
+          StorageTenantAclUtil.class.getSimpleName(), objectKey);
+    }
+  }
+}

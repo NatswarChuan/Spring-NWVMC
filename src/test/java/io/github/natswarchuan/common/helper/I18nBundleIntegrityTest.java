@@ -82,6 +82,13 @@ public class I18nBundleIntegrityTest {
       assertThat(locVal)
           .withFailMessage(() -> "Mojibake character detected for key=" + key + " in " + bundleName)
           .doesNotContain("\uFFFD");
+      assertThat(locVal)
+          .withFailMessage(() -> "Legacy B1 reference detected for key=" + key + " in " + bundleName)
+          .doesNotContain(" B1");
+      assertThat(locVal)
+          .withFailMessage(
+              () -> "Stale storefront-products URL detected for key=" + key + " in " + bundleName)
+          .doesNotContain("/api/v1/storefront-products");
       assertThat(extractPlaceholderIndices(locVal))
           .withFailMessage(
               () -> "Placeholder mismatch for key=" + key + " in " + bundleName)
@@ -137,7 +144,10 @@ public class I18nBundleIntegrityTest {
         final String content = Files.readString(file, StandardCharsets.UTF_8);
         final Matcher matcher = errorKeyPattern.matcher(content);
         while (matcher.find()) {
-          discoveredKeys.add(matcher.group(1));
+          final String candidateKey = matcher.group(1);
+          if (!candidateKey.endsWith(".")) {
+            discoveredKeys.add(candidateKey);
+          }
         }
       }
     }
@@ -157,6 +167,19 @@ public class I18nBundleIntegrityTest {
         messageHelper.getMessageForLocale(
             "error.service.circuit.breaker.open", new String[] {"Catalog"}, Locale.ITALIAN);
     assertThat(itCb).contains("L'interruttore").contains("Catalog");
+
+    final String plIdem =
+        messageHelper.getMessageForLocale(
+            "error.idempotency.conflict", new String[0], Locale.forLanguageTag("pl"));
+    assertThat(plIdem).contains("\u017c\u0105danie");
+    final String paramMsg =
+        messageHelper.getMessageForLocale(
+            "error.parameter.invalid", new String[] {"sort", "invalid syntax"}, Locale.ENGLISH);
+    assertThat(paramMsg).contains("sort").contains("invalid syntax");
+    final String conflictMsg =
+        messageHelper.getMessageForLocale(
+            "error.resource.conflict", new String[] {"sku", "already exists"}, Locale.ENGLISH);
+    assertThat(conflictMsg).contains("sku").contains("already exists");
   }
 
   /**

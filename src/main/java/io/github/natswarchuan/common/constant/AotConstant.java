@@ -1,7 +1,10 @@
 package io.github.natswarchuan.common.constant;
 
+import io.github.natswarchuan.common.dto.ReflectiveInvocationRequestDto;
+import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.response.PageResponse;
+import io.github.natswarchuan.common.response.ValidationErrorDetail;
 import io.github.natswarchuan.common.util.AutoResolverTargetGuardUtil;
 import io.github.natswarchuan.common.util.FrameworkVersionUtil;
 import io.github.natswarchuan.common.util.NestedJarScannerUtil;
@@ -24,11 +27,13 @@ import io.github.natswarchuan.config.properties.I18nLocalizationProperties;
 import io.github.natswarchuan.config.properties.LocalStorageProperties;
 import io.github.natswarchuan.config.properties.OAuth2ProviderProperties;
 import io.github.natswarchuan.config.properties.OAuth2SecurityProperties;
+import io.github.natswarchuan.config.properties.QueryGuardrailProperties;
 import io.github.natswarchuan.config.properties.RealtimeStreamingProperties;
 import io.github.natswarchuan.config.properties.RedisCacheProperties;
 import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
 import io.github.natswarchuan.config.properties.SubResourceRoutingProperties;
 import io.github.natswarchuan.core.bridge.EntityDomainEventRoutingBridge;
+import io.github.natswarchuan.core.bridge.FrameworkConstructorResolverBridge;
 import io.github.natswarchuan.core.bridge.PureJavaBeanRegistrarBridge;
 import io.github.natswarchuan.core.bridge.PureJavaPropertiesBinderBridge;
 import io.github.natswarchuan.core.bridge.PureJavaSpringBootstrapBridge;
@@ -45,12 +50,23 @@ import io.github.natswarchuan.core.proxy.helper.DynamicControllerProxyRegistrarH
 import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
 import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
 import io.github.natswarchuan.exception.handler.ServletFilterExceptionHandler;
+import io.github.natswarchuan.filter.RateLimitingFilter;
+import io.github.natswarchuan.filter.RequestTimeZoneFilter;
+import io.github.natswarchuan.filter.TraceIdFilter;
 import io.github.natswarchuan.module.ai.helper.AiNaturalLanguageQueryParserHelper;
+import io.github.natswarchuan.module.aop.aspect.AutoCacheAspect;
+import io.github.natswarchuan.module.aop.aspect.EntityAuditTrailAspect;
+import io.github.natswarchuan.module.aop.aspect.ExecutionProfilingAspect;
+import io.github.natswarchuan.module.aop.aspect.IdempotencyAspect;
+import io.github.natswarchuan.module.datasource.aspect.DataSourceRoutingAspect;
 import io.github.natswarchuan.module.devex.helper.DeveloperFriendlyDiagnosticsHelper;
 import io.github.natswarchuan.module.graphql.helper.DynamicGraphQLExecutionHelper;
 import io.github.natswarchuan.module.idempotent.helper.IdempotencyManagerHelper;
+import io.github.natswarchuan.module.lock.aspect.DistributedLockAspect;
 import io.github.natswarchuan.module.lock.helper.DistributedLockManagerHelper;
 import io.github.natswarchuan.module.realtime.helper.SseEmitterRegistryHelper;
+import io.github.natswarchuan.module.security.filter.JwtAuthenticationFilter;
+import io.github.natswarchuan.module.security.filter.TenantResolutionFilter;
 import io.github.natswarchuan.module.security.helper.DatabaseRbacSnapshotLoaderHelper;
 import io.github.natswarchuan.module.security.helper.DynamicDatabaseRbacProviderHelper;
 import io.github.natswarchuan.module.security.listener.DatabaseRbacCacheInvalidationListener;
@@ -94,6 +110,147 @@ public final class AotConstant {
   /** Classpath location for Spring AOT factories file. */
   public static final String RESOURCE_AOT_FACTORIES = "META-INF/spring/aot.factories";
 
+  /** Classpath location for additional hand-authored Spring Boot metadata JSON. */
+  public static final String RESOURCE_ADDITIONAL_CONFIG_METADATA =
+      "META-INF/additional-spring-configuration-metadata.json";
+
+  /** Classpath location for Spring Boot FailureAnalyzer factories file. */
+  public static final String RESOURCE_SPRING_FACTORIES = "META-INF/spring.factories";
+
+  /** Classpath location for generated AOT class discovery index (GraalVM native image support). */
+  public static final String RESOURCE_AOT_INDEX = "META-INF/nwvmc-aot-index.properties";
+
+  /** Reflective WebSocket HandshakeInterceptor interface name. */
+  public static final String CLASS_HANDSHAKE_INTERCEPTOR =
+      "org.springframework.web.socket.server.HandshakeInterceptor";
+
+  /** Reflective Tomcat ApplicationContextFacade class name. */
+  public static final String CLASS_TOMCAT_APP_CONTEXT_FACADE =
+      "org.apache.catalina.core.ApplicationContextFacade";
+
+  /** Reflective Tomcat ApplicationContext class name. */
+  public static final String CLASS_TOMCAT_APP_CONTEXT =
+      "org.apache.catalina.core.ApplicationContext";
+
+  /** Reflective Tomcat StandardContext class name. */
+  public static final String CLASS_TOMCAT_STANDARD_CONTEXT =
+      "org.apache.catalina.core.StandardContext";
+
+  /** Reflective Tomcat ApplicationFilterConfig class name. */
+  public static final String CLASS_TOMCAT_FILTER_CONFIG =
+      "org.apache.catalina.core.ApplicationFilterConfig";
+
+  /** Reflective Spring Security HeadersConfigurer class name. */
+  public static final String CLASS_HEADERS_CONFIGURER =
+      "org.springframework.security.config.annotation.web.configurers.HeadersConfigurer";
+
+  /** Reflective Spring Security AuthorizeHttpRequestsConfigurer class name. */
+  public static final String CLASS_AUTH_REQUESTS_CONFIGURER =
+      "org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer";
+
+  /** Reflective Spring Security CsrfConfigurer class name. */
+  public static final String CLASS_CSRF_CONFIGURER =
+      "org.springframework.security.config.annotation.web.configurers.CsrfConfigurer";
+
+  /** Reflective Spring Security SessionManagementConfigurer class name. */
+  public static final String CLASS_SESSION_MGMT_CONFIGURER =
+      "org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer";
+
+  /** Reflective Spring Security ExceptionHandlingConfigurer class name. */
+  public static final String CLASS_EXCEPTION_HANDLING_CONFIGURER =
+      "org.springframework.security.config.annotation.web.configurers.ExceptionHandlingConfigurer";
+
+  /** Reflective Spring EventListenerMethodProcessor class name. */
+  public static final String CLASS_EVENT_LISTENER_PROCESSOR =
+      "org.springframework.context.event.EventListenerMethodProcessor";
+
+  /** Reflective Spring AnnotationAwareAspectJAutoProxyCreator class name. */
+  public static final String CLASS_ASPECTJ_AUTO_PROXY_CREATOR =
+      "org.springframework.aop.aspectj.annotation.AnnotationAwareAspectJAutoProxyCreator";
+
+  /** Reflective Spring HandlerExceptionResolverComposite class name. */
+  public static final String CLASS_EXCEPTION_RESOLVER_COMPOSITE =
+      "org.springframework.web.servlet.handler.HandlerExceptionResolverComposite";
+
+  /** JDK dynamic proxy interface tuples covering all 18 infrastructure proxies. */
+  public static final List<List<String>> PROXY_INTERFACE_TUPLES =
+      List.of(
+          List.of(BridgeConstant.CLASS_APPLICATION_LISTENER),
+          List.of(BridgeConstant.CLASS_HANDLER_EXCEPTION_RESOLVER, BridgeConstant.CLASS_ORDERED),
+          List.of(BridgeConstant.CLASS_WEB_MVC_CONFIGURER),
+          List.of(BridgeConstant.CLASS_HANDLER_METHOD_ARGUMENT_RESOLVER),
+          List.of(BridgeConstant.CLASS_HANDLER_METHOD_RETURN_VALUE_HANDLER),
+          List.of(BridgeConstant.CLASS_JAKARTA_FILTER),
+          List.of(BridgeConstant.CLASS_JAVAX_FILTER),
+          List.of(BridgeConstant.CLASS_SECURITY_CUSTOMIZER),
+          List.of(BridgeConstant.CLASS_AUTHENTICATION_ENTRY_POINT),
+          List.of(BridgeConstant.CLASS_ACCESS_DENIED_HANDLER),
+          List.of(BridgeConstant.CLASS_LOCALE_RESOLVER),
+          List.of(BridgeConstant.CLASS_AUDITOR_AWARE),
+          List.of(BridgeConstant.CLASS_CLIENT_HTTP_REQUEST_INTERCEPTOR),
+          List.of(BridgeConstant.CLASS_TASK_DECORATOR),
+          List.of(BridgeConstant.CLASS_TRANSACTION_CALLBACK),
+          List.of(BridgeConstant.CLASS_TRANSACTION_SYNCHRONIZATION),
+          List.of(BridgeConstant.CLASS_REST_CLIENT_EXCHANGE_FUNCTION),
+          List.of(CLASS_HANDSHAKE_INTERCEPTOR),
+          List.of(BridgeConstant.CLASS_WEBSOCKET_MESSAGE_BROKER_CONFIGURER),
+          List.of(BridgeConstant.CLASS_SMART_INSTANTIATION_AWARE_BPP));
+
+  /** Spring, Security, and Tomcat internal classes accessed reflectively by framework bridges. */
+  public static final List<String> BRIDGE_REFLECTION_CLASS_NAMES =
+      List.of(
+          CLASS_EVENT_LISTENER_PROCESSOR,
+          CLASS_ASPECTJ_AUTO_PROXY_CREATOR,
+          CLASS_EXCEPTION_RESOLVER_COMPOSITE,
+          BridgeConstant.CLASS_HTTP_SECURITY,
+          CLASS_HEADERS_CONFIGURER,
+          CLASS_AUTH_REQUESTS_CONFIGURER,
+          CLASS_CSRF_CONFIGURER,
+          CLASS_SESSION_MGMT_CONFIGURER,
+          CLASS_EXCEPTION_HANDLING_CONFIGURER,
+          BridgeConstant.CLASS_FILTER_CHAIN_PROXY,
+          BridgeConstant.CLASS_REQUEST_MAPPING_HANDLER_MAPPING,
+          BridgeConstant.CLASS_REQUEST_MAPPING_HANDLER_ADAPTER,
+          BridgeConstant.CLASS_REQUEST_MAPPING_INFO,
+          BridgeConstant.CLASS_BINDER,
+          BridgeConstant.CLASS_AUTO_CONFIGURATION_PACKAGES,
+          BridgeConstant.CLASS_ENTITY_SCAN_PACKAGES,
+          BridgeConstant.CLASS_FILTER_REGISTRATION_BEAN,
+          BridgeConstant.CLASS_RELOADABLE_MESSAGE_SOURCE,
+          BridgeConstant.CLASS_TRANSACTION_TEMPLATE,
+          BridgeConstant.CLASS_TRANSACTION_SYNCHRONIZATION_MANAGER,
+          BridgeConstant.CLASS_REST_CLIENT,
+          CLASS_TOMCAT_APP_CONTEXT_FACADE,
+          CLASS_TOMCAT_APP_CONTEXT,
+          CLASS_TOMCAT_STANDARD_CONTEXT,
+          CLASS_TOMCAT_FILTER_CONFIG);
+
+  /** Key name for Reflective GeneratedFiles resource method. */
+  public static final String METHOD_GET_GENERATED_FILES = "getGeneratedFiles";
+
+  /** Key name for Spring AOT GeneratedFiles#addResourceFile. */
+  public static final String METHOD_ADD_RESOURCE_FILE = "addResourceFile";
+
+  /** Key name for Spring AOT RuntimeHints provider method on GenerationContext. */
+  public static final String METHOD_GET_RUNTIME_HINTS = "getRuntimeHints";
+
+  /** Reflective AutoConfigurationPackages#get static method name. */
+  public static final String METHOD_GET_PACKAGES = "get";
+
+  /** Reflective EntityScanPackages#getPackageNames method name. */
+  public static final String METHOD_GET_PACKAGE_NAMES = "getPackageNames";
+
+  /** System message key prefix for native image package-to-class index entries. */
+  public static final String EQUALS_SEPARATOR = "=";
+
+  /** Diagnostic log when AOT index is written during build-time AOT processing. */
+  public static final String LOG_AOT_INDEX_WRITTEN =
+      "Generated {} with {} base package entries for GraalVM native image discovery";
+
+  /** Diagnostic log when AOT index resource cannot be written or loaded. */
+  public static final String LOG_AOT_INDEX_IO_ERROR =
+      "Could not process AOT discovery index {}: {}";
+
   /** System property allowing applications to declare custom packages for AOT discovery. */
   public static final String PROPERTY_AOT_SCAN_PACKAGES = "spring.nwvmc.aot.scan-packages";
 
@@ -123,6 +280,7 @@ public final class AotConstant {
   };
 
   /** Core framework configuration, bridge, response, and handler classes requiring AOT hints. */
+  @SuppressWarnings(CommonConstant.SUPPRESS_REMOVAL)
   public static final List<Class<?>> CORE_REFLECTION_TYPES =
       List.of(
           ControllerToApiProperties.class,
@@ -140,10 +298,14 @@ public final class AotConstant {
           LocalStorageProperties.class,
           OAuth2ProviderProperties.class,
           OAuth2SecurityProperties.class,
+          QueryGuardrailProperties.class,
           RealtimeStreamingProperties.class,
           RedisCacheProperties.class,
           SecurityPolicyProperties.class,
           SubResourceRoutingProperties.class,
+          BaseAuditEntity.class,
+          ValidationErrorDetail.class,
+          ReflectiveInvocationRequestDto.class,
           ApiResponse.class,
           PageResponse.class,
           AutoApiController.class,
@@ -151,7 +313,19 @@ public final class AotConstant {
           CustomContainerErrorController.class,
           GlobalExceptionHandler.class,
           ServletFilterExceptionHandler.class,
+          AutoCacheAspect.class,
+          EntityAuditTrailAspect.class,
+          ExecutionProfilingAspect.class,
+          IdempotencyAspect.class,
+          DataSourceRoutingAspect.class,
+          DistributedLockAspect.class,
+          RateLimitingFilter.class,
+          RequestTimeZoneFilter.class,
+          TraceIdFilter.class,
+          JwtAuthenticationFilter.class,
+          TenantResolutionFilter.class,
           PureJavaSpringBootstrapBridge.class,
+          FrameworkConstructorResolverBridge.class,
           SpringMvcEndpointBridge.class,
           SecurityFilterChainBridge.class,
           SecurityCustomizerProxyBridge.class,

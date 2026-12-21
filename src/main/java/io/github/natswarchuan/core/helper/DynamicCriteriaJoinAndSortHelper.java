@@ -165,6 +165,18 @@ public final class DynamicCriteriaJoinAndSortHelper {
   }
 
   /**
+   * Non-throwing check verifying whether a field path is readable by the current caller.
+   *
+   * @param rootClass root JPA entity class
+   * @param fieldPath dot-separated field path
+   * @return {@code true} when readable or when field masking helper is absent
+   */
+  public boolean isFieldPathReadable(final Class<?> rootClass, final String fieldPath) {
+    return FieldSecurityQueryGuardUtil.isFieldPathReadable(
+        this.fieldSecurityMaskingHelper, rootClass, fieldPath);
+  }
+
+  /**
    * Resolves a simple attribute path or a path that traverses multiple related tables
    * (e.g. {@code category.name} automatically creates a {@code LEFT JOIN} to the {@code category}
    * table).

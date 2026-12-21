@@ -19,6 +19,8 @@ import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import java.io.IOException;
+import java.io.Writer;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -204,14 +206,7 @@ public final class DynamicJpaAnalyticsAndExportHelper {
     return mapTuplesToGroupByDtos(groupField.trim(), valueField.trim(), tuples);
   }
 
-  /**
-   * Maps criteria {@link Tuple} rows into {@link GroupByAnalyticsDto} objects.
-   *
-   * @param groupField the group-by field name
-   * @param valueField the metric value field name
-   * @param tuples the list of criteria result tuples
-   * @return the list of {@link GroupByAnalyticsDto} instances
-   */
+  /** Maps criteria {@link Tuple} rows into {@link GroupByAnalyticsDto} objects. */
   public List<GroupByAnalyticsDto> mapTuplesToGroupByDtos(
       final String groupField,
       final String valueField,
@@ -243,13 +238,38 @@ public final class DynamicJpaAnalyticsAndExportHelper {
   }
 
   /**
-   * Appends an individual entity data row to the CSV buffer.
+   * Streams detached, field-masked entity records as RFC-4180 CSV directly into a {@link Writer}.
    *
-   * @param <E> the entity type
-   * @param csvBuilder the CSV string buffer
-   * @param fields the list of exported fields
-   * @param entityItem the entity record
+   * @param <E> entity type
+   * @param entityClass target entity class
+   * @param queryRequest dynamic filter and sorting parameters
+   * @param writer destination output writer
+   * @throws IOException when writing fails
    */
+  public <E> void executeCsvExport(
+      final Class<E> entityClass,
+      final DynamicQueryRequestDto queryRequest,
+      final Writer writer)
+      throws IOException {
+    Objects.requireNonNull(writer);
+    final List<E> rawRecords =
+        jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
+    final List<E> records =
+        AnalyticsExportSecurityUtil.detachAndMask(
+            entityManager, fieldSecurityMaskingHelper, rawRecords);
+    final List<Field> exportFields = CsvExportFormattingUtil.collectExportableFields(entityClass);
+    final StringBuilder rowBuffer = new StringBuilder();
+    CsvExportFormattingUtil.appendCsvHeaderRow(rowBuffer, exportFields);
+    writer.write(rowBuffer.toString());
+    for (final E entityItem : records) {
+      rowBuffer.setLength(CommonConstant.ZERO);
+      appendCsvDataRow(rowBuffer, exportFields, entityItem);
+      writer.write(rowBuffer.toString());
+    }
+    writer.flush();
+  }
+
+  /** Appends an individual entity data row to the CSV buffer. */
   public <E> void appendCsvDataRow(
       final StringBuilder csvBuilder, final List<Field> fields, final E entityItem) {
     final UUID id = businessRuleEngineHelper.extractEntityId(entityItem);
@@ -260,12 +280,7 @@ public final class DynamicJpaAnalyticsAndExportHelper {
     CsvExportFormattingUtil.appendFormattedCsvRow(csvBuilder, String.valueOf(id), cellValues);
   }
 
-  /**
-   * Escapes and quotes special characters in a CSV cell value according to RFC-4180.
-   *
-   * @param rawValue the unescaped raw string value
-   * @return the escaped and quoted CSV cell value
-   */
+  /** Escapes and quotes special characters in a CSV cell value according to RFC-4180. */
   public String escapeCsvCell(final String rawValue) {
     return CsvExportFormattingUtil.escapeCsvCell(rawValue);
   }

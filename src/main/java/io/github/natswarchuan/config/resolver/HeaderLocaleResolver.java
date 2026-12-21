@@ -1,14 +1,12 @@
 package io.github.natswarchuan.config.resolver;
 
-import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.util.LocaleResolutionUtil;
-import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.config.util.HeaderLocaleProxyUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -97,45 +95,9 @@ public class HeaderLocaleResolver {
     throw new UnsupportedOperationException(CommonConstant.STR_HEADER_BASED_LOCALE_CANNOT_BE_DYNAMI);
   }
 
-  /**
-   * Creates a dynamic proxy adapting this resolver into Spring's {@code LocaleResolver}.
-   *
-   * @param resolver resolver instance
-   * @param <T> target Spring {@code LocaleResolver} contract type
-   * @return proxy object implementing Spring LocaleResolver, or {@code null} on bridge fallback
-   */
-  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  /** Creates a dynamic proxy adapting this resolver into Spring's {@code LocaleResolver}. */
   public static <T> T createProxy(final HeaderLocaleResolver resolver) {
-    log.debug(LogConstant.START_METHOD, LogConstant.OP_CREATE_LOCALE_PROXY);
-    try {
-      final Class<?> targetInterface =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_LOCALE_RESOLVER);
-      if (Objects.isNull(targetInterface)) {
-        return null;
-      }
-      return (T)
-          Proxy.newProxyInstance(
-              targetInterface.getClassLoader(),
-              new Class<?>[] {targetInterface},
-              (proxy, method, args) -> {
-                if (CommonConstant.STR_RESOLVE_LOCALE.equals(method.getName())) {
-                  return resolver.resolveLocale((HttpServletRequest) args[CommonConstant.ZERO]);
-                }
-                if (CommonConstant.STR_SET_LOCALE.equals(method.getName())) {
-                  resolver.setLocale(
-                      (HttpServletRequest) args[CommonConstant.ZERO],
-                      (HttpServletResponse) args[CommonConstant.ONE],
-                      (Locale) args[CommonConstant.TWO]);
-                  return null;
-                }
-                return method.invoke(resolver, args);
-              });
-    } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_CREATE_SPRING_LOCALE_RESOL, ex.getMessage(), ex);
-      return null;
-    } finally {
-      log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_CREATE_LOCALE_PROXY);
-    }
+    return HeaderLocaleProxyUtil.createProxy(resolver);
   }
 
   /**

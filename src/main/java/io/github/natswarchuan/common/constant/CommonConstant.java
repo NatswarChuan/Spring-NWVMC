@@ -352,6 +352,12 @@ public final class CommonConstant {
   /** Constant to turn off the unchecked generic cast warning. */
   public static final String SUPPRESS_UNCHECKED = "unchecked";
 
+  /** Constant that disables deprecated-for-removal warnings. */
+  public static final String SUPPRESS_REMOVAL = "removal";
+
+  /** Constant that disables deprecation warnings. */
+  public static final String SUPPRESS_DEPRECATION = "deprecation";
+
   /** Constant that disables rawtypes warnings. */
   public static final String SUPPRESS_RAWTYPES = "rawtypes";
 
@@ -2577,7 +2583,7 @@ public final class CommonConstant {
   public static final String STR_BTN_DISPLAY_INLINE_FLEX_ALIGN_ITEMS = ".btn{display:inline-flex;align-items:center;gap:0.4rem;padding:0.4rem 0.8rem;border-radius:6px;font-size:0.8rem;font-weight:600;text-decoration:none;transition:all 0.15s;}";
 
   /** Constant value for STR_BTN_PRIMARY_BACKGROUND_10B981_COLOR. */
-  public static final String STR_BTN_PRIMARY_BACKGROUND_10B981_COLOR = ".btn-primary{background:#10b981;color:#fff;} .btn-primary:hover{background:#059669;}";
+  public static final String STR_BTN_PRIMARY_BACKGROUND_10B981_COLOR = ".btn-primary{background:#047857;color:#fff;} .btn-primary:hover{background:#065f46;}";
 
   /** Constant value for STR_BTN_SECONDARY_BACKGROUND_1E293B_COLO. */
   public static final String STR_BTN_SECONDARY_BACKGROUND_1E293B_COLO = ".btn-secondary{background:#1e293b;color:#94a3b8;border:1px solid #334155;} .btn-secondary:hover{color:#fff;border-color:#64748b;}";
@@ -3007,7 +3013,55 @@ public final class CommonConstant {
   public static final String STR_IS_COMMITTED = "isCommitted";
 
   /** Current release version string of the Spring-NWVMC Enterprise Framework. */
-  public static final String FRAMEWORK_VERSION = "0.1.3";
+  public static final String FRAMEWORK_VERSION = "0.1.4";
+
+  /** JSON Patch operation field identifier used in validation errors. */
+  public static final String STR_PATCH_FIELD_OP = "op";
+
+  /** JSON Patch path field identifier used in validation errors. */
+  public static final String STR_PATCH_FIELD_PATH = "path";
+
+  /** Validation detail when request query parameters map is missing. */
+  public static final String MSG_QUERY_PARAMS_REQUIRED = "query parameters map is required";
+
+  /** Validation detail when target field name parameter is missing or blank. */
+  public static final String MSG_FIELD_NAME_REQUIRED = "target field name must not be blank";
+
+  /** Default parameter label used in container-level invalid parameter responses. */
+  public static final String STR_REQUEST_PARAMETER = "requestParameter";
+
+  /** JPQL parameter name representing current UTC instant. */
+  public static final String STR_NOW = "now";
+
+  /** JPQL parameter name matching PROCESSING outbox rows. */
+  public static final String STR_PROCESSING_STATUS = "processingStatus";
+
+  /** JPQL parameter name representing expired lease cutoff instant. */
+  public static final String STR_STALE_CUTOFF = "staleCutoff";
+
+  /** JPQL parameter name identifying outbox lease owner. */
+  public static final String STR_LOCKED_BY = "lockedBy";
+
+  /** JPQL parameter name storing outbox lease acquisition instant. */
+  public static final String STR_LOCKED_AT = "lockedAt";
+
+  /** Interface simple-name suffix marking Hibernate lazy proxies. */
+  public static final String TOKEN_HIBERNATE_PROXY = "HibernateProxy";
+
+  /** Reflective getter returning Hibernate {@code LazyInitializer}. */
+  public static final String METHOD_GET_LAZY_INITIALIZER = "getHibernateLazyInitializer";
+
+  /** Reflective getter returning initialized target behind a Hibernate proxy. */
+  public static final String METHOD_GET_IMPLEMENTATION = "getImplementation";
+
+  /** Reflective getter returning persistent domain class of a Hibernate proxy. */
+  public static final String METHOD_GET_PERSISTENT_CLASS = "getPersistentClass";
+
+  /** Reflective method checking whether a Hibernate proxy is uninitialized. */
+  public static final String METHOD_IS_UNINITIALIZED = "isUninitialized";
+
+  /** Class-name marker generated for Hibernate runtime proxy subclasses. */
+  public static final String TOKEN_HIBERNATE_PROXY_CLASS = "$HibernateProxy$";
 
   /** SLF4J message placeholder braces replaced when building user-facing diagnostic hints. */
   public static final String PLACEHOLDER_BRACES = "{}";

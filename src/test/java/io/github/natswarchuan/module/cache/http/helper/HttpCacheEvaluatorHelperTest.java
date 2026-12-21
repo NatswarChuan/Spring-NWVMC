@@ -84,6 +84,7 @@ class HttpCacheEvaluatorHelperTest {
     when(cacheable.maxAgeSeconds()).thenReturn(60);
     when(cacheable.isPrivate()).thenReturn(false);
     when(cacheable.mustRevalidate()).thenReturn(true);
+    when(cacheable.generateETag()).thenReturn(true);
 
     final String payload = "test-response-content";
     final String expectedETag = helper.computePayloadHash(payload);
@@ -113,6 +114,7 @@ class HttpCacheEvaluatorHelperTest {
     when(cacheable.maxAgeSeconds()).thenReturn(60);
     when(cacheable.isPrivate()).thenReturn(false);
     when(cacheable.mustRevalidate()).thenReturn(true);
+    when(cacheable.generateETag()).thenReturn(true);
 
     final String payload = "test-response-content";
     final MockHttpServletRequest request = new MockHttpServletRequest();
@@ -140,6 +142,7 @@ class HttpCacheEvaluatorHelperTest {
     when(cacheable.maxAgeSeconds()).thenReturn(60);
     when(cacheable.isPrivate()).thenReturn(false);
     when(cacheable.mustRevalidate()).thenReturn(true);
+    when(cacheable.generateETag()).thenReturn(true);
 
     final ApiResponse<String> firstEnvelope =
         ApiResponse.<String>builder()

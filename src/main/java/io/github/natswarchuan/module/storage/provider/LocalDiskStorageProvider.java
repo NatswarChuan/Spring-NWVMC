@@ -19,6 +19,7 @@ import io.github.natswarchuan.module.storage.helper.StorageChecksumHelper;
 import io.github.natswarchuan.module.storage.helper.StorageMimeTypeHelper;
 import io.github.natswarchuan.module.storage.helper.StoragePathSanitizerHelper;
 import io.github.natswarchuan.module.storage.util.LocalDiskFileUtil;
+import io.github.natswarchuan.module.storage.util.StorageTenantAclUtil;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -65,7 +66,9 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     final String sanitizedName =
         pathSanitizerHelper.sanitizeFileName(requestDto.getOriginalFileName());
     final String storedFileName = fileId + CommonConstant.UNDERSCORE_SEPARATOR + sanitizedName;
-    final String subFolder = resolveSubFolder(requestDto.getFolderPath());
+    final String subFolder =
+        StorageTenantAclUtil.applyTenantFolderPrefix(
+            properties, resolveSubFolder(requestDto.getFolderPath()));
 
     final Path baseDirectory = LocalDiskFileUtil.resolveBaseDirectory(properties);
     final Path targetDirectory = pathSanitizerHelper.resolveConfinedPath(baseDirectory, subFolder);
@@ -159,12 +162,12 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     }
     pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
     log.debug(StorageConstant.LOG_STARTING_FILE_DELETE, fileIdentifier);
-    final Path filePath =
-        LocalDiskFileUtil.findFileByIdentifier(
-            LocalDiskFileUtil.resolveBaseDirectory(properties), fileIdentifier);
+    final Path baseDir = LocalDiskFileUtil.resolveBaseDirectory(properties);
+    final Path filePath = LocalDiskFileUtil.findFileByIdentifier(baseDir, fileIdentifier);
     if (Objects.isNull(filePath)) {
       return LocalDiskFileUtil.buildNotDeletedResult(fileIdentifier);
     }
+    StorageTenantAclUtil.assertLocalPathInTenantNamespace(properties, baseDir, filePath, fileIdentifier);
     try {
       final boolean deleted = Files.deleteIfExists(filePath);
       log.debug(StorageConstant.LOG_FINISHED_FILE_DELETE, deleted, fileIdentifier);
@@ -184,12 +187,12 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
       return false;
     }
     pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
-    final Path filePath =
-        LocalDiskFileUtil.findFileByIdentifier(
-            LocalDiskFileUtil.resolveBaseDirectory(properties), fileIdentifier);
+    final Path baseDir = LocalDiskFileUtil.resolveBaseDirectory(properties);
+    final Path filePath = LocalDiskFileUtil.findFileByIdentifier(baseDir, fileIdentifier);
     if (Objects.isNull(filePath)) {
       return false;
     }
+    StorageTenantAclUtil.assertLocalPathInTenantNamespace(properties, baseDir, filePath, fileIdentifier);
     return Files.exists(filePath);
   }
 
@@ -278,15 +281,15 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
       throw new StorageFileNotFoundException(CommonConstant.STR_NULL);
     }
     pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
-    final Path filePath =
-        LocalDiskFileUtil.findFileByIdentifier(
-            LocalDiskFileUtil.resolveBaseDirectory(properties), fileIdentifier);
+    final Path baseDir = LocalDiskFileUtil.resolveBaseDirectory(properties);
+    final Path filePath = LocalDiskFileUtil.findFileByIdentifier(baseDir, fileIdentifier);
     if (Objects.isNull(filePath)) {
       throw new StorageFileNotFoundException(fileIdentifier);
     }
     if (!Files.exists(filePath)) {
       throw new StorageFileNotFoundException(fileIdentifier);
     }
+    StorageTenantAclUtil.assertLocalPathInTenantNamespace(properties, baseDir, filePath, fileIdentifier);
     return filePath;
   }
 }

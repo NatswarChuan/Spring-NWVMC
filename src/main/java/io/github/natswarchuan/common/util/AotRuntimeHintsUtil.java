@@ -2,12 +2,11 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.AotConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.core.annotation.AutoRestController;
-import jakarta.persistence.Entity;
+import io.github.natswarchuan.common.constant.I18nContextConstant;
+import io.github.natswarchuan.common.util.AotDiscoveryScanUtil;
+import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import java.lang.reflect.Method;
-import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
-import java.lang.reflect.WildcardType;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -17,10 +16,10 @@ import org.springframework.aot.hint.RuntimeHints;
 
 /**
  * Pure stateless helper utility registering GraalVM Native Image and Spring AOT runtime hints for
- * dynamic proxies, JPA entities, method signatures, and framework resources.
+ * dynamic proxies, JPA entities, nested DTO graphs, bridge classes, and framework resources.
  *
  * @author NatswarChuan
- * @version 0.0.3
+ * @version 0.1.4
  * @since 2026-11-15
  */
 @Slf4j
@@ -31,7 +30,8 @@ public final class AotRuntimeHintsUtil {
   }
 
   /**
-   * Registers framework core hints, discovered controller proxies, JPA entities, and resource patterns.
+   * Registers framework core hints, proxy tuples, bridge types, discovered controllers, JPA
+   * entities, and resource patterns.
    *
    * @param hints Spring AOT {@link RuntimeHints} registry
    * @param classLoader application classLoader used for discovery
@@ -43,6 +43,8 @@ public final class AotRuntimeHintsUtil {
     }
     log.debug(AotConstant.LOG_START_REGISTER_HINTS, classLoader);
     registerCoreFrameworkTypes(hints);
+    registerFrameworkProxyHints(hints, classLoader);
+    registerBridgeReflectionHints(hints, classLoader);
     registerFrameworkResources(hints);
     final Set<String> scanPackages = resolveScanPackages();
     final int controllerCount = registerDiscoveredControllers(hints, scanPackages);
@@ -51,7 +53,7 @@ public final class AotRuntimeHintsUtil {
   }
 
   /**
-   * Registers reflection hints for built-in properties, envelopes, bridges, and exception handlers.
+   * Registers reflection hints for built-in properties, envelopes, aspects, filters, and handlers.
    *
    * @param hints target {@link RuntimeHints}
    */
@@ -62,16 +64,70 @@ public final class AotRuntimeHintsUtil {
   }
 
   /**
-   * Registers classpath resource globs for 20-language i18n bundles, ORM XML, and metadata JSON.
+   * Registers JDK dynamic proxy hints for all 18 infrastructure proxy interface tuples.
+   *
+   * @param hints target {@link RuntimeHints}
+   * @param classLoader active class loader
+   */
+  public static void registerFrameworkProxyHints(
+      final RuntimeHints hints, final ClassLoader classLoader) {
+    for (final List<String> tupleNames : AotConstant.PROXY_INTERFACE_TUPLES) {
+      final Class<?>[] resolved = resolveProxyTupleClasses(tupleNames, classLoader);
+      if (resolved.length == tupleNames.size()) {
+        hints.proxies().registerJdkProxy(resolved);
+      }
+    }
+  }
+
+  /**
+   * Resolves all interface classes of a proxy tuple without initializing target types.
+   *
+   * @param tupleNames interface FQCNs
+   * @param classLoader active class loader
+   * @return resolved array (shorter than input if an optional dependency is absent)
+   */
+  public static Class<?>[] resolveProxyTupleClasses(
+      final List<String> tupleNames, final ClassLoader classLoader) {
+    final Set<Class<?>> resolved = new LinkedHashSet<>();
+    for (final String name : tupleNames) {
+      final Class<?> type = ReflectionMetadataCacheUtil.resolveClassNoInit(name, classLoader);
+      if (Objects.isNull(type)) {
+        return new Class<?>[CommonConstant.ZERO];
+      }
+      resolved.add(type);
+    }
+    return resolved.toArray(new Class<?>[CommonConstant.ZERO]);
+  }
+
+  /**
+   * Registers reflection hints for Spring, Security, and Tomcat internal classes used by bridges.
+   *
+   * @param hints target {@link RuntimeHints}
+   * @param classLoader active class loader
+   */
+  public static void registerBridgeReflectionHints(
+      final RuntimeHints hints, final ClassLoader classLoader) {
+    for (final String className : AotConstant.BRIDGE_REFLECTION_CLASS_NAMES) {
+      final Class<?> type = ReflectionMetadataCacheUtil.resolveClassNoInit(className, classLoader);
+      registerFullReflectionHint(hints, type);
+    }
+  }
+
+  /**
+   * Registers classpath resource globs and bundle names for i18n, ORM XML, metadata, and AOT index.
    *
    * @param hints target {@link RuntimeHints}
    */
   public static void registerFrameworkResources(final RuntimeHints hints) {
     hints.resources().registerPattern(AotConstant.RESOURCE_I18N_PATTERN);
+    hints.resources().registerResourceBundle(I18nContextConstant.RESOURCE_BUNDLE_NAME);
     hints.resources().registerPattern(AotConstant.RESOURCE_ORM_XML);
     hints.resources().registerPattern(AotConstant.RESOURCE_CONFIG_METADATA);
+    hints.resources().registerPattern(AotConstant.RESOURCE_ADDITIONAL_CONFIG_METADATA);
     hints.resources().registerPattern(AotConstant.RESOURCE_AUTOCONFIG_IMPORTS);
     hints.resources().registerPattern(AotConstant.RESOURCE_AOT_FACTORIES);
+    hints.resources().registerPattern(AotConstant.RESOURCE_SPRING_FACTORIES);
+    hints.resources().registerPattern(AotConstant.RESOURCE_AOT_INDEX);
   }
 
   /**
@@ -80,22 +136,12 @@ public final class AotRuntimeHintsUtil {
    * @return ordered set of base package strings
    */
   public static Set<String> resolveScanPackages() {
-    final Set<String> packages = new LinkedHashSet<>(AotConstant.DEFAULT_SCAN_PACKAGES);
-    final String customPackages = System.getProperty(AotConstant.PROPERTY_AOT_SCAN_PACKAGES);
-    if (Objects.isNull(customPackages)) {
-      return packages;
-    }
-    for (final String candidate : customPackages.split(CommonConstant.COMMA_SEPARATOR)) {
-      final String trimmed = candidate.trim();
-      if (!trimmed.isEmpty()) {
-        packages.add(trimmed);
-      }
-    }
-    return packages;
+    return AotDiscoveryScanUtil.resolveScanPackages();
   }
 
   /**
-   * Discovers {@link AutoRestController} types across scan packages and registers JDK proxy and DTO hints.
+   * Discovers {@link io.github.natswarchuan.core.annotation.AutoRestController} types and registers
+   * proxy/DTO hints.
    *
    * @param hints target {@link RuntimeHints}
    * @param scanPackages base packages to inspect
@@ -103,13 +149,7 @@ public final class AotRuntimeHintsUtil {
    */
   public static int registerDiscoveredControllers(
       final RuntimeHints hints, final Set<String> scanPackages) {
-    final Set<Class<?>> controllers = new LinkedHashSet<>();
-    for (final String basePackage : scanPackages) {
-      final List<Class<?>> found =
-          PureJavaClasspathScannerUtil.scanPackageForAnnotatedTypes(
-              basePackage, AutoRestController.class);
-      controllers.addAll(found);
-    }
+    final Set<Class<?>> controllers = AotDiscoveryScanUtil.discoverControllers(scanPackages);
     for (final Class<?> controllerType : controllers) {
       registerControllerGraph(hints, controllerType);
     }
@@ -140,7 +180,7 @@ public final class AotRuntimeHintsUtil {
   }
 
   /**
-   * Registers generic type arguments inherited from extended controller contracts (such as entities and IDs).
+   * Registers generic type arguments inherited from extended controller contracts.
    *
    * @param hints target {@link RuntimeHints}
    * @param controllerType controller class or interface
@@ -153,7 +193,7 @@ public final class AotRuntimeHintsUtil {
   }
 
   /**
-   * Registers return type and parameter types referenced by an endpoint method for Jackson AOT serialization.
+   * Registers return type and parameter types referenced by an endpoint method.
    *
    * @param hints target {@link RuntimeHints}
    * @param method controller endpoint method
@@ -165,52 +205,39 @@ public final class AotRuntimeHintsUtil {
     }
   }
 
-  /**
-   * Recursively registers concrete classes inside parameterized types (e.g. {@code ApiResponse<List<Dto>>}).
-   *
-   * @param hints target {@link RuntimeHints}
-   * @param type Java reflection {@link Type}
-   */
+  /** Recursively registers concrete classes, nested DTO fields, arrays, and bounds. */
   public static void registerTypeGraph(final RuntimeHints hints, final Type type) {
-    if (Objects.isNull(type)) {
-      return;
-    }
-    if (type instanceof Class<?> concreteClass) {
-      registerFullReflectionHint(hints, concreteClass);
-      return;
-    }
-    if (type instanceof ParameterizedType parameterized) {
-      registerTypeGraph(hints, parameterized.getRawType());
-      for (final Type typeArg : parameterized.getActualTypeArguments()) {
-        registerTypeGraph(hints, typeArg);
-      }
-      return;
-    }
-    if (type instanceof WildcardType wildcard) {
-      for (final Type upper : wildcard.getUpperBounds()) {
-        registerTypeGraph(hints, upper);
-      }
-      for (final Type lower : wildcard.getLowerBounds()) {
-        registerTypeGraph(hints, lower);
-      }
-    }
+    AotTypeGraphHintsUtil.registerTypeGraph(hints, type);
+  }
+
+  /** Cycle-safe recursive traversal registering concrete classes, nested fields, and bounds. */
+  public static void registerTypeGraphVisited(
+      final RuntimeHints hints, final Type type, final Set<Type> visited) {
+    AotTypeGraphHintsUtil.registerTypeGraphVisited(hints, type, visited);
+  }
+
+  /** Handles {@link WildcardType}, {@link TypeVariable}, and {@link GenericArrayType} bounds. */
+  public static void registerComplexTypeBounds(
+      final RuntimeHints hints, final Type type, final Set<Type> visited) {
+    AotTypeGraphHintsUtil.registerComplexTypeBounds(hints, type, visited);
+  }
+
+  /** Registers a concrete class, its array component type, superclass, and non-JDK DTO fields. */
+  public static void registerClassAndNestedFields(
+      final RuntimeHints hints, final Class<?> concreteClass, final Set<Type> visited) {
+    AotTypeGraphHintsUtil.registerClassAndNestedFields(hints, concreteClass, visited);
   }
 
   /**
-   * Discovers JPA {@link Entity} classes across scan packages and registers full AOT reflection hints.
+   * Discovers JPA {@code @Entity}, {@code @MappedSuperclass}, and {@code @Embeddable} classes.
    *
    * @param hints target {@link RuntimeHints}
    * @param scanPackages base packages to inspect
-   * @return total number of discovered entity classes
+   * @return total number of discovered JPA types
    */
   public static int registerDiscoveredEntities(
       final RuntimeHints hints, final Set<String> scanPackages) {
-    final Set<Class<?>> entities = new LinkedHashSet<>();
-    for (final String basePackage : scanPackages) {
-      final List<Class<?>> found =
-          PureJavaClasspathScannerUtil.scanPackageForAnnotatedClasses(basePackage, Entity.class);
-      entities.addAll(found);
-    }
+    final Set<Class<?>> entities = AotDiscoveryScanUtil.discoverJpaTypes(scanPackages);
     for (final Class<?> entityClass : entities) {
       registerFullReflectionHint(hints, entityClass);
     }
@@ -218,22 +245,37 @@ public final class AotRuntimeHintsUtil {
   }
 
   /**
-   * Registers full constructor, method, and field reflection hints when the target class is eligible.
+   * Reflectively reads {@link RuntimeHints} from an AOT {@code GenerationContext} and registers
+   * discovered controller and entity hints for host packages.
    *
-   * @param hints target {@link RuntimeHints}
-   * @param targetClass candidate class
+   * @param generationContext Spring AOT generation context
+   * @param basePackages discovered base packages
    */
+  public static void registerHintsFromContext(
+      final Object generationContext, final Set<String> basePackages) {
+    if (Objects.isNull(generationContext)) {
+      return;
+    }
+    try {
+      final Method getHints =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              generationContext.getClass(), AotConstant.METHOD_GET_RUNTIME_HINTS);
+      if (Objects.isNull(getHints)) {
+        return;
+      }
+      final Object rawHints = getHints.invoke(generationContext);
+      if (rawHints instanceof RuntimeHints hints) {
+        registerDiscoveredControllers(hints, basePackages);
+        registerDiscoveredEntities(hints, basePackages);
+      }
+    } catch (final Exception ex) {
+      log.debug(AotConstant.LOG_AOT_INDEX_IO_ERROR, AotConstant.METHOD_GET_RUNTIME_HINTS, ex.getMessage());
+    }
+  }
+
+  /** Registers full constructor, method, and field reflection hints when eligible. */
   public static void registerFullReflectionHint(
       final RuntimeHints hints, final Class<?> targetClass) {
-    if (Objects.isNull(targetClass)) {
-      return;
-    }
-    if (targetClass.isPrimitive()) {
-      return;
-    }
-    if (targetClass.getName().startsWith(AotConstant.PREFIX_JAVA_PACKAGE)) {
-      return;
-    }
-    hints.reflection().registerType(targetClass, AotConstant.FULL_REFLECTION_CATEGORIES);
+    AotTypeGraphHintsUtil.registerFullReflectionHint(hints, targetClass);
   }
 }

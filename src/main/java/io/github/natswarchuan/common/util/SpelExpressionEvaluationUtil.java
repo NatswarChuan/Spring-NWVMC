@@ -3,6 +3,7 @@ package io.github.natswarchuan.common.util;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.module.lock.constant.DistributedLockConstant;
+import io.github.natswarchuan.module.lock.util.DistributedLockSpelCacheUtil;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.Objects;
@@ -110,14 +111,14 @@ public final class SpelExpressionEvaluationUtil {
    */
   public static Object resolveOrCreateSpelParser() throws Exception {
     final Object existing =
-        DistributedLockConstant.SPEL_PARSER_CACHE.get(DistributedLockConstant.KEY_DEFAULT_PARSER);
+        DistributedLockSpelCacheUtil.getParser(DistributedLockConstant.KEY_DEFAULT_PARSER);
     if (Objects.nonNull(existing)) {
       return existing;
     }
     final Class<?> parserClass =
         ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SPEL_EXPRESSION_PARSER);
     final Object created = ReflectionMetadataCacheUtil.resolveConstructor(parserClass).newInstance();
-    DistributedLockConstant.SPEL_PARSER_CACHE.putIfAbsent(
+    DistributedLockSpelCacheUtil.putParserIfAbsent(
         DistributedLockConstant.KEY_DEFAULT_PARSER, created);
     return created;
   }
@@ -130,7 +131,7 @@ public final class SpelExpressionEvaluationUtil {
    * @throws Exception if parsing fails
    */
   public static Object resolveOrParseExpression(final String rawKey) throws Exception {
-    final Object cached = DistributedLockConstant.SPEL_EXPRESSION_CACHE.get(rawKey);
+    final Object cached = DistributedLockSpelCacheUtil.getExpression(rawKey);
     if (Objects.nonNull(cached)) {
       return cached;
     }
@@ -139,10 +140,7 @@ public final class SpelExpressionEvaluationUtil {
         ReflectionMetadataCacheUtil.resolveMethod(
             parser.getClass(), CommonConstant.STR_PARSE_EXPRESSION, String.class);
     final Object parsed = parseMethod.invoke(parser, rawKey);
-    if (DistributedLockConstant.SPEL_EXPRESSION_CACHE.size()
-        < DistributedLockConstant.MAX_SPEL_CACHE_SIZE) {
-      DistributedLockConstant.SPEL_EXPRESSION_CACHE.putIfAbsent(rawKey, parsed);
-    }
+    DistributedLockSpelCacheUtil.putExpressionIfBounded(rawKey, parsed);
     return parsed;
   }
 

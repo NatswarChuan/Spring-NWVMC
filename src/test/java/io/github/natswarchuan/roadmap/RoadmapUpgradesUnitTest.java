@@ -271,9 +271,11 @@ public class RoadmapUpgradesUnitTest {
     final AutoCacheAspect aspect = new AutoCacheAspect();
     final Cache<String, Object> region = aspect.resolveOrCreateRegion(CacheConstant.CACHE_ENTITY_BY_ID);
     final String prodKey =
-        Product.class.getSimpleName() + CommonConstant.COLON_SEPARATOR + UuidUtil.generateUuidV7();
+        aspect.namespaceKeyWithTenant(
+            Product.class.getName() + CommonConstant.COLON_SEPARATOR + UuidUtil.generateUuidV7());
     final String catKey =
-        Category.class.getSimpleName() + CommonConstant.COLON_SEPARATOR + UuidUtil.generateUuidV7();
+        aspect.namespaceKeyWithTenant(
+            Category.class.getName() + CommonConstant.COLON_SEPARATOR + UuidUtil.generateUuidV7());
     region.put(prodKey, RoadmapUnitTestConstant.SAMPLE_CACHE_VAL_A);
     region.put(catKey, RoadmapUnitTestConstant.SAMPLE_CACHE_VAL_B);
 
@@ -289,7 +291,7 @@ public class RoadmapUpgradesUnitTest {
         aspect.resolveKnownEntityCacheKey(
             CacheConstant.SPEL_KEY_ENTITY_BY_ID, new Object[] {Category.class, sharedId}, null);
     assertThat(prodResolved)
-        .isEqualTo(Product.class.getSimpleName() + CommonConstant.COLON_SEPARATOR + sharedId)
+        .isEqualTo(Product.class.getName() + CommonConstant.COLON_SEPARATOR + sharedId)
         .isNotEqualTo(catResolved);
     assertThat(
             aspect.sanitizeResolvedSpelKey(

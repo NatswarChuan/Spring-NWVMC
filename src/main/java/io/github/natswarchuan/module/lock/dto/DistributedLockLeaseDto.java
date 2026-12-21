@@ -1,6 +1,7 @@
 package io.github.natswarchuan.module.lock.dto;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.module.lock.constant.DistributedLockConstant;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
@@ -32,9 +33,11 @@ public final class DistributedLockLeaseDto {
    * @return initialized {@link DistributedLockLeaseDto}
    */
   public static DistributedLockLeaseDto createInitial() {
+    final long initialExpiry =
+        System.currentTimeMillis() + DistributedLockConstant.DEFAULT_LEASE_TIME_MS;
     return DistributedLockLeaseDto.builder()
         .mutex(new ReentrantLock(true))
-        .leaseExpiryEpochMs(new AtomicLong(CommonConstant.ZERO_LONG))
+        .leaseExpiryEpochMs(new AtomicLong(initialExpiry))
         .activeReferences(new AtomicInteger(CommonConstant.ZERO))
         .build();
   }

@@ -176,6 +176,11 @@ public final class GraphQLSecurityEnforcementHelper {
     return fieldSecurityMaskingHelper.applyMasking(entity);
   }
 
+  /** Exposes optional field-security masking helper for caller-scoped introspection queries. */
+  public FieldSecurityMaskingHelper getFieldSecurityMaskingHelper() {
+    return fieldSecurityMaskingHelper;
+  }
+
   /**
    * Applies field-level masking across a detached entity list when masking is active.
    *

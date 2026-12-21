@@ -142,8 +142,13 @@ public final class HttpCacheResponseReflectionUtil {
    */
   public static Object buildNotModifiedResponse(final String eTag, final String cacheControl) {
     final Map<String, String> headers = new HashMap<>(4);
-    headers.put(HttpCacheConstant.HEADER_ETAG, eTag);
+    if (Objects.nonNull(eTag)) {
+      headers.put(HttpCacheConstant.HEADER_ETAG, eTag);
+    }
     headers.put(HttpCacheConstant.HEADER_CACHE_CONTROL, cacheControl);
+    headers.put(
+        HttpCacheConstant.HEADER_VARY,
+        HttpCacheConstant.VALUE_VARY_AUTH_TENANT);
     return SpringRuntimeBridge.createResponseEntityWithHeaders(
         StandardHttpStatus.NOT_MODIFIED.getCode(), headers, null);
   }
@@ -204,8 +209,12 @@ public final class HttpCacheResponseReflectionUtil {
     final MethodHandle setHandle =
         MethodHandleCacheUtil.resolveMethodHandle(
             headersClass, CommonConstant.SETTER_PREFIX, String.class, String.class);
-    setHandle.invoke(headers, HttpCacheConstant.HEADER_ETAG, eTag);
+    if (Objects.nonNull(eTag)) {
+      setHandle.invoke(headers, HttpCacheConstant.HEADER_ETAG, eTag);
+    }
     setHandle.invoke(headers, HttpCacheConstant.HEADER_CACHE_CONTROL, cacheControl);
+    setHandle.invoke(
+        headers, HttpCacheConstant.HEADER_VARY, HttpCacheConstant.VALUE_VARY_AUTH_TENANT);
     return headers;
   }
 

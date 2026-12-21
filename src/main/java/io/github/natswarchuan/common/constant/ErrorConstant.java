@@ -152,5 +152,110 @@ public final class ErrorConstant {
 
   /** Diagnostic format delimiter joining sanitized stack trace summary lines. */
   public static final String STACK_FRAME_SEPARATOR = "\n\tat ";
+
+  /** Maximum cause-chain depth inspected by the startup failure analyzer. */
+  public static final int MAX_FAILURE_ANALYZER_DEPTH = 16;
+
+  /** Diagnostic token matching missing JWT_SECRET placeholder errors at startup. */
+  public static final String TOKEN_JWT_SECRET_PLACEHOLDER = "Could not resolve placeholder 'JWT_SECRET'";
+
+  /** Diagnostic token matching missing DB_PRIMARY_URL placeholder errors at startup. */
+  public static final String TOKEN_DB_PRIMARY_URL_PLACEHOLDER =
+      "Could not resolve placeholder 'DB_PRIMARY_URL'";
+
+  /** Diagnostic token matching CGLIB final-class AOP proxy creation failures. */
+  public static final String TOKEN_CGLIB_FINAL_CLASS = "Cannot subclass final class";
+
+  /** FailureAnalysis description prefix for InvalidConfigurationException errors. */
+  public static final String MSG_INVALID_CONFIG_ANALYZER =
+      "Spring-NWVMC configuration validation failed: ";
+
+  /** FailureAnalysis remediation guidance for InvalidConfigurationException errors. */
+  public static final String ACTION_INVALID_CONFIG_ANALYZER =
+      "Review the reported annotation or application.yml property and restart the application.";
+
+  /** FailureAnalysis description for missing JWT_SECRET environment variable. */
+  public static final String DESC_MISSING_JWT_SECRET =
+      "Mandatory environment variable 'JWT_SECRET' is not set for the active Spring profile.";
+
+  /** FailureAnalysis remediation for missing JWT_SECRET environment variable. */
+  public static final String ACTION_MISSING_JWT_SECRET =
+      "Run with -Dspring-boot.run.profiles=dev for local development, or set JWT_SECRET (>= 32 bytes / 256-bit Base64) for production.";
+
+  /** FailureAnalysis description for missing DB_PRIMARY_URL environment variable. */
+  public static final String DESC_MISSING_DB_PRIMARY_URL =
+      "Mandatory environment variable 'DB_PRIMARY_URL' is not set for the active Spring profile.";
+
+  /** FailureAnalysis remediation for missing DB_PRIMARY_URL environment variable. */
+  public static final String ACTION_MISSING_DB_PRIMARY_URL =
+      "Run with -Dspring-boot.run.profiles=dev for H2 in-memory defaults, or export DB_PRIMARY_URL, DB_PRIMARY_USERNAME, and DB_PRIMARY_PASSWORD.";
+
+  /** FailureAnalysis description prefix for CGLIB final-class AOP failures. */
+  public static final String DESC_CGLIB_FINAL_CLASS =
+      "Spring AOP could not proxy a final bean class: ";
+
+  /** FailureAnalysis remediation for CGLIB final-class AOP failures. */
+  public static final String ACTION_CGLIB_FINAL_CLASS =
+      "Remove the 'final' modifier from the annotated @Service class and any method carrying @AutoCacheable, @DistributedLock, @Idempotent, or @TargetDataSource.";
+
+  /** Error code emitted when duplicate idempotent invocation conflicts (HTTP 409). */
+  public static final String ERR_IDEMPOTENCY_CONFLICT = "error.idempotency.conflict";
+
+  /** Class-name token identifying Spring {@code ResponseStatusException} for status mapping. */
+  public static final String STR_RESPONSE_STATUS_EXCEPTION = "ResponseStatusException";
+
+  /** Reflective getter name for {@code ResponseStatusException#getStatusCode()}. */
+  public static final String METHOD_GET_STATUS_CODE = "getStatusCode";
+
+  /** Reflective getter name for {@code ResponseStatusException#getReason()}. */
+  public static final String METHOD_GET_REASON = "getReason";
+
+  /** Reflective getter name for Spring {@code HttpStatusCode#value()}. */
+  public static final String METHOD_VALUE = "value";
+
+  /** Configuration error code when {@code @StateMachine} transition syntax is malformed. */
+  public static final String ERR_STATE_MACHINE_CONFIG = "error.configuration.invalid";
+
+  /** Remediation message when a {@code @StateMachine} transition rule omits colon or targets. */
+  public static final String MSG_STATE_MACHINE_INVALID_RULE =
+      "Fail-Fast Configuration Error: @StateMachine on '%s.%s' has malformed transition rule '%s'. Expected 'FROM:TO1,TO2'.";
+
+  /** Remediation message when an {@code @AutoRestController} entity lacks a UUID {@code id} PK. */
+  public static final String MSG_ENTITY_PRIMARY_KEY_TYPE =
+      "Fail-Fast Entity Error: @AutoRestController entity '%s' must declare a UUID primary key field named 'id' annotated with @Id.";
+
+  /** Warning log when an entity does not extend {@code BaseAuditEntity}. */
+  public static final String MSG_ENTITY_NON_AUDIT_WARN =
+      "Entity [{}] does not extend BaseAuditEntity; soft-delete, optimistic locking (@Version), and audit timestamps will be skipped.";
+
+  /** Warning log emitted when zero {@code @AutoRestController} interfaces are discovered. */
+  public static final String MSG_ZERO_AUTO_CONTROLLERS =
+      "Spring-NWVMC discovered 0 @AutoRestController interfaces in packages {}. Confirm your controller interface is inside the @SpringBootApplication package tree and annotated with @AutoRestController.";
+
+  /** Error message when strict {@code -parameters} fail-fast mode detects synthetic arg names. */
+  public static final String MSG_PARAMETERS_FLAG_FAIL_FAST =
+      "Fail-Fast Compilation Error: Missing javac '-parameters' flag (detected synthetic parameter name '%s'). Add <parameters>true</parameters> to maven-compiler-plugin.";
+
+  /** Error message when an AOP-annotated host bean class or method is declared {@code final}. */
+  public static final String MSG_FINAL_AOP_TARGET_UNSUPPORTED =
+      "Fail-Fast AOP Error: Bean '%s' uses Spring-NWVMC proxy annotations but declares 'final' on %s. Remove 'final' so CGLIB proxies can weave advice.";
+
+  /** Remediation hint appended to {@code EntityResolutionException} when metamodel is empty. */
+  public static final String MSG_EMPTY_ENTITY_METAMODEL_HINT =
+      " (JPA metamodel is empty — verify @EntityScan / spring.jpa entity packages include your @Entity classes)";
+
+  /** Class name probed on classpath to detect optional Springdoc Swagger UI presence. */
+  public static final String CLASS_SPRINGDOC_SWAGGER_UI =
+      "org.springdoc.core.properties.SwaggerUiConfigProperties";
+
+  /** Spring {@code ComponentScan} annotation FQCN used when merging host scan packages. */
+  public static final String CLASS_COMPONENT_SCAN =
+      "org.springframework.context.annotation.ComponentScan";
+
+  /** Package-query hint when resolving {@code EntityScanPackages#get(BeanFactory)}. */
+  public static final String METHOD_GET_PACKAGE_NAMES = "getPackageNames";
+
+  /** Error code suffix key prefix when synthesizing generic {@code ResponseStatusException} bodies. */
+  public static final String ERR_HTTP_STATUS_PREFIX = "error.http.status.";
 }
 

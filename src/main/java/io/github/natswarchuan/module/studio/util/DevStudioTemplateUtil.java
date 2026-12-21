@@ -108,7 +108,8 @@ public final class DevStudioTemplateUtil {
         msg(helper, DevStudioI18nConstant.KEY_CARD_TS, DevStudioI18nConstant.DEF_CARD_TS),
         msg(helper, DevStudioI18nConstant.KEY_CARD_JSON, DevStudioI18nConstant.DEF_CARD_JSON),
         msg(helper, DevStudioI18nConstant.KEY_CARD_ZOD, DevStudioI18nConstant.DEF_CARD_ZOD),
-        msg(helper, DevStudioI18nConstant.KEY_CARD_CLIENT, DevStudioI18nConstant.DEF_CARD_CLIENT));
+        msg(helper, DevStudioI18nConstant.KEY_CARD_CLIENT, DevStudioI18nConstant.DEF_CARD_CLIENT),
+        msg(helper, DevStudioI18nConstant.KEY_BTN_EJECT, DevStudioI18nConstant.DEF_BTN_EJECT));
   }
 
   /**
@@ -158,6 +159,11 @@ public final class DevStudioTemplateUtil {
     appendCardLink(sb, path + SchemaConstant.PATH_SCHEMA_JSON, nextText(labels));
     appendCardLink(sb, path + SchemaConstant.PATH_SCHEMA_ZOD, nextText(labels));
     appendCardLink(sb, path + SchemaConstant.PATH_SCHEMA_CLIENT, nextText(labels));
+    sb.append(CommonConstant.STR_A_HREF)
+        .append(DevStudioHeadUtil.escapeHtml(DevStudioHtmlMarkupConstant.PATH_EJECT_PREFIX + entityName))
+        .append(DevStudioHtmlMarkupConstant.LINK_WARN_OPEN)
+        .append(DevStudioHeadUtil.escapeHtml(nextText(labels)))
+        .append(DevStudioHtmlMarkupConstant.LINK_CLOSE);
     sb.append(CommonConstant.STR_DIV_2).append(CommonConstant.STR_DIV_2);
   }
 

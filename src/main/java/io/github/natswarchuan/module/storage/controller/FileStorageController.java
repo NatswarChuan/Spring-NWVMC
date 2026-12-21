@@ -1,13 +1,9 @@
 package io.github.natswarchuan.module.storage.controller;
 
-
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
-import io.github.natswarchuan.common.constant.StandardHttpStatus;
-import io.github.natswarchuan.common.context.DynamicHttpResponse;
+import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
-import io.github.natswarchuan.common.util.MultipartFileReflectionUtil;
-import io.github.natswarchuan.common.util.ResponsePayloadWriterUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoBody;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -17,7 +13,6 @@ import io.github.natswarchuan.core.annotation.AutoParam;
 import io.github.natswarchuan.core.annotation.AutoPost;
 import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.core.annotation.AutoVariable;
-import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.storage.constant.StorageConstant;
 import io.github.natswarchuan.module.storage.dto.FileDeleteResultDto;
@@ -28,6 +23,7 @@ import io.github.natswarchuan.module.storage.dto.FileUploadResultDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlRequestDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto;
 import io.github.natswarchuan.module.storage.exception.StorageException;
+import io.github.natswarchuan.module.storage.helper.FileStorageRequestHelper;
 import io.github.natswarchuan.module.storage.service.FileStorageService;
 import io.github.natswarchuan.module.storage.util.FileStorageControllerGuardUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,13 +35,11 @@ import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Enterprise REST Controller acting as pure coordinator for multi-provider file storage operations.
- *
- * <p>Exposes upload, streaming download, metadata querying, deletion, and presigned URL endpoints
- * with comprehensive OpenAPI 3.0 documentation. Pure Java controller declaring zero compile-time Spring imports.
+ * Pure coordinator REST controller delegating multi-provider file storage operations to {@link
+ * FileStorageService} and {@link FileStorageRequestHelper}.
  *
  * @author NatswarChuan
- * @version 0.1.2
+ * @version 0.1.4
  * @since 2026-11-08
  */
 @Slf4j
@@ -56,240 +50,171 @@ public class FileStorageController {
 
   private final FileStorageService storageService;
   private final ControllerToApiProperties frameworkProperties;
+  private final FileStorageRequestHelper requestHelper;
 
-  /** Backward-compatible constructor for unit tests without runtime security binding. */
+  /** Backward-compatible constructor for unit tests without properties or helper injection. */
   public FileStorageController(final FileStorageService storageService) {
-    this(storageService, null);
+    this(storageService, null, new FileStorageRequestHelper());
   }
 
-  /** Primary DI constructor enforcing authentication and configured upload byte caps. */
+  /** Backward-compatible constructor for unit tests without request helper injection. */
   public FileStorageController(
       final FileStorageService storageService,
       final ControllerToApiProperties frameworkProperties) {
-    this.storageService = storageService;
-    this.frameworkProperties = frameworkProperties;
+    this(storageService, frameworkProperties, new FileStorageRequestHelper());
   }
 
-  /**
-   * Uploads a multipart binary file into the active storage provider.
-   *
-   * @param file inbound multipart file payload
-   * @param folder optional sub-folder or partition path
-   * @return API response encapsulating upload outcome descriptor
-   */
+  /** Primary DI constructor enforcing authentication, size limits, and SRP helper delegation. */
+  public FileStorageController(
+      final FileStorageService storageService,
+      final ControllerToApiProperties frameworkProperties,
+      final FileStorageRequestHelper requestHelper) {
+    this.storageService = storageService;
+    this.frameworkProperties = frameworkProperties;
+    this.requestHelper = requestHelper;
+  }
+
+  /** Uploads a multipart binary file into the active storage provider. */
   @AutoPost("/upload")
   @Operation(
-      summary = "Upload binary file",
-      description = "Uploads a multipart file to the configured storage medium (Local, AWS S3, or GCS)"
-  )
+      summary = StorageConstant.OPENAPI_UPLOAD_SUMMARY,
+      description = StorageConstant.OPENAPI_UPLOAD_DESC)
   @ApiResponses({
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "File uploaded successfully"),
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid file or extension"),
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "413", description = "File size exceeds allowable limit"),
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Storage backend failure")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_201_CODE,
+        description = OpenApiConstant.RESPONSE_201_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_400_CODE,
+        description = OpenApiConstant.RESPONSE_400_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_500_CODE,
+        description = OpenApiConstant.RESPONSE_500_DESC)
   })
   public ApiResponse<FileUploadResultDto> uploadFile(
-      @Parameter(description = "Multipart binary file to persist", required = true)
-      @AutoParam("file") final Object file,
-      @Parameter(description = "Optional sub-folder or category partition")
-      @AutoParam(name = "folder", required = false) final String folder) {
+      @Parameter(description = StorageConstant.OPENAPI_PARAM_FILE_DESC, required = true)
+          @AutoParam(StorageConstant.PARAM_FILE)
+          final Object file,
+      @Parameter(description = StorageConstant.OPENAPI_PARAM_FOLDER_DESC)
+          @AutoParam(name = StorageConstant.PARAM_FOLDER, required = false)
+          final String folder) {
     FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
     if (Objects.isNull(file)) {
-      throw new StorageException(CommonConstant.STR_UPLOAD_FILE, CommonConstant.STR_UNKNOWN, CommonConstant.STR_UPLOADED_FILE_PAYLOAD_CANNOT_BE_NULL);
+      throw new StorageException(
+          CommonConstant.STR_UPLOAD_FILE,
+          CommonConstant.STR_UNKNOWN,
+          CommonConstant.STR_UPLOADED_FILE_PAYLOAD_CANNOT_BE_NULL);
     }
     try {
-      final long size = extractFileSize(file);
+      final long size = requestHelper.extractFileSize(file);
       FileStorageControllerGuardUtil.assertPreUploadSizeWithinLimit(this.frameworkProperties, size);
-      final byte[] bytes = extractFileBytes(file);
-      final String originalFilename = extractOriginalFilename(file);
-      final String contentType = extractContentType(file);
-
-      final FileUploadRequestDto requestDto = FileUploadRequestDto.builder()
-          .originalFileName(originalFilename)
-          .contentType(contentType)
-          .sizeBytes(size)
-          .folderPath(folder)
-          .contentBytes(bytes)
-          .build();
-
+      final FileUploadRequestDto requestDto = requestHelper.buildUploadRequest(file, size, folder);
       final FileUploadResultDto result = storageService.uploadFile(requestDto);
-      final DynamicHttpResponse httpResponse = SpringRuntimeBridge.getCurrentHttpResponse();
-      if (Objects.nonNull(httpResponse)) {
-        httpResponse.setStatus(StandardHttpStatus.CREATED.value());
-      }
+      requestHelper.markCreatedStatusIfBound();
       return ApiResponse.success(result);
     } catch (final BaseBusinessException businessEx) {
       throw businessEx;
     } catch (final Exception ex) {
-      final String filename = extractOriginalFilename(file);
+      final String filename = requestHelper.extractOriginalFilename(file);
       log.error(StorageConstant.LOG_UNEXPECTED_STORAGE_FAILURE, filename, ex);
       throw new StorageException(
           CommonConstant.STR_UPLOAD_FILE, filename, ErrorConstant.MSG_INTERNAL_SERVER);
     }
   }
 
-  /**
-   * Downloads a stored binary file by its unique identifier or relative path.
-   *
-   * @param fileId unique file identifier or stored name
-   * @return downloaded file descriptor
-   */
+  /** Downloads a stored binary file by its unique identifier or relative path. */
   @AutoGet("/download/{fileId}")
   @Operation(
-      summary = "Download stored file",
-      description = "Retrieves stored file content with appropriate Content-Disposition and MIME headers"
-  )
+      summary = StorageConstant.OPENAPI_DOWNLOAD_SUMMARY,
+      description = StorageConstant.OPENAPI_DOWNLOAD_DESC)
   @ApiResponses({
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "File downloaded successfully"),
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "File not found")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_404_CODE,
+        description = OpenApiConstant.RESPONSE_404_DESC)
   })
   public FileDownloadDto downloadFile(
-      @Parameter(description = "Unique file identifier or relative storage path", required = true)
-      @AutoVariable("fileId") final String fileId) {
+      @Parameter(description = StorageConstant.OPENAPI_PARAM_FILE_ID_DESC, required = true)
+          @AutoVariable(StorageConstant.PARAM_FILE_ID)
+          final String fileId) {
     FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
-    final FileDownloadDto dto = storageService.downloadFile(fileId);
-    if (Objects.nonNull(dto)) {
-      if (Objects.nonNull(dto.getFileName())) {
-        dto.setFileName(ResponsePayloadWriterUtil.sanitizeDispositionFilename(dto.getFileName()));
-      }
-    }
-    return dto;
+    return requestHelper.sanitizeDownloadDescriptor(storageService.downloadFile(fileId));
   }
 
-  /**
-   * Retrieves persistent metadata for a stored file without downloading its binary content.
-   *
-   * @param fileId unique file identifier
-   * @return API response encapsulating file metadata
-   */
+  /** Retrieves persistent metadata for a stored file without downloading its binary content. */
   @AutoGet("/metadata/{fileId}")
   @Operation(
-      summary = "Get file metadata",
-      description = "Retrieves size, MIME type, checksum, and timestamps for a stored file"
-  )
+      summary = StorageConstant.OPENAPI_METADATA_SUMMARY,
+      description = StorageConstant.OPENAPI_METADATA_DESC)
   @ApiResponses({
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "File metadata retrieved"),
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "File not found")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_404_CODE,
+        description = OpenApiConstant.RESPONSE_404_DESC)
   })
   public ApiResponse<FileMetadataDto> getFileMetadata(
-      @Parameter(description = "Unique file identifier", required = true)
-      @AutoVariable("fileId") final String fileId) {
+      @Parameter(description = StorageConstant.OPENAPI_PARAM_FILE_ID_DESC, required = true)
+          @AutoVariable(StorageConstant.PARAM_FILE_ID)
+          final String fileId) {
     FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
-    final FileMetadataDto metadata = storageService.getFileMetadata(fileId);
-    return ApiResponse.success(metadata);
+    return ApiResponse.success(storageService.getFileMetadata(fileId));
   }
 
-  /**
-   * Deletes a stored file by its identifier.
-   *
-   * @param fileId unique file identifier
-   * @return API response encapsulating deletion outcome
-   */
+  /** Deletes a stored file by its identifier. */
   @AutoDelete("/{fileId}")
   @Operation(
-      summary = "Delete stored file",
-      description = "Permanently deletes a file from the active storage medium"
-  )
+      summary = StorageConstant.OPENAPI_DELETE_SUMMARY,
+      description = StorageConstant.OPENAPI_DELETE_DESC)
   @ApiResponses({
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "File deletion outcome")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC)
   })
   public ApiResponse<FileDeleteResultDto> deleteFile(
-      @Parameter(description = "Unique file identifier", required = true)
-      @AutoVariable("fileId") final String fileId) {
+      @Parameter(description = StorageConstant.OPENAPI_PARAM_FILE_ID_DESC, required = true)
+          @AutoVariable(StorageConstant.PARAM_FILE_ID)
+          final String fileId) {
     FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
-    final FileDeleteResultDto deleteResult = storageService.deleteFile(fileId);
-    return ApiResponse.success(deleteResult);
+    return ApiResponse.success(storageService.deleteFile(fileId));
   }
 
-  /**
-   * Generates a temporary presigned URL for direct client upload or download.
-   *
-   * @param requestDto presigned URL request parameters
-   * @return API response encapsulating presigned URL response descriptor
-   */
+  /** Generates a temporary presigned URL for direct client upload or download. */
   @AutoPost("/presigned-url")
   @Operation(
-      summary = "Generate presigned access URL",
-      description = "Generates a temporary signed URL for direct GET download or PUT upload"
-  )
+      summary = StorageConstant.OPENAPI_PRESIGNED_SUMMARY,
+      description = StorageConstant.OPENAPI_PRESIGNED_DESC)
   @ApiResponses({
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Presigned URL generated successfully"),
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid presigned URL parameters")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_400_CODE,
+        description = OpenApiConstant.RESPONSE_400_DESC)
   })
   public ApiResponse<PresignedUrlResponseDto> generatePresignedUrl(
       @Valid @AutoBody final PresignedUrlRequestDto requestDto) {
     FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
-    final PresignedUrlResponseDto responseDto = storageService.generatePresignedUrl(requestDto);
-    return ApiResponse.success(responseDto);
+    return ApiResponse.success(storageService.generatePresignedUrl(requestDto));
   }
 
-  /**
-   * Checks whether a file exists in the active storage medium.
-   *
-   * @param fileId unique file identifier
-   * @return API response with existence boolean flag
-   */
+  /** Checks whether a file exists in the active storage medium. */
   @AutoGet("/exists/{fileId}")
   @Operation(
-      summary = "Check file existence",
-      description = "Verifies whether a file exists in the active storage provider"
-  )
+      summary = StorageConstant.OPENAPI_EXISTS_SUMMARY,
+      description = StorageConstant.OPENAPI_EXISTS_DESC)
   @ApiResponses({
-      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "File existence verified")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = OpenApiConstant.RESPONSE_200_CODE,
+        description = OpenApiConstant.RESPONSE_200_DESC)
   })
   public ApiResponse<Boolean> fileExists(
-      @Parameter(description = "Unique file identifier", required = true)
-      @AutoVariable("fileId") final String fileId) {
+      @Parameter(description = StorageConstant.OPENAPI_PARAM_FILE_ID_DESC, required = true)
+          @AutoVariable(StorageConstant.PARAM_FILE_ID)
+          final String fileId) {
     FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
-    final boolean exists = storageService.fileExists(fileId);
-    return ApiResponse.success(exists);
-  }
-
-  /**
-   * Reflectively extracts binary bytes from multipart file object.
-   *
-   * @param file file object
-   * @return byte array
-   * @throws Exception on reflection failure
-   */
-  public byte[] extractFileBytes(final Object file) throws Exception {
-    if (file instanceof byte[] byteArray) {
-      return byteArray;
-    }
-    return MultipartFileReflectionUtil.readBytes(file);
-  }
-
-  /**
-   * Extracts original filename from file object via cached reflection.
-   *
-   * @param file file object
-   * @return original filename or default
-   */
-  public String extractOriginalFilename(final Object file) {
-    final String name = MultipartFileReflectionUtil.resolveOriginalFilename(file);
-    if (name.isEmpty()) {
-      return CommonConstant.STR_UPLOADED_FILE;
-    }
-    return name;
-  }
-
-  /**
-   * Extracts MIME content type from file object via cached reflection.
-   *
-   * @param file file object
-   * @return content type string
-   */
-  public String extractContentType(final Object file) {
-    return MultipartFileReflectionUtil.resolveContentType(file);
-  }
-
-  /**
-   * Extracts file size in bytes from file object via cached reflection.
-   *
-   * @param file file object
-   * @return size in bytes
-   */
-  public long extractFileSize(final Object file) {
-    return MultipartFileReflectionUtil.resolveSize(file);
+    return ApiResponse.success(storageService.fileExists(fileId));
   }
 }

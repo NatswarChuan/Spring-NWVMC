@@ -3,6 +3,7 @@ package io.github.natswarchuan.core.bridge;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Objects;
@@ -84,12 +85,12 @@ public final class DynamicWebMvcProxyBridge {
           args[CommonConstant.TWO],
           args[CommonConstant.THREE]);
     }
-    if (Objects.equals(methodName, CommonConstant.METHOD_HASH_CODE)) {
-      return System.identityHashCode(proxy);
-    }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return Objects.equals(
-          System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+    }
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, resolverInstance.getClass().getSimpleName(), methodName);
     }
     return method.invoke(resolverInstance, args);
   }
@@ -155,12 +156,12 @@ public final class DynamicWebMvcProxyBridge {
           args[CommonConstant.TWO],
           args[CommonConstant.THREE]);
     }
-    if (Objects.equals(methodName, CommonConstant.METHOD_HASH_CODE)) {
-      return System.identityHashCode(proxy);
-    }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return Objects.equals(
-          System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+    }
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, handlerInstance.getClass().getSimpleName(), methodName);
     }
     return method.invoke(handlerInstance, args);
   }

@@ -1,0 +1,140 @@
+package io.github.natswarchuan.module.timetravel.util;
+
+import io.github.natswarchuan.common.constant.AopConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
+import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
+import io.github.natswarchuan.module.timetravel.constant.TimeTravelConstant;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+
+/**
+ * Pure stateless builder synthesizing {@link EntityFieldDiffDto} entries and {@link
+ * EntityAuditRecordDto} snapshots for CREATE, UPDATE, and DELETE tombstones.
+ *
+ * @author NatswarChuan
+ * @version 0.1.4
+ * @since 2026-12-21
+ */
+public final class AuditFieldDiffUtil {
+
+  private AuditFieldDiffUtil() {
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /** Builds a complete {@link EntityAuditRecordDto} with computed field diffs. */
+  public static EntityAuditRecordDto buildAuditRecord(
+      final String entityName,
+      final UUID entityId,
+      final String action,
+      final String performedBy,
+      final Map<String, String> beforeState,
+      final Map<String, String> afterState) {
+    final List<EntityFieldDiffDto> diffs = computeFieldDiffs(action, beforeState, afterState);
+    String safeId = CommonConstant.EMPTY_STRING;
+    if (Objects.nonNull(entityId)) {
+      safeId = entityId.toString();
+    }
+    return EntityAuditRecordDto.builder()
+        .entityType(entityName)
+        .entityId(safeId)
+        .action(action)
+        .performedBy(performedBy)
+        .timestamp(Instant.now().toString())
+        .fieldDiffs(diffs)
+        .build();
+  }
+
+  /** Computes field-level diffs across before and after state maps without using ternaries. */
+  public static List<EntityFieldDiffDto> computeFieldDiffs(
+      final String action,
+      final Map<String, String> beforeState,
+      final Map<String, String> afterState) {
+    final List<EntityFieldDiffDto> diffs = new ArrayList<>();
+    if (Objects.equals(action, AopConstant.AUDIT_ACTION_CREATE)) {
+      appendAddedDiffs(diffs, afterState);
+      return diffs;
+    }
+    if (Objects.equals(action, AopConstant.AUDIT_ACTION_DELETE)) {
+      appendRemovedDiffs(diffs, beforeState);
+      return diffs;
+    }
+    appendModifiedDiffs(diffs, beforeState, afterState);
+    return diffs;
+  }
+
+  /** Appends ADDED diff entries for all populated fields on CREATE. */
+  public static void appendAddedDiffs(
+      final List<EntityFieldDiffDto> diffs, final Map<String, String> afterState) {
+    if (Objects.isNull(afterState)) {
+      return;
+    }
+    for (final Map.Entry<String, String> entry : afterState.entrySet()) {
+      diffs.add(
+          EntityFieldDiffDto.builder()
+              .fieldName(entry.getKey())
+              .oldValue(null)
+              .newValue(entry.getValue())
+              .changeType(TimeTravelConstant.CHANGE_TYPE_ADDED)
+              .build());
+    }
+  }
+
+  /** Appends REMOVED tombstone diff entries retaining {@code oldValue} for DELETE replay. */
+  public static void appendRemovedDiffs(
+      final List<EntityFieldDiffDto> diffs, final Map<String, String> beforeState) {
+    if (Objects.isNull(beforeState)) {
+      return;
+    }
+    for (final Map.Entry<String, String> entry : beforeState.entrySet()) {
+      diffs.add(
+          EntityFieldDiffDto.builder()
+              .fieldName(entry.getKey())
+              .oldValue(entry.getValue())
+              .newValue(null)
+              .changeType(TimeTravelConstant.CHANGE_TYPE_REMOVED)
+              .build());
+    }
+  }
+
+  /** Appends MODIFIED diff entries for every attribute whose value changed between snapshots. */
+  public static void appendModifiedDiffs(
+      final List<EntityFieldDiffDto> diffs,
+      final Map<String, String> beforeState,
+      final Map<String, String> afterState) {
+    final Set<String> keys = new TreeSet<>();
+    if (Objects.nonNull(beforeState)) {
+      keys.addAll(beforeState.keySet());
+    }
+    if (Objects.nonNull(afterState)) {
+      keys.addAll(afterState.keySet());
+    }
+    for (final String key : keys) {
+      final String beforeVal = readValueOrNull(beforeState, key);
+      final String afterVal = readValueOrNull(afterState, key);
+      if (!Objects.equals(beforeVal, afterVal)) {
+        diffs.add(
+            EntityFieldDiffDto.builder()
+                .fieldName(key)
+                .oldValue(beforeVal)
+                .newValue(afterVal)
+                .changeType(TimeTravelConstant.CHANGE_TYPE_MODIFIED)
+                .build());
+      }
+    }
+  }
+
+  /** Reads a map entry safely when the map itself may be {@code null}. */
+  public static String readValueOrNull(final Map<String, String> state, final String key) {
+    if (Objects.isNull(state)) {
+      return null;
+    }
+    return state.get(key);
+  }
+}

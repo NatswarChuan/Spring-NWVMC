@@ -68,7 +68,7 @@ public class DynamicGraphQLSubsystemTest {
   }
 
   @Test
-  @DisplayName("generateSchemaSdl should synthesize object types, input types, queries and mutations")
+  @DisplayName("generateSchemaSdl should synthesize object types, input types, and queries without dead mutations")
   public void testGenerateSchemaSdl() {
     final Map<String, Class<?>> entityMap = new HashMap<>();
     entityMap.put("MockItem", MockItem.class);
@@ -80,8 +80,7 @@ public class DynamicGraphQLSubsystemTest {
     assertThat(sdl).contains("type Query {");
     assertThat(sdl).contains("getMockItem(id: ID!): MockItem");
     assertThat(sdl).contains("listMockItems(");
-    assertThat(sdl).contains("type Mutation {");
-    assertThat(sdl).contains("createMockItem(");
+    assertThat(sdl).doesNotContain("type Mutation {");
   }
 
   @Test

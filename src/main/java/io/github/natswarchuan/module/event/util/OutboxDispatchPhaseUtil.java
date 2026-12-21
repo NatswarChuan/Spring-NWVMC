@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EventConstant;
 import io.github.natswarchuan.module.event.OutboxEvent;
 import io.github.natswarchuan.module.event.provider.OutboxEventDispatcherProvider;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,12 +50,15 @@ public final class OutboxDispatchPhaseUtil {
       return;
     }
     if (isNoDispatcherConfigured(dispatchers)) {
-      record.setStatus(EventConstant.OUTBOX_STATUS_PUBLISHED);
+      log.warn(EventConstant.LOG_OUTBOX_NO_DISPATCHERS, record.getId());
+      record.setStatus(EventConstant.OUTBOX_STATUS_PENDING);
+      record.setLockedBy(null);
+      record.setLockedAt(null);
       return;
     }
     final Map<String, String> headers = buildTraceHeaders(record);
-    final boolean anySuccess = invokeAllDispatchers(record, headers, dispatchers);
-    applyFinalDetachedStatus(record, anySuccess);
+    final boolean allSucceeded = invokeAllDispatchers(record, headers, dispatchers);
+    applyFinalDetachedStatus(record, allSucceeded);
   }
 
   /** Returns {@code true} when dispatcher provider list is null or empty. */
@@ -75,18 +79,18 @@ public final class OutboxDispatchPhaseUtil {
     return headers;
   }
 
-  /** Invokes registered external dispatchers sequentially, capturing any provider error message. */
+  /** Invokes registered external dispatchers sequentially; succeeds only when ALL return true. */
   public static boolean invokeAllDispatchers(
       final OutboxEvent record,
       final Map<String, String> headers,
       final List<OutboxEventDispatcherProvider> dispatchers) {
-    boolean anySuccess = false;
+    boolean allSucceeded = true;
     for (final OutboxEventDispatcherProvider dispatcher : dispatchers) {
-      if (invokeSingleDispatcherSafely(record, headers, dispatcher)) {
-        anySuccess = true;
+      if (!invokeSingleDispatcherSafely(record, headers, dispatcher)) {
+        allSucceeded = false;
       }
     }
-    return anySuccess;
+    return allSucceeded;
   }
 
   /** Invokes a single external dispatcher safely, recording error diagnostics without throwing. */
@@ -108,18 +112,27 @@ public final class OutboxDispatchPhaseUtil {
     }
   }
 
-  /** Updates detached {@link OutboxEvent} status and retry counters from delivery result. */
-  public static void applyFinalDetachedStatus(final OutboxEvent record, final boolean anySuccess) {
-    if (anySuccess) {
+  /** Updates detached {@link OutboxEvent} status, lease fields, and exponential retry backoff. */
+  public static void applyFinalDetachedStatus(
+      final OutboxEvent record, final boolean allSucceeded) {
+    record.setLockedBy(null);
+    record.setLockedAt(null);
+    if (allSucceeded) {
       record.setStatus(EventConstant.OUTBOX_STATUS_PUBLISHED);
+      record.setNextRetryAt(null);
       return;
     }
     final int retries = record.getRetryCount() + CommonConstant.ONE;
     record.setRetryCount(retries);
     if (retries >= EventConstant.OUTBOX_MAX_RETRIES) {
       record.setStatus(EventConstant.OUTBOX_STATUS_FAILED);
+      record.setNextRetryAt(null);
       return;
     }
+    final long shift = Math.min(retries - CommonConstant.ONE, CommonConstant.TEN);
+    final long rawDelay = EventConstant.OUTBOX_BACKOFF_BASE_SECONDS * (1L << shift);
+    final long boundedDelay = Math.min(rawDelay, EventConstant.OUTBOX_BACKOFF_MAX_SECONDS);
+    record.setNextRetryAt(Instant.now().plusSeconds(boundedDelay));
     record.setStatus(EventConstant.OUTBOX_STATUS_PENDING);
   }
 }

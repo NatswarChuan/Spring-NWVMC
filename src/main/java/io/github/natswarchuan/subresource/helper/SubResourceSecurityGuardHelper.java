@@ -1,7 +1,10 @@
 package io.github.natswarchuan.subresource.helper;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
+import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
+import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.EntitySecurity;
 import io.github.natswarchuan.core.annotation.MultiTenant;
@@ -15,6 +18,7 @@ import io.github.natswarchuan.module.security.helper.EntitySecurityEvaluatorHelp
 import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import io.github.natswarchuan.module.security.helper.RowLevelSecurityFilterHelper;
 import io.github.natswarchuan.module.security.helper.TenantSecurityFilterHelper;
+import io.github.natswarchuan.module.security.util.FieldSecurityQueryGuardUtil;
 import io.github.natswarchuan.subresource.util.SubResourceSecurityGuardUtil;
 import jakarta.persistence.Entity;
 import java.util.Collection;
@@ -67,15 +71,27 @@ public final class SubResourceSecurityGuardHelper {
     enforceEntityIsolation(rootClass, rootEntity);
   }
 
-  /** Enforces soft-delete and entity security checks on each intermediate/final child node. */
+  /** Enforces soft-delete and entity security checks on single or collection child nodes. */
   public void assertChildAccessIfApplicable(final Object candidate, final String segment) {
     if (Objects.isNull(candidate)) {
       return;
     }
-    if (candidate instanceof Collection<?>) {
+    if (candidate instanceof Collection<?> collection) {
+      for (final Object element : collection) {
+        assertSingleChildAccess(element, segment);
+      }
       return;
     }
-    final Class<?> candidateClass = candidate.getClass();
+    assertSingleChildAccess(candidate, segment);
+  }
+
+  /** Enforces soft-delete and RBAC/tenancy/RLS checks on a single unwrapped child entity. */
+  public void assertSingleChildAccess(final Object rawCandidate, final String segment) {
+    if (Objects.isNull(rawCandidate)) {
+      return;
+    }
+    final Class<?> candidateClass = JpaProxyUnwrapUtil.resolveRealEntityClass(rawCandidate);
+    final Object candidate = JpaProxyUnwrapUtil.unwrapIfProxy(rawCandidate);
     if (!isSecuredDomainObject(candidateClass, candidate)) {
       return;
     }
@@ -99,8 +115,10 @@ public final class SubResourceSecurityGuardHelper {
     return candidateClass.isAnnotationPresent(MultiTenant.class);
   }
 
-  /** Evaluates RBAC, tenant isolation, and row ownership on a single entity node. */
-  public void enforceEntityIsolation(final Class<?> entityClass, final Object entity) {
+  /** Evaluates RBAC, tenant isolation, and row ownership on a single unwrapped entity node. */
+  public void enforceEntityIsolation(final Class<?> rawEntityClass, final Object rawEntity) {
+    final Class<?> entityClass = resolveEffectiveEntityClass(rawEntityClass, rawEntity);
+    final Object entity = JpaProxyUnwrapUtil.unwrapIfProxy(rawEntity);
     if (Objects.nonNull(entitySecurityEvaluatorHelper)) {
       entitySecurityEvaluatorHelper.evaluateSecurity(
           entityClass, CommonConstant.METHOD_NAVIGATE_SUB_RESOURCES);
@@ -111,6 +129,54 @@ public final class SubResourceSecurityGuardHelper {
     if (Objects.nonNull(rowLevelSecurityFilterHelper)) {
       rowLevelSecurityFilterHelper.assertOwnership(entity, entityClass);
     }
+  }
+
+  /** Resolves real persistent class behind a proxy, favoring explicit class when non-proxy. */
+  public Class<?> resolveEffectiveEntityClass(
+      final Class<?> rawEntityClass, final Object rawEntity) {
+    if (JpaProxyUnwrapUtil.isProxyClass(rawEntityClass)) {
+      return JpaProxyUnwrapUtil.resolveRealEntityClass(rawEntity);
+    }
+    if (Objects.nonNull(rawEntityClass)) {
+      return rawEntityClass;
+    }
+    return JpaProxyUnwrapUtil.resolveRealEntityClass(rawEntity);
+  }
+
+  /** Verifies filter and sort paths on a sub-resource collection are readable by the caller. */
+  public void assertCollectionQueryReadable(
+      final Collection<?> collection, final DynamicQueryRequestDto queryDto) {
+    if (Objects.isNull(fieldSecurityMaskingHelper)) {
+      return;
+    }
+    if (Objects.isNull(queryDto)) {
+      return;
+    }
+    final Class<?> elementClass = resolveFirstElementEntityClass(collection);
+    if (Objects.isNull(elementClass)) {
+      return;
+    }
+    if (Objects.nonNull(queryDto.getFilters())) {
+      for (final FilterCriteriaDto criteria : queryDto.getFilters()) {
+        FieldSecurityQueryGuardUtil.assertFieldPathReadable(
+            fieldSecurityMaskingHelper, elementClass, criteria.getFieldPath());
+      }
+    }
+    FieldSecurityQueryGuardUtil.assertFieldPathReadable(
+        fieldSecurityMaskingHelper, elementClass, queryDto.getSortField());
+  }
+
+  /** Resolves real entity class of the first non-null element inside a sub-resource collection. */
+  public Class<?> resolveFirstElementEntityClass(final Collection<?> collection) {
+    if (Objects.isNull(collection)) {
+      return null;
+    }
+    for (final Object element : collection) {
+      if (Objects.nonNull(element)) {
+        return JpaProxyUnwrapUtil.resolveRealEntityClass(element);
+      }
+    }
+    return null;
   }
 
   /** Produces a detached masked copy of sub-resource response payloads prior to serialization. */

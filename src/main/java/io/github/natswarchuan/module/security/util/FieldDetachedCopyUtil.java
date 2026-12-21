@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.security.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.response.PageResponse;
+import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.module.security.dto.DetachedCopyStateDto;
 import java.lang.reflect.Constructor;
@@ -93,12 +94,6 @@ public final class FieldDetachedCopyUtil {
   public static PageResponse<?> copyPageResponse(
       final PageResponse<?> page, final DetachedCopyStateDto state) {
     final List<Object> detachedContent = new ArrayList<>();
-    state.getVisited().put(page, detachedContent);
-    if (Objects.nonNull(page.getContent())) {
-      for (final Object element : page.getContent()) {
-        detachedContent.add(copyGraphNode(element, state));
-      }
-    }
     final PageResponse<Object> cloned =
         PageResponse.builder()
             .content(detachedContent)
@@ -110,6 +105,11 @@ public final class FieldDetachedCopyUtil {
             .nextCursorId(page.getNextCursorId())
             .build();
     state.getVisited().put(page, cloned);
+    if (Objects.nonNull(page.getContent())) {
+      for (final Object element : page.getContent()) {
+        detachedContent.add(copyGraphNode(element, state));
+      }
+    }
     return cloned;
   }
 
@@ -147,21 +147,26 @@ public final class FieldDetachedCopyUtil {
 
   /** Clones an entity or DTO using its no-arg constructor while skipping unloaded JPA relations. */
   public static Object copyPojoOrEntity(final Object source, final DetachedCopyStateDto state) {
-    final Class<?> targetClass = source.getClass();
+    final Object unwrapped = JpaProxyUnwrapUtil.unwrapIfProxy(source);
+    final Class<?> targetClass = JpaProxyUnwrapUtil.resolveRealEntityClass(unwrapped);
+    if (Objects.isNull(targetClass)) {
+      return source;
+    }
     final Constructor<?> ctor = ReflectionMetadataCacheUtil.resolveConstructor(targetClass);
     if (Objects.isNull(ctor)) {
-      return source;
+      return unwrapped;
     }
     try {
       final Object copy = ctor.newInstance();
       state.getVisited().put(source, copy);
+      state.getVisited().put(unwrapped, copy);
       for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(targetClass)) {
-        copySingleLoadedField(field, source, copy, state);
+        copySingleLoadedField(field, unwrapped, copy, state);
       }
       return copy;
     } catch (final Exception ex) {
       log.debug(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
-      return source;
+      return unwrapped;
     }
   }
 

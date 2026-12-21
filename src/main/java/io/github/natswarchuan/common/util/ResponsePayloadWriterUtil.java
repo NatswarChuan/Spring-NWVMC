@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.module.storage.dto.FileDownloadDto;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -59,6 +60,24 @@ public final class ResponsePayloadWriterUtil {
       response.setContentLength(contentBytes.length);
       final OutputStream out = response.getOutputStream();
       out.write(contentBytes);
+      out.flush();
+      return;
+    }
+    writeContentStreamIfPresent(response, downloadDto);
+  }
+
+  /** Streams download content from {@link FileDownloadDto#getContentStream()} when bytes are absent. */
+  public static void writeContentStreamIfPresent(
+      final HttpServletResponse response, final FileDownloadDto downloadDto) throws IOException {
+    if (Objects.isNull(downloadDto.getContentStream())) {
+      return;
+    }
+    if (downloadDto.getContentLength() > CommonConstant.ZERO_LONG) {
+      response.setContentLengthLong(downloadDto.getContentLength());
+    }
+    try (final InputStream in = downloadDto.getContentStream()) {
+      final OutputStream out = response.getOutputStream();
+      in.transferTo(out);
       out.flush();
     }
   }

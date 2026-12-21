@@ -37,6 +37,10 @@ public final class ClasspathEntryScannerUtil {
    * @return list of discovered fully qualified class names
    */
   public static List<String> discoverClassNamesForPackage(final String basePackage) {
+    final List<String> indexed = AotIndexResourceUtil.lookupIndexedClassNames(basePackage);
+    if (!indexed.isEmpty()) {
+      return indexed;
+    }
     final List<String> discovered = new ArrayList<>();
     final String packagePath = basePackage.replace('.', '/');
     final ClassLoader classLoader = Thread.currentThread().getContextClassLoader();

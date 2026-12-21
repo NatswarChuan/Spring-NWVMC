@@ -13,6 +13,7 @@ import io.github.natswarchuan.core.annotation.AutoVariable;
 import io.github.natswarchuan.module.timetravel.constant.TimeTravelConstant;
 import io.github.natswarchuan.module.timetravel.dto.HistoricalEntitySnapshotDto;
 import io.github.natswarchuan.module.timetravel.helper.EntityTimeTravelReconstructionHelper;
+import io.github.natswarchuan.module.timetravel.helper.TimeTravelSnapshotQueryHelper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -20,6 +21,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,28 +43,29 @@ public class TimeTravelDynamicApiController {
 
   private final EntityTimeTravelReconstructionHelper timeTravelHelper;
   private final ControllerToApiProperties frameworkProperties;
+  private final TimeTravelSnapshotQueryHelper snapshotQueryHelper;
 
-  /**
-   * Backward-compatible constructor for isolated unit tests without properties binding.
-   *
-   * @param timeTravelHelper time-travel reconstruction helper
-   */
+  /** Backward-compatible constructor for isolated unit tests without properties binding. */
   public TimeTravelDynamicApiController(
       final EntityTimeTravelReconstructionHelper timeTravelHelper) {
-    this(timeTravelHelper, null);
+    this(timeTravelHelper, null, null);
   }
 
-  /**
-   * Primary DI constructor binding framework properties for admin RBAC surface gating.
-   *
-   * @param timeTravelHelper time-travel reconstruction helper
-   * @param frameworkProperties bound framework configuration properties
-   */
+  /** Backward-compatible constructor binding properties without live store query helper. */
   public TimeTravelDynamicApiController(
       final EntityTimeTravelReconstructionHelper timeTravelHelper,
       final ControllerToApiProperties frameworkProperties) {
+    this(timeTravelHelper, frameworkProperties, null);
+  }
+
+  /** Primary DI constructor enforcing RBAC, tenancy, RLS, field masking, and audit replay. */
+  public TimeTravelDynamicApiController(
+      final EntityTimeTravelReconstructionHelper timeTravelHelper,
+      final ControllerToApiProperties frameworkProperties,
+      final TimeTravelSnapshotQueryHelper snapshotQueryHelper) {
     this.timeTravelHelper = timeTravelHelper;
     this.frameworkProperties = frameworkProperties;
+    this.snapshotQueryHelper = snapshotQueryHelper;
   }
 
   /**
@@ -100,13 +103,14 @@ public class TimeTravelDynamicApiController {
     SurfaceAccessGuardrailUtil.assertAdminOrDevModeAccess(
         this.frameworkProperties, SecurityConstant.RESOURCE_ADMIN_TELEMETRY);
     final Instant targetInstant = timeTravelHelper.resolveTargetInstant(timestamp);
-    final HistoricalEntitySnapshotDto snapshot = timeTravelHelper.reconstructStateAtTimestamp(
-        id,
-        entityName,
-        new HashMap<>(),
-        new ArrayList<>(),
-        targetInstant
-    );
+    final HistoricalEntitySnapshotDto snapshot;
+    if (Objects.nonNull(this.snapshotQueryHelper)) {
+      snapshot = this.snapshotQueryHelper.querySecuredSnapshot(entityName, id, targetInstant);
+    } else {
+      snapshot =
+          timeTravelHelper.reconstructStateAtTimestamp(
+              id, entityName, new HashMap<>(), new ArrayList<>(), targetInstant);
+    }
     log.info(
         TimeTravelConstant.LOG_RECONSTRUCTION_COMPLETE,
         entityName,

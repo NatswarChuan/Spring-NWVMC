@@ -60,14 +60,14 @@ public final class DynamicJpaExecutionHelper {
         entityClass.getSimpleName(), queryRequest.getPage());
     final List<E> content = fetchMatchingRecords(entityClass, queryRequest, true);
     final long totalElements = executeCountQuery(entityClass, queryRequest);
-    final int pageNumber = queryRequest.getPage();
-    final int pageSize = queryRequest.getSize();
-    int totalPages = 0;
-    if (pageSize > 0) {
+    final int pageNumber = Math.max(CommonConstant.ZERO, queryRequest.getPage());
+    final int pageSize = EntityBeanMergeUtil.resolveSafePageSize(queryRequest.getSize());
+    int totalPages = CommonConstant.ZERO;
+    if (pageSize > CommonConstant.ZERO) {
       totalPages = (int) Math.ceil((double) totalElements / (double) pageSize);
     }
     final String nextCursor = extractLastRecordCursorId(content);
-    final boolean hasNext = (pageNumber + 1) < totalPages;
+    final boolean hasNext = (pageNumber + CommonConstant.ONE) < totalPages;
     final PageResponse<E> response = PageResponse.<E>builder()
         .content(content).pageNumber(pageNumber).pageSize(pageSize)
         .totalElements(totalElements).totalPages(totalPages)
@@ -95,6 +95,7 @@ public final class DynamicJpaExecutionHelper {
         EntityBeanMergeUtil.resolveKeysetDirection(queryRequest.getSortDirection());
     final DynamicQueryRequestDto probeRequest = queryRequest.toBuilder()
         .page(CommonConstant.ZERO).size(requestedSize + CommonConstant.ONE)
+        .sortField(CommonConstant.FIELD_ID)
         .sortDirection(effectiveDirection).build();
     final List<E> fetched = fetchMatchingRecords(entityClass, probeRequest, true);
     final boolean hasNext = fetched.size() > requestedSize;
@@ -143,7 +144,7 @@ public final class DynamicJpaExecutionHelper {
     if (sortField.isBlank()) {
       return;
     }
-    if (!Objects.equals(sortField, CommonConstant.FIELD_ID)) {
+    if (!CommonConstant.FIELD_ID.equalsIgnoreCase(sortField)) {
       throw new InvalidParameterException(ApiEndpointConstant.PARAM_SORT, sortField);
     }
   }
@@ -161,11 +162,12 @@ public final class DynamicJpaExecutionHelper {
       final DynamicQueryRequestDto queryRequest,
       final boolean applyPagination) {
     if (applyPagination) {
-      final long rawOffset = (long) queryRequest.getPage() * (long) queryRequest.getSize();
-      final long nonNegativeOffset = Math.max(CommonConstant.ZERO_LONG, rawOffset);
-      final int safeOffset = (int) Math.min(nonNegativeOffset, Integer.MAX_VALUE);
+      final int safeSize = EntityBeanMergeUtil.resolveSafePageSize(queryRequest.getSize());
+      final long rawOffset =
+          (long) Math.max(CommonConstant.ZERO, queryRequest.getPage()) * (long) safeSize;
+      final int safeOffset = (int) Math.min(rawOffset, Integer.MAX_VALUE);
       typedQuery.setFirstResult(safeOffset);
-      typedQuery.setMaxResults(queryRequest.getSize());
+      typedQuery.setMaxResults(safeSize);
       return;
     }
     if (queryRequest.getSize() == CommonConstant.ONE) {

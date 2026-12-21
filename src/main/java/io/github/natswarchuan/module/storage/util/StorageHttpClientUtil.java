@@ -95,7 +95,11 @@ public final class StorageHttpClientUtil {
               request, HttpResponse.BodyHandlers.discarding());
       final int status = response.statusCode();
       if (status >= ReflectionBridgeConstant.HTTP_STATUS_REDIRECT_START) {
-        log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, CommonConstant.HTTP_METHOD_PUT, status, presignedPutUrl);
+        log.error(
+            StorageConstant.LOG_S3_HTTP_CALL_FAILED,
+            CommonConstant.HTTP_METHOD_PUT,
+            status,
+            stripUrlQueryForLog(presignedPutUrl));
         throw new StorageException(
             CommonConstant.STR_UPLOAD,
             CommonConstant.STR_REQUEST_DTO,
@@ -107,7 +111,12 @@ public final class StorageHttpClientUtil {
       if (ex instanceof InterruptedException) {
         Thread.currentThread().interrupt();
       }
-      log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, CommonConstant.HTTP_METHOD_PUT, CommonConstant.ZERO, presignedPutUrl, ex);
+      log.error(
+          StorageConstant.LOG_S3_HTTP_CALL_FAILED,
+          CommonConstant.HTTP_METHOD_PUT,
+          CommonConstant.ZERO,
+          stripUrlQueryForLog(presignedPutUrl),
+          ex);
       throw new StorageException(CommonConstant.STR_UPLOAD, CommonConstant.STR_REQUEST_DTO, ex.getMessage());
     }
   }
@@ -205,6 +214,24 @@ public final class StorageHttpClientUtil {
       log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, StorageConstant.HTTP_METHOD_HEAD, CommonConstant.ZERO, fileIdentifier, ex);
       throw new StorageException(CommonConstant.METHOD_GET_METADATA, fileIdentifier, ex.getMessage());
     }
+  }
+
+  /**
+   * Strips query parameters (such as {@code X-Amz-Signature} and {@code X-Amz-Credential}) from
+   * presigned URLs before writing diagnostic error logs.
+   *
+   * @param rawUrl signed or unsigned target URL
+   * @return scheme, authority, and path without query or fragment segments
+   */
+  public static String stripUrlQueryForLog(final String rawUrl) {
+    if (java.util.Objects.isNull(rawUrl)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    final int queryIndex = rawUrl.indexOf(StorageConstant.QUERY_STRING_DELIMITER);
+    if (queryIndex >= CommonConstant.ZERO) {
+      return rawUrl.substring(CommonConstant.ZERO, queryIndex);
+    }
+    return rawUrl;
   }
 }
 

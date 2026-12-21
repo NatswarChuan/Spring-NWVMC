@@ -101,6 +101,14 @@ public final class SecurityConstant {
   public static final String MSG_MAX_FILTERS_EXCEEDED =
       "Maximum allowed filter parameters exceeded";
 
+  /** Message emitted when a query parameter matches SQL injection patterns. */
+  public static final String MSG_MALICIOUS_SQL_DETECTED =
+      "Disallowed SQL syntax detected in query parameter";
+
+  /** Message emitted when a query parameter matches cross-site scripting patterns. */
+  public static final String MSG_XSS_PATTERN_DETECTED =
+      "Disallowed script or HTML pattern detected in query parameter";
+
   /** Default allowed requests per second per client IP address. */
   public static final int DEFAULT_RATE_LIMIT_PER_SECOND = 1000;
 

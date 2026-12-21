@@ -56,8 +56,8 @@ public final class EntityScanReflectionBridge {
 
   /**
    * Collects the minimal set of JPA entity scan packages: always the framework event entity
-   * package, plus host {@code AutoConfigurationPackages} when no explicit {@code @EntityScan} is
-   * already registered.
+   * package, merged with any existing explicit {@code EntityScanPackages} or host
+   * {@code AutoConfigurationPackages}.
    *
    * @param beanFactory host registry / bean factory instance
    * @return deduplicated ordered package set
@@ -65,10 +65,49 @@ public final class EntityScanReflectionBridge {
   public static Set<String> collectEntityScanPackages(final Object beanFactory) {
     final Set<String> packages = new LinkedHashSet<>();
     packages.add(BridgeConstant.PACKAGE_FRAMEWORK_EVENT_ENTITY);
-    if (!hasExistingEntityScanDefinition(beanFactory)) {
-      appendHostAutoConfigurationPackages(beanFactory, packages);
+    if (hasExistingEntityScanDefinition(beanFactory)) {
+      appendExistingEntityScanPackages(beanFactory, packages);
+      return packages;
     }
+    appendHostAutoConfigurationPackages(beanFactory, packages);
     return packages;
+  }
+
+  /**
+   * Appends packages already registered by an explicit host {@code @EntityScan} annotation so
+   * merging the framework outbox entity package never drops host domain entities.
+   *
+   * @param beanFactory host {@code BeanFactory}
+   * @param targetPackages accumulator set
+   */
+  public static void appendExistingEntityScanPackages(
+      final Object beanFactory, final Set<String> targetPackages) {
+    try {
+      final Class<?> entityScanClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_ENTITY_SCAN_PACKAGES);
+      final Class<?> beanFactoryClass =
+          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_BEAN_FACTORY);
+      final Method getMethod =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              entityScanClass, BridgeConstant.STR_GET, beanFactoryClass);
+      if (Objects.isNull(getMethod)) {
+        return;
+      }
+      final Object holder = getMethod.invoke(null, beanFactory);
+      if (Objects.isNull(holder)) {
+        return;
+      }
+      final Method getPkgNames =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              holder.getClass(),
+              io.github.natswarchuan.common.constant.ErrorConstant.METHOD_GET_PACKAGE_NAMES);
+      if (Objects.isNull(getPkgNames)) {
+        return;
+      }
+      addPackageStrings(getPkgNames.invoke(holder), targetPackages);
+    } catch (final Exception ex) {
+      log.debug(CommonConstant.STR_REFLECTIVE_ENTITY_SCAN_PACKAGES_REGI, ex.getMessage(), ex);
+    }
   }
 
   /**

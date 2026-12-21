@@ -11,7 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
-import org.springframework.core.annotation.Order;
+import jakarta.annotation.Priority;
 
 /**
  * High-precedence AOP aspect intercepting {@link TargetDataSource} annotated methods and classes
@@ -24,7 +24,7 @@ import org.springframework.core.annotation.Order;
 @Slf4j
 @Aspect
 @AutoComponent
-@Order(AspectOrderConstant.ORDER_DATASOURCE_ROUTING)
+@Priority(AspectOrderConstant.ORDER_DATASOURCE_ROUTING)
 @OrderPriority(1)
 public class DataSourceRoutingAspect {
 

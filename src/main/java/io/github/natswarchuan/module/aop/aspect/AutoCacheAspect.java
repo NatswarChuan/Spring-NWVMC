@@ -13,9 +13,9 @@ import io.github.natswarchuan.core.annotation.AutoCacheable;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.module.cache.bridge.SpringCacheManagerBridge;
+import io.github.natswarchuan.module.cache.util.SpringCacheTierOpsUtil;
 import java.lang.reflect.Method;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,7 +26,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
-import org.springframework.core.annotation.Order;
+import jakarta.annotation.Priority;
 
 /**
  * Runtime AOP aspect activating declarative {@link AutoCacheable} and {@link AutoCacheEvict}
@@ -39,7 +39,7 @@ import org.springframework.core.annotation.Order;
 @Slf4j
 @Aspect
 @AutoComponent
-@Order(AspectOrderConstant.ORDER_AUTO_CACHE)
+@Priority(AspectOrderConstant.ORDER_AUTO_CACHE)
 public class AutoCacheAspect {
 
   private final RuntimeContext frameworkContext;
@@ -60,10 +60,11 @@ public class AutoCacheAspect {
   public Object applyAutoCacheable(
       final ProceedingJoinPoint joinPoint, final AutoCacheable autoCacheable) throws Throwable {
     final String regionName = resolvePrimaryRegionName(autoCacheable.value());
-    final String key = evaluateKey(joinPoint, autoCacheable.key(), null);
-    if (key.isEmpty()) {
+    final String rawKey = evaluateKey(joinPoint, autoCacheable.key(), null);
+    if (rawKey.isEmpty()) {
       return joinPoint.proceed();
     }
+    final String key = SpringCacheTierOpsUtil.namespaceKeyWithTenant(rawKey);
     log.debug(LogConstant.START_METHOD_WITH_PARAM, CommonConstant.OP_CACHE_ASPECT, key);
     final Object springCacheMgr = SpringCacheManagerBridge.resolveCacheManager(frameworkContext);
     if (Objects.nonNull(springCacheMgr)) {
@@ -94,7 +95,8 @@ public class AutoCacheAspect {
       final String entityPrefix =
           Objects.toString(
               resolveEntityPrefixFromArgs(joinPoint.getArgs()), CommonConstant.EMPTY_STRING);
-      final String key = evaluateKey(joinPoint, autoCacheEvict.key(), result);
+      final String key = SpringCacheTierOpsUtil.namespaceKeyWithTenant(
+        evaluateKey(joinPoint, autoCacheEvict.key(), result));
       SpringCacheManagerBridge.evictViaSpringCache(
           springCacheMgr,
           autoCacheEvict.allEntries()
@@ -111,14 +113,20 @@ public class AutoCacheAspect {
       evictEntityScopedOrRegion(region, joinPoint.getArgs());
       return result;
     }
-    final String key = evaluateKey(joinPoint, autoCacheEvict.key(), result);
+    final String key = SpringCacheTierOpsUtil.namespaceKeyWithTenant(
+        evaluateKey(joinPoint, autoCacheEvict.key(), result));
     if (!key.isEmpty()) {
       region.invalidate(key);
     }
     return result;
   }
 
-  /** Resolves entity class prefix from leading proxy/service invocation arguments. */
+  /** Delegates tenant-scoping of evaluated cache keys to {@link SpringCacheTierOpsUtil}. */
+  public String namespaceKeyWithTenant(final String rawKey) {
+    return SpringCacheTierOpsUtil.namespaceKeyWithTenant(rawKey);
+  }
+
+  /** Resolves tenant-scoped FQCN entity prefix from leading proxy/service invocation arguments. */
   public String resolveEntityPrefixFromArgs(final Object[] args) {
     if (Objects.isNull(args)) {
       return null;
@@ -127,17 +135,13 @@ public class AutoCacheAspect {
       return null;
     }
     if (args[CommonConstant.ZERO] instanceof Class<?> entityClass) {
-      return entityClass.getSimpleName() + CommonConstant.COLON_SEPARATOR;
+      return SpringCacheTierOpsUtil.namespaceKeyWithTenant(
+          entityClass.getName() + CommonConstant.COLON_SEPARATOR);
     }
     return null;
   }
 
-  /**
-   * Resolves the target cache region name from annotation metadata with safe fallback.
-   *
-   * @param values configured cache region names
-   * @return primary cache region identifier
-   */
+  /** Resolves the target cache region name from annotation metadata with safe fallback. */
   public String resolvePrimaryRegionName(final String[] values) {
     if (Objects.isNull(values)) {
       return CacheConstant.CACHE_ENTITY_BY_ID;
@@ -148,12 +152,7 @@ public class AutoCacheAspect {
     return values[CommonConstant.ZERO];
   }
 
-  /**
-   * Resolves or creates a bounded L1 Caffeine cache region.
-   *
-   * @param regionName cache region identifier
-   * @return bounded {@link Cache} instance
-   */
+  /** Resolves or creates a bounded L1 Caffeine cache region. */
   public Cache<String, Object> resolveOrCreateRegion(final String regionName) {
     return cacheRegions.computeIfAbsent(
         regionName,
@@ -164,13 +163,7 @@ public class AutoCacheAspect {
                 .build());
   }
 
-  /**
-   * Invalidates only keys scoped to the target entity class when {@code args[0]} carries a
-   * {@link Class} descriptor, preventing cross-entity cache stampedes.
-   *
-   * @param region active cache region
-   * @param args invocation arguments
-   */
+  /** Invalidates only keys scoped to the target entity class when {@code args[0]} is a Class. */
   public void evictEntityScopedOrRegion(
       final Cache<String, Object> region, final Object[] args) {
     if (Objects.isNull(args)) {
@@ -182,7 +175,8 @@ public class AutoCacheAspect {
       return;
     }
     if (args[CommonConstant.ZERO] instanceof Class<?> entityClass) {
-      final String entityPrefix = entityClass.getSimpleName() + CommonConstant.COLON_SEPARATOR;
+      final String entityPrefix = SpringCacheTierOpsUtil.namespaceKeyWithTenant(
+          entityClass.getName() + CommonConstant.COLON_SEPARATOR);
       region.asMap().keySet().removeIf(entryKey -> entryKey.startsWith(entityPrefix));
       return;
     }
@@ -242,7 +236,7 @@ public class AutoCacheAspect {
     return null;
   }
 
-  /** Builds {@code SimpleEntityName:arg1} key when a non-null second identifier argument exists. */
+  /** Builds {@code FQCN:arg1} key when a non-null second identifier argument exists. */
   public String buildSecondArgEntityCacheKey(final Class<?> entityClass, final Object[] args) {
     if (args.length <= CommonConstant.ONE) {
       return CommonConstant.EMPTY_STRING;
@@ -250,24 +244,17 @@ public class AutoCacheAspect {
     if (Objects.isNull(args[CommonConstant.ONE])) {
       return CommonConstant.EMPTY_STRING;
     }
-    return entityClass.getSimpleName() + CommonConstant.COLON_SEPARATOR + args[CommonConstant.ONE];
+    return entityClass.getName() + CommonConstant.COLON_SEPARATOR + args[CommonConstant.ONE];
   }
 
-  /**
-   * Builds {@code SimpleEntityName:entityId} key from result or payload for create/upsert mutations.
-   *
-   * @param entityClass target domain entity class
-   * @param args invocation arguments
-   * @param result invocation return value
-   * @return resolved entity-scoped cache key or empty string
-   */
+  /** Builds {@code FQCN:entityId} key from result or payload for create/upsert mutations. */
   public String buildUpsertEntityCacheKey(
       final Class<?> entityClass, final Object[] args, final Object result) {
     final UUID targetId = resolveUpsertTargetId(args, result);
     if (Objects.isNull(targetId)) {
       return CommonConstant.EMPTY_STRING;
     }
-    return entityClass.getSimpleName() + CommonConstant.COLON_SEPARATOR + targetId;
+    return entityClass.getName() + CommonConstant.COLON_SEPARATOR + targetId;
   }
 
   /** Extracts identifier from mutation result or second payload argument cleanly. */

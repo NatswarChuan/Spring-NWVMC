@@ -9,7 +9,7 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
-import io.github.natswarchuan.module.realtime.websocket.util.WebSocketSecurityUtil;
+import io.github.natswarchuan.common.util.OriginPatternUtil;
 import java.util.List;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
@@ -162,7 +162,7 @@ public final class SecurityCorsConfigBridge {
       return List.of(SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL);
     }
     final String[] configured =
-        WebSocketSecurityUtil.splitOriginsCsv(security.getCorsAllowedOriginPatterns());
+        OriginPatternUtil.splitOriginsCsv(security.getCorsAllowedOriginPatterns());
     if (configured.length > CommonConstant.ZERO) {
       return List.of(configured);
     }

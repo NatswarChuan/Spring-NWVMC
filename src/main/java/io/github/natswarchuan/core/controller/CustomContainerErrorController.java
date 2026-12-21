@@ -101,14 +101,15 @@ public class CustomContainerErrorController implements ErrorController {
    * @return resolved {@link StandardHttpStatus}, or 500 Internal Server Error if indeterminate
    */
   public StandardHttpStatus resolveHttpStatus(final HttpServletRequest request) {
-    final String statusAttr = String.valueOf(
-        request.getAttribute(ContainerErrorConstant.ATTR_STATUS_CODE)
-    );
-    if (Objects.isNull(request.getAttribute(ContainerErrorConstant.ATTR_STATUS_CODE))) {
+    if (Objects.isNull(request)) {
+      return StandardHttpStatus.INTERNAL_SERVER_ERROR;
+    }
+    final Object rawStatus = request.getAttribute(ContainerErrorConstant.ATTR_STATUS_CODE);
+    if (Objects.isNull(rawStatus)) {
       return StandardHttpStatus.INTERNAL_SERVER_ERROR;
     }
     try {
-      final int code = Integer.parseInt(statusAttr);
+      final int code = Integer.parseInt(String.valueOf(rawStatus));
       final StandardHttpStatus resolved = StandardHttpStatus.resolve(code);
       if (Objects.isNull(resolved)) {
         return StandardHttpStatus.INTERNAL_SERVER_ERROR;

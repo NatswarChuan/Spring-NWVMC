@@ -6,10 +6,14 @@ import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
 import io.github.natswarchuan.common.util.PureJavaContextTrackerUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.config.AutoControllerScannerConfig;
 import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
+import io.github.natswarchuan.module.devex.helper.DeveloperFriendlyDiagnosticsHelper;
 import io.github.natswarchuan.module.event.BaseEntityEvent;
+import io.github.natswarchuan.module.event.helper.TransactionalOutboxHelper;
+import io.github.natswarchuan.module.event.util.OutboxPollerLifecycleUtil;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -72,6 +76,7 @@ public final class PureJavaSpringBootstrapBridge {
     if (Objects.nonNull(applicationContext)) {
       PureJavaBeanRegistrarBridge.registerCoreRuntimeSingletons(applicationContext, beanRegistry);
     }
+    FrameworkConstructorResolverBridge.registerConstructorResolverPostProcessor(beanRegistry);
     PureJavaBeanRegistrarBridge.scanAndRegisterAllFrameworkComponents(beanRegistry);
     if (Objects.nonNull(applicationContext)) {
       registerContextApplicationListener(applicationContext);
@@ -159,20 +164,29 @@ public final class PureJavaSpringBootstrapBridge {
       final Object proxy,
       final Method method,
       final Object[] args) {
+    if (Objects.isNull(method)) {
+      return null;
+    }
     final String methodName = method.getName();
     if (Objects.equals(methodName, CommonConstant.STR_ON_APPLICATION_EVENT)) {
+      if (Objects.isNull(args)) {
+        return null;
+      }
+      if (args.length < CommonConstant.ONE) {
+        return null;
+      }
       handleApplicationEvent(applicationContext, args[CommonConstant.ZERO]);
       return null;
     }
     if (Objects.equals(methodName, CommonConstant.STR_SUPPORTS_ASYNC_EXECUTION)) {
       return Boolean.TRUE;
     }
-    if (Objects.equals(methodName, CommonConstant.METHOD_HASH_CODE)) {
-      return System.identityHashCode(proxy);
-    }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return Objects.equals(
-          System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+    }
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, PureJavaSpringBootstrapBridge.class.getSimpleName(), methodName);
     }
     return null;
   }
@@ -194,6 +208,10 @@ public final class PureJavaSpringBootstrapBridge {
     }
     if (Objects.equals(eventClassName, BridgeConstant.CLASS_APPLICATION_READY_EVENT)) {
       onContextRefreshed(applicationContext, event);
+      return;
+    }
+    if (Objects.equals(eventClassName, BridgeConstant.CLASS_CONTEXT_CLOSED_EVENT)) {
+      OutboxPollerLifecycleUtil.stopPoller(applicationContext);
       return;
     }
     if (eventClassName.endsWith(CommonConstant.STR_PAYLOAD_APPLICATION_EVENT)) {
@@ -234,6 +252,21 @@ public final class PureJavaSpringBootstrapBridge {
         scanner.scanAndRegisterAllProxyControllers(event);
       }
       OpenApiDynamicPathsUtil.synchronizeOpenApiBeanInContext(applicationContext);
+      final TransactionalOutboxHelper outboxHelper =
+          SpringRuntimeBridge.getBean(applicationContext, TransactionalOutboxHelper.class);
+      OutboxPollerLifecycleUtil.startPoller(applicationContext, outboxHelper);
+      final DeveloperFriendlyDiagnosticsHelper diagnostics =
+          SpringRuntimeBridge.getBean(
+              applicationContext, DeveloperFriendlyDiagnosticsHelper.class);
+      if (Objects.nonNull(diagnostics)) {
+        final Object env =
+            PureJavaPropertiesBinderBridge.extractEnvironmentOrNull(applicationContext);
+        final io.github.natswarchuan.config.properties.ControllerToApiProperties props =
+            SpringRuntimeBridge.getBean(
+                applicationContext,
+                io.github.natswarchuan.config.properties.ControllerToApiProperties.class);
+        diagnostics.printWelcomeBanner(env, props);
+      }
     } catch (final BaseBusinessException businessEx) {
       log.error(CommonConstant.LOG_SCAN_PROXY_EXCEPTION, businessEx.getMessage(), businessEx);
       throw businessEx;

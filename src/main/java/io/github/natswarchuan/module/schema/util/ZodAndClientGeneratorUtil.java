@@ -2,7 +2,9 @@ package io.github.natswarchuan.module.schema.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.NamingConventionUtil;
+import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.module.schema.constant.ZodSchemaConstant;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -38,6 +40,12 @@ public final class ZodAndClientGeneratorUtil {
    * @return TypeScript module declaring the Zod schema and inferred type alias
    */
   public static String generateZodSchema(final Class<?> entityClass) {
+    return generateZodSchema(entityClass, null);
+  }
+
+  /** Generates a caller-scoped Zod validation schema omitting {@code @FieldSecurity}-restricted fields. */
+  public static String generateZodSchema(
+      final Class<?> entityClass, final FieldSecurityMaskingHelper maskingHelper) {
     if (Objects.isNull(entityClass)) {
       return CommonConstant.EMPTY_STRING;
     }
@@ -46,7 +54,8 @@ public final class ZodAndClientGeneratorUtil {
     builder.append(ZodSchemaConstant.ZOD_IMPORT);
     builder.append(String.format(ZodSchemaConstant.ZOD_DOC_TEMPLATE, entityName));
     builder.append(String.format(ZodSchemaConstant.ZOD_SCHEMA_HEADER, entityName));
-    for (final Field field : SchemaTypeMappingUtil.collectEntityFields(entityClass)) {
+    for (final Field field :
+        SchemaTypeMappingUtil.collectVisibleEntityFields(entityClass, maskingHelper)) {
       appendZodField(builder, field);
     }
     builder.append(ZodSchemaConstant.ZOD_OBJECT_CLOSE);
@@ -215,11 +224,17 @@ public final class ZodAndClientGeneratorUtil {
    * @return TypeScript Fetch client module source code
    */
   public static String generateTypedApiClient(final Class<?> entityClass) {
+    return generateTypedApiClient(entityClass, null);
+  }
+
+  /** Generates a typed Fetch API client honoring an optional custom {@code @AutoRestController} path. */
+  public static String generateTypedApiClient(
+      final Class<?> entityClass, final String customBasePath) {
     if (Objects.isNull(entityClass)) {
       return CommonConstant.EMPTY_STRING;
     }
     final String entityName = entityClass.getSimpleName();
-    final String basePath = NamingConventionUtil.buildRestEndpointPath(entityName);
+    final String basePath = resolveClientBasePath(entityClass, customBasePath);
     final StringBuilder builder = new StringBuilder();
     builder.append(String.format(ZodSchemaConstant.CLIENT_DOC_TEMPLATE, entityName, basePath));
     builder.append(String.format(ZodSchemaConstant.CLIENT_ENTITY_IMPORT_TEMPLATE, entityName));
@@ -227,5 +242,22 @@ public final class ZodAndClientGeneratorUtil {
     builder.append(ZodSchemaConstant.CLIENT_FETCH_HELPER);
     builder.append(String.format(ZodSchemaConstant.CLIENT_OBJECT_TEMPLATE, entityName, basePath));
     return builder.toString();
+  }
+
+  /** Resolves explicit custom path, annotation path, or default entity REST path. */
+  public static String resolveClientBasePath(
+      final Class<?> entityClass, final String customBasePath) {
+    if (Objects.nonNull(customBasePath)) {
+      if (!customBasePath.isBlank()) {
+        return customBasePath.trim();
+      }
+    }
+    final AutoRestController annotation = entityClass.getAnnotation(AutoRestController.class);
+    if (Objects.nonNull(annotation)) {
+      if (!annotation.path().isBlank()) {
+        return annotation.path().trim();
+      }
+    }
+    return NamingConventionUtil.buildRestEndpointPath(entityClass.getSimpleName());
   }
 }

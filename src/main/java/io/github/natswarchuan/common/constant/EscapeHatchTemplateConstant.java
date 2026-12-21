@@ -27,7 +27,7 @@ public final class EscapeHatchTemplateConstant {
           + "import io.swagger.v3.oas.annotations.tags.Tag;\n"
           + "import jakarta.validation.Valid;\n"
           + "import java.util.List;\n"
-          + "import java.util.UUID;\n"
+          + "%6$s"
           + "import lombok.RequiredArgsConstructor;\n"
           + "import org.springframework.http.HttpStatus;\n"
           + "import org.springframework.http.ResponseEntity;\n"
@@ -52,8 +52,8 @@ public final class EscapeHatchTemplateConstant {
           + "    return ResponseEntity.ok(service.findAll());\n"
           + "  }\n\n"
           + "  @GetMapping(\"/{id}\")\n"
-          + "  @Operation(summary = \"Find %3$s by UUID\")\n"
-          + "  public ResponseEntity<%3$sEjectedDto> findById(@PathVariable final UUID id) {\n"
+          + "  @Operation(summary = \"Find %3$s by ID\")\n"
+          + "  public ResponseEntity<%3$sEjectedDto> findById(@PathVariable final %7$s id) {\n"
           + "    return ResponseEntity.ok(service.findById(id));\n"
           + "  }\n\n"
           + "  @PostMapping\n"
@@ -62,14 +62,14 @@ public final class EscapeHatchTemplateConstant {
           + "    return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));\n"
           + "  }\n\n"
           + "  @PutMapping(\"/{id}\")\n"
-          + "  @Operation(summary = \"Update %3$s by UUID\")\n"
+          + "  @Operation(summary = \"Update %3$s by ID\")\n"
           + "  public ResponseEntity<%3$sEjectedDto> update(\n"
-          + "      @PathVariable final UUID id, @Valid @RequestBody final %3$sEjectedDto request) {\n"
+          + "      @PathVariable final %7$s id, @Valid @RequestBody final %3$sEjectedDto request) {\n"
           + "    return ResponseEntity.ok(service.update(id, request));\n"
           + "  }\n\n"
           + "  @DeleteMapping(\"/{id}\")\n"
-          + "  @Operation(summary = \"Delete %3$s by UUID\")\n"
-          + "  public ResponseEntity<Void> deleteById(@PathVariable final UUID id) {\n"
+          + "  @Operation(summary = \"Delete %3$s by ID\")\n"
+          + "  public ResponseEntity<Void> deleteById(@PathVariable final %7$s id) {\n"
           + "    service.deleteById(id);\n"
           + "    return ResponseEntity.noContent().build();\n"
           + "  }\n"
@@ -80,14 +80,14 @@ public final class EscapeHatchTemplateConstant {
       "package %1$s;\n\n"
           + "import %2$s.%3$sEjectedDto;\n"
           + "import java.util.List;\n"
-          + "import java.util.UUID;\n\n"
+          + "%4$s\n"
           + "/** Ejected Service contract for %3$s. */\n"
           + "public interface %3$sEjectedService {\n\n"
           + "  List<%3$sEjectedDto> findAll();\n\n"
-          + "  %3$sEjectedDto findById(UUID id);\n\n"
+          + "  %3$sEjectedDto findById(%5$s id);\n\n"
           + "  %3$sEjectedDto create(%3$sEjectedDto request);\n\n"
-          + "  %3$sEjectedDto update(UUID id, %3$sEjectedDto request);\n\n"
-          + "  void deleteById(UUID id);\n"
+          + "  %3$sEjectedDto update(%5$s id, %3$sEjectedDto request);\n\n"
+          + "  void deleteById(%5$s id);\n"
           + "}\n";
 
   /** Format template generating a transactional Spring @Service implementation. */
@@ -98,11 +98,13 @@ public final class EscapeHatchTemplateConstant {
           + "import %5$s.%3$sEjectedRepository;\n"
           + "import %6$s.%3$sEjectedService;\n"
           + "import java.util.List;\n"
-          + "import java.util.UUID;\n"
+          + "%7$s"
           + "import lombok.RequiredArgsConstructor;\n"
+          + "import org.springframework.http.HttpStatus;\n"
           + "import org.springframework.stereotype.Service;\n"
-          + "import org.springframework.transaction.annotation.Transactional;\n\n"
-          + "/** Ejected transactional Service implementation for %3$s. */\n"
+          + "import org.springframework.transaction.annotation.Transactional;\n"
+          + "import org.springframework.web.server.ResponseStatusException;\n\n"
+          + "/** Ejected transactional Service implementation for %3$s (zero framework lock-in). */\n"
           + "@Service\n"
           + "@RequiredArgsConstructor\n"
           + "@Transactional(readOnly = true)\n"
@@ -113,8 +115,9 @@ public final class EscapeHatchTemplateConstant {
           + "    return repository.findAll().stream().map(%3$sEjectedDto::fromEntity).toList();\n"
           + "  }\n\n"
           + "  @Override\n"
-          + "  public %3$sEjectedDto findById(final UUID id) {\n"
-          + "    return repository.findById(id).map(%3$sEjectedDto::fromEntity).orElseThrow();\n"
+          + "  public %3$sEjectedDto findById(final %8$s id) {\n"
+          + "    return repository.findById(id).map(%3$sEjectedDto::fromEntity)\n"
+          + "        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, \"%3$s not found\"));\n"
           + "  }\n\n"
           + "  @Override\n"
           + "  @Transactional(rollbackFor = Exception.class)\n"
@@ -123,14 +126,15 @@ public final class EscapeHatchTemplateConstant {
           + "  }\n\n"
           + "  @Override\n"
           + "  @Transactional(rollbackFor = Exception.class)\n"
-          + "  public %3$sEjectedDto update(final UUID id, final %3$sEjectedDto request) {\n"
-          + "    repository.findById(id).orElseThrow();\n"
-          + "    final %3$s entityToSave = request.toBuilder().id(id).build().toEntity();\n"
-          + "    return %3$sEjectedDto.fromEntity(repository.save(entityToSave));\n"
+          + "  public %3$sEjectedDto update(final %8$s id, final %3$sEjectedDto request) {\n"
+          + "    final %3$s existing = repository.findById(id)\n"
+          + "        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, \"%3$s not found\"));\n"
+          + "    final %3$s merged = request.applyMutableFields(existing);\n"
+          + "    return %3$sEjectedDto.fromEntity(repository.save(merged));\n"
           + "  }\n\n"
           + "  @Override\n"
           + "  @Transactional(rollbackFor = Exception.class)\n"
-          + "  public void deleteById(final UUID id) {\n"
+          + "  public void deleteById(final %8$s id) {\n"
           + "    repository.deleteById(id);\n"
           + "  }\n"
           + "}\n";
@@ -139,12 +143,12 @@ public final class EscapeHatchTemplateConstant {
   public static final String TEMPLATE_REPOSITORY =
       "package %1$s;\n\n"
           + "import %2$s.%3$s;\n"
-          + "import java.util.UUID;\n"
+          + "%4$s"
           + "import org.springframework.data.jpa.repository.JpaRepository;\n"
           + "import org.springframework.data.jpa.repository.JpaSpecificationExecutor;\n\n"
           + "/** Ejected Spring Data JPA Repository for %3$s. */\n"
           + "public interface %3$sEjectedRepository\n"
-          + "    extends JpaRepository<%3$s, UUID>, JpaSpecificationExecutor<%3$s> {}\n";
+          + "    extends JpaRepository<%3$s, %5$s>, JpaSpecificationExecutor<%3$s> {}\n";
 
   /** Template header for ejected DTO classes matching filename {@code <Entity>EjectedDto.java}. */
   public static final String TEMPLATE_DTO_HEADER =
@@ -197,7 +201,48 @@ public final class EscapeHatchTemplateConstant {
   public static final String TEMPLATE_DTO_TO_SETTER_LINE = "    entity.set%1$s(this.%2$s);\n";
 
   /** Final closing return and braces for constructor+setter {@code toEntity()}. */
-  public static final String TEMPLATE_DTO_TO_SETTER_FOOTER = "    return entity;\n  }\n}\n";
+  public static final String TEMPLATE_DTO_TO_SETTER_FOOTER = "    return entity;\n  }\n";
+
+  /** Builder-based {@code applyMutableFields} header preserving audit/version/deleted/ID state. */
+  public static final String TEMPLATE_DTO_MERGE_BUILDER_HEADER =
+      "\n  public %1$s applyMutableFields(final %1$s existing) {\n"
+          + "    return existing.toBuilder()\n";
+
+  /** Builder-based {@code applyMutableFields} footer. */
+  public static final String TEMPLATE_DTO_MERGE_BUILDER_FOOTER = "        .build();\n  }\n}\n";
+
+  /** Setter-based {@code applyMutableFields} header preserving audit/version/deleted/ID state. */
+  public static final String TEMPLATE_DTO_MERGE_SETTER_HEADER =
+      "\n  public %1$s applyMutableFields(final %1$s existing) {\n";
+
+  /** Setter-based {@code applyMutableFields} line. */
+  public static final String TEMPLATE_DTO_MERGE_SETTER_LINE = "    existing.set%1$s(this.%2$s);\n";
+
+  /** Setter-based {@code applyMutableFields} footer. */
+  public static final String TEMPLATE_DTO_MERGE_SETTER_FOOTER = "    return existing;\n  }\n}\n";
+
+  /** Closing lines for builder-based {@code toEntity()}. */
+  public static final String TEMPLATE_DTO_BUILDER_CLOSE = "        .build();\n  }\n";
+
+  /** Import line template for non-{@code java.lang} primary key classes. */
+  public static final String TEMPLATE_IMPORT_LINE = "import %s;\n";
+
+  /** Java {@code java.lang.} prefix omitted from explicit imports. */
+  public static final String PREFIX_JAVA_LANG = "java.lang.";
+
+  /** Fallback primary key simple type name when entity lacks {@code @Id}. */
+  public static final String DEFAULT_ID_TYPE_NAME = "UUID";
+
+  /** Fallback primary key import line when entity lacks {@code @Id}. */
+  public static final String DEFAULT_ID_IMPORT_LINE = "import java.util.UUID;\n";
+
+  /** Annotation simple name indicating entity supports Lombok {@code toBuilder = true}. */
+  public static final String METHOD_TO_BUILDER = "toBuilder";
+
+  /** Immutable audit/system fields excluded from {@code applyMutableFields} merge updates. */
+  public static final java.util.Set<String> PROTECTED_AUDIT_FIELDS =
+      java.util.Set.of(
+          "id", "createdAt", "createdBy", "updatedAt", "updatedBy", "deleted", "version");
 
   /** Serial version UID field name ignored during DTO generation. */
   public static final String FIELD_SERIAL_VERSION_UID = "serialVersionUID";

@@ -6,7 +6,7 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
-import java.lang.reflect.InvocationHandler;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Objects;
@@ -59,14 +59,19 @@ public class JpaAuditingConfig {
       final Object proxy,
       final Method method,
       final Object[] args) {
-    if (Objects.equals(method.getName(), CommonConstant.STR_GET_CURRENT_AUDITOR)) {
+    if (Objects.isNull(method)) {
+      return null;
+    }
+    final String methodName = method.getName();
+    if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+    }
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, CommonConstant.BEAN_AUDITOR_PROVIDER, methodName);
+    }
+    if (Objects.equals(methodName, CommonConstant.STR_GET_CURRENT_AUDITOR)) {
       return resolveCurrentAuditor();
-    }
-    if (Objects.equals(method.getName(), CommonConstant.METHOD_HASH_CODE)) {
-      return System.identityHashCode(proxy);
-    }
-    if (Objects.equals(method.getName(), CommonConstant.METHOD_EQUALS)) {
-      return Objects.equals(System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
     }
     return null;
   }

@@ -22,6 +22,7 @@ import io.github.natswarchuan.module.storage.helper.StorageMimeTypeHelper;
 import io.github.natswarchuan.module.storage.helper.StoragePathSanitizerHelper;
 import io.github.natswarchuan.module.storage.util.AwsS3RequestBuilderUtil;
 import io.github.natswarchuan.module.storage.util.StorageHttpClientUtil;
+import io.github.natswarchuan.module.storage.util.StorageTenantAclUtil;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -67,8 +68,10 @@ public class AwsS3StorageProvider implements FileStorageProvider {
     final String fileId = UuidUtil.generateUuidV7String();
     final String sanitizedName =
         pathSanitizerHelper.sanitizeFileName(requestDto.getOriginalFileName());
+    final String scopedFolder =
+        StorageTenantAclUtil.applyTenantFolderPrefix(properties, requestDto.getFolderPath());
     final String objectKey =
-        AwsS3RequestBuilderUtil.buildObjectKey(requestDto.getFolderPath(), fileId, sanitizedName);
+        AwsS3RequestBuilderUtil.buildObjectKey(scopedFolder, fileId, sanitizedName);
     final byte[] fileBytes = AwsS3RequestBuilderUtil.resolveFileBytes(requestDto);
     final String sha256 = checksumHelper.calculateSha256(fileBytes);
     final String contentType =
@@ -115,6 +118,8 @@ public class AwsS3StorageProvider implements FileStorageProvider {
           CommonConstant.STR_FILE_IDENTIFIER_MUST_NOT_BE_NULL);
     }
     log.debug(StorageConstant.LOG_STARTING_FILE_DOWNLOAD, fileIdentifier);
+    pathSanitizerHelper.validateSafePath(fileIdentifier);
+    StorageTenantAclUtil.assertObjectKeyInTenantNamespace(properties, fileIdentifier);
     final AwsS3StorageProperties s3Props = properties.getS3();
     AwsS3RequestBuilderUtil.assertActiveCredentials(s3Props);
     final String host = AwsS3RequestBuilderUtil.resolveHost(s3Props);
@@ -140,6 +145,8 @@ public class AwsS3StorageProvider implements FileStorageProvider {
           CommonConstant.STR_FILE_IDENTIFIER_MUST_NOT_BE_NULL);
     }
     log.debug(StorageConstant.LOG_STARTING_FILE_DELETE, fileIdentifier);
+    pathSanitizerHelper.validateSafePath(fileIdentifier);
+    StorageTenantAclUtil.assertObjectKeyInTenantNamespace(properties, fileIdentifier);
     final AwsS3StorageProperties s3Props = properties.getS3();
     AwsS3RequestBuilderUtil.assertActiveCredentials(s3Props);
     final String host = AwsS3RequestBuilderUtil.resolveHost(s3Props);
@@ -165,6 +172,8 @@ public class AwsS3StorageProvider implements FileStorageProvider {
     if (Objects.isNull(fileIdentifier)) {
       return false;
     }
+    pathSanitizerHelper.validateSafePath(fileIdentifier);
+    StorageTenantAclUtil.assertObjectKeyInTenantNamespace(properties, fileIdentifier);
     final AwsS3StorageProperties s3Props = properties.getS3();
     AwsS3RequestBuilderUtil.assertActiveCredentials(s3Props);
     final String host = AwsS3RequestBuilderUtil.resolveHost(s3Props);
@@ -186,6 +195,8 @@ public class AwsS3StorageProvider implements FileStorageProvider {
     if (Objects.isNull(fileIdentifier)) {
       throw new StorageFileNotFoundException(CommonConstant.STR_NULL);
     }
+    pathSanitizerHelper.validateSafePath(fileIdentifier);
+    StorageTenantAclUtil.assertObjectKeyInTenantNamespace(properties, fileIdentifier);
     final AwsS3StorageProperties s3Props = properties.getS3();
     AwsS3RequestBuilderUtil.assertActiveCredentials(s3Props);
     final String host = AwsS3RequestBuilderUtil.resolveHost(s3Props);
@@ -210,6 +221,8 @@ public class AwsS3StorageProvider implements FileStorageProvider {
           CommonConstant.STR_REQUEST_DTO,
           CommonConstant.STR_REQUEST_DESCRIPTOR_MUST_NOT_BE_NULL);
     }
+    pathSanitizerHelper.validateSafePath(requestDto.getFileIdentifier());
+    StorageTenantAclUtil.assertObjectKeyInTenantNamespace(properties, requestDto.getFileIdentifier());
     final AwsS3StorageProperties s3Props = properties.getS3();
     AwsS3RequestBuilderUtil.assertActiveCredentials(s3Props);
     final String host = AwsS3RequestBuilderUtil.resolveHost(s3Props);

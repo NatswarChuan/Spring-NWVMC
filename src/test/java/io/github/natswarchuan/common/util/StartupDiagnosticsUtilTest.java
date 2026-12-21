@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.github.natswarchuan.common.constant.I18nContextConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
@@ -18,6 +21,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 /**
  * Unit tests verifying startup Fail-Fast diagnostics, ephemeral CSPRNG secret rotation, and
@@ -147,5 +151,30 @@ class StartupDiagnosticsUtilTest {
         .doesNotThrowAnyException();
     assertThatCode(() -> StartupDiagnosticsUtil.assertDemoTokenEndpointEnabled(disabledProps))
         .doesNotThrowAnyException();
+  }
+
+  @Test
+  @DisplayName("Should emit Logback warning events for permissive security defaults and ephemeral JWT rotation")
+  void shouldEmitLogbackWarningsForPermissiveDefaultsAndEphemeralSecret() {
+    final Logger logger = (Logger) LoggerFactory.getLogger(StartupDiagnosticsUtil.class);
+    final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      final ControllerToApiProperties props = new ControllerToApiProperties();
+      props.getSecurity().setEnabled(true);
+      props.getSecurity().setDefaultDenyUnannotatedEntities(false);
+      props.getStudio().setDemoTokenEndpointEnabled(false);
+
+      StartupDiagnosticsUtil.validateAndHardenProperties(props);
+
+      assertThat(appender.list)
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .anyMatch(msg -> msg.contains("ephemeral") || msg.contains("CSPRNG") || msg.contains("JWT"))
+          .anyMatch(msg -> msg.contains(SecurityConstant.STR_DEFAULT_DENY_UNANNOTATED));
+    } finally {
+      logger.detachAppender(appender);
+      appender.stop();
+    }
   }
 }

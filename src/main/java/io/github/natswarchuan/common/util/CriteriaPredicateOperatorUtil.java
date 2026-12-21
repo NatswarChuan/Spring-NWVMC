@@ -176,7 +176,7 @@ public final class CriteriaPredicateOperatorUtil {
   }
 
   /**
-   * Combines OR predicates into a single disjunction, returning conjunction when empty.
+   * Combines OR predicates into a single disjunction, returning disjunction (match none) when empty.
    *
    * @param cb {@link CriteriaBuilder} instance
    * @param orPredicates collected OR predicate list
@@ -185,7 +185,7 @@ public final class CriteriaPredicateOperatorUtil {
   public static Predicate combineOrPredicates(
       final CriteriaBuilder cb, final List<Predicate> orPredicates) {
     if (orPredicates.isEmpty()) {
-      return cb.conjunction();
+      return cb.disjunction();
     }
     return cb.or(orPredicates.toArray(new Predicate[CommonConstant.ZERO]));
   }

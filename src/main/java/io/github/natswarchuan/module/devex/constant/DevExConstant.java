@@ -44,7 +44,7 @@ public final class DevExConstant {
 
   /** Endpoint generation summary text. */
   public static final String BANNER_SUMMARY =
-      "✨ 38 Production-grade RESTful API endpoints auto-generated per registered entity!";
+      "✨ 40 Production-grade RESTful API endpoints (39 Swagger-visible) auto-generated per registered entity!";
 
   /** Friendly developer advice banner. */
   public static final String BANNER_TIP =
@@ -77,5 +77,13 @@ public final class DevExConstant {
   /** Actionable Fail-Fast startup exception message prefix pointing to entity fix guidance. */
   public static final String MSG_FAIL_FAST_ENTITY =
       "Fail-Fast Entity Startup Diagnostic Failure on [%s]: %s";
+
+  /** Startup banner line displayed when Dev Studio is disabled. */
+  public static final String BANNER_STUDIO_DISABLED =
+      "🔒 Developer Live Studio is disabled (set app.framework.studio.enabled=true in dev/local).";
+
+  /** Startup banner line displayed when springdoc Swagger UI is absent. */
+  public static final String BANNER_DOCS_ABSENT =
+      "📖 Swagger UI unavailable (add springdoc-openapi-starter-webmvc-ui to enable interactive docs).";
 }
 

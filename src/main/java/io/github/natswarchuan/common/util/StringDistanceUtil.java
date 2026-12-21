@@ -55,7 +55,10 @@ public final class StringDistanceUtil {
    */
   public static int computeLevenshteinDistance(final String left, final String right) {
     if (Objects.isNull(left)) {
-      return Objects.isNull(right) ? CommonConstant.ZERO : right.length();
+      if (Objects.isNull(right)) {
+        return CommonConstant.ZERO;
+      }
+      return right.length();
     }
     if (Objects.isNull(right)) {
       return left.length();

@@ -45,6 +45,7 @@ public final class ControllerEjectionDtoUtil {
     appendDtoFields(sb, fields);
     appendFromEntityMapper(sb, entityClass, entityName, fields);
     appendToEntityMapper(sb, entityClass, entityName, fields);
+    appendApplyMutableFieldsMapper(sb, entityClass, entityName, fields);
     return sb.toString();
   }
 
@@ -175,7 +176,27 @@ public final class ControllerEjectionDtoUtil {
         sb.append(String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_LINE, field.getName()));
       }
     }
-    sb.append(EscapeHatchTemplateConstant.TEMPLATE_DTO_FOOTER);
+    sb.append(EscapeHatchTemplateConstant.TEMPLATE_DTO_BUILDER_CLOSE);
+  }
+
+  /** Appends {@code applyMutableFields(existing)} preserving audit/version/deleted/ID state. */
+  public static void appendApplyMutableFieldsMapper(
+      final StringBuilder sb,
+      final Class<?> entityClass,
+      final String entityName,
+      final List<Field> fields) {
+    ControllerEjectionMergeUtil.appendApplyMutableFieldsMapper(
+        sb, entityClass, entityName, fields);
+  }
+
+  /** Checks whether {@code entityClass} declares an instance {@code toBuilder()} method. */
+  public static boolean hasToBuilderMethod(final Class<?> entityClass, final List<Field> fields) {
+    return ControllerEjectionMergeUtil.hasToBuilderMethod(entityClass, fields);
+  }
+
+  /** Checks whether a DTO field is eligible for mutation during {@code applyMutableFields}. */
+  public static boolean isMutableDtoField(final Field field) {
+    return ControllerEjectionMergeUtil.isMutableDtoField(field);
   }
 
   /**

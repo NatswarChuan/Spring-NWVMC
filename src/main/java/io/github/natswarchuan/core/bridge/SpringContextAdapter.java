@@ -49,7 +49,7 @@ public class SpringContextAdapter implements RuntimeContext {
   }
 
   @Override
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <T> Map<String, T> getBeansOfType(final Class<T> type) {
     if (Objects.isNull(type)) {
       return Collections.emptyMap();

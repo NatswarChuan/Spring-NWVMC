@@ -157,6 +157,9 @@ public final class NestedSubResourceTraversalHelper {
             queryParams, ApiEndpointConstant.PARAM_SIZE, CommonConstant.DEFAULT_PAGE_SIZE);
     final DynamicQueryRequestDto queryDto =
         queryParserHelper.parseQueryRequest(page, size, queryParams);
+    if (Objects.nonNull(this.securityGuardHelper)) {
+      this.securityGuardHelper.assertCollectionQueryReadable(col, queryDto);
+    }
     final PageResponse<?> paged =
         collectionFilterHelper.filterAndPaginateCollection(col, queryDto);
     state.setCurrentTarget(paged);
@@ -206,6 +209,7 @@ public final class NestedSubResourceTraversalHelper {
         resolveEntityFieldOrAssociation(state.getCurrentTarget(), segment);
     if (resolvedField instanceof Collection<?> col) {
       final List<Object> activeItems = SubResourceSecurityGuardUtil.filterActiveElements(col);
+      assertChildGuardIfWired(activeItems, segment);
       return SubResourceTraversalStateDto.builder()
           .currentTarget(activeItems)
           .collection(true)

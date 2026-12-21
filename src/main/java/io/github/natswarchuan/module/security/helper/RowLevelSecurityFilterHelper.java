@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
+import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
@@ -95,14 +96,15 @@ public final class RowLevelSecurityFilterHelper {
     if (Objects.isNull(entity)) {
       return;
     }
-    if (Objects.isNull(entityClass)) {
+    final Class<?> effectiveClass = resolveEffectiveRlsClass(entityClass, entity);
+    if (Objects.isNull(effectiveClass)) {
       return;
     }
     if (!isRowLevelSecurityActive()) {
       return;
     }
 
-    final EntitySecurity annotation = entityClass.getAnnotation(EntitySecurity.class);
+    final EntitySecurity annotation = effectiveClass.getAnnotation(EntitySecurity.class);
     if (Objects.isNull(annotation)) {
       return;
     }
@@ -114,9 +116,10 @@ public final class RowLevelSecurityFilterHelper {
       return;
     }
 
+    final Object unwrapped = JpaProxyUnwrapUtil.unwrapIfProxy(entity);
     final String currentUsername = SecurityRuntimeBridge.getCurrentPrincipal();
     assertCallerPrincipalPresent(currentUsername);
-    final String recordOwner = extractFieldValue(entity, annotation.ownerField());
+    final String recordOwner = extractFieldValue(unwrapped, annotation.ownerField());
     if (recordOwner.isBlank()) {
       throw new AccessDeniedBusinessException(
           SecurityConstant.ERR_ROW_LEVEL_ACCESS_DENIED,
@@ -128,6 +131,17 @@ public final class RowLevelSecurityFilterHelper {
           SecurityConstant.ERR_ROW_LEVEL_ACCESS_DENIED,
           SecurityConstant.MSG_ROW_LEVEL_ACCESS_DENIED);
     }
+  }
+
+  /** Resolves real persistent class behind a Hibernate proxy without initializing it. */
+  public Class<?> resolveEffectiveRlsClass(final Class<?> rawClass, final Object rawEntity) {
+    if (JpaProxyUnwrapUtil.isProxyClass(rawClass)) {
+      return JpaProxyUnwrapUtil.resolveRealEntityClass(rawEntity);
+    }
+    if (Objects.nonNull(rawClass)) {
+      return rawClass;
+    }
+    return JpaProxyUnwrapUtil.resolveRealEntityClass(rawEntity);
   }
 
   /**

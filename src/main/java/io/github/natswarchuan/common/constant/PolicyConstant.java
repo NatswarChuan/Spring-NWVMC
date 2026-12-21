@@ -88,5 +88,17 @@ public final class PolicyConstant {
 
   /** Token delimiter regex for splitting comma, or, and whitespace separated items. */
   public static final String REGEX_TOKEN_DELIMITER = "[,\\s]+|\\s+or\\s+|\\s+and\\s+";
+
+  /** English filler stopword ignored during human-policy role extraction. */
+  public static final String STOPWORD_ONLY = "only";
+
+  /** English article stopword ignored during human-policy role extraction. */
+  public static final String STOPWORD_THE = "the";
+
+  /** English preposition stopword ignored during human-policy role extraction. */
+  public static final String STOPWORD_BY = "by";
+
+  /** English plural noun stopword ignored during human-policy role extraction. */
+  public static final String STOPWORD_USERS = "users";
 }
 

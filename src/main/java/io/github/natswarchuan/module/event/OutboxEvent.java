@@ -7,6 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -64,5 +65,14 @@ public class OutboxEvent extends BaseAuditEntity {
 
   @Column(name = "error_message", length = 500)
   private String errorMessage;
+
+  @Column(name = EventConstant.COL_OUTBOX_LOCKED_BY, length = 120)
+  private String lockedBy;
+
+  @Column(name = EventConstant.COL_OUTBOX_LOCKED_AT)
+  private Instant lockedAt;
+
+  @Column(name = EventConstant.COL_OUTBOX_NEXT_RETRY_AT)
+  private Instant nextRetryAt;
 }
 

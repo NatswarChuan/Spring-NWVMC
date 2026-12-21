@@ -1,5 +1,6 @@
 package io.github.natswarchuan.module.integration.helper;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
@@ -92,7 +93,7 @@ public final class ThirdPartyRestClientHelper {
    * @param startMs start timestamp
    * @return response DTO
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public ThirdPartyCallResponseDto executeViaRestClient(final ThirdPartyCallRequestDto request, final long startMs) {
     final String serviceName = request.getServiceName();
     final String url = request.getTargetUrl();
@@ -110,7 +111,7 @@ public final class ThirdPartyRestClientHelper {
       final Method uriFn = ReflectionMetadataCacheUtil.resolveMethod(
           requestSpec.getClass(), CommonConstant.STR_URI, String.class, Object[].class);
       uriFn.trySetAccessible();
-      requestSpec = uriFn.invoke(requestSpec, url, new Object[0]);
+      requestSpec = uriFn.invoke(requestSpec, url, new Object[CommonConstant.ZERO]);
 
       final Class<?> mediaTypeClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_MEDIA_TYPE);
@@ -151,6 +152,9 @@ public final class ThirdPartyRestClientHelper {
       exchangeMethod.trySetAccessible();
       return (ThirdPartyCallResponseDto) exchangeMethod.invoke(requestSpec, exchangeProxy);
     } catch (final Exception ex) {
+      if (ex instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
       log.error(
           ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_FAILURE,
           serviceName,
@@ -192,7 +196,7 @@ public final class ThirdPartyRestClientHelper {
       final Map<String, String> headerMap = new HashMap<>();
       response.headers().map().forEach((name, values) -> {
         if (!values.isEmpty()) {
-          headerMap.put(name, values.get(0));
+          headerMap.put(name, values.get(CommonConstant.ZERO));
         }
       });
 
@@ -207,6 +211,9 @@ public final class ThirdPartyRestClientHelper {
           .executionTimeMs(durationMs)
           .build();
     } catch (final Exception ex) {
+      if (ex instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+      }
       log.error(
           ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_FAILURE,
           serviceName,
@@ -253,6 +260,14 @@ public final class ThirdPartyRestClientHelper {
     if (Objects.isNull(payload)) {
       return HttpRequest.BodyPublishers.noBody();
     }
-    return HttpRequest.BodyPublishers.ofString(payload.toString());
+    if (payload instanceof String textPayload) {
+      return HttpRequest.BodyPublishers.ofString(textPayload);
+    }
+    try {
+      final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+      return HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload));
+    } catch (final Exception ex) {
+      return HttpRequest.BodyPublishers.ofString(payload.toString());
+    }
   }
 }

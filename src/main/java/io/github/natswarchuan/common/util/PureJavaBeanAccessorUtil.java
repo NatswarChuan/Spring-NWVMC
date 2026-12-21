@@ -42,7 +42,7 @@ public final class PureJavaBeanAccessorUtil {
     if (Objects.isNull(propertyName)) {
       return null;
     }
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
     final java.util.function.Function<Object, Object> lambdaGetter =
         (java.util.function.Function<Object, Object>)
             LambdaAccessorUtil.resolveLambdaGetter(target.getClass(), propertyName);
@@ -81,7 +81,7 @@ public final class PureJavaBeanAccessorUtil {
     if (Objects.isNull(propertyName)) {
       return;
     }
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
     final java.util.function.BiConsumer<Object, Object> lambdaSetter =
         (java.util.function.BiConsumer<Object, Object>)
             LambdaAccessorUtil.resolveLambdaSetter(target.getClass(), propertyName);

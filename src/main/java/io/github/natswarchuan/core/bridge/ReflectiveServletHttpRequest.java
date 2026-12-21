@@ -55,7 +55,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
   }
 
   @Override
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public Enumeration<String> getHeaders(final String name) {
     if (Objects.isNull(name)) {
       return Collections.emptyEnumeration();
@@ -78,7 +78,7 @@ public class ReflectiveServletHttpRequest implements DynamicHttpRequest {
   }
 
   @Override
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public Enumeration<String> getHeaderNames() {
     try {
       final Method method =

@@ -101,16 +101,40 @@ public final class AutoResolverTargetGuardUtil {
    * @param discoveredName resolved parameter name from bytecode
    */
   public static void warnIfMissingParametersFlag(final String discoveredName) {
-    if (Objects.isNull(discoveredName)) {
-      log.warn(CommonConstant.LOG_MISSING_PARAMETERS_FLAG, CommonConstant.EMPTY_STRING);
+    handleMissingParametersFlag(discoveredName, false);
+  }
+
+  /**
+   * Warns or fails fast when bytecode lacks javac {@code -parameters} names.
+   *
+   * @param discoveredName resolved parameter name from bytecode
+   * @param failFast {@code true} to throw {@code InvalidConfigurationException} instead of warning
+   */
+  public static void handleMissingParametersFlag(
+      final String discoveredName, final boolean failFast) {
+    final boolean missing = isSyntheticOrBlankParameterName(discoveredName);
+    if (!missing) {
       return;
+    }
+    final String safeName = Objects.requireNonNullElse(discoveredName, CommonConstant.EMPTY_STRING);
+    if (failFast) {
+      throw new io.github.natswarchuan.exception.InvalidConfigurationException(
+          io.github.natswarchuan.common.constant.ErrorConstant.ERR_STATE_MACHINE_CONFIG,
+          String.format(
+              io.github.natswarchuan.common.constant.ErrorConstant.MSG_PARAMETERS_FLAG_FAIL_FAST,
+              safeName));
+    }
+    log.warn(CommonConstant.LOG_MISSING_PARAMETERS_FLAG, safeName);
+  }
+
+  /** Checks whether a reflected parameter name is null, blank, or synthetic ({@code arg0}). */
+  public static boolean isSyntheticOrBlankParameterName(final String discoveredName) {
+    if (Objects.isNull(discoveredName)) {
+      return true;
     }
     if (discoveredName.isBlank()) {
-      log.warn(CommonConstant.LOG_MISSING_PARAMETERS_FLAG, discoveredName);
-      return;
+      return true;
     }
-    if (discoveredName.matches(ResolverConstant.REGEX_SYNTHETIC_ARG_NAME)) {
-      log.warn(CommonConstant.LOG_MISSING_PARAMETERS_FLAG, discoveredName);
-    }
+    return discoveredName.matches(ResolverConstant.REGEX_SYNTHETIC_ARG_NAME);
   }
 }

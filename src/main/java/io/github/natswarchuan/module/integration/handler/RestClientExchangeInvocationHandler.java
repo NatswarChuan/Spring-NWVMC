@@ -2,11 +2,13 @@ package io.github.natswarchuan.module.integration.handler;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.module.integration.constant.ThirdPartyIntegrationConstant;
 import io.github.natswarchuan.module.integration.dto.ThirdPartyCallResponseDto;
 import java.io.InputStream;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,10 +47,24 @@ public final class RestClientExchangeInvocationHandler implements InvocationHand
       final Object proxy,
       final Method method,
       final Object[] args) throws Exception {
-    if (!Objects.equals(CommonConstant.STR_EXCHANGE, method.getName())) {
+    if (Objects.isNull(method)) {
+      return null;
+    }
+    final String methodName = method.getName();
+    if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+    }
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, CommonConstant.STR_EXCHANGE, methodName);
+    }
+    if (!Objects.equals(CommonConstant.STR_EXCHANGE, methodName)) {
       return null;
     }
     if (Objects.isNull(args)) {
+      return null;
+    }
+    if (args.length < CommonConstant.TWO) {
       return null;
     }
     final Object clientResponse = args[CommonConstant.ONE];
@@ -80,10 +96,19 @@ public final class RestClientExchangeInvocationHandler implements InvocationHand
   public int extractStatusCode(final Object clientResponse) throws Exception {
     final Method getStatus = ReflectionMetadataCacheUtil.resolveMethod(
         clientResponse.getClass(), CommonConstant.STR_GET_STATUS_CODE);
+    if (Objects.isNull(getStatus)) {
+      return CommonConstant.ZERO;
+    }
     getStatus.trySetAccessible();
     final Object statusObj = getStatus.invoke(clientResponse);
+    if (Objects.isNull(statusObj)) {
+      return CommonConstant.ZERO;
+    }
     final Method getValue = ReflectionMetadataCacheUtil.resolveMethod(
         statusObj.getClass(), CommonConstant.STR_VALUE);
+    if (Objects.isNull(getValue)) {
+      return CommonConstant.ZERO;
+    }
     getValue.trySetAccessible();
     return (Integer) getValue.invoke(statusObj);
   }
@@ -98,12 +123,15 @@ public final class RestClientExchangeInvocationHandler implements InvocationHand
   public String extractResponseBody(final Object clientResponse) throws Exception {
     final Method getBody = ReflectionMetadataCacheUtil.resolveMethod(
         clientResponse.getClass(), CommonConstant.STR_GET_BODY);
+    if (Objects.isNull(getBody)) {
+      return CommonConstant.EMPTY_STRING;
+    }
     getBody.trySetAccessible();
     try (final InputStream bodyStream = (InputStream) getBody.invoke(clientResponse)) {
       if (Objects.isNull(bodyStream)) {
         return CommonConstant.EMPTY_STRING;
       }
-      return new String(bodyStream.readAllBytes());
+      return new String(bodyStream.readAllBytes(), StandardCharsets.UTF_8);
     }
   }
 
@@ -114,7 +142,7 @@ public final class RestClientExchangeInvocationHandler implements InvocationHand
    * @return flattened map of response headers
    * @throws Exception when header inspection fails
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public Map<String, String> extractResponseHeaders(final Object clientResponse) throws Exception {
     final Method getHeaders = ReflectionMetadataCacheUtil.resolveMethod(
         clientResponse.getClass(), CommonConstant.STR_GET_HEADERS);

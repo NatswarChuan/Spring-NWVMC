@@ -2,6 +2,7 @@ package io.github.natswarchuan.core.bridge.handler;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.common.context.DynamicFilterChain;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
@@ -34,6 +35,9 @@ public class FilterProxyInvocationHandler implements InvocationHandler {
   @Override
   public Object invoke(final Object proxy, final Method method, final Object[] args)
       throws Throwable {
+    if (Objects.isNull(method)) {
+      return null;
+    }
     final String methodName = method.getName();
     if (Objects.equals(methodName, CommonConstant.STR_DO_FILTER)) {
       invokeDoFilterIfArgsPresent(args);
@@ -46,15 +50,14 @@ public class FilterProxyInvocationHandler implements InvocationHandler {
       return null;
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return Objects.equals(proxy, args[CommonConstant.ZERO]);
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
     }
-    if (Objects.equals(methodName, CommonConstant.METHOD_HASH_CODE)) {
-      return System.identityHashCode(proxy);
-    }
-    if (Objects.equals(methodName, CommonConstant.METHOD_TO_STRING)) {
-      return CommonConstant.STR_DYNAMIC_SERVLET_FILTER_PROXY
-          + this.handler.getClass().getSimpleName()
-          + CommonConstant.STR_SYMBOL_11;
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      final String label =
+          CommonConstant.STR_DYNAMIC_SERVLET_FILTER_PROXY
+              + this.handler.getClass().getSimpleName()
+              + CommonConstant.STR_SYMBOL_11;
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(proxy, label, methodName);
     }
     return null;
   }

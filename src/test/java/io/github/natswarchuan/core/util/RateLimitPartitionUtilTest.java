@@ -98,7 +98,9 @@ public class RateLimitPartitionUtilTest {
     final DynamicHttpRequest forwardedReq = Mockito.mock(DynamicHttpRequest.class);
     Mockito.when(forwardedReq.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR))
         .thenReturn("198.51.100.10, 10.0.0.1");
-    assertThat(RateLimitPartitionUtil.resolveClientIp(forwardedReq)).isEqualTo("198.51.100.10");
+    assertThat(RateLimitPartitionUtil.resolveClientIp(forwardedReq)).isNull();
+    assertThat(RateLimitPartitionUtil.resolveClientIp(forwardedReq, true))
+        .isEqualTo("198.51.100.10");
 
     final DynamicHttpRequest directReq = Mockito.mock(DynamicHttpRequest.class);
     Mockito.when(directReq.getRemoteAddr()).thenReturn("127.0.0.1");

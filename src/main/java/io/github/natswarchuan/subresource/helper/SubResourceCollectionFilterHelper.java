@@ -64,13 +64,13 @@ public final class SubResourceCollectionFilterHelper {
     final List<T> filtered = filterCollectionItems(sourceCollection, queryDto.getFilters());
     sortCollectionItems(filtered, queryDto.getSortField(), queryDto.getSortDirection());
     final int totalElements = filtered.size();
-    final int page = queryDto.getPage();
-    final int size =
-        Math.min(
-            queryDto.getSize(),
-            QueryGuardrailEnforcerUtil.resolveMaxPageSize(this.frameworkProperties));
-    final int fromIndex = Math.min(page * size, totalElements);
-    final int toIndex = Math.min(fromIndex + size, totalElements);
+    final int page = Math.max(CommonConstant.ZERO, queryDto.getPage());
+    final int maxAllowedSize =
+        QueryGuardrailEnforcerUtil.resolveMaxPageSize(this.frameworkProperties);
+    final int size = Math.max(CommonConstant.ONE, Math.min(queryDto.getSize(), maxAllowedSize));
+    final long rawFrom = (long) page * (long) size;
+    final int fromIndex = (int) Math.min(rawFrom, (long) totalElements);
+    final int toIndex = (int) Math.min(rawFrom + (long) size, (long) totalElements);
     final List<T> pageContent = filtered.subList(fromIndex, toIndex);
     final int totalPages = SubResourceFilterPredicateUtil.computeTotalPages(totalElements, size);
     log.debug(

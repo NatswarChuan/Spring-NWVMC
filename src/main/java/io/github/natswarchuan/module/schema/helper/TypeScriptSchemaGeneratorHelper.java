@@ -9,13 +9,13 @@ import io.github.natswarchuan.module.schema.dto.EntityJsonSchemaDto;
 import io.github.natswarchuan.module.schema.dto.PropertySchemaDto;
 import io.github.natswarchuan.module.schema.util.SchemaTypeMappingUtil;
 import io.github.natswarchuan.module.schema.util.ZodAndClientGeneratorUtil;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -28,8 +28,20 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @AutoComponent
-@RequiredArgsConstructor
 public final class TypeScriptSchemaGeneratorHelper {
+
+  private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+
+  /** Standalone constructor without caller field-security visibility filtering. */
+  public TypeScriptSchemaGeneratorHelper() {
+    this(null);
+  }
+
+  /** Primary DI constructor stripping {@code @FieldSecurity}-restricted attributes from schemas. */
+  public TypeScriptSchemaGeneratorHelper(
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
 
   /**
    * Generates a clean, production-ready TypeScript interface definition for the given entity class.
@@ -51,7 +63,8 @@ public final class TypeScriptSchemaGeneratorHelper {
     builder.append(entityName);
     builder.append(SchemaConstant.TS_OPEN_BRACE);
 
-    for (final Field field : SchemaTypeMappingUtil.collectEntityFields(entityClass)) {
+    for (final Field field :
+        SchemaTypeMappingUtil.collectVisibleEntityFields(entityClass, fieldSecurityMaskingHelper)) {
       appendTypeScriptField(builder, field);
     }
 
@@ -94,7 +107,8 @@ public final class TypeScriptSchemaGeneratorHelper {
 
     final Map<String, PropertySchemaDto> propertyMap = new LinkedHashMap<>();
     final List<String> requiredFields = new ArrayList<>();
-    for (final Field field : SchemaTypeMappingUtil.collectEntityFields(entityClass)) {
+    for (final Field field :
+        SchemaTypeMappingUtil.collectVisibleEntityFields(entityClass, fieldSecurityMaskingHelper)) {
       populatePropertySchema(field, propertyMap, requiredFields);
     }
 
@@ -171,7 +185,8 @@ public final class TypeScriptSchemaGeneratorHelper {
     }
     final String entityName = entityClass.getSimpleName();
     log.info(SchemaLogConstant.LOG_START_GENERATE_ZOD, entityName);
-    final String generated = ZodAndClientGeneratorUtil.generateZodSchema(entityClass);
+    final String generated =
+        ZodAndClientGeneratorUtil.generateZodSchema(entityClass, fieldSecurityMaskingHelper);
     log.info(SchemaLogConstant.LOG_FINISH_GENERATE_ZOD, entityName, generated.length());
     return generated;
   }

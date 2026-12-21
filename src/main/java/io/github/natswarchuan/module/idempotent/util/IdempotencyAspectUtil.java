@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.AopConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
 import io.github.natswarchuan.core.annotation.Idempotent;
+import io.github.natswarchuan.exception.ConflictBusinessException;
 import java.util.Objects;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.Signature;
@@ -95,5 +96,52 @@ public final class IdempotencyAspectUtil {
       return AopConstant.HEADER_IDEMPOTENCY_KEY;
     }
     return configuredHeader;
+  }
+
+  /** Resolves configured default TTL duration in seconds from properties. */
+  public static long resolveTtlSeconds(
+      final io.github.natswarchuan.config.properties.ControllerToApiProperties props) {
+    if (Objects.isNull(props)) {
+      return AopConstant.DEFAULT_IDEMPOTENCY_TTL_SECONDS;
+    }
+    if (Objects.isNull(props.getAop())) {
+      return AopConstant.DEFAULT_IDEMPOTENCY_TTL_SECONDS;
+    }
+    return props.getAop().getIdempotencyTtlSeconds();
+  }
+
+  /** Checks whether idempotency enforcement is active globally. */
+  public static boolean isIdempotencyActive(
+      final io.github.natswarchuan.config.properties.ControllerToApiProperties props) {
+    if (Objects.isNull(props)) {
+      return false;
+    }
+    if (Objects.isNull(props.getAop())) {
+      return false;
+    }
+    return props.getAop().isIdempotencyEnabled();
+  }
+
+  /**
+   * Re-wraps a conflict exception with the active dynamic idempotency HTTP header name while
+   * keeping {@link io.github.natswarchuan.module.idempotent.provider.IdempotencyStoreProvider}
+   * binary-compatible.
+   *
+   * @param ex conflict exception thrown by the store provider
+   * @param headerName active HTTP header name carrying the idempotency token
+   * @return original exception or replacement carrying {@code headerName}
+   */
+  public static ConflictBusinessException rethrowWithHeaderName(
+      final ConflictBusinessException ex, final String headerName) {
+    if (Objects.isNull(headerName)) {
+      return ex;
+    }
+    if (headerName.isBlank()) {
+      return ex;
+    }
+    if (Objects.equals(ex.getConflictField(), headerName)) {
+      return ex;
+    }
+    return new ConflictBusinessException(ex.getErrorCode(), headerName, ex.getMessage());
   }
 }

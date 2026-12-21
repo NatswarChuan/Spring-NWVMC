@@ -16,9 +16,13 @@ import io.github.natswarchuan.module.event.EntityStateChangedEvent;
 import io.github.natswarchuan.module.event.EntityUpdatedEvent;
 import io.github.natswarchuan.module.event.OutboxEvent;
 import io.github.natswarchuan.module.event.provider.OutboxEventDispatcherProvider;
+import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.module.event.util.OutboxDispatchPhaseUtil;
+import io.github.natswarchuan.module.event.util.OutboxLeaseClaimUtil;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
+import io.github.natswarchuan.module.security.util.FieldDetachedCopyUtil;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -71,28 +75,44 @@ public final class TransactionalOutboxHelper {
    * @param event domain event
    */
   public void enqueueOutboxEvent(final BaseEntityEvent<?> event) {
+    final String aggregateType = event.getEntityClass().getSimpleName();
+    final String aggregateId = resolveAggregateId(event.getEntity());
+    final String eventType = resolveEventType(event);
+    final Object detachedSnapshot = FieldDetachedCopyUtil.createDetachedCopy(event.getEntity());
+    final String payloadJson = serializeDetachedPayload(detachedSnapshot, aggregateType);
+
+    final OutboxEvent outboxRecord =
+        OutboxEvent.builder()
+            .aggregateType(aggregateType)
+            .aggregateId(aggregateId)
+            .eventType(eventType)
+            .status(EventConstant.OUTBOX_STATUS_PENDING)
+            .retryCount(CommonConstant.ZERO)
+            .payload(payloadJson)
+            .traceId(event.getTraceId())
+            .build();
+
+    entityManager.persist(outboxRecord);
+    recordPendingMetricIncrement();
+    log.debug(CommonConstant.STR_ENQUEUED_TRANSACTIONAL_OUTBOX_EVENT, aggregateType, eventType);
+    TransactionRuntimeBridge.executeAfterCommit(() -> dispatchPendingOutboxEvents(event));
+  }
+
+  /**
+   * Serializes a detached outbox snapshot into JSON, propagating failures so Tx1 rolls back
+   * atomically instead of dropping events silently.
+   *
+   * @param detachedSnapshot proxy-unwrapped detached snapshot
+   * @param aggregateType aggregate simple name
+   * @return serialized JSON string
+   */
+  public String serializeDetachedPayload(
+      final Object detachedSnapshot, final String aggregateType) {
     try {
-      final String aggregateType = event.getEntityClass().getSimpleName();
-      final String aggregateId = resolveAggregateId(event.getEntity());
-      final String eventType = resolveEventType(event);
-      final String payloadJson = objectMapper.writeValueAsString(event.getEntity());
-
-      final OutboxEvent outboxRecord = OutboxEvent.builder()
-          .aggregateType(aggregateType)
-          .aggregateId(aggregateId)
-          .eventType(eventType)
-          .status(EventConstant.OUTBOX_STATUS_PENDING)
-          .retryCount(CommonConstant.ZERO)
-          .payload(payloadJson)
-          .traceId(event.getTraceId())
-          .build();
-
-      entityManager.persist(outboxRecord);
-      recordPendingMetricIncrement();
-      log.debug(CommonConstant.STR_ENQUEUED_TRANSACTIONAL_OUTBOX_EVENT, aggregateType, eventType);
-      TransactionRuntimeBridge.executeAfterCommit(() -> dispatchPendingOutboxEvents(event));
+      return objectMapper.writeValueAsString(detachedSnapshot);
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_FAILED_TO_SERIALIZE_OR_ENQUEUE_OUTBO, ex.getMessage(), ex);
+      log.error(CommonConstant.STR_FAILED_TO_SERIALIZE_OR_ENQUEUE_OUTBO, ex.getMessage(), ex);
+      throw new ProxyInvocationException(aggregateType, ex);
     }
   }
 
@@ -188,25 +208,12 @@ public final class TransactionalOutboxHelper {
         frameworkContext, () -> persistClaimedOutcomes(claimedBatch));
   }
 
-  /** Tx1: Queries pending rows, atomically transitions them to PROCESSING, and detaches cleanly. */
+  /** Tx1: Queries eligible pending/expired-lease rows with head-of-line aggregate ordering. */
   public List<OutboxEvent> claimPendingOutboxBatch() {
-    final List<OutboxEvent> pendingEvents =
-        entityManager
-            .createQuery(
-                CommonConstant.STR_SELECT_O_FROM_OUTBOX_EVENT_O_WHERE_O, OutboxEvent.class)
-            .setParameter(CommonConstant.FIELD_STATUS, EventConstant.OUTBOX_STATUS_PENDING)
-            .setMaxResults(EventConstant.OUTBOX_POLL_BATCH_SIZE)
-            .getResultList();
+    final Instant now = Instant.now();
+    final List<OutboxEvent> pendingEvents = OutboxLeaseClaimUtil.fetchEligibleEvents(entityManager, now);
     recordPendingMetricSnapshot(pendingEvents.size());
-    final List<OutboxEvent> claimed = new java.util.ArrayList<>();
-    for (final OutboxEvent record : pendingEvents) {
-      if (claimOutboxEventForDispatch(record)) {
-        record.setStatus(EventConstant.OUTBOX_STATUS_PROCESSING);
-        entityManager.detach(record);
-        claimed.add(record);
-      }
-    }
-    return claimed;
+    return OutboxLeaseClaimUtil.claimAndDetachBatch(entityManager, pendingEvents, now);
   }
 
   /** Tx2: Persists delivery outcomes and retry counters after external dispatch completes. */
@@ -224,27 +231,15 @@ public final class TransactionalOutboxHelper {
   }
 
   /**
-   * Atomically transitions a {@code PENDING} outbox row to {@code PROCESSING} to prevent duplicate
-   * dispatch across competing cluster nodes or asynchronous workers.
+   * Atomically transitions a {@code PENDING} (or stale-lease {@code PROCESSING}) outbox row to
+   * {@code PROCESSING} to prevent duplicate dispatch across competing cluster nodes.
    *
    * @param record candidate outbox event row
    * @return {@code true} when this worker claimed ownership cleanly
    */
   public boolean claimOutboxEventForDispatch(final OutboxEvent record) {
-    if (Objects.isNull(record)) {
-      return false;
-    }
-    if (Objects.isNull(record.getId())) {
-      return true;
-    }
-    final int claimed =
-        entityManager
-            .createQuery(CommonConstant.STR_CLAIM_OUTBOX_EVENT_JPQL)
-            .setParameter(CommonConstant.STR_NEW_STATUS, EventConstant.OUTBOX_STATUS_PROCESSING)
-            .setParameter(CommonConstant.FIELD_ID, record.getId())
-            .setParameter(CommonConstant.FIELD_STATUS, EventConstant.OUTBOX_STATUS_PENDING)
-            .executeUpdate();
-    return claimed > CommonConstant.ZERO;
+    return OutboxLeaseClaimUtil.claimWithLease(
+        entityManager, record, UuidUtil.generateUuidV7().toString());
   }
 
   /**

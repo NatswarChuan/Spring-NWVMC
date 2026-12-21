@@ -2,11 +2,14 @@ package io.github.natswarchuan.module.cache.util;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import io.github.natswarchuan.common.constant.BridgeConstant;
+import io.github.natswarchuan.common.constant.CacheConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -129,7 +132,29 @@ public final class SpringCacheTierOpsUtil {
   }
 
   /**
-   * Clears entries matching {@code entityPrefix} on native Caffeine stores or clears full cache.
+   * Prefixes a non-empty evaluated cache key with the active tenant scope to prevent cross-tenant
+   * cache collisions across L1 Caffeine and L2 Redis tiers.
+   *
+   * @param rawKey evaluated cache key
+   * @return tenant-namespaced key or empty string
+   */
+  public static String namespaceKeyWithTenant(final String rawKey) {
+    if (rawKey.isEmpty()) {
+      return rawKey;
+    }
+    final String activeTenant = TenantContextHolder.getTenantId();
+    if (Objects.isNull(activeTenant)) {
+      return CacheConstant.DEFAULT_CACHE_TENANT_SCOPE + CommonConstant.COLON_SEPARATOR + rawKey;
+    }
+    if (activeTenant.isBlank()) {
+      return CacheConstant.DEFAULT_CACHE_TENANT_SCOPE + CommonConstant.COLON_SEPARATOR + rawKey;
+    }
+    return activeTenant.trim() + CommonConstant.COLON_SEPARATOR + rawKey;
+  }
+
+  /**
+   * Clears entries matching {@code entityPrefix} on native Caffeine/ConcurrentMap/Redis stores;
+   * invokes {@code clear()} only when {@code entityPrefix} is {@code null}.
    *
    * @param caches ordered list of Spring {@code Cache} handles
    * @param entityPrefix optional key prefix to evict selectively
@@ -138,19 +163,26 @@ public final class SpringCacheTierOpsUtil {
   public static <C> void evictPrefixOrClearTiers(
       final List<C> caches, final String entityPrefix) {
     for (final C cache : caches) {
+      if (Objects.isNull(entityPrefix)) {
+        clearSingleCache(cache);
+        continue;
+      }
       if (tryEvictPrefixFromNativeCaffeine(cache, entityPrefix)) {
         continue;
       }
-      clearSingleCache(cache);
+      if (SpringCacheRedisEvictionUtil.tryEvictPrefixFromRedisCache(cache, entityPrefix)) {
+        continue;
+      }
+      log.debug(CommonConstant.STR_REFLECTIVE_CAFFEINE_CACHE_MANAGER_IN, entityPrefix, cache);
     }
   }
 
   /**
-   * Attempts prefix-only invalidation when the native store is a Caffeine cache instance.
+   * Attempts prefix-only invalidation when the native store is Caffeine or a {@link ConcurrentMap}.
    *
    * @param cache target Spring {@code Cache} handle
    * @param entityPrefix key prefix to remove
-   * @return {@code true} if prefix eviction succeeded via native Caffeine map
+   * @return {@code true} if prefix eviction succeeded via native in-memory map
    */
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static boolean tryEvictPrefixFromNativeCaffeine(
@@ -170,6 +202,10 @@ public final class SpringCacheTierOpsUtil {
             .asMap()
             .keySet()
             .removeIf(key -> startsWithEntityPrefix(key, entityPrefix));
+        return true;
+      }
+      if (nativeStore instanceof ConcurrentMap<?, ?> mapStore) {
+        mapStore.keySet().removeIf(key -> startsWithEntityPrefix(key, entityPrefix));
         return true;
       }
     } catch (final Exception ex) {

@@ -80,7 +80,7 @@ public class PageResponse<T> {
    * @param nextCursorId cursor identifier for keyset pagination
    * @return mapped PageResponse
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T> PageResponse<T> fromPage(
       final Object pageObject,
       final String nextCursorId) {
@@ -108,7 +108,7 @@ public class PageResponse<T> {
         .build();
   }
 
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T> List<T> resolvePageContent(final Object pageObject) {
     final Method method =
         io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil.resolveMethod(
@@ -130,7 +130,7 @@ public class PageResponse<T> {
    * @param pageObject source page object
    * @return resolved list or empty list
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T> List<T> resolvePageContentProperty(final Object pageObject) {
     final Object propContent =
         PureJavaBeanAccessorUtil.getPropertyValue(pageObject, CommonConstant.STR_CONTENT);
@@ -148,7 +148,7 @@ public class PageResponse<T> {
    * @param method cached {@code getContent} method handle
    * @return resolved list or {@code null}
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static <T> List<T> invokeContentGetter(final Object pageObject, final Method method) {
     try {
       final Object contentResult = method.invoke(pageObject);

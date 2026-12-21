@@ -162,5 +162,48 @@ public final class GraphQLConstant {
 
   /** Introspection type descriptor key containing declared basic field list. */
   public static final String INTROSPECTION_KEY_FIELDS = "fields";
+
+  /** Maximum number of top-level GraphQL operations permitted per single request document. */
+  public static final int MAX_GRAPHQL_OPERATIONS = 5;
+
+  /** Regex matching single-pass GraphQL {@code $variable} references without double substitution. */
+  public static final Pattern VARIABLE_TOKEN_PATTERN =
+      Pattern.compile("\\$([A-Za-z_][A-Za-z0-9_]*)");
+
+  /** Regex matching an optional GraphQL {@code alias:} prefix on an operation name. */
+  public static final Pattern ALIAS_PREFIX_PATTERN =
+      Pattern.compile("^([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*([A-Za-z_][A-Za-z0-9_]*)$");
+
+  /** GraphQL list argument name for zero-based page index. */
+  public static final String ARG_PAGE = "page";
+
+  /** GraphQL list argument name for page size. */
+  public static final String ARG_SIZE = "size";
+
+  /** GraphQL list argument name for sort field. */
+  public static final String ARG_SORT = "sort";
+
+  /** GraphQL list argument name for sort direction. */
+  public static final String ARG_DIR = "dir";
+
+  /** GraphQL argument name for filter expression string. */
+  public static final String ARG_FILTER = "filter";
+
+  /** Opening parenthesis delimiting GraphQL argument lists. */
+  public static final char CHAR_OPEN_PAREN = '(';
+
+  /** Closing parenthesis delimiting GraphQL argument lists. */
+  public static final char CHAR_CLOSE_PAREN = ')';
+
+  /** Single-character colon separating alias from operation field name. */
+  public static final char CHAR_COLON = ':';
+
+  /** Error message returned when a document exceeds maximum permitted operations. */
+  public static final String MSG_TOO_MANY_OPERATIONS =
+      "GraphQL request exceeds maximum allowed operations";
+
+  /** Error message logged when GraphQL execution receives a null request body. */
+  public static final String LOG_START_NULL_QUERY =
+      "Starting GraphQL query execution with null request payload";
 }
 

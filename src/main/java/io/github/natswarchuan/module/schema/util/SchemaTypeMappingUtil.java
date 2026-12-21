@@ -3,16 +3,13 @@ package io.github.natswarchuan.module.schema.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.module.schema.constant.SchemaConstant;
+import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.lang.reflect.Field;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -176,108 +173,45 @@ public final class SchemaTypeMappingUtil {
     return fieldName + SchemaConstant.SAMPLE_SUFFIX;
   }
 
-  /**
-   * Checks whether class represents a supported temporal date or instant type.
-   *
-   * @param clazz candidate class
-   * @return {@code true} if temporal
-   */
+  /** Collects non-synthetic entity fields visible to the active caller under {@code @FieldSecurity}. */
+  public static List<Field> collectVisibleEntityFields(
+      final Class<?> entityClass, final FieldSecurityMaskingHelper maskingHelper) {
+    final List<Field> allFields = collectEntityFields(entityClass);
+    if (Objects.isNull(maskingHelper)) {
+      return allFields;
+    }
+    final List<Field> visible = new ArrayList<>(allFields.size());
+    for (final Field field : allFields) {
+      if (maskingHelper.canCallerViewField(entityClass, field.getName())) {
+        visible.add(field);
+      }
+    }
+    return visible;
+  }
+
+  /** Checks whether class represents a supported temporal date, time, or instant type. */
   public static boolean isTemporalType(final Class<?> clazz) {
-    if (Objects.isNull(clazz)) {
-      return false;
-    }
-    if (Objects.equals(clazz, Date.class)) {
-      return true;
-    }
-    if (Objects.equals(clazz, Instant.class)) {
-      return true;
-    }
-    if (Objects.equals(clazz, LocalDateTime.class)) {
-      return true;
-    }
-    return Objects.equals(clazz, LocalDate.class);
+    return SchemaTypeClassifierUtil.isTemporalType(clazz);
   }
 
-  /**
-   * Checks whether class represents a wrapper or primitive numeric type.
-   *
-   * @param clazz candidate class
-   * @return {@code true} if numeric
-   */
+  /** Checks whether class represents a wrapper or primitive numeric type. */
   public static boolean isNumericType(final Class<?> clazz) {
-    if (Objects.isNull(clazz)) {
-      return false;
-    }
-    if (Number.class.isAssignableFrom(clazz)) {
-      return true;
-    }
-    if (clazz.isPrimitive()) {
-      return isPrimitiveNumeric(clazz);
-    }
-    return false;
+    return SchemaTypeClassifierUtil.isNumericType(clazz);
   }
 
-  /**
-   * Checks whether a primitive class represents a numeric scalar.
-   *
-   * @param clazz primitive class
-   * @return {@code true} if primitive numeric
-   */
+  /** Checks whether a primitive class represents a numeric scalar. */
   public static boolean isPrimitiveNumeric(final Class<?> clazz) {
-    if (Objects.equals(clazz, int.class)) {
-      return true;
-    }
-    if (Objects.equals(clazz, long.class)) {
-      return true;
-    }
-    if (Objects.equals(clazz, double.class)) {
-      return true;
-    }
-    if (Objects.equals(clazz, float.class)) {
-      return true;
-    }
-    if (Objects.equals(clazz, short.class)) {
-      return true;
-    }
-    return Objects.equals(clazz, byte.class);
+    return SchemaTypeClassifierUtil.isPrimitiveNumeric(clazz);
   }
 
-  /**
-   * Checks whether class represents an integral integer or long type.
-   *
-   * @param clazz candidate class
-   * @return {@code true} if integer or long
-   */
+  /** Checks whether class represents an integral integer or long type. */
   public static boolean isIntegerType(final Class<?> clazz) {
-    if (Objects.isNull(clazz)) {
-      return false;
-    }
-    if (Objects.equals(clazz, Integer.class)) {
-      return true;
-    }
-    if (Objects.equals(clazz, Long.class)) {
-      return true;
-    }
-    if (Objects.equals(clazz, int.class)) {
-      return true;
-    }
-    return Objects.equals(clazz, long.class);
+    return SchemaTypeClassifierUtil.isIntegerType(clazz);
   }
 
-  /**
-   * Checks whether class represents a wrapper or primitive boolean type.
-   *
-   * @param clazz candidate class
-   * @return {@code true} if boolean
-   */
+  /** Checks whether class represents a wrapper or primitive boolean type. */
   public static boolean isBooleanType(final Class<?> clazz) {
-    if (Objects.isNull(clazz)) {
-      return false;
-    }
-    if (Objects.equals(clazz, Boolean.class)) {
-      return true;
-    }
-    return Objects.equals(clazz, boolean.class);
+    return SchemaTypeClassifierUtil.isBooleanType(clazz);
   }
 }
 

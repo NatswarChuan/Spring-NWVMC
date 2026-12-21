@@ -19,10 +19,10 @@ import org.junit.jupiter.api.Test;
 public class FrameworkVersionUtilTest {
 
   @Test
-  @DisplayName("resolveVersion returns active semantic release version 0.1.3")
+  @DisplayName("resolveVersion returns active semantic release version 0.1.4")
   public void resolveVersion_ReturnsCurrentReleaseVersion() {
     assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo(CommonConstant.FRAMEWORK_VERSION);
-    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.3");
+    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.4");
   }
 
   @Test

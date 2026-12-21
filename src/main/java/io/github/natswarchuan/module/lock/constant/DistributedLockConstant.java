@@ -1,7 +1,6 @@
 package io.github.natswarchuan.module.lock.constant;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Constants defining default timeouts, error codes, and log formats for Distributed Locks.
@@ -43,13 +42,9 @@ public final class DistributedLockConstant {
   /** Maximum cached parsed SpEL expressions for lock keys. */
   public static final int MAX_SPEL_CACHE_SIZE = 1024;
 
-  /** Thread-safe cache storing parsed SpEL expression AST instances by raw expression key. */
-  public static final ConcurrentHashMap<String, Object> SPEL_EXPRESSION_CACHE =
-      new ConcurrentHashMap<>();
-
-  /** Thread-safe cache holding the reflective SpelExpressionParser singleton. */
-  public static final ConcurrentHashMap<String, Object> SPEL_PARSER_CACHE =
-      new ConcurrentHashMap<>();
+  /** One-time warning emitted when operating with JVM-local locks outside dev/local profiles. */
+  public static final String LOG_JVM_LOCAL_LOCK_WARNING =
+      "DistributedLockManagerHelper is operating with JVM-local ReentrantLock leases; register a distributed DistributedLockProvider bean (e.g. Redis/Redisson) for multi-node deployments.";
 
   /** Maximum bounded lock entries retained in the in-memory lock registry. */
   public static final long MAX_LOCK_ENTRIES = 50_000L;

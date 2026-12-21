@@ -78,14 +78,23 @@ class DevStudioDiagnosticsUtilTest {
         .contains("id=\"studioI18nDiagBar\"")
         .contains("ar")
         .contains("rtl")
-        .contains("Missing keys: <strong>0</strong>");
+        .contains(": <strong>0</strong></span>")
+        .doesNotContain("Missing keys:");
 
     DevStudioDiagnosticsUtil.recordMissingI18nKey("<script>alert(1)</script>");
     final StringBuilder warnBuffer = new StringBuilder();
     DevStudioDiagnosticsUtil.appendI18nDiagnosticsBanner(warnBuffer, helper, props);
     assertThat(warnBuffer.toString())
-        .contains("Missing keys (1):")
+        .contains("(1):")
         .contains("&lt;script&gt;alert(1)&lt;/script&gt;")
         .doesNotContain("<script>alert(1)</script>");
+
+    LocaleContextUtil.setLocale(Locale.ENGLISH);
+    final StringBuilder enBuffer = new StringBuilder();
+    DevStudioDiagnosticsUtil.appendI18nDiagnosticsBanner(enBuffer, helper, props);
+    assertThat(enBuffer.toString())
+        .contains("Missing keys (1):")
+        .contains("i18n DX")
+        .contains("Bundles");
   }
 }

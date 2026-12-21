@@ -75,4 +75,40 @@ public final class EventConstant {
 
   /** Maximum retry count for failed outbox events before marking as permanently failed. */
   public static final int OUTBOX_MAX_RETRIES = 5;
+
+  /** Base exponential backoff delay in seconds before retrying a failed outbox row. */
+  public static final long OUTBOX_BACKOFF_BASE_SECONDS = 5L;
+
+  /** Maximum backoff delay cap in seconds between outbox retries. */
+  public static final long OUTBOX_BACKOFF_MAX_SECONDS = 300L;
+
+  /** Lease timeout in seconds after which a PROCESSING outbox row is eligible for reclaim. */
+  public static final long OUTBOX_LEASE_TIMEOUT_SECONDS = 60L;
+
+  /** Fixed polling interval in seconds for the background outbox scheduler. */
+  public static final long OUTBOX_POLLER_INTERVAL_SECONDS = 15L;
+
+  /** Daemon thread name assigned to the pure-Java background outbox poller. */
+  public static final String OUTBOX_POLLER_THREAD_NAME = "nwvmc-outbox-poller";
+
+  /** Database column name storing the worker ID holding an active outbox lease. */
+  public static final String COL_OUTBOX_LOCKED_BY = "locked_by";
+
+  /** Database column name storing the UTC timestamp when an outbox lease was acquired. */
+  public static final String COL_OUTBOX_LOCKED_AT = "locked_at";
+
+  /** Database column name storing the earliest UTC timestamp for next retry attempt. */
+  public static final String COL_OUTBOX_NEXT_RETRY_AT = "next_retry_at";
+
+  /** Log message emitted once per batch when no outbox dispatchers are registered. */
+  public static final String LOG_OUTBOX_NO_DISPATCHERS =
+      "No OutboxEventDispatcherProvider beans registered; retaining outbox event {} as PENDING";
+
+  /** JPQL query selecting eligible PENDING or expired-lease PROCESSING outbox events. */
+  public static final String JPQL_SELECT_ELIGIBLE_OUTBOX =
+      "SELECT o FROM OutboxEvent o WHERE (o.status = :status AND (o.nextRetryAt IS NULL OR o.nextRetryAt <= :now)) OR (o.status = :processingStatus AND o.lockedAt < :staleCutoff) ORDER BY o.createdAt ASC";
+
+  /** JPQL atomic claim update setting PROCESSING status, lease holder, and lease timestamp. */
+  public static final String JPQL_CLAIM_OUTBOX_WITH_LEASE =
+      "UPDATE OutboxEvent o SET o.status = :newStatus, o.lockedBy = :lockedBy, o.lockedAt = :lockedAt WHERE o.id = :id AND (o.status = :status OR (o.status = :newStatus AND o.lockedAt < :staleCutoff))";
 }

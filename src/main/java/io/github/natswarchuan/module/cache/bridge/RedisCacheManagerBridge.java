@@ -23,7 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 public final class RedisCacheManagerBridge {
 
   private RedisCacheManagerBridge() {
-    // Utility bridge class - prevent instantiation
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
   /**

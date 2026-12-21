@@ -11,6 +11,7 @@ import io.github.natswarchuan.common.util.JsonPatchReflectionUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.exception.BaseBusinessException;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
@@ -88,7 +89,7 @@ public final class JsonPatchEvaluatorHelper {
     }
     final String opType = op.getOp();
     if (Objects.isNull(opType)) {
-      throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, ErrorConstant.MSG_BUSINESS_RULE_VIOLATION);
+      throw new InvalidParameterException(CommonConstant.STR_PATCH_FIELD_OP, ErrorConstant.MSG_BUSINESS_RULE_VIOLATION);
     }
 
     if (Objects.equals(opType, CommonConstant.OP_TEST)) {
@@ -116,7 +117,7 @@ public final class JsonPatchEvaluatorHelper {
       return;
     }
 
-    throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, CommonConstant.STR_UNSUPPORTED_PATCH_OPERATION + opType);
+    throw new InvalidParameterException(CommonConstant.STR_PATCH_FIELD_OP, CommonConstant.STR_UNSUPPORTED_PATCH_OPERATION + opType);
   }
 
   /**
@@ -263,14 +264,14 @@ public final class JsonPatchEvaluatorHelper {
    */
   public String extractFieldNameFromPointer(final String path) {
     if (Objects.isNull(path)) {
-      throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, CommonConstant.STR_JSON_PATCH_PATH_CANNOT_BE_NULL);
+      throw new InvalidParameterException(CommonConstant.STR_PATCH_FIELD_PATH, CommonConstant.STR_JSON_PATCH_PATH_CANNOT_BE_NULL);
     }
     String normalized = path.trim();
     if (normalized.startsWith(CommonConstant.SLASH_SEPARATOR)) {
       normalized = normalized.substring(CommonConstant.ONE);
     }
     if (normalized.isEmpty()) {
-      throw new BaseBusinessException(StandardHttpStatus.BAD_REQUEST, ErrorConstant.ERR_INVALID_PARAMETER, CommonConstant.STR_JSON_PATCH_PATH_TARGET_CANNOT_BE_EMP);
+      throw new InvalidParameterException(CommonConstant.STR_PATCH_FIELD_PATH, CommonConstant.STR_JSON_PATCH_PATH_TARGET_CANNOT_BE_EMP);
     }
     return normalized;
   }

@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.config.handler.AutoResponseBodyMethodReturnValueHandler;
 import io.github.natswarchuan.config.resolver.AutoBodyMethodArgumentResolver;
 import io.github.natswarchuan.config.resolver.AutoParamMethodArgumentResolver;
@@ -87,15 +88,12 @@ public final class DynamicWebMvcBridge {
       registerHandlersIfPresent(args, objectMapper);
       return null;
     }
-    if (Objects.equals(methodName, CommonConstant.METHOD_HASH_CODE)) {
-      return System.identityHashCode(proxy);
-    }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return Objects.equals(
-          System.identityHashCode(proxy), System.identityHashCode(args[CommonConstant.ZERO]));
+      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
     }
-    if (Objects.equals(methodName, CommonConstant.METHOD_TO_STRING)) {
-      return CommonConstant.STR_DYNAMIC_WEB_MVC_CONFIGURER_PROXY;
+    if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
+          proxy, CommonConstant.STR_DYNAMIC_WEB_MVC_CONFIGURER_PROXY, methodName);
     }
     return null;
   }
@@ -176,7 +174,7 @@ public final class DynamicWebMvcBridge {
    * @param args invocation arguments
    * @return List instance or {@code null}
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static List<Object> extractFirstListArg(final Object[] args) {
     if (Objects.isNull(args)) {
       return null;

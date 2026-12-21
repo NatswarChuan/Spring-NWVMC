@@ -1,5 +1,7 @@
 package io.github.natswarchuan.core.hook.helper;
 
+import io.github.natswarchuan.common.constant.CommonConstant;
+
 
 import io.github.natswarchuan.core.hook.EntityLifecycleHook;
 import java.util.Collections;
@@ -39,7 +41,7 @@ public final class EntityLifecycleHookRegistryHelper {
    * @param entityClass entity class
    * @param entity entity instance sap tao
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <E> void executeBeforeCreate(final Class<E> entityClass, final E entity) {
     if (Objects.isNull(hooks)) {
       return;
@@ -58,7 +60,7 @@ public final class EntityLifecycleHookRegistryHelper {
    * @param entityClass entity class
    * @param entity entity instance da saves
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <E> void executeAfterCreate(final Class<E> entityClass, final E entity) {
     if (Objects.isNull(hooks)) {
       return;
@@ -78,7 +80,7 @@ public final class EntityLifecycleHookRegistryHelper {
    * @param existing entity current
    * @param updated entity contains data update
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <E> void executeBeforeUpdate(final Class<E> entityClass, final E existing, final E updated) {
     if (Objects.isNull(hooks)) {
       return;
@@ -97,7 +99,7 @@ public final class EntityLifecycleHookRegistryHelper {
    * @param entityClass entity class
    * @param entity entity instance sau update
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <E> void executeAfterUpdate(final Class<E> entityClass, final E entity) {
     if (Objects.isNull(hooks)) {
       return;
@@ -116,7 +118,7 @@ public final class EntityLifecycleHookRegistryHelper {
    * @param entityClass entity class
    * @param entity entity instance sap xoa
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <E> void executeBeforeDelete(final Class<E> entityClass, final E entity) {
     if (Objects.isNull(hooks)) {
       return;
@@ -135,7 +137,7 @@ public final class EntityLifecycleHookRegistryHelper {
    * @param entityClass entity class
    * @param entity entity instance da xoa
    */
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <E> void executeAfterDelete(final Class<E> entityClass, final E entity) {
     if (Objects.isNull(hooks)) {
       return;

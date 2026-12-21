@@ -64,28 +64,72 @@ public final class HumanPolicyRegistryHelper {
     }
 
     final HumanPolicy annotation = entityClass.getAnnotation(HumanPolicy.class);
-    if (Objects.nonNull(annotation)) {
-      final HumanPolicyDefinitionDto parsed = parserHelper.parsePolicy(entityClass, annotation);
-      policyCache.put(entityClass, parsed);
-      return Optional.of(parsed);
+    final io.github.natswarchuan.common.dto.HumanEntityPolicyEntryDto yamlEntry =
+        findYamlPolicyEntry(entityClass);
+    if (Objects.isNull(annotation)) {
+      if (Objects.isNull(yamlEntry)) {
+        return Optional.empty();
+      }
+      final HumanPolicyDefinitionDto parsedFromConfig = parseFromConfigEntry(entityClass, yamlEntry);
+      policyCache.put(entityClass, parsedFromConfig);
+      return Optional.of(parsedFromConfig);
     }
+    final HumanPolicyDefinitionDto fromAnnotation = parserHelper.parsePolicy(entityClass, annotation);
+    if (Objects.isNull(yamlEntry)) {
+      policyCache.put(entityClass, fromAnnotation);
+      return Optional.of(fromAnnotation);
+    }
+    final HumanPolicyDefinitionDto merged =
+        mergeAnnotationAndYaml(fromAnnotation, parseFromConfigEntry(entityClass, yamlEntry), yamlEntry);
+    policyCache.put(entityClass, merged);
+    return Optional.of(merged);
+  }
 
+  /** Looks up optional YAML policy entry matching {@code entityClass} simple name. */
+  public io.github.natswarchuan.common.dto.HumanEntityPolicyEntryDto findYamlPolicyEntry(
+      final Class<?> entityClass) {
     if (Objects.isNull(configProperties)) {
-      return Optional.empty();
+      return null;
     }
     final Map<String, io.github.natswarchuan.common.dto.HumanEntityPolicyEntryDto> policies =
         configProperties.getHumanPolicies();
     if (Objects.isNull(policies)) {
-      return Optional.empty();
+      return null;
     }
-    final io.github.natswarchuan.common.dto.HumanEntityPolicyEntryDto entry =
-        policies.get(entityClass.getSimpleName());
-    if (Objects.isNull(entry)) {
-      return Optional.empty();
+    return policies.get(entityClass.getSimpleName());
+  }
+
+  /** Merges annotation baseline with YAML overrides taking precedence for non-blank sections. */
+  public HumanPolicyDefinitionDto mergeAnnotationAndYaml(
+      final HumanPolicyDefinitionDto base,
+      final HumanPolicyDefinitionDto yaml,
+      final io.github.natswarchuan.common.dto.HumanEntityPolicyEntryDto rawYaml) {
+    final HumanPolicyDefinitionDto.HumanPolicyDefinitionDtoBuilder builder = base.toBuilder();
+    if (hasNonBlankText(rawYaml.getStateField())) {
+      builder.stateFieldName(yaml.getStateFieldName());
     }
-    final HumanPolicyDefinitionDto parsedFromConfig = parseFromConfigEntry(entityClass, entry);
-    policyCache.put(entityClass, parsedFromConfig);
-    return Optional.of(parsedFromConfig);
+    if (hasNonBlankText(rawYaml.getLifecycle())) {
+      builder.initialState(yaml.getInitialState())
+          .allowedTransitions(yaml.getAllowedTransitions())
+          .deletableStates(yaml.getDeletableStates());
+    }
+    if (hasNonBlankText(rawYaml.getSecurity())) {
+      builder.readRoles(yaml.getReadRoles())
+          .writeRoles(yaml.getWriteRoles())
+          .deleteRoles(yaml.getDeleteRoles());
+    }
+    if (hasNonBlankText(rawYaml.getMasking())) {
+      builder.fieldMasks(yaml.getFieldMasks());
+    }
+    return builder.build();
+  }
+
+  /** Returns {@code true} when {@code text} is non-null and non-blank. */
+  public boolean hasNonBlankText(final String text) {
+    if (Objects.isNull(text)) {
+      return false;
+    }
+    return !text.isBlank();
   }
 
   /**
