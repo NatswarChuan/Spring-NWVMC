@@ -153,57 +153,42 @@ public final class DynamicJpaAnalyticsAndExportHelper {
       final Class<E> entityClass,
       final DynamicQueryRequestDto queryRequest,
       final Map<String, String> queryParams) {
-    if (Objects.isNull(queryParams)) {
-      throw new InvalidParameterException(
-          ApiEndpointConstant.PARAM_GROUP_FIELD, CommonConstant.EMPTY_STRING);
-    }
-    final String groupField = AnalyticsExportSecurityUtil.resolveParamAlias(
-        queryParams, ApiEndpointConstant.PARAM_GROUP_FIELD, ApiEndpointConstant.PARAM_GROUP_BY);
-    final String valueField = AnalyticsExportSecurityUtil.resolveParamAlias(
-        queryParams, ApiEndpointConstant.PARAM_VALUE_FIELD, ApiEndpointConstant.PARAM_FIELD);
-    if (!businessRuleEngineHelper.isNotBlankString(groupField)) {
-      throw new InvalidParameterException(
-          ApiEndpointConstant.PARAM_GROUP_FIELD, CommonConstant.EMPTY_STRING);
-    }
-    if (!businessRuleEngineHelper.isNotBlankString(valueField)) {
-      throw new InvalidParameterException(
-          ApiEndpointConstant.PARAM_VALUE_FIELD, CommonConstant.EMPTY_STRING);
-    }
-    AnalyticsExportSecurityUtil.assertCallerCanViewField(
-        entityClass, groupField, fieldSecurityMaskingHelper);
-    AnalyticsExportSecurityUtil.assertCallerCanViewField(
-        entityClass, valueField, fieldSecurityMaskingHelper);
+    final String groupField = validateAnalyticsParam(queryParams, ApiEndpointConstant.PARAM_GROUP_FIELD, ApiEndpointConstant.PARAM_GROUP_BY);
+    final String valueField = validateAnalyticsParam(queryParams, ApiEndpointConstant.PARAM_VALUE_FIELD, ApiEndpointConstant.PARAM_FIELD);
+    AnalyticsExportSecurityUtil.assertCallerCanViewField(entityClass, groupField, fieldSecurityMaskingHelper);
+    AnalyticsExportSecurityUtil.assertCallerCanViewField(entityClass, valueField, fieldSecurityMaskingHelper);
+    final CriteriaQuery<Tuple> cq = buildGroupByTupleQuery(entityClass, queryRequest, new String[] {groupField, valueField});
+    final List<Tuple> tuples =
+        entityManager.createQuery(cq).setMaxResults(predicateBuilderHelper.resolveMaxUnpagedFetchLimit()).getResultList();
+    return mapTuplesToGroupByDtos(groupField, valueField, tuples);
+  }
 
+  /** Resolves and validates a required analytics field query parameter alias. */
+  public String validateAnalyticsParam(
+      final Map<String, String> queryParams, final String primaryKey, final String aliasKey) {
+    if (Objects.isNull(queryParams)) {
+      throw new InvalidParameterException(primaryKey, CommonConstant.EMPTY_STRING);
+    }
+    final String resolved = AnalyticsExportSecurityUtil.resolveParamAlias(queryParams, primaryKey, aliasKey);
+    if (!businessRuleEngineHelper.isNotBlankString(resolved)) {
+      throw new InvalidParameterException(primaryKey, CommonConstant.EMPTY_STRING);
+    }
+    return resolved.trim();
+  }
+
+  /** Constructs the JPA Criteria tuple query for grouped aggregate metrics. */
+  public <E> CriteriaQuery<Tuple> buildGroupByTupleQuery(
+      final Class<E> entityClass, final DynamicQueryRequestDto queryRequest, final String[] fields) {
     final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
     final CriteriaQuery<Tuple> cq = cb.createTupleQuery();
     final Root<E> root = cq.from(entityClass);
-    final List<Predicate> predicates = predicateBuilderHelper.buildAllPredicates(
-        cb,
-        root,
-        queryRequest
-    );
-
-    final Path<?> groupPath = predicateBuilderHelper.resolveAttributePath(root, groupField.trim());
-    final Path<?> valuePath = predicateBuilderHelper.resolveAttributePath(root, valueField.trim());
+    final List<Predicate> predicates = predicateBuilderHelper.buildAllPredicates(cb, root, queryRequest);
+    final Path<?> groupPath = predicateBuilderHelper.resolveAttributePath(root, fields[CommonConstant.ZERO]);
+    final Path<?> valuePath = predicateBuilderHelper.resolveAttributePath(root, fields[CommonConstant.ONE]);
     final Expression<BigDecimal> decimalExpr = valuePath.as(BigDecimal.class);
-    final Expression<Double> doubleExpr = valuePath.as(Double.class);
-
-    cq.multiselect(
-        groupPath,
-        cb.count(root),
-        cb.sum(decimalExpr),
-        cb.avg(doubleExpr),
-        cb.min(decimalExpr),
-        cb.max(decimalExpr)
-    ).where(predicates.toArray(new Predicate[CommonConstant.ZERO]))
-        .groupBy(groupPath);
-
-    final List<Tuple> tuples =
-        entityManager
-            .createQuery(cq)
-            .setMaxResults(predicateBuilderHelper.resolveMaxUnpagedFetchLimit())
-            .getResultList();
-    return mapTuplesToGroupByDtos(groupField.trim(), valueField.trim(), tuples);
+    cq.multiselect(groupPath, cb.count(root), cb.sum(decimalExpr), cb.avg(valuePath.as(Double.class)), cb.min(decimalExpr), cb.max(decimalExpr))
+        .where(predicates.toArray(new Predicate[CommonConstant.ZERO])).groupBy(groupPath);
+    return cq;
   }
 
   /** Maps criteria {@link Tuple} rows into {@link GroupByAnalyticsDto} objects. */

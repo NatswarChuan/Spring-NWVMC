@@ -47,14 +47,7 @@ public final class SubResourceCollectionFilterHelper {
   public <T> PageResponse<T> filterAndPaginateCollection(
       final Collection<T> sourceCollection, final DynamicQueryRequestDto queryDto) {
     if (Objects.isNull(sourceCollection)) {
-      return PageResponse.<T>builder()
-          .content(Collections.emptyList())
-          .pageNumber(CommonConstant.DEFAULT_PAGE_NUMBER)
-          .pageSize(CommonConstant.DEFAULT_PAGE_SIZE)
-          .totalElements(CommonConstant.ZERO)
-          .totalPages(CommonConstant.ZERO)
-          .hasNext(false)
-          .build();
+      return buildEmptyPageResponse();
     }
     log.debug(
         LogConstant.START_METHOD_WITH_PARAM,
@@ -63,6 +56,29 @@ public final class SubResourceCollectionFilterHelper {
     QueryGuardrailEnforcerUtil.validateFilterList(queryDto.getFilters(), this.frameworkProperties);
     final List<T> filtered = filterCollectionItems(sourceCollection, queryDto.getFilters());
     sortCollectionItems(filtered, queryDto.getSortField(), queryDto.getSortDirection());
+    final PageResponse<T> response = paginateFilteredItems(filtered, queryDto);
+    log.debug(
+        LogConstant.FINISH_METHOD_WITH_RESULT,
+        LogConstant.OP_NAVIGATE_SUB_RESOURCES,
+        response.getTotalElements());
+    return response;
+  }
+
+  /** Returns an empty {@link PageResponse} with default paging metadata. */
+  public <T> PageResponse<T> buildEmptyPageResponse() {
+    return PageResponse.<T>builder()
+        .content(Collections.emptyList())
+        .pageNumber(CommonConstant.DEFAULT_PAGE_NUMBER)
+        .pageSize(CommonConstant.DEFAULT_PAGE_SIZE)
+        .totalElements(CommonConstant.ZERO)
+        .totalPages(CommonConstant.ZERO)
+        .hasNext(false)
+        .build();
+  }
+
+  /** Applies guardrailed page slicing over an already filtered and sorted collection. */
+  public <T> PageResponse<T> paginateFilteredItems(
+      final List<T> filtered, final DynamicQueryRequestDto queryDto) {
     final int totalElements = filtered.size();
     final int page = Math.max(CommonConstant.ZERO, queryDto.getPage());
     final int maxAllowedSize =
@@ -71,14 +87,9 @@ public final class SubResourceCollectionFilterHelper {
     final long rawFrom = (long) page * (long) size;
     final int fromIndex = (int) Math.min(rawFrom, (long) totalElements);
     final int toIndex = (int) Math.min(rawFrom + (long) size, (long) totalElements);
-    final List<T> pageContent = filtered.subList(fromIndex, toIndex);
     final int totalPages = SubResourceFilterPredicateUtil.computeTotalPages(totalElements, size);
-    log.debug(
-        LogConstant.FINISH_METHOD_WITH_RESULT,
-        LogConstant.OP_NAVIGATE_SUB_RESOURCES,
-        totalElements);
     return PageResponse.<T>builder()
-        .content(pageContent)
+        .content(filtered.subList(fromIndex, toIndex))
         .pageNumber(page)
         .pageSize(size)
         .totalElements(totalElements)

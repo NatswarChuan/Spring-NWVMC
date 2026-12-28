@@ -11,7 +11,6 @@ import java.lang.annotation.Target;
  * Whenever an entity annotated with this annotation is created, updated, deleted, or transitions states,
  * the framework automatically signs and dispatches the payload to registered subscribers.
  *
- * @author NatswarChuan
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

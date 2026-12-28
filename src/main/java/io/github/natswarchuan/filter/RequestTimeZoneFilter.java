@@ -2,6 +2,7 @@ package io.github.natswarchuan.filter;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.context.DynamicFilterChain;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
@@ -84,6 +85,9 @@ public class RequestTimeZoneFilter implements HttpFilterHandler {
     if (Objects.isNull(request)) {
       return resolveConfiguredDefaultZone();
     }
+    if (!isHeaderTimezoneEnabled()) {
+      return resolveConfiguredDefaultZone();
+    }
     final ZoneId xTimezone = resolveZoneIdFromHeader(request, HttpHeaderConstant.HEADER_TIMEZONE);
     if (Objects.nonNull(xTimezone)) {
       return xTimezone;
@@ -93,6 +97,17 @@ public class RequestTimeZoneFilter implements HttpFilterHandler {
       return stdTimeZone;
     }
     return resolveConfiguredDefaultZone();
+  }
+
+  /** Checks whether client header timezone override is enabled in {@code dateTime} properties. */
+  public boolean isHeaderTimezoneEnabled() {
+    if (Objects.isNull(frameworkProperties)) {
+      return true;
+    }
+    if (Objects.isNull(frameworkProperties.getDateTime())) {
+      return true;
+    }
+    return frameworkProperties.getDateTime().isEnableHeaderTimezone();
   }
 
   /**
@@ -110,6 +125,9 @@ public class RequestTimeZoneFilter implements HttpFilterHandler {
     }
     final String trimmed = rawValue.trim();
     if (trimmed.isEmpty()) {
+      return null;
+    }
+    if (trimmed.length() > SecurityConstant.MAX_TIMEZONE_HEADER_LENGTH) {
       return null;
     }
     return TimeZoneContextHolder.parseZoneIdSafe(trimmed);

@@ -10,6 +10,7 @@ import io.github.natswarchuan.common.util.CsvCellTypeCoercionUtil;
 import io.github.natswarchuan.common.util.CsvParsingAndCoercionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.dto.BulkImportRowContextDto;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
 import io.github.natswarchuan.core.util.CsvImportSecurityGuardUtil;
 import java.lang.reflect.Constructor;
@@ -46,65 +47,50 @@ public final class CsvDataImportHelper {
       final Class<E> entityClass,
       final String csvContent,
       final ProxyInvocationDependenciesHelper deps) {
-    return importCsvWithChunkSize(entityClass, csvContent, CommonConstant.DEFAULT_CHUNK_SIZE, deps);
+    return importCsvWithChunkSize(
+        BulkImportRowContextDto.<E>builder()
+            .entityClass(entityClass).content(csvContent)
+            .chunkSize(CommonConstant.DEFAULT_CHUNK_SIZE).deps(deps).build());
   }
 
   /**
    * Imports records from CSV content with specified chunk size.
    *
    * @param <E> entity type
-   * @param entityClass target entity class
-   * @param csvContent raw CSV content
-   * @param chunkSize chunk size for persistence
-   * @param deps bundled dependencies
+   * @param req bulk import request descriptor
    * @return {@link BatchExecutionResultDto}
    */
-  public <E> BatchExecutionResultDto importCsvWithChunkSize(
-      final Class<E> entityClass,
-      final String csvContent,
-      final int chunkSize,
-      final ProxyInvocationDependenciesHelper deps) {
+  public <E> BatchExecutionResultDto importCsvWithChunkSize(final BulkImportRowContextDto<E> req) {
+    final Class<E> entityClass = req.getEntityClass();
+    final int chunkSize = req.getChunkSize();
+    final ProxyInvocationDependenciesHelper deps = req.getDeps();
     Objects.requireNonNull(entityClass);
-    log.info(
-        LogConstant.START_ENTITY_OPERATION,
-        LogConstant.OP_IMPORT_CSV,
-        entityClass.getSimpleName(),
-        chunkSize);
-
-    if (Objects.isNull(csvContent)) {
+    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_IMPORT_CSV, entityClass.getSimpleName(), chunkSize);
+    if (Objects.isNull(req.getContent())) {
       return buildEmptyBatchResult();
     }
-    final List<String> lines = parseCsvLines(csvContent);
+    final List<String> lines = parseCsvLines(req.getContent());
     if (lines.isEmpty()) {
       return buildEmptyBatchResult();
     }
     CsvImportSecurityGuardUtil.validateImportRowLimit(lines.size() - CommonConstant.ONE);
-
-    final List<String> headerTokens = parseCsvRowTokens(lines.get(CommonConstant.ZERO));
-    final List<Field> targetFields = resolveFieldsForHeaders(entityClass, headerTokens);
+    final List<Field> targetFields = resolveFieldsForHeaders(entityClass, parseCsvRowTokens(lines.get(CommonConstant.ZERO)));
     CsvImportSecurityGuardUtil.assertImportableTargetFields(entityClass, targetFields);
     final List<E> validEntities = new ArrayList<>();
     final List<BatchRowErrorDto> parseErrors = new ArrayList<>();
-
     for (int i = CommonConstant.ONE; i < lines.size(); i = i + CommonConstant.ONE) {
       processSingleDataRow(
-          entityClass, lines.get(i), targetFields, i + CommonConstant.ONE, validEntities, parseErrors);
+          BulkImportRowContextDto.<E>builder()
+              .entityClass(entityClass).dataLine(lines.get(i)).targetFields(targetFields)
+              .index(i + CommonConstant.ONE).validEntities(validEntities).parseErrors(parseErrors).build());
     }
-
     BatchExecutionResultDto executionResult = null;
     if (!validEntities.isEmpty()) {
-      ControllerProxyContextUtil.injectTenantIdForListIfPresent(deps, validEntities);
-      CsvImportSecurityGuardUtil.injectOwnerFieldForListIfActive(entityClass, deps, validEntities);
-      executionResult =
-          deps.getBatchProcessingService().executeChunkedBatch(entityClass, validEntities, chunkSize);
+      CsvImportSecurityGuardUtil.injectSecurityScopesForImport(entityClass, deps, validEntities);
+      executionResult = deps.getBatchProcessingService().executeChunkedBatch(entityClass, validEntities, chunkSize);
     }
-
-    final BatchExecutionResultDto finalResult =
-        mergeResults(lines.size() - CommonConstant.ONE, parseErrors, executionResult);
-    log.info(
-        LogConstant.FINISH_ENTITY_OPERATION,
-        LogConstant.OP_IMPORT_CSV,
-        entityClass.getSimpleName());
+    final BatchExecutionResultDto finalResult = mergeResults(lines.size() - CommonConstant.ONE, parseErrors, executionResult);
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_IMPORT_CSV, entityClass.getSimpleName());
     return finalResult;
   }
 
@@ -112,45 +98,33 @@ public final class CsvDataImportHelper {
    * Processes a single CSV data line and attempts entity population.
    *
    * @param <E> entity type
-   * @param entityClass target entity class
-   * @param dataLine data line text
-   * @param targetFields resolved fields
-   * @param rowNumber CSV line index
-   * @param validEntities accumulation list for valid records
-   * @param parseErrors accumulation list for parsing errors
+   * @param rowCtx single row processing descriptor
    */
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
-  public <E> void processSingleDataRow(
-      final Class<E> entityClass,
-      final String dataLine,
-      final List<Field> targetFields,
-      final int rowNumber,
-      final List<E> validEntities,
-      final List<BatchRowErrorDto> parseErrors) {
-    if (Objects.isNull(dataLine)) {
+  public <E> void processSingleDataRow(final BulkImportRowContextDto<E> rowCtx) {
+    if (Objects.isNull(rowCtx.getDataLine())) {
       return;
     }
-    final String trimmed = dataLine.trim();
+    final String trimmed = rowCtx.getDataLine().trim();
     if (trimmed.isEmpty()) {
       return;
     }
     final List<String> tokens = parseCsvRowTokens(trimmed);
     try {
-      final Constructor<?> ctor = ReflectionMetadataCacheUtil.resolveConstructor(entityClass);
+      final Constructor<?> ctor = ReflectionMetadataCacheUtil.resolveConstructor(rowCtx.getEntityClass());
       final E instance = (E) ctor.newInstance();
+      final List<Field> targetFields = rowCtx.getTargetFields();
       for (int c = CommonConstant.ZERO; c < targetFields.size(); c = c + CommonConstant.ONE) {
-        populateSingleField(instance, targetFields, tokens, c);
+        populateSingleField(
+            BulkImportRowContextDto.<E>builder()
+                .instance(instance).targetFields(targetFields).tokens(tokens).index(c).build());
       }
-      validEntities.add(instance);
+      rowCtx.getValidEntities().add(instance);
     } catch (final Exception ex) {
-      final BatchRowErrorDto rowError =
+      rowCtx.getParseErrors().add(
           BatchRowErrorDto.builder()
-              .rowIndex(rowNumber)
-              .fieldName(CommonConstant.FIELD_PAYLOAD)
-              .errorCode(ErrorConstant.ERR_VALIDATION_FAILED)
-              .errorMessage(ex.getMessage())
-              .build();
-      parseErrors.add(rowError);
+              .rowIndex(rowCtx.getIndex()).fieldName(CommonConstant.FIELD_PAYLOAD)
+              .errorCode(ErrorConstant.ERR_VALIDATION_FAILED).errorMessage(ex.getMessage()).build());
     }
   }
 
@@ -158,26 +132,20 @@ public final class CsvDataImportHelper {
    * Populates a single attribute value on target entity instance.
    *
    * @param <E> entity type
-   * @param instance entity instance
-   * @param targetFields fields
-   * @param tokens parsed cell tokens
-   * @param colIndex column index
+   * @param cellCtx cell population context descriptor
    */
-  public <E> void populateSingleField(
-      final E instance,
-      final List<Field> targetFields,
-      final List<String> tokens,
-      final int colIndex) {
-    if (colIndex >= tokens.size()) {
+  public <E> void populateSingleField(final BulkImportRowContextDto<E> cellCtx) {
+    final int colIndex = cellCtx.getIndex();
+    if (colIndex >= cellCtx.getTokens().size()) {
       return;
     }
-    final Field field = targetFields.get(colIndex);
+    final Field field = cellCtx.getTargetFields().get(colIndex);
     if (Objects.isNull(field)) {
       return;
     }
-    final String rawCell = tokens.get(colIndex);
+    final String rawCell = cellCtx.getTokens().get(colIndex);
     final Object convertedValue = convertValueToFieldType(rawCell, field.getType());
-    setFieldValue(instance, field, convertedValue);
+    setFieldValue(cellCtx.getInstance(), field, convertedValue);
   }
 
   /**

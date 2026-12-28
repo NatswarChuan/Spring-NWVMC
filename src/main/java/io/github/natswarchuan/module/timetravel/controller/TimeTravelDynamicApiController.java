@@ -12,6 +12,7 @@ import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.core.annotation.AutoVariable;
 import io.github.natswarchuan.module.timetravel.constant.TimeTravelConstant;
 import io.github.natswarchuan.module.timetravel.dto.HistoricalEntitySnapshotDto;
+import io.github.natswarchuan.module.timetravel.dto.TimeTravelReconstructionRequestDto;
 import io.github.natswarchuan.module.timetravel.helper.EntityTimeTravelReconstructionHelper;
 import io.github.natswarchuan.module.timetravel.helper.TimeTravelSnapshotQueryHelper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -109,7 +110,13 @@ public class TimeTravelDynamicApiController {
     } else {
       snapshot =
           timeTravelHelper.reconstructStateAtTimestamp(
-              id, entityName, new HashMap<>(), new ArrayList<>(), targetInstant);
+              TimeTravelReconstructionRequestDto.builder()
+                  .entityId(id)
+                  .entityName(entityName)
+                  .currentState(new HashMap<>())
+                  .auditRecords(new ArrayList<>())
+                  .asOf(targetInstant)
+                  .build());
     }
     log.info(
         TimeTravelConstant.LOG_RECONSTRUCTION_COMPLETE,

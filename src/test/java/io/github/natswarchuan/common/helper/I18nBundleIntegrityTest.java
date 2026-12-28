@@ -108,6 +108,26 @@ public class I18nBundleIntegrityTest {
    */
   public void assertParameterizedFormatClean(
       final String bundleName, final String key, final String template) {
+    if (template.contains("''")) {
+      assertThat(template)
+          .withFailMessage(() -> "Literal double apostrophe '' detected for " + key + " in " + bundleName)
+          .doesNotContain("''");
+    }
+    if (bundleName.equals("messages_fr.properties")) {
+      assertThat(template)
+          .withFailMessage(() -> "Raw ASCII apostrophe detected for " + key + " in " + bundleName)
+          .doesNotContain("'");
+    }
+    if (bundleName.equals("messages_it.properties")) {
+      assertThat(template)
+          .withFailMessage(() -> "Raw ASCII apostrophe detected for " + key + " in " + bundleName)
+          .doesNotContain("'");
+    }
+    if (bundleName.equals("messages_tr.properties")) {
+      assertThat(template)
+          .withFailMessage(() -> "Raw ASCII apostrophe detected for " + key + " in " + bundleName)
+          .doesNotContain("'");
+    }
     final List<String> indices = extractPlaceholderIndices(template);
     if (indices.isEmpty()) {
       return;
@@ -121,11 +141,6 @@ public class I18nBundleIntegrityTest {
           .withFailMessage(
               () -> "Uninterpolated {1} placeholder for key=" + key + " in " + bundleName)
           .doesNotContain("{1}");
-    }
-    if (template.contains("'")) {
-      assertThat(formatted)
-          .withFailMessage(() -> "Unescaped apostrophe stripped by MessageFormat for " + key + " in " + bundleName)
-          .contains("'");
     }
   }
 
@@ -162,11 +177,14 @@ public class I18nBundleIntegrityTest {
     final String frNotFound =
         messageHelper.getMessageForLocale(
             "error.resource.not.found", new String[] {"Order", "123"}, Locale.FRENCH);
-    assertThat(frNotFound).contains("l'identifiant").contains("Order").contains("123");
+    assertThat(frNotFound).contains("l\u2019identifiant").contains("Order").contains("123");
     final String itCb =
         messageHelper.getMessageForLocale(
             "error.service.circuit.breaker.open", new String[] {"Catalog"}, Locale.ITALIAN);
-    assertThat(itCb).contains("L'interruttore").contains("Catalog");
+    assertThat(itCb).contains("L\u2019interruttore").contains("Catalog");
+    final String frAria =
+        messageHelper.getMessageForLocale("studio.aria.url", new String[0], Locale.FRENCH);
+    assertThat(frAria).contains("d\u2019acc\u00e8s").doesNotContain("''");
 
     final String plIdem =
         messageHelper.getMessageForLocale(
@@ -180,6 +198,50 @@ public class I18nBundleIntegrityTest {
         messageHelper.getMessageForLocale(
             "error.resource.conflict", new String[] {"sku", "already exists"}, Locale.ENGLISH);
     assertThat(conflictMsg).contains("sku").contains("already exists");
+
+    final org.springframework.context.support.ResourceBundleMessageSource hostSource =
+        new org.springframework.context.support.ResourceBundleMessageSource();
+    hostSource.setBasename("i18n/messages");
+    hostSource.setDefaultEncoding(StandardCharsets.UTF_8.name());
+    hostSource.setAlwaysUseMessageFormat(true);
+    final MessageHelper hostAware = new MessageHelper(hostSource);
+    final String hostFr =
+        hostAware.getMessageForLocale(
+            "error.resource.not.found", new String[] {"Order", "456"}, Locale.FRENCH);
+    assertThat(hostFr).contains("l\u2019identifiant").contains("Order").contains("456");
+    final String hostFrAria =
+        hostAware.getMessageForLocale("studio.aria.url", new String[0], Locale.FRENCH);
+    assertThat(hostFrAria).contains("d\u2019acc\u00e8s").doesNotContain("''");
+  }
+
+  @Test
+  @DisplayName("Every studio.* key defined in DevStudioI18nConstant exists in base bundle")
+  public void everyStudioConstantKeyExistsInBaseBundle() throws IOException {
+    final Path basePath = Paths.get("src", "main", "resources", "i18n", "messages.properties");
+    final Properties baseProps = loadBundleProperties(basePath);
+    final Path studioConst =
+        Paths.get(
+            "src",
+            "main",
+            "java",
+            "io",
+            "github",
+            "natswarchuan",
+            "module",
+            "studio",
+            "constant",
+            "DevStudioI18nConstant.java");
+    final String content = Files.readString(studioConst, StandardCharsets.UTF_8);
+    final Matcher matcher = Pattern.compile("\"(studio\\.[a-z0-9._-]+)\"").matcher(content);
+    while (matcher.find()) {
+      final String key = matcher.group(1);
+      if (key.endsWith(".")) {
+        continue;
+      }
+      assertThat(baseProps.containsKey(key))
+          .withFailMessage(() -> "Missing studio i18n key in messages.properties: " + key)
+          .isTrue();
+    }
   }
 
   /**

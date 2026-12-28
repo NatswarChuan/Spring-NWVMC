@@ -120,17 +120,17 @@ public final class WebSocketHandshakeInterceptorUtil {
       return WebSocketStompConfigProxyUtil.handleProxyObjectMethod(
           request, WebSocketStompConstant.CLASS_HANDSHAKE_INTERCEPTOR);
     }
-    if (Objects.equals(method.getName(), WebSocketStompConstant.METHOD_BEFORE_HANDSHAKE)) {
-      final Object req = WebSocketStompConfigProxyUtil.extractFirstArgument(request.getArgs());
-      final boolean authorized =
-          WebSocketSecurityUtil.isHandshakeAuthorized(
-              req, request.getProperties(), request.getJwtHelper());
-      if (authorized) {
-        WebSocketStompSessionUtil.populateHandshakeAttributes(
-            req, request.getArgs(), request.getJwtHelper());
-      }
-      return Boolean.valueOf(authorized);
+    if (!Objects.equals(method.getName(), WebSocketStompConstant.METHOD_BEFORE_HANDSHAKE)) {
+      return null;
     }
-    return null;
+    final Object req = WebSocketStompConfigProxyUtil.extractFirstArgument(request.getArgs());
+    final boolean authorized =
+        WebSocketSecurityUtil.isHandshakeAuthorized(
+            req, request.getProperties(), request.getJwtHelper());
+    if (authorized) {
+      WebSocketStompSessionUtil.populateHandshakeAttributes(
+          req, request.getArgs(), request.getJwtHelper());
+    }
+    return Boolean.valueOf(authorized);
   }
 }

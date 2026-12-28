@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EscapeHatchTemplateConstant;
 import io.github.natswarchuan.common.util.LambdaAccessorUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -26,20 +27,12 @@ public final class ControllerEjectionMergeUtil {
 
   /** Appends {@code applyMutableFields(existing)} preserving audit/version/deleted/ID fields. */
   public static void appendApplyMutableFieldsMapper(
-      final StringBuilder sb,
-      final Class<?> entityClass,
-      final String entityName,
-      final List<Field> fields) {
+      final StringBuilder sb, final EjectionTemplateContextDto context) {
+    final Class<?> entityClass = context.getEntityClass();
+    final String entityName = context.getEntityName();
+    final List<Field> fields = context.getFields();
     if (hasToBuilderMethod(entityClass, fields)) {
-      sb.append(
-          String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_MERGE_BUILDER_HEADER, entityName));
-      for (final Field field : fields) {
-        if (isMutableDtoField(field)) {
-          sb.append(
-              String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_LINE, field.getName()));
-        }
-      }
-      sb.append(EscapeHatchTemplateConstant.TEMPLATE_DTO_MERGE_BUILDER_FOOTER);
+      appendBuilderMergeLines(sb, entityName, fields);
       return;
     }
     sb.append(
@@ -50,6 +43,20 @@ public final class ControllerEjectionMergeUtil {
       }
     }
     sb.append(EscapeHatchTemplateConstant.TEMPLATE_DTO_MERGE_SETTER_FOOTER);
+  }
+
+  /** Appends builder-based merge field lines preserving immutable audit and ID attributes. */
+  public static void appendBuilderMergeLines(
+      final StringBuilder sb, final String entityName, final List<Field> fields) {
+    sb.append(
+        String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_MERGE_BUILDER_HEADER, entityName));
+    for (final Field field : fields) {
+      if (isMutableDtoField(field)) {
+        sb.append(
+            String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_LINE, field.getName()));
+      }
+    }
+    sb.append(EscapeHatchTemplateConstant.TEMPLATE_DTO_MERGE_BUILDER_FOOTER);
   }
 
   /** Appends a single {@code existing.setX(this.x)} line when a matching setter exists. */

@@ -11,6 +11,7 @@ import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.response.ValidationErrorDetail;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.github.natswarchuan.exception.BaseBusinessException;
+import io.github.natswarchuan.exception.dto.LocalizedErrorRequestDto;
 import io.github.natswarchuan.module.security.util.SecurityErrorResponseUtil;
 import java.util.HashMap;
 import java.util.List;
@@ -85,20 +86,15 @@ public final class ExceptionResponseFactoryUtil {
   /**
    * Builds a localized HTTP error {@code ResponseEntity} with {@code X-Request-ID} trace header.
    *
-   * @param messageHelper i18n message helper
-   * @param statusCode HTTP status code
-   * @param errorCode i18n error code key
-   * @param fallbackMessage default message if translation is unavailable
+   * @param request localized error request descriptor
    * @return bridged HTTP response entity
    */
-  public static Object buildLocalizedErrorEntity(
-      final MessageHelper messageHelper,
-      final int statusCode,
-      final String errorCode,
-      final String fallbackMessage) {
+  public static Object buildLocalizedErrorEntity(final LocalizedErrorRequestDto request) {
     final ApiResponse<Void> payload =
-        buildLocalizedErrorPayload(messageHelper, errorCode, fallbackMessage);
-    return SpringRuntimeBridge.createResponseEntity(statusCode, payload.getTraceId(), payload);
+        buildLocalizedErrorPayload(
+            request.getMessageHelper(), request.getErrorCode(), request.getFallbackMessage());
+    return SpringRuntimeBridge.createResponseEntity(
+        request.getStatusCode(), payload.getTraceId(), payload);
   }
 
   /**

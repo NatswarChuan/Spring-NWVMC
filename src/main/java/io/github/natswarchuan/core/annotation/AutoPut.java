@@ -9,7 +9,6 @@ import java.lang.annotation.Target;
 /**
  * Pure Java PUT endpoint annotation replacing {@code @PutMapping}.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

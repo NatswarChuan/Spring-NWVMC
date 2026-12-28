@@ -55,17 +55,24 @@ public final class FileStorageControllerGuardUtil {
    */
   public static void assertPreUploadSizeWithinLimit(
       final ControllerToApiProperties frameworkProperties, final long declaredSizeBytes) {
-    long maxBytes = StorageConstant.DEFAULT_MAX_FILE_SIZE_BYTES;
-    if (Objects.nonNull(frameworkProperties)) {
-      final FileStorageProperties storageProps = frameworkProperties.getStorage();
-      if (Objects.nonNull(storageProps)) {
-        maxBytes = storageProps.getMaxFileSize();
-      }
+    final long maxBytes = resolveConfiguredMaxBytes(frameworkProperties);
+    if (maxBytes <= CommonConstant.ZERO_LONG) {
+      return;
     }
-    if (maxBytes > CommonConstant.ZERO_LONG) {
-      if (declaredSizeBytes > maxBytes) {
-        throw new StoragePayloadLimitExceededException(declaredSizeBytes, maxBytes);
-      }
+    if (declaredSizeBytes > maxBytes) {
+      throw new StoragePayloadLimitExceededException(declaredSizeBytes, maxBytes);
     }
+  }
+
+  /** Reads configured storage max upload bytes or returns the default constant. */
+  public static long resolveConfiguredMaxBytes(final ControllerToApiProperties props) {
+    if (Objects.isNull(props)) {
+      return StorageConstant.DEFAULT_MAX_FILE_SIZE_BYTES;
+    }
+    final FileStorageProperties storageProps = props.getStorage();
+    if (Objects.isNull(storageProps)) {
+      return StorageConstant.DEFAULT_MAX_FILE_SIZE_BYTES;
+    }
+    return storageProps.getMaxFileSize();
   }
 }

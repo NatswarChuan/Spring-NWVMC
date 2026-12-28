@@ -28,62 +28,42 @@ public final class LocalDiskFileUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /**
-   * Resolves the relative storage path combining subfolder and stored file name.
-   *
-   * @param subFolder normalized subfolder
-   * @param storedFileName stored file name
-   * @return relative storage path
-   */
-  public static String resolveStorageRelativePath(
-      final String subFolder, final String storedFileName) {
+  /** Resolves the relative storage path combining subfolder and stored file name. */
+  public static String resolveStorageRelativePath(final String subFolder, final String storedFileName) {
     if (subFolder.isEmpty()) {
       return storedFileName;
     }
     return subFolder + CommonConstant.SLASH_SEPARATOR + storedFileName;
   }
-
-  /**
-   * Resolves effective presigned URL TTL in seconds.
-   *
-   * @param requestedSeconds requested expiration seconds
-   * @return positive TTL in seconds
-   */
+  /** Resolves effective presigned URL TTL in seconds clamped within {@code [1, 3600]}. */
   public static long resolveEffectiveTtlSeconds(final long requestedSeconds) {
-    if (requestedSeconds > CommonConstant.ZERO_LONG) {
-      return requestedSeconds;
+    if (requestedSeconds <= CommonConstant.ZERO_LONG) {
+      return StorageConstant.DEFAULT_PRESIGNED_TTL_SECONDS;
     }
-    return StorageConstant.DEFAULT_PRESIGNED_TTL_SECONDS;
+    if (requestedSeconds > StorageConstant.MAX_PRESIGNED_TTL_SECONDS) {
+      return StorageConstant.MAX_PRESIGNED_TTL_SECONDS;
+    }
+    return requestedSeconds;
   }
-
-  /**
-   * Resolves effective HTTP method for presigned URL generation.
-   *
-   * @param requestedMethod requested HTTP verb
-   * @return resolved HTTP verb
-   */
+  /** Resolves and allowlists HTTP verb for presigned URLs ({@code GET} and {@code PUT} only). */
   public static String resolveEffectiveHttpMethod(final String requestedMethod) {
-    if (Objects.nonNull(requestedMethod)) {
-      return requestedMethod;
+    if (Objects.isNull(requestedMethod)) {
+      return CommonConstant.HTTP_METHOD_GET;
     }
-    return CommonConstant.HTTP_METHOD_GET;
+    final String normalized = requestedMethod.trim().toUpperCase(java.util.Locale.ROOT);
+    if (normalized.isEmpty()) {
+      return CommonConstant.HTTP_METHOD_GET;
+    }
+    if (!StorageConstant.ALLOWED_PRESIGNED_METHODS.contains(normalized)) {
+      throw new StorageException(CommonConstant.STR_GENERATE_PRESIGNED_URL, normalized, StorageConstant.ERR_STORAGE_CONFIG_INVALID);
+    }
+    return normalized;
   }
-
-  /**
-   * Resolves normalized absolute base directory configured in storage properties.
-   *
-   * @param properties storage configuration properties
-   * @return base directory {@link Path}
-   */
+  /** Resolves normalized absolute base directory configured in storage properties. */
   public static Path resolveBaseDirectory(final FileStorageProperties properties) {
     return Paths.get(properties.getLocal().getBaseDir()).toAbsolutePath().normalize();
   }
-
-  /**
-   * Ensures target directory exists, creating parent hierarchy when absent.
-   *
-   * @param dir target directory
-   */
+  /** Ensures target directory exists, creating parent hierarchy when absent. */
   public static void ensureDirectoryExists(final Path dir) {
     if (Files.exists(dir)) {
       return;
@@ -97,25 +77,59 @@ public final class LocalDiskFileUtil {
   }
 
   /**
-   * Reads raw bytes from upload request descriptor.
+   * Reads raw bytes from upload request descriptor enforcing an upper byte limit to prevent OOM.
    *
    * @param requestDto upload request
-   * @return byte array
+   * @return byte array within configured limit
    */
   public static byte[] resolveFileBytes(final FileUploadRequestDto requestDto) {
+    return resolveFileBytes(requestDto, StorageConstant.DEFAULT_MAX_FILE_SIZE_BYTES);
+  }
+
+  /** Reads raw bytes from upload request descriptor bounded to {@code maxFileSizeBytes}. */
+  public static byte[] resolveFileBytes(
+      final FileUploadRequestDto requestDto, final long maxFileSizeBytes) {
     if (Objects.nonNull(requestDto.getContentBytes())) {
+      assertWithinSizeLimit(requestDto.getContentBytes().length, maxFileSizeBytes, requestDto.getOriginalFileName());
       return requestDto.getContentBytes();
     }
     if (Objects.isNull(requestDto.getContentStream())) {
       return new byte[CommonConstant.ZERO];
     }
-    try (final InputStream stream = requestDto.getContentStream()) {
-      return stream.readAllBytes();
+    return readBoundedStreamBytes(
+        requestDto.getContentStream(), maxFileSizeBytes, requestDto.getOriginalFileName());
+  }
+
+  /** Reads stream bytes up to {@code maxFileSizeBytes + 1}, failing fast on overflow. */
+  public static byte[] readBoundedStreamBytes(
+      final InputStream stream, final long maxFileSizeBytes, final String fileName) {
+    try (final InputStream managed = stream;
+        final java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream()) {
+      final byte[] chunk = new byte[StorageConstant.STREAM_BUFFER_SIZE];
+      long total = CommonConstant.ZERO_LONG;
+      int read = managed.read(chunk);
+      while (read != -1) {
+        total = total + read;
+        assertWithinSizeLimit(total, maxFileSizeBytes, fileName);
+        buffer.write(chunk, CommonConstant.ZERO, read);
+        read = managed.read(chunk);
+      }
+      return buffer.toByteArray();
+    } catch (final StorageException storageEx) {
+      throw storageEx;
     } catch (final IOException ex) {
+      throw new StorageException(CommonConstant.STR_RESOLVE_FILE_BYTES, fileName, ex.getMessage());
+    }
+  }
+
+  /** Rejects byte counts exceeding configured maximum upload size. */
+  public static void assertWithinSizeLimit(
+      final long observedBytes, final long maxFileSizeBytes, final String fileName) {
+    if (observedBytes > maxFileSizeBytes) {
       throw new StorageException(
-          CommonConstant.STR_RESOLVE_FILE_BYTES,
-          requestDto.getOriginalFileName(),
-          ex.getMessage());
+          StorageConstant.ERR_STORAGE_PAYLOAD_TOO_LARGE,
+          fileName,
+          StorageConstant.ERR_STORAGE_PAYLOAD_TOO_LARGE);
     }
   }
 
@@ -213,18 +227,48 @@ public final class LocalDiskFileUtil {
     return storedFileName.substring(underscoreIndex + CommonConstant.ONE);
   }
 
-  /**
-   * Builds a non-deleted result descriptor when target file does not exist.
-   *
-   * @param fileIdentifier requested file identifier
-   * @return delete result marked {@code false}
-   */
+  /** Builds a non-deleted result descriptor when target file does not exist. */
   public static FileDeleteResultDto buildNotDeletedResult(final String fileIdentifier) {
     return FileDeleteResultDto.builder()
         .fileIdentifier(fileIdentifier)
         .deleted(false)
         .provider(StorageConstant.PROVIDER_LOCAL)
         .build();
+  }
+
+  /** Builds a validated local presigned URL response enforcing TTL bounds and method allowlist. */
+  public static io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto
+      buildLocalPresignedResponse(
+          final io.github.natswarchuan.module.storage.dto.LocalPresignedRequestDto req) {
+    final long ttl = resolveEffectiveTtlSeconds(req.getRequestedTtlSeconds());
+    final String method = resolveEffectiveHttpMethod(req.getRequestedMethod());
+    final String token = io.github.natswarchuan.common.util.UuidUtil.generateUuidV7String();
+    final String url =
+        req.getProperties().getLocal().getUrlPrefix()
+            + req.getFileIdentifier()
+            + CommonConstant.STR_SYMBOL_20
+            + StorageConstant.PARAM_TOKEN
+            + CommonConstant.STR_SYMBOL_18
+            + token
+            + CommonConstant.STR_SYMBOL_19
+            + StorageConstant.PARAM_EXPIRES
+            + CommonConstant.STR_SYMBOL_18
+            + ttl;
+    return io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto.builder()
+        .presignedUrl(url)
+        .fileIdentifier(req.getFileIdentifier())
+        .httpMethod(method)
+        .expiresAt(java.time.LocalDateTime.now().plusSeconds(ttl))
+        .expirationSeconds(ttl)
+        .build();
+  }
+
+  /** Computes forward-slash-normalized relative path inside base directory. */
+  public static String toNormalizedRelativePath(final Path baseDir, final Path filePath) {
+    return baseDir
+        .relativize(filePath)
+        .toString()
+        .replace(CommonConstant.CHAR_BACKSLASH, CommonConstant.SLASH_CHAR);
   }
 }
 

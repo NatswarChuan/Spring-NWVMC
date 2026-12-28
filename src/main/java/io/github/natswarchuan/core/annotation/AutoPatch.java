@@ -9,7 +9,6 @@ import java.lang.annotation.Target;
 /**
  * Pure Java PATCH endpoint annotation replacing {@code @PatchMapping}.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

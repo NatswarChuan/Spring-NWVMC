@@ -6,7 +6,7 @@ import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.exception.InvalidParameterException;
-import java.util.List;
+import io.github.natswarchuan.module.ai.dto.AiOperatorDetectionContextDto;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -72,16 +72,8 @@ public final class AiRegexPatternCacheUtil {
    */
   public static int normalizePageSize(
       final int requestedSize, final ControllerToApiProperties frameworkProperties) {
-    int defaultSize = CommonConstant.DEFAULT_PAGE_SIZE;
-    int maxSize = CommonConstant.MAX_PAGE_SIZE;
-    if (Objects.nonNull(frameworkProperties)) {
-      if (frameworkProperties.getDefaultPageSize() > CommonConstant.ZERO) {
-        defaultSize = frameworkProperties.getDefaultPageSize();
-      }
-      if (frameworkProperties.getMaxPageSize() > CommonConstant.ZERO) {
-        maxSize = frameworkProperties.getMaxPageSize();
-      }
-    }
+    final int defaultSize = resolveConfiguredDefaultPageSize(frameworkProperties);
+    final int maxSize = resolveConfiguredMaxPageSize(frameworkProperties);
     if (requestedSize <= CommonConstant.ZERO) {
       return defaultSize;
     }
@@ -91,47 +83,70 @@ public final class AiRegexPatternCacheUtil {
     return requestedSize;
   }
 
+  /** Reads positive default page size from properties or returns global constant fallback. */
+  public static int resolveConfiguredDefaultPageSize(final ControllerToApiProperties props) {
+    if (Objects.isNull(props)) {
+      return CommonConstant.DEFAULT_PAGE_SIZE;
+    }
+    if (props.getDefaultPageSize() > CommonConstant.ZERO) {
+      return props.getDefaultPageSize();
+    }
+    return CommonConstant.DEFAULT_PAGE_SIZE;
+  }
+
+  /** Reads positive maximum page size from properties or returns global constant fallback. */
+  public static int resolveConfiguredMaxPageSize(final ControllerToApiProperties props) {
+    if (Objects.isNull(props)) {
+      return CommonConstant.MAX_PAGE_SIZE;
+    }
+    if (props.getMaxPageSize() > CommonConstant.ZERO) {
+      return props.getMaxPageSize();
+    }
+    return CommonConstant.MAX_PAGE_SIZE;
+  }
+
   /**
    * Detects comparison or substring expressions for {@code lowerField} using cached patterns.
    *
-   * @param prompt normalized lowercase prompt
-   * @param lowerField lowercase field name
-   * @param field original field name
-   * @param filters collected filter criteria list
+   * @param context operator detection context carrying prompt, field names, and destination list
    */
-  public static void detectFieldOperators(
-      final String prompt,
-      final String lowerField,
-      final String field,
-      final List<FilterCriteriaDto> filters) {
+  public static void detectFieldOperators(final AiOperatorDetectionContextDto context) {
     final String boundedField =
         AiConstant.REGEX_WORD_BOUNDARY
-            + Pattern.quote(lowerField)
+            + Pattern.quote(context.getLowerField())
             + AiConstant.REGEX_WORD_BOUNDARY;
     detectSingleOperator(
-        prompt,
-        boundedField + CommonConstant.STR_S_GREATER_THAN_MORE_THAN_ABOVE_LON_H,
-        field,
-        FilterOperatorConstant.OP_GT,
-        filters);
+        AiOperatorDetectionContextDto.builder()
+            .prompt(context.getPrompt())
+            .fullRegex(boundedField + CommonConstant.STR_S_GREATER_THAN_MORE_THAN_ABOVE_LON_H)
+            .field(context.getField())
+            .operator(FilterOperatorConstant.OP_GT)
+            .filters(context.getFilters())
+            .build());
     detectSingleOperator(
-        prompt,
-        boundedField + CommonConstant.STR_S_LESS_THAN_UNDER_BELOW_NHO_HON_DUOI,
-        field,
-        FilterOperatorConstant.OP_LT,
-        filters);
+        AiOperatorDetectionContextDto.builder()
+            .prompt(context.getPrompt())
+            .fullRegex(boundedField + CommonConstant.STR_S_LESS_THAN_UNDER_BELOW_NHO_HON_DUOI)
+            .field(context.getField())
+            .operator(FilterOperatorConstant.OP_LT)
+            .filters(context.getFilters())
+            .build());
     detectSingleOperator(
-        prompt,
-        boundedField + CommonConstant.STR_S_EQUALS_IS_BANG_LA_S_A_Z_A_Z0_9,
-        field,
-        FilterOperatorConstant.OP_EQ,
-        filters);
+        AiOperatorDetectionContextDto.builder()
+            .prompt(context.getPrompt())
+            .fullRegex(boundedField + CommonConstant.STR_S_EQUALS_IS_BANG_LA_S_A_Z_A_Z0_9)
+            .field(context.getField())
+            .operator(FilterOperatorConstant.OP_EQ)
+            .filters(context.getFilters())
+            .build());
     detectSingleOperator(
-        prompt,
-        boundedField + CommonConstant.STR_S_CONTAINS_CONTAINING_LIKE_CHUA_CO_S,
-        field,
-        FilterOperatorConstant.OP_LIKE,
-        filters);
+        AiOperatorDetectionContextDto.builder()
+            .prompt(context.getPrompt())
+            .fullRegex(boundedField + CommonConstant.STR_S_CONTAINS_CONTAINING_LIKE_CHUA_CO_S)
+            .field(context.getField())
+            .operator(FilterOperatorConstant.OP_LIKE)
+            .filters(context.getFilters())
+            .build());
   }
 
   /** Returns {@code true} when {@code lowerField} appears as a standalone word inside {@code prompt}. */
@@ -146,26 +161,20 @@ public final class AiRegexPatternCacheUtil {
   /**
    * Matches a single regex pattern from cache and appends a criterion when matched.
    *
-   * @param prompt normalized prompt
-   * @param fullRegex compiled regex key
-   * @param field original entity field name
-   * @param operator filter operator constant
-   * @param filters destination criteria list
+   * @param context operator detection context carrying prompt, regex, field, operator, and list
    */
-  public static void detectSingleOperator(
-      final String prompt,
-      final String fullRegex,
-      final String field,
-      final String operator,
-      final List<FilterCriteriaDto> filters) {
-    final Matcher matcher = resolveOrCompilePattern(fullRegex).matcher(prompt);
+  public static void detectSingleOperator(final AiOperatorDetectionContextDto context) {
+    final Matcher matcher =
+        resolveOrCompilePattern(context.getFullRegex()).matcher(context.getPrompt());
     if (matcher.find()) {
-      filters.add(
-          FilterCriteriaDto.builder()
-              .fieldPath(field)
-              .operator(operator)
-              .rawValue(matcher.group(CommonConstant.ONE))
-              .build());
+      context
+          .getFilters()
+          .add(
+              FilterCriteriaDto.builder()
+                  .fieldPath(context.getField())
+                  .operator(context.getOperator())
+                  .rawValue(matcher.group(CommonConstant.ONE))
+                  .build());
     }
   }
 }

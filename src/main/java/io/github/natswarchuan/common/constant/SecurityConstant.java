@@ -191,6 +191,48 @@ public final class SecurityConstant {
   /** Stricter rate limit per second applied to authentication endpoints. */
   public static final int RATE_LIMIT_AUTH_PER_SECOND = 20;
 
+  /** HTTP response header declaring the configured rate-limit window cap. */
+  public static final String HEADER_RATE_LIMIT_LIMIT = "X-RateLimit-Limit";
+
+  /** Counter key prefix isolating authentication endpoint buckets by client IP. */
+  public static final String BUCKET_PREFIX_AUTH_IP = "auth:ip:";
+
+  /** Counter key prefix isolating general endpoint buckets by principal or client IP. */
+  public static final String BUCKET_PREFIX_GENERAL = "gen:";
+
+  /** Default authentication path prefixes using the stricter IP rate-limit bucket. */
+  public static final java.util.List<String> DEFAULT_RATE_LIMIT_AUTH_PREFIXES =
+      java.util.List.of("/api/v1/auth");
+
+  /** Default operational and documentation paths excluded from servlet HTTP rate limiting. */
+  public static final java.util.List<String> DEFAULT_RATE_LIMIT_EXCLUDED_PATHS =
+      java.util.List.of(
+          "/actuator/health", "/swagger-ui/**", "/v3/api-docs/**", "/system/studio/**");
+
+  /** Warning log emitted when servlet HTTP rate limiting is explicitly disabled. */
+  public static final String LOG_WARN_RATE_LIMIT_DISABLED =
+      "SECURITY WARNING: app.framework.security.rate-limit.enabled=false disables brute-force and DoS HTTP throttling.";
+
+  /** Warning log emitted when WebSocket query-parameter JWT authentication is enabled. */
+  public static final String LOG_WARN_WS_QUERY_TOKEN_ENABLED =
+      "SECURITY WARNING: app.framework.security.websocket-allow-query-token=true permits JWT tokens in URL query strings (prefer STOMP CONNECT Authorization header in production).";
+
+  /** Error message when {@code app.framework.security.rate-limit.general-per-second} is invalid. */
+  public static final String MSG_INVALID_RATE_LIMIT_CONFIG =
+      "Rate-limit configuration requires generalPerSecond >= 1, authPerSecond >= 1, and cacheMaxSize >= 1.";
+
+  /** Wildcard suffix for prefix-based rate-limit excluded path matching. */
+  public static final String ANT_WILDCARD_DOUBLE_STAR = "/**";
+
+  /** Semicolon delimiter introducing RFC 3986 path parameters (stripped during normalization). */
+  public static final char PATH_PARAM_DELIMITER = ';';
+
+  /** Maximum allowed length of inbound {@code X-Timezone} / {@code Time-Zone} header values. */
+  public static final int MAX_TIMEZONE_HEADER_LENGTH = 64;
+
+  /** Configuration property name for disabling rate limiting in startup warnings. */
+  public static final String STR_RATE_LIMIT_ENABLED = "rate-limit.enabled";
+
   /** HTTP Cache-Control header directive for secure non-cached responses. */
   public static final String HEADER_CACHE_CONTROL = "Cache-Control";
 

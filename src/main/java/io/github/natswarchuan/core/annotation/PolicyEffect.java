@@ -9,7 +9,6 @@ import java.lang.annotation.Target;
 /**
  * Marks the rule effect ({@code ALLOW} or {@code DENY}) inside a {@link SecurityPolicyEntity}.
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */

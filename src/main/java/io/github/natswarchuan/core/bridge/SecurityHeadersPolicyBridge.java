@@ -147,13 +147,27 @@ public final class SecurityHeadersPolicyBridge {
                 .paramTypes(new Class<?>[] {String.class})
                 .args(new Object[] {SecurityConstant.PERMISSIONS_POLICY})
                 .build()));
+    final String permMethodName = resolvePermissionsPolicyMethodName(headers, customizerClass);
     SecurityFilterChainBridge.invokeAccessibleMethod(
         ReflectiveInvocationRequestDto.builder()
             .target(headers)
-            .methodName(CommonConstant.STR_PERMISSIONS_POLICY)
+            .methodName(permMethodName)
             .paramTypes(new Class<?>[] {customizerClass})
             .args(new Object[] {permCustomizer})
             .build());
+  }
+
+  /** Prefers Boot 3.4+/3.5+ {@code permissionsPolicyHeader} before legacy {@code permissionsPolicy}. */
+  public static String resolvePermissionsPolicyMethodName(
+      final Object headers, final Class<?> customizerClass) {
+    if (java.util.Objects.nonNull(
+        ReflectionMetadataCacheUtil.resolveMethod(
+            headers.getClass(),
+            io.github.natswarchuan.common.constant.BatchCopyConstant.METHOD_PERMISSIONS_POLICY_HEADER,
+            customizerClass))) {
+      return io.github.natswarchuan.common.constant.BatchCopyConstant.METHOD_PERMISSIONS_POLICY_HEADER;
+    }
+    return CommonConstant.STR_PERMISSIONS_POLICY;
   }
 
   /**

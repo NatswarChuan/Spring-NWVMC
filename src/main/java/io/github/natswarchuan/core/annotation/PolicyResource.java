@@ -9,7 +9,6 @@ import java.lang.annotation.Target;
 /**
  * Marks the protected entity or resource name inside a {@link SecurityPolicyEntity}.
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */

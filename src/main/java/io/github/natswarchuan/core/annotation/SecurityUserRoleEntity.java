@@ -9,7 +9,6 @@ import java.lang.annotation.Target;
 /**
  * Declares a JPA entity storing dynamic subject-to-role assignments in the application database.
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */

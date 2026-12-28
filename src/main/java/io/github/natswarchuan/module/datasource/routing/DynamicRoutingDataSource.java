@@ -39,14 +39,21 @@ public class DynamicRoutingDataSource implements DataSource {
    */
   public void setTargetDataSources(final Map<Object, Object> targetDataSources) {
     final Map<Object, DataSource> concurrentTargets = new ConcurrentHashMap<>();
-    if (Objects.nonNull(targetDataSources)) {
-      for (final Map.Entry<Object, Object> entry : targetDataSources.entrySet()) {
-        if (entry.getValue() instanceof DataSource ds) {
-          concurrentTargets.put(entry.getKey(), ds);
-        }
+    populateTargetDataSources(concurrentTargets, targetDataSources);
+    this.targetDataSources = concurrentTargets;
+  }
+
+  /** Copies entries whose values are {@link DataSource} instances into the concurrent map. */
+  public void populateTargetDataSources(
+      final Map<Object, DataSource> destination, final Map<Object, Object> source) {
+    if (Objects.isNull(source)) {
+      return;
+    }
+    for (final Map.Entry<Object, Object> entry : source.entrySet()) {
+      if (entry.getValue() instanceof DataSource ds) {
+        destination.put(entry.getKey(), ds);
       }
     }
-    this.targetDataSources = concurrentTargets;
   }
 
   /**

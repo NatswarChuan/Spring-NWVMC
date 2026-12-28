@@ -100,15 +100,48 @@ public final class EventConstant {
   /** Database column name storing the earliest UTC timestamp for next retry attempt. */
   public static final String COL_OUTBOX_NEXT_RETRY_AT = "next_retry_at";
 
+  /** Database column name storing JPA optimistic-locking version on outbox rows. */
+  public static final String COL_OUTBOX_VERSION = "version";
+
+  /** Maximum character length persisted in {@code OutboxEvent.errorMessage}. */
+  public static final int MAX_ERROR_MESSAGE_LENGTH = 500;
+
+  /** Upper bound of sequential drain cycles executed per post-commit trigger. */
+  public static final int MAX_DRAIN_CYCLES_PER_TRIGGER = 10;
+
+  /** Parameter name carrying the expected worker lease identifier during fenced updates. */
+  public static final String PARAM_PUBLISHED_STATUS = "publishedStatus";
+
+  /** Parameter name carrying truncated dispatch error message during Phase 3 completion. */
+  public static final String PARAM_ERROR_MESSAGE = "errorMessage";
+
+  /** Parameter name carrying updated retry count during Phase 3 completion. */
+  public static final String PARAM_RETRY_COUNT = "retryCount";
+
+  /** Parameter name carrying next retry timestamp during Phase 3 completion. */
+  public static final String PARAM_NEXT_RETRY_AT = "nextRetryAt";
+
   /** Log message emitted once per batch when no outbox dispatchers are registered. */
   public static final String LOG_OUTBOX_NO_DISPATCHERS =
       "No OutboxEventDispatcherProvider beans registered; retaining outbox event {} as PENDING";
 
-  /** JPQL query selecting eligible PENDING or expired-lease PROCESSING outbox events. */
+  /** Log message emitted when a post-commit outbox drain throws an isolated error. */
+  public static final String LOG_OUTBOX_AFTER_COMMIT_ERROR =
+      "Isolated post-commit outbox drain failure (business tx already committed): {}";
+
+  /** Log message emitted when a fenced Phase-3 update detects lost lease ownership. */
+  public static final String LOG_OUTBOX_FENCED_MISS =
+      "Skipped Phase-3 outbox update for id={} because lease owner {} was superseded";
+
+  /** JPQL query selecting eligible PENDING or zombie/expired-lease PROCESSING rows with UUIDv7 HoL ordering. */
   public static final String JPQL_SELECT_ELIGIBLE_OUTBOX =
-      "SELECT o FROM OutboxEvent o WHERE (o.status = :status AND (o.nextRetryAt IS NULL OR o.nextRetryAt <= :now)) OR (o.status = :processingStatus AND o.lockedAt < :staleCutoff) ORDER BY o.createdAt ASC";
+      "SELECT o FROM OutboxEvent o WHERE ((o.status = :status AND (o.nextRetryAt IS NULL OR o.nextRetryAt <= :now)) OR (o.status = :processingStatus AND (o.lockedAt IS NULL OR o.lockedAt < :staleCutoff))) AND NOT EXISTS (SELECT older.id FROM OutboxEvent older WHERE older.aggregateType = o.aggregateType AND older.aggregateId = o.aggregateId AND older.status <> :publishedStatus AND older.id < o.id) ORDER BY o.id ASC";
 
   /** JPQL atomic claim update setting PROCESSING status, lease holder, and lease timestamp. */
   public static final String JPQL_CLAIM_OUTBOX_WITH_LEASE =
-      "UPDATE OutboxEvent o SET o.status = :newStatus, o.lockedBy = :lockedBy, o.lockedAt = :lockedAt WHERE o.id = :id AND (o.status = :status OR (o.status = :newStatus AND o.lockedAt < :staleCutoff))";
+      "UPDATE OutboxEvent o SET o.status = :newStatus, o.lockedBy = :lockedBy, o.lockedAt = :lockedAt WHERE o.id = :id AND (o.status = :status OR (o.status = :newStatus AND (o.lockedAt IS NULL OR o.lockedAt < :staleCutoff)))";
+
+  /** JPQL fenced Phase-3 completion update matching the worker lease owner to prevent stale overwrites. */
+  public static final String JPQL_FINISH_OUTBOX_WITH_LEASE =
+      "UPDATE OutboxEvent o SET o.status = :status, o.lockedBy = NULL, o.lockedAt = NULL, o.retryCount = :retryCount, o.nextRetryAt = :nextRetryAt, o.errorMessage = :errorMessage WHERE o.id = :id AND o.lockedBy = :lockedBy";
 }

@@ -20,13 +20,13 @@ import org.springframework.context.annotation.ImportRuntimeHints;
  * host {@code @ConditionalOnMissingBean} evaluations observe all framework beans cleanly while
  * respecting host overrides.
  *
- * @author NatswarChuan
  * @version 0.1.2
  * @since 2026-11-06
  */
 @AutoConfiguration(
     beforeName = {
       BridgeConstant.CLASS_JACKSON_AUTO_CONFIGURATION,
+      BridgeConstant.CLASS_AOP_AUTO_CONFIGURATION,
       BridgeConstant.CLASS_TASK_EXECUTION_AUTO_CONFIGURATION,
       BridgeConstant.CLASS_ERROR_MVC_AUTO_CONFIGURATION,
       BridgeConstant.CLASS_SECURITY_AUTO_CONFIGURATION

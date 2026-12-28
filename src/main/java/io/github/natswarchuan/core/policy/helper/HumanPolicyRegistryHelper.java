@@ -67,12 +67,7 @@ public final class HumanPolicyRegistryHelper {
     final io.github.natswarchuan.common.dto.HumanEntityPolicyEntryDto yamlEntry =
         findYamlPolicyEntry(entityClass);
     if (Objects.isNull(annotation)) {
-      if (Objects.isNull(yamlEntry)) {
-        return Optional.empty();
-      }
-      final HumanPolicyDefinitionDto parsedFromConfig = parseFromConfigEntry(entityClass, yamlEntry);
-      policyCache.put(entityClass, parsedFromConfig);
-      return Optional.of(parsedFromConfig);
+      return resolveYamlOnlyPolicy(entityClass, yamlEntry);
     }
     final HumanPolicyDefinitionDto fromAnnotation = parserHelper.parsePolicy(entityClass, annotation);
     if (Objects.isNull(yamlEntry)) {
@@ -83,6 +78,18 @@ public final class HumanPolicyRegistryHelper {
         mergeAnnotationAndYaml(fromAnnotation, parseFromConfigEntry(entityClass, yamlEntry), yamlEntry);
     policyCache.put(entityClass, merged);
     return Optional.of(merged);
+  }
+
+  /** Resolves and caches a YAML-only policy definition when no annotation is declared. */
+  public Optional<HumanPolicyDefinitionDto> resolveYamlOnlyPolicy(
+      final Class<?> entityClass,
+      final io.github.natswarchuan.common.dto.HumanEntityPolicyEntryDto yamlEntry) {
+    if (Objects.isNull(yamlEntry)) {
+      return Optional.empty();
+    }
+    final HumanPolicyDefinitionDto parsedFromConfig = parseFromConfigEntry(entityClass, yamlEntry);
+    policyCache.put(entityClass, parsedFromConfig);
+    return Optional.of(parsedFromConfig);
   }
 
   /** Looks up optional YAML policy entry matching {@code entityClass} simple name. */

@@ -6,11 +6,14 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 
 /**
- * Pure stateless IP-range classifier detecting loopback, RFC 1918, link-local, multicast, IPv6
- * Unique Local, IPv4-mapped IPv6, and RFC 6598 CGNAT addresses for SSRF protection.
+ * Pure stateless IP-range classifier blocking loopback, RFC 1918, unspecified ({@code 0.0.0.0/8}),
+ * link-local, multicast, benchmarking ({@code 198.18.0.0/15}), reserved ({@code 240.0.0.0/4}),
+ * IETF protocol ({@code 192.0.0.0/24}), TEST-NET ({@code 2001:db8::/32}), NAT64 ({@code
+ * 64:ff9b::/96}), 6to4 ({@code 2002::/16}), Teredo ({@code 2001::/32}), IPv6 ULA ({@code fc00::/7}),
+ * IPv4-mapped IPv6, and RFC 6598 CGNAT addresses for SSRF protection.
  *
  * @author NatswarChuan
- * @version 0.1.4
+ * @version 0.1.5
  * @since 2026-12-21
  */
 public final class WebhookIpRangeUtil {
@@ -19,7 +22,7 @@ public final class WebhookIpRangeUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /** Checks whether resolved IP targets internal, loopback, link-local, multicast, or ULA ranges. */
+  /** Checks whether resolved IP targets internal, loopback, reserved, or transition ranges. */
   public static boolean isRestrictedNetworkAddress(
       final InetAddress address, final boolean allowLoopback) {
     if (address.isAnyLocalAddress()) {
@@ -37,13 +40,129 @@ public final class WebhookIpRangeUtil {
     if (isDisallowedLoopbackAddress(address, allowLoopback)) {
       return true;
     }
+    if (isIpv4SpecialPurposeRange(address)) {
+      return true;
+    }
+    if (isIpv6SpecialPurposeRange(address)) {
+      return true;
+    }
+    return isIpv4MappedIpv6Restricted(address, allowLoopback);
+  }
+
+  /** Detects restricted IPv4 CIDR blocks beyond standard JDK predicates. */
+  public static boolean isIpv4SpecialPurposeRange(final InetAddress address) {
+    final byte[] raw = address.getAddress();
+    if (raw.length != WebhookConstant.IPV4_BYTE_LENGTH) {
+      return false;
+    }
+    final int o0 = raw[CommonConstant.ZERO] & WebhookConstant.BYTE_UNSIGNED_MASK;
+    final int o1 = raw[CommonConstant.ONE] & WebhookConstant.BYTE_UNSIGNED_MASK;
+    final int o2 = raw[CommonConstant.TWO] & WebhookConstant.BYTE_UNSIGNED_MASK;
+    if (o0 == CommonConstant.ZERO) {
+      return true;
+    }
+    if (o0 >= WebhookConstant.IPV4_RESERVED_FIRST_OCTET) {
+      return true;
+    }
+    if (isIpv4CgnatOctets(o0, o1)) {
+      return true;
+    }
+    if (isIpv4BenchmarkOctets(o0, o1)) {
+      return true;
+    }
+    return isIpv4IetfProtocolOctets(o0, o1, o2);
+  }
+
+  /** Checks RFC 6598 CGNAT ({@code 100.64.0.0/10}). */
+  public static boolean isIpv4CgnatOctets(final int o0, final int o1) {
+    if (o0 != WebhookConstant.CGNAT_FIRST_OCTET) {
+      return false;
+    }
+    return (o1 & WebhookConstant.CGNAT_SECOND_MASK) == WebhookConstant.CGNAT_SECOND_PREFIX;
+  }
+
+  /** Checks RFC 2544 benchmarking ({@code 198.18.0.0/15}). */
+  public static boolean isIpv4BenchmarkOctets(final int o0, final int o1) {
+    if (o0 != WebhookConstant.IPV4_BENCHMARK_FIRST_OCTET) {
+      return false;
+    }
+    return (o1 & WebhookConstant.IPV4_BENCHMARK_SECOND_MASK)
+        == WebhookConstant.IPV4_BENCHMARK_SECOND_PREFIX;
+  }
+
+  /** Checks RFC 6890 IETF protocol assignments ({@code 192.0.0.0/24}). */
+  public static boolean isIpv4IetfProtocolOctets(final int o0, final int o1, final int o2) {
+    if (o0 != WebhookConstant.IPV4_IETF_FIRST_OCTET) {
+      return false;
+    }
+    if (o1 != CommonConstant.ZERO) {
+      return false;
+    }
+    return o2 == CommonConstant.ZERO;
+  }
+
+  /** Detects restricted IPv6 ranges: ULA, NAT64, 6to4, Teredo, and documentation prefix. */
+  public static boolean isIpv6SpecialPurposeRange(final InetAddress address) {
     if (isIpv6UniqueLocalAddress(address)) {
       return true;
     }
-    if (isIpv4MappedIpv6Restricted(address, allowLoopback)) {
+    final byte[] raw = address.getAddress();
+    if (raw.length != WebhookConstant.IPV6_BYTE_LENGTH) {
+      return false;
+    }
+    if (isIpv6Nat64(raw)) {
       return true;
     }
-    return isIpv4CgnatAddress(address);
+    if (isIpv6TransitionPrefix(raw)) {
+      return true;
+    }
+    return isIpv6Documentation(raw);
+  }
+
+  /** Checks NAT64 well-known prefix ({@code 64:ff9b::/96}). */
+  public static boolean isIpv6Nat64(final byte[] raw) {
+    if ((raw[CommonConstant.ZERO] & WebhookConstant.BYTE_UNSIGNED_MASK) != WebhookConstant.IPV6_NAT64_B0) {
+      return false;
+    }
+    if ((raw[CommonConstant.ONE] & WebhookConstant.BYTE_UNSIGNED_MASK) != WebhookConstant.IPV6_NAT64_B1) {
+      return false;
+    }
+    if ((raw[CommonConstant.TWO] & WebhookConstant.BYTE_UNSIGNED_MASK) != WebhookConstant.IPV6_NAT64_B2) {
+      return false;
+    }
+    return (raw[CommonConstant.THREE] & WebhookConstant.BYTE_UNSIGNED_MASK) == WebhookConstant.IPV6_NAT64_B3;
+  }
+
+  /** Checks 6to4 ({@code 2002::/16}) and Teredo ({@code 2001:0000::/32}) transition prefixes. */
+  public static boolean isIpv6TransitionPrefix(final byte[] raw) {
+    if ((raw[CommonConstant.ZERO] & WebhookConstant.BYTE_UNSIGNED_MASK) != WebhookConstant.IPV6_GLOBAL_LEAD_BYTE) {
+      return false;
+    }
+    final int b1 = raw[CommonConstant.ONE] & WebhookConstant.BYTE_UNSIGNED_MASK;
+    if (b1 == WebhookConstant.IPV6_6TO4_B1) {
+      return true;
+    }
+    if (b1 != WebhookConstant.IPV6_2001_B1) {
+      return false;
+    }
+    if ((raw[CommonConstant.TWO] & WebhookConstant.BYTE_UNSIGNED_MASK) != CommonConstant.ZERO) {
+      return false;
+    }
+    return (raw[CommonConstant.THREE] & WebhookConstant.BYTE_UNSIGNED_MASK) == CommonConstant.ZERO;
+  }
+
+  /** Checks RFC 3849 IPv6 documentation prefix ({@code 2001:db8::/32}). */
+  public static boolean isIpv6Documentation(final byte[] raw) {
+    if ((raw[CommonConstant.ZERO] & WebhookConstant.BYTE_UNSIGNED_MASK) != WebhookConstant.IPV6_GLOBAL_LEAD_BYTE) {
+      return false;
+    }
+    if ((raw[CommonConstant.ONE] & WebhookConstant.BYTE_UNSIGNED_MASK) != WebhookConstant.IPV6_2001_B1) {
+      return false;
+    }
+    if ((raw[CommonConstant.TWO] & WebhookConstant.BYTE_UNSIGNED_MASK) != WebhookConstant.IPV6_DOC_B2) {
+      return false;
+    }
+    return (raw[CommonConstant.THREE] & WebhookConstant.BYTE_UNSIGNED_MASK) == WebhookConstant.IPV6_DOC_B3;
   }
 
   /** Unwraps IPv4-mapped IPv6 addresses ({@code ::ffff:0:0/96}) and validates embedded IPv4 bytes. */
@@ -111,12 +230,8 @@ public final class WebhookIpRangeUtil {
     if (raw.length != WebhookConstant.IPV4_BYTE_LENGTH) {
       return false;
     }
-    final int firstOctet = raw[CommonConstant.ZERO] & WebhookConstant.BYTE_UNSIGNED_MASK;
-    if (firstOctet != WebhookConstant.CGNAT_FIRST_OCTET) {
-      return false;
-    }
-    final int secondOctet = raw[CommonConstant.ONE] & WebhookConstant.BYTE_UNSIGNED_MASK;
-    return (secondOctet & WebhookConstant.CGNAT_SECOND_MASK)
-        == WebhookConstant.CGNAT_SECOND_PREFIX;
+    return isIpv4CgnatOctets(
+        raw[CommonConstant.ZERO] & WebhookConstant.BYTE_UNSIGNED_MASK,
+        raw[CommonConstant.ONE] & WebhookConstant.BYTE_UNSIGNED_MASK);
   }
 }

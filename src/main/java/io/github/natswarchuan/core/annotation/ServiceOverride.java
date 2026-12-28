@@ -15,7 +15,6 @@ import java.lang.annotation.Target;
  * deleteById}) with full Spring dependency injection while retaining zero-boilerplate auto-dispatch
  * for all remaining endpoints on the controller contract.
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */
@@ -27,7 +26,7 @@ public @interface ServiceOverride {
   /**
    * Custom service bean class handling the overridden endpoint.
    *
-   * @return target service class or {@link Void#class} when resolved by bean name
+   * @return target service class or {@code Void.class} when resolved by bean name
    */
   Class<?> targetBean() default Void.class;
 

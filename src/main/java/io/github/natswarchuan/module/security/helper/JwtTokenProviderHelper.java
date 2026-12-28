@@ -57,9 +57,8 @@ public final class JwtTokenProviderHelper {
   }
 
   /**
-   * Resolves the active HMAC signing secret from bound security properties or framework fallback.
-   *
-   * @return non-blank JWT HMAC secret string
+   * Resolves the active HMAC signing secret from bound security properties or rejects explicitly
+   * configured blank/whitespace secrets fail-closed.
    */
   public String resolveActiveJwtSecret() {
     final SecurityPolicyProperties security = this.frameworkProperties.getSecurity();
@@ -71,7 +70,8 @@ public final class JwtTokenProviderHelper {
       return SecurityConstant.DEFAULT_JWT_SECRET;
     }
     if (configuredSecret.isBlank()) {
-      return SecurityConstant.DEFAULT_JWT_SECRET;
+      throw new io.github.natswarchuan.exception.InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_WEAK_JWT_SECRET);
     }
     return configuredSecret;
   }
@@ -240,13 +240,22 @@ public final class JwtTokenProviderHelper {
   }
 
   /**
-   * Extracts an authenticated {@link EnterpriseUserPrincipal} from a signed JWT token string.
+   * Extracts an authenticated {@link EnterpriseUserPrincipal} enforcing {@code exp} expiration.
    *
    * @param token JWT token string
    * @return parsed {@link EnterpriseUserPrincipal} instance
    */
   public EnterpriseUserPrincipal extractPrincipal(final String token) {
     final Claims claims = parseTokenClaims(token);
+    final Date expiration = claims.getExpiration();
+    if (Objects.isNull(expiration)) {
+      throw new io.github.natswarchuan.exception.UnauthorizedBusinessException(
+          SecurityConstant.MSG_JWT_EXPIRED);
+    }
+    if (expiration.getTime() < System.currentTimeMillis()) {
+      throw new io.github.natswarchuan.exception.UnauthorizedBusinessException(
+          SecurityConstant.MSG_JWT_EXPIRED);
+    }
     return buildPrincipalFromClaims(claims);
   }
 

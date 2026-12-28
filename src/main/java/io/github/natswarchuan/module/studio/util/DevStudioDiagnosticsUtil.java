@@ -77,11 +77,27 @@ public final class DevStudioDiagnosticsUtil {
       return;
     }
     final String activeLang = DevStudioTemplateUtil.resolveActiveLanguageTag(messageHelper);
-    final String direction = DevStudioHeadUtil.resolveDirection(activeLang);
     final List<String> missingKeys = snapshotMissingI18nKeys();
+    final String lblMissing =
+        DevStudioTemplateUtil.msg(
+            messageHelper,
+            DevStudioI18nConstant.KEY_DIAG_MISSING,
+            DevStudioI18nConstant.DEF_DIAG_MISSING);
+    sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_OPEN);
+    appendDiagLocaleAndDirection(sb, messageHelper, activeLang);
+    appendMissingKeysSummary(sb, missingKeys, lblMissing);
+    sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_CLOSE);
+  }
+
+  /** Appends escaped locale, text direction, and bundle-count badges to the diagnostics bar. */
+  public static void appendDiagLocaleAndDirection(
+      final StringBuilder sb, final MessageHelper messageHelper, final String activeLang) {
+    final String direction = DevStudioHeadUtil.resolveDirection(activeLang);
     final String lblLocale =
         DevStudioTemplateUtil.msg(
-            messageHelper, DevStudioI18nConstant.KEY_DIAG_LOCALE, DevStudioI18nConstant.DEF_DIAG_LOCALE);
+            messageHelper,
+            DevStudioI18nConstant.KEY_DIAG_LOCALE,
+            DevStudioI18nConstant.DEF_DIAG_LOCALE);
     final String lblDir =
         DevStudioTemplateUtil.msg(
             messageHelper, DevStudioI18nConstant.KEY_DIAG_DIR, DevStudioI18nConstant.DEF_DIAG_DIR);
@@ -90,14 +106,7 @@ public final class DevStudioDiagnosticsUtil {
             messageHelper,
             DevStudioI18nConstant.KEY_DIAG_BUNDLES,
             DevStudioI18nConstant.DEF_DIAG_BUNDLES);
-    final String lblMissing =
-        DevStudioTemplateUtil.msg(
-            messageHelper,
-            DevStudioI18nConstant.KEY_DIAG_MISSING,
-            DevStudioI18nConstant.DEF_DIAG_MISSING);
-
-    sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_OPEN)
-        .append(DevStudioHtmlMarkupConstant.DIAG_BAR_LOCALE_PREFIX)
+    sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_LOCALE_PREFIX)
         .append(DevStudioHeadUtil.escapeHtml(lblLocale))
         .append(DevStudioHtmlMarkupConstant.DIAG_BAR_LABEL_VALUE_OPEN)
         .append(DevStudioHeadUtil.escapeHtml(activeLang))
@@ -108,8 +117,6 @@ public final class DevStudioDiagnosticsUtil {
         .append(DevStudioHtmlMarkupConstant.DIAG_BAR_DIR_PREFIX)
         .append(DevStudioHeadUtil.escapeHtml(lblBundles))
         .append(DevStudioHtmlMarkupConstant.DIAG_BAR_LOCALES_VALUE);
-    appendMissingKeysSummary(sb, missingKeys, lblMissing);
-    sb.append(DevStudioHtmlMarkupConstant.DIAG_BAR_CLOSE);
   }
 
   /**

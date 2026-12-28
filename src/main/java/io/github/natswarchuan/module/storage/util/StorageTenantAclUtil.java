@@ -5,6 +5,7 @@ import io.github.natswarchuan.config.properties.FileStorageProperties;
 import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.github.natswarchuan.module.storage.constant.StorageConstant;
+import io.github.natswarchuan.module.storage.dto.LocalTenantAclCheckDto;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -68,20 +69,17 @@ public final class StorageTenantAclUtil {
   }
 
   /** Verifies that a resolved local file path stays strictly beneath the active tenant directory. */
-  public static void assertLocalPathInTenantNamespace(
-      final FileStorageProperties properties,
-      final Path baseDirectory,
-      final Path resolvedFilePath,
-      final String fileIdentifier) {
-    final String tenant = resolveActiveNamespace(properties);
+  public static void assertLocalPathInTenantNamespace(final LocalTenantAclCheckDto check) {
+    final String tenant = resolveActiveNamespace(check.getProperties());
     if (Objects.isNull(tenant)) {
       return;
     }
-    final Path tenantRoot = baseDirectory.toAbsolutePath().normalize().resolve(tenant).normalize();
-    final Path normalizedTarget = resolvedFilePath.toAbsolutePath().normalize();
+    final Path tenantRoot =
+        check.getBaseDirectory().toAbsolutePath().normalize().resolve(tenant).normalize();
+    final Path normalizedTarget = check.getResolvedFilePath().toAbsolutePath().normalize();
     if (!normalizedTarget.startsWith(tenantRoot)) {
       throw new AccessDeniedBusinessException(
-          StorageTenantAclUtil.class.getSimpleName(), fileIdentifier);
+          StorageTenantAclUtil.class.getSimpleName(), check.getFileIdentifier());
     }
   }
 

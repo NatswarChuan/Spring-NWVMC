@@ -7,7 +7,9 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
+import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
 import io.github.natswarchuan.module.realtime.websocket.constant.WebSocketStompConstant;
+import io.github.natswarchuan.module.realtime.websocket.dto.WebSocketHandshakeProxyRequestDto;
 import io.github.natswarchuan.module.realtime.websocket.util.WebSocketSecurityUtil;
 import io.github.natswarchuan.module.realtime.websocket.util.WebSocketStompChannelAuthUtil;
 import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
@@ -33,18 +35,28 @@ public class WebSocketStompConfig {
 
   private final ControllerToApiProperties frameworkProperties;
   private final JwtTokenProviderHelper jwtTokenProviderHelper;
+  private final EntityMetadataIntrospectorHelper entityMetadataIntrospectorHelper;
 
   /** Backward-compatible constructor for standalone WebSocket configuration tests. */
   public WebSocketStompConfig() {
-    this(null, null);
+    this(null, null, null);
   }
 
-  /** Primary DI constructor applying configured WebSocket origin patterns and JWT handshakes. */
+  /** Backward-compatible 2-arg constructor applying origins and JWT handshakes. */
   public WebSocketStompConfig(
       final ControllerToApiProperties frameworkProperties,
       final JwtTokenProviderHelper jwtTokenProviderHelper) {
+    this(frameworkProperties, jwtTokenProviderHelper, null);
+  }
+
+  /** Primary DI constructor enforcing origin, JWT handshake, and STOMP entity-topic RBAC. */
+  public WebSocketStompConfig(
+      final ControllerToApiProperties frameworkProperties,
+      final JwtTokenProviderHelper jwtTokenProviderHelper,
+      final EntityMetadataIntrospectorHelper entityMetadataIntrospectorHelper) {
     this.frameworkProperties = frameworkProperties;
     this.jwtTokenProviderHelper = jwtTokenProviderHelper;
+    this.entityMetadataIntrospectorHelper = entityMetadataIntrospectorHelper;
   }
 
   /**
@@ -115,7 +127,21 @@ public class WebSocketStompConfig {
    * @param registration Spring {@code ChannelRegistration} instance
    */
   public void configureClientInboundChannel(final Object registration) {
+    final java.util.function.Function<String, Class<?>> resolver = buildEntityResolver();
     WebSocketStompChannelAuthUtil.attachChannelAuthInterceptor(
-        registration, this.frameworkProperties, this.jwtTokenProviderHelper);
+        registration,
+        WebSocketHandshakeProxyRequestDto.builder()
+            .properties(this.frameworkProperties)
+            .jwtHelper(this.jwtTokenProviderHelper)
+            .entityResolver(resolver)
+            .build());
+  }
+
+  /** Builds optional entity class resolver from injected metadata introspector. */
+  public java.util.function.Function<String, Class<?>> buildEntityResolver() {
+    if (Objects.isNull(this.entityMetadataIntrospectorHelper)) {
+      return null;
+    }
+    return this.entityMetadataIntrospectorHelper::resolveEntityClassByName;
   }
 }

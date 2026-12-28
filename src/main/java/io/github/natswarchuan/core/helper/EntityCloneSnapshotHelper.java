@@ -41,13 +41,7 @@ public final class EntityCloneSnapshotHelper {
       return null;
     }
     log.debug(LogConstant.START_METHOD, LogConstant.OP_CLONE_SNAPSHOT);
-    final E unwrapped = (E) JpaProxyUnwrapUtil.unwrapIfProxy(source);
-    final Class<E> entityClass = (Class<E>) JpaProxyUnwrapUtil.resolveRealEntityClass(unwrapped);
-    if (Objects.isNull(entityClass)) {
-      return unwrapped;
-    }
-    final E copy = instantiateEmptyInstance(entityClass);
-    copyAllDeclaredFields(entityClass, unwrapped, copy);
+    final E copy = io.github.natswarchuan.module.security.util.FieldDetachedCopyUtil.createDetachedCopy(source);
     log.debug(LogConstant.FINISH_METHOD, LogConstant.OP_CLONE_SNAPSHOT);
     return copy;
   }

@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.PolicyConstant;
 import io.github.natswarchuan.common.dto.HumanFieldMaskPolicyDto;
 import io.github.natswarchuan.common.dto.HumanPolicyDefinitionDto;
 import io.github.natswarchuan.common.dto.HumanPolicySummaryDto;
+import io.github.natswarchuan.common.dto.TextAndScannerContextDto;
 import io.github.natswarchuan.common.util.HumanLanguagePolicyTextUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.HumanPolicy;
@@ -182,7 +183,13 @@ public final class HumanLanguagePolicyParserHelper {
     }
     final Set<String> roles = new HashSet<>();
     for (final String sentence : securityText.split(PolicyConstant.REGEX_SENTENCE_DELIMITER)) {
-      HumanLanguagePolicyTextUtil.collectRolesFromSentence(sentence, keyword, altKeyword, roles);
+      HumanLanguagePolicyTextUtil.collectRolesFromSentence(
+          TextAndScannerContextDto.builder()
+              .text(sentence)
+              .keyword(keyword)
+              .altKeyword(altKeyword)
+              .roles(roles)
+              .build());
     }
     return roles;
   }

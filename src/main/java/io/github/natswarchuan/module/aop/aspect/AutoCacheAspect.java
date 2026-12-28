@@ -62,6 +62,9 @@ public class AutoCacheAspect {
     final String regionName = resolvePrimaryRegionName(autoCacheable.value());
     final String rawKey = evaluateKey(joinPoint, autoCacheable.key(), null);
     if (rawKey.isEmpty()) {
+      log.warn(
+          LogConstant.LOG_UNEXPECTED_EXCEPTION,
+          CommonConstant.OP_CACHE_ASPECT + CommonConstant.COLON_SEPARATOR + autoCacheable.key());
       return joinPoint.proceed();
     }
     final String key = SpringCacheTierOpsUtil.namespaceKeyWithTenant(rawKey);

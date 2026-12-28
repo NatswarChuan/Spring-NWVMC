@@ -40,12 +40,7 @@ public final class StartupFailureAnalysisUtil {
     return null;
   }
 
-  /**
-   * Evaluates a single throwable node against known Spring-NWVMC failure signatures.
-   *
-   * @param failure candidate throwable
-   * @return 2-element {@code [description, action]} array or {@code null}
-   */
+  /** Evaluates a single throwable node against known Spring-NWVMC failure signatures. */
   public static String[] inspectSingleThrowable(final Throwable failure) {
     if (failure instanceof InvalidConfigurationException) {
       return new String[] {
@@ -57,20 +52,16 @@ public final class StartupFailureAnalysisUtil {
     if (Objects.isNull(msg)) {
       return null;
     }
-    if (msg.contains(ErrorConstant.TOKEN_JWT_SECRET_PLACEHOLDER)) {
-      return new String[] {
-        ErrorConstant.DESC_MISSING_JWT_SECRET, ErrorConstant.ACTION_MISSING_JWT_SECRET
-      };
-    }
-    if (msg.contains(ErrorConstant.TOKEN_DB_PRIMARY_URL_PLACEHOLDER)) {
-      return new String[] {
-        ErrorConstant.DESC_MISSING_DB_PRIMARY_URL, ErrorConstant.ACTION_MISSING_DB_PRIMARY_URL
-      };
-    }
     if (msg.contains(ErrorConstant.TOKEN_CGLIB_FINAL_CLASS)) {
       return new String[] {
         ErrorConstant.DESC_CGLIB_FINAL_CLASS + msg, ErrorConstant.ACTION_CGLIB_FINAL_CLASS
       };
+    }
+    for (final java.util.Map.Entry<String, String[]> entry :
+        ErrorConstant.FAILURE_ANALYZER_HINTS.entrySet()) {
+      if (msg.contains(entry.getKey())) {
+        return entry.getValue();
+      }
     }
     return null;
   }

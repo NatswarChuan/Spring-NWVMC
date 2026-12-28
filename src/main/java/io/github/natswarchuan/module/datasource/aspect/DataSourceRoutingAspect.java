@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.AspectOrderConstant;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.annotation.OrderPriority;
 import io.github.natswarchuan.module.datasource.annotation.TargetDataSource;
+import io.github.natswarchuan.module.datasource.annotation.TargetDatabasePlatform;
 import io.github.natswarchuan.module.datasource.constant.DataSourceConstant;
 import io.github.natswarchuan.module.datasource.context.DataSourceContextHolder;
 import java.util.Objects;
@@ -59,6 +60,45 @@ public class DataSourceRoutingAspect {
       final ProceedingJoinPoint joinPoint, final TargetDataSource targetDataSource)
       throws Throwable {
     return executeWithTargetDataSource(joinPoint, targetDataSource);
+  }
+
+  /** Routes invocations annotated with {@link TargetDatabasePlatform}. */
+  @Around("@annotation(targetPlatform)")
+  public Object routeMethodPlatform(
+      final ProceedingJoinPoint joinPoint, final TargetDatabasePlatform targetPlatform)
+      throws Throwable {
+    return executeWithTargetKey(joinPoint, resolvePlatformKey(targetPlatform));
+  }
+
+  /** Routes invocations inside types annotated with {@link TargetDatabasePlatform}. */
+  @Around(
+      "@within(targetPlatform) &&"
+          + " !@annotation(io.github.natswarchuan.module.datasource.annotation.TargetDatabasePlatform) &&"
+          + " !@annotation(io.github.natswarchuan.module.datasource.annotation.TargetDataSource)")
+  public Object routeClassPlatform(
+      final ProceedingJoinPoint joinPoint, final TargetDatabasePlatform targetPlatform)
+      throws Throwable {
+    return executeWithTargetKey(joinPoint, resolvePlatformKey(targetPlatform));
+  }
+
+  /** Binds explicit routing key onto {@link DataSourceContextHolder} and restores afterwards. */
+  public Object executeWithTargetKey(
+      final ProceedingJoinPoint joinPoint, final String targetKey) throws Throwable {
+    final String previousKey = DataSourceContextHolder.peekDataSourceKey();
+    DataSourceContextHolder.setDataSourceKey(targetKey);
+    try {
+      return joinPoint.proceed();
+    } finally {
+      restorePreviousKey(previousKey);
+    }
+  }
+
+  /** Resolves datasource cluster key from {@link TargetDatabasePlatform} or PRIMARY fallback. */
+  public String resolvePlatformKey(final TargetDatabasePlatform annotation) {
+    if (Objects.nonNull(annotation)) {
+      return annotation.cluster();
+    }
+    return DataSourceConstant.DATASOURCE_PRIMARY;
   }
 
   /**

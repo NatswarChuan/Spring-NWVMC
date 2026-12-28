@@ -29,7 +29,6 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Helper executing numeric KPI aggregations, soft deletion/restoration, and derived queries.
- *
  * @author NatswarChuan
  */
 @Slf4j
@@ -104,44 +103,21 @@ public final class DynamicJpaEnterpriseOperationsHelper {
       final Class<E> entityClass,
       final String fieldPath,
       final DynamicQueryRequestDto queryRequest) {
-    log.info(
-        LogConstant.START_ENTITY_OPERATION,
-        LogConstant.OP_EXECUTE_NUMERIC_AGGREGATION,
-        entityClass.getSimpleName(),
-        fieldPath
-    );
+    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_EXECUTE_NUMERIC_AGGREGATION, entityClass.getSimpleName(), fieldPath);
     validateFieldPathNotBlank(fieldPath);
-    AnalyticsExportSecurityUtil.assertCallerCanViewField(
-        entityClass, fieldPath.trim(), fieldSecurityMaskingHelper);
-
+    AnalyticsExportSecurityUtil.assertCallerCanViewField(entityClass, fieldPath.trim(), fieldSecurityMaskingHelper);
     final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
     final CriteriaQuery<Tuple> cq = cb.createTupleQuery();
     final Root<E> root = cq.from(entityClass);
-
-    final List<Predicate> predicates = predicateBuilderHelper.buildAllPredicates(
-        cb,
-        root,
-        queryRequest
-    );
+    final List<Predicate> predicates = predicateBuilderHelper.buildAllPredicates(cb, root, queryRequest);
     final Path<?> targetPath = predicateBuilderHelper.resolveAttributePath(root, fieldPath.trim());
     final Expression<BigDecimal> decimalExpr = targetPath.as(BigDecimal.class);
     final Expression<Double> doubleExpr = targetPath.as(Double.class);
-
-    cq.multiselect(
-        cb.count(root),
-        cb.sum(decimalExpr),
-        cb.avg(doubleExpr),
-        cb.min(decimalExpr),
-        cb.max(decimalExpr)
-    ).where(predicates.toArray(new Predicate[CommonConstant.ZERO]));
-
+    cq.multiselect(cb.count(root), cb.sum(decimalExpr), cb.avg(doubleExpr), cb.min(decimalExpr), cb.max(decimalExpr))
+        .where(predicates.toArray(new Predicate[CommonConstant.ZERO]));
     final Tuple tuple = entityManager.createQuery(cq).getSingleResult();
     final AggregateResponseDto response = buildAggregateDtoFromTuple(fieldPath.trim(), tuple);
-    log.info(
-        LogConstant.FINISH_ENTITY_OPERATION,
-        LogConstant.OP_EXECUTE_NUMERIC_AGGREGATION,
-        entityClass.getSimpleName()
-    );
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_EXECUTE_NUMERIC_AGGREGATION, entityClass.getSimpleName());
     return response;
   }
 
@@ -193,6 +169,15 @@ public final class DynamicJpaEnterpriseOperationsHelper {
     }
     entityManager.remove(existing);
     entityManager.flush();
+  }
+
+  /** Delegates lifecycle-aware batch deletion to {@link io.github.natswarchuan.core.util.DynamicJpaBatchDeleteUtil}. */
+  public <E> void executeBatchDeleteWithHooks(
+      final Class<E> entityClass,
+      final List<UUID> ids,
+      final io.github.natswarchuan.core.dto.DynamicBatchDeleteContextDto context) {
+    io.github.natswarchuan.core.util.DynamicJpaBatchDeleteUtil.executeBatchDeleteWithHooks(
+        entityClass, ids, context);
   }
 
   /**

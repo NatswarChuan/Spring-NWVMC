@@ -9,7 +9,6 @@ import java.lang.annotation.Target;
 /**
  * Marks the unique role code field or getter inside a {@link SecurityRoleEntity} class.
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */

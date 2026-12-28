@@ -1,8 +1,12 @@
 package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.AotConstant;
-import io.github.natswarchuan.core.annotation.AutoRestController;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
+import io.github.natswarchuan.core.annotation.AutoRestController;
+import io.github.natswarchuan.core.annotation.AutoService;
+import io.github.natswarchuan.core.annotation.ServiceOverride;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
 import jakarta.persistence.MappedSuperclass;
@@ -80,6 +84,76 @@ public final class AotDiscoveryScanUtil {
               basePackage, Embeddable.class));
     }
     return entities;
+  }
+
+  /**
+   * Scans base packages for framework-managed host bean stereotypes ({@link AutoConfigurationBean},
+   * {@link AutoComponent}, {@link AutoService}).
+   *
+   * @param scanPackages base packages to inspect
+   * @return deduplicated managed bean classes
+   */
+  public static Set<Class<?>> discoverManagedHostBeans(final Set<String> scanPackages) {
+    final Set<Class<?>> beans = new LinkedHashSet<>();
+    for (final String basePackage : scanPackages) {
+      beans.addAll(
+          PureJavaClasspathScannerUtil.scanPackageForAnnotatedClasses(
+              basePackage, AutoConfigurationBean.class));
+      beans.addAll(
+          PureJavaClasspathScannerUtil.scanPackageForAnnotatedClasses(
+              basePackage, AutoComponent.class));
+      beans.addAll(
+          PureJavaClasspathScannerUtil.scanPackageForAnnotatedClasses(
+              basePackage, AutoService.class));
+    }
+    return beans;
+  }
+
+  /**
+   * Collects non-{@link Void} DTO and target bean classes declared on {@link AutoRestController}
+   * and {@link ServiceOverride} annotations.
+   *
+   * @param controllers discovered controller contracts
+   * @return deduplicated referenced DTO/override classes
+   */
+  public static Set<Class<?>> discoverControllerReferencedTypes(
+      final Set<Class<?>> controllers) {
+    final Set<Class<?>> referenced = new LinkedHashSet<>();
+    for (final Class<?> controller : controllers) {
+      addAutoRestDtoTypes(referenced, controller.getAnnotation(AutoRestController.class));
+      addServiceOverrideTarget(referenced, controller.getAnnotation(ServiceOverride.class));
+    }
+    return referenced;
+  }
+
+  /** Adds non-{@link Void} read/create/update DTO types from {@link AutoRestController}. */
+  public static void addAutoRestDtoTypes(
+      final Set<Class<?>> referenced, final AutoRestController annotation) {
+    if (Objects.isNull(annotation)) {
+      return;
+    }
+    addIfNonVoid(referenced, annotation.readDto());
+    addIfNonVoid(referenced, annotation.createDto());
+    addIfNonVoid(referenced, annotation.updateDto());
+  }
+
+  /** Adds non-{@link Void} target bean class from {@link ServiceOverride}. */
+  public static void addServiceOverrideTarget(
+      final Set<Class<?>> referenced, final ServiceOverride annotation) {
+    if (Objects.isNull(annotation)) {
+      return;
+    }
+    addIfNonVoid(referenced, annotation.targetBean());
+  }
+
+  /** Appends {@code candidate} to {@code target} when non-null and not {@link Void#TYPE}. */
+  public static void addIfNonVoid(final Set<Class<?>> target, final Class<?> candidate) {
+    if (Objects.isNull(candidate)) {
+      return;
+    }
+    if (!Objects.equals(candidate, Void.class)) {
+      target.add(candidate);
+    }
   }
 
   /**

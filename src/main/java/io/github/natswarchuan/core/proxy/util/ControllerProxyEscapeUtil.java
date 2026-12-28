@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.util.ControllerProxyContextUtil;
 import io.github.natswarchuan.common.util.DynamicResponseUtil;
 import io.github.natswarchuan.core.annotation.BusinessAction;
 import io.github.natswarchuan.core.helper.EscapeHatchDispatchHelper;
+import io.github.natswarchuan.core.proxy.dto.ProxyRouteDispatchContextDto;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
 import io.github.natswarchuan.core.util.EscapeHatchResolutionUtil;
 import java.lang.reflect.Method;
@@ -60,25 +61,23 @@ public final class ControllerProxyEscapeUtil {
   /**
    * Executes a resolved {@code default} interface override through Escape Hatch dispatch.
    *
-   * @param proxy dynamic proxy instance
-   * @param defaultMethod resolved default method
-   * @param args invocation arguments
-   * @param deps bundled runtime dependencies
+   * @param ctx route dispatch descriptor carrying proxy, default method, args, and dependencies
    * @return packaged response
    * @throws Throwable propagated from user-defined default implementation
    */
-  public static Object dispatchDefaultOverride(
-      final Object proxy,
-      final Method defaultMethod,
-      final Object[] args,
-      final ProxyInvocationDependenciesHelper deps)
+  public static Object dispatchDefaultOverride(final ProxyRouteDispatchContextDto ctx)
       throws Throwable {
-    final EscapeHatchDispatchHelper escapeHelper = deps.getEscapeHatchDispatchHelper();
+    final EscapeHatchDispatchHelper escapeHelper = ctx.getDeps().getEscapeHatchDispatchHelper();
     if (Objects.nonNull(escapeHelper)) {
-      return escapeHelper.invokeDefaultMethod(proxy, defaultMethod, args);
+      return escapeHelper.invokeDefaultMethod(ctx.getProxy(), ctx.getMethod(), ctx.getArgs());
     }
     return EscapeHatchResolutionUtil.invokeFallbackDefault(
-        proxy, defaultMethod, args, deps.getCustomEndpointInvokerHelper());
+        ProxyRouteDispatchContextDto.builder()
+            .proxy(ctx.getProxy())
+            .method(ctx.getMethod())
+            .args(ctx.getArgs())
+            .customInvoker(ctx.getDeps().getCustomEndpointInvokerHelper())
+            .build());
   }
 
   /**
@@ -108,7 +107,6 @@ public final class ControllerProxyEscapeUtil {
    * @param <A> argument type
    * @param <R> return type
    * @param proxy proxy instance
-   * @param label proxy descriptor label
    * @param args invocation arguments
    * @return standard object method result
    */

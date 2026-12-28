@@ -290,12 +290,7 @@ public class RoadmapUpgradesUnitTest {
     final String catResolved =
         aspect.resolveKnownEntityCacheKey(
             CacheConstant.SPEL_KEY_ENTITY_BY_ID, new Object[] {Category.class, sharedId}, null);
-    assertThat(prodResolved)
-        .isEqualTo(Product.class.getName() + CommonConstant.COLON_SEPARATOR + sharedId)
-        .isNotEqualTo(catResolved);
-    assertThat(
-            aspect.sanitizeResolvedSpelKey(
-                CacheConstant.SPEL_KEY_ENTITY_BY_ID, CacheConstant.SPEL_KEY_ENTITY_BY_ID))
-        .isEmpty();
+    assertThat(prodResolved).isEqualTo(Product.class.getName() + CommonConstant.COLON_SEPARATOR + sharedId).isNotEqualTo(catResolved);
+    assertThat(aspect.sanitizeResolvedSpelKey(CacheConstant.SPEL_KEY_ENTITY_BY_ID, CacheConstant.SPEL_KEY_ENTITY_BY_ID)).isEmpty();
   }
 }

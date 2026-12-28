@@ -181,12 +181,19 @@ public final class JpaAssociationReferenceUtil {
     if (Objects.isNull(managedRef)) {
       return;
     }
-    if (managedRef instanceof BaseAuditEntity managedAudit) {
-      if (Boolean.TRUE.equals(managedAudit.getDeleted())) {
-        throw new ResourceNotFoundException(targetClass.getSimpleName(), String.valueOf(targetId));
-      }
-    }
+    assertNotSoftDeletedReference(targetClass, managedRef, targetId);
     assertAssociationTenantAlignment(targetClass, managedRef);
+  }
+
+  /** Rejects soft-deleted {@link BaseAuditEntity} association references. */
+  public static void assertNotSoftDeletedReference(
+      final Class<?> targetClass, final Object managedRef, final Object targetId) {
+    if (!(managedRef instanceof BaseAuditEntity managedAudit)) {
+      return;
+    }
+    if (Boolean.TRUE.equals(managedAudit.getDeleted())) {
+      throw new ResourceNotFoundException(targetClass.getSimpleName(), String.valueOf(targetId));
+    }
   }
 
   /** Enforces {@link MultiTenant} boundaries when linking a managed FK association target. */
@@ -204,11 +211,12 @@ public final class JpaAssociationReferenceUtil {
       return;
     }
     final Object assocTenant = PureJavaBeanAccessorUtil.getPropertyValue(managedRef, tenantField);
+    if (Objects.isNull(assocTenant)) {
+      return;
+    }
     final String activeTenant = TenantContextHolder.getTenantId();
-    if (Objects.nonNull(assocTenant)) {
-      if (!Objects.equals(String.valueOf(assocTenant), activeTenant)) {
-        throw new AccessDeniedBusinessException(targetClass.getSimpleName(), tenantField);
-      }
+    if (!Objects.equals(String.valueOf(assocTenant), activeTenant)) {
+      throw new AccessDeniedBusinessException(targetClass.getSimpleName(), tenantField);
     }
   }
 

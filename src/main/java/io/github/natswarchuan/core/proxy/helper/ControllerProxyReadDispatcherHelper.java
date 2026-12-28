@@ -192,8 +192,8 @@ public final class ControllerProxyReadDispatcherHelper {
    * @param deps bundled runtime proxy dependencies
    * @return response wrapper
    */
-  public Object dispatchDetailOrTraversal(
-      final Class<?> entityClass,
+  public <E> Object dispatchDetailOrTraversal(
+      final Class<E> entityClass,
       final String methodName,
       final ProxyInvocationDependenciesHelper deps) {
     final Object[] args = ControllerProxyObjectUtil.resolveInvocationArgs();
@@ -214,7 +214,14 @@ public final class ControllerProxyReadDispatcherHelper {
       final HttpServletRequest request = resolveHttpServletRequest(args[CommonConstant.ONE]);
       final Map<String, String> queryParams = coerceToQueryParamMap(args[CommonConstant.TWO]);
       return ApiResponse.success(
-          deps.getNestedSubResourceTraversalHelper().traverseSubResources(entityClass, rootId, request, queryParams));
+          deps.getNestedSubResourceTraversalHelper()
+              .traverseSubResources(
+                  io.github.natswarchuan.subresource.dto.SubResourceTraversalRequestDto.<E>builder()
+                      .rootEntityClass(entityClass)
+                      .rootId(rootId)
+                      .request(request)
+                      .queryParams(queryParams)
+                      .build()));
     }
     final UUID targetId = (UUID) args[CommonConstant.ZERO];
     final Object found = fetchByIdWithOptionalExpand(entityClass, targetId, deps);

@@ -59,8 +59,7 @@ public final class DevStudioHtmlMarkupConstant {
   public static final String H2_CLOSE = "</h2>";
 
   /** Card endpoint badge opener. */
-  public static final String CARD_BADGE_OPEN =
-      "<span style=\"font-size:0.75rem;font-family:monospace;color:#10b981;background:rgba(16,185,129,0.1);padding:0.2rem 0.5rem;border-radius:4px;\">";
+  public static final String CARD_BADGE_OPEN = "<span class=\"studio-card-badge\">";
 
   /** Card badge closer tag. */
   public static final String SPAN_CLOSE = "</span>";
@@ -176,8 +175,9 @@ public final class DevStudioHtmlMarkupConstant {
   public static final String TEXTAREA_BODY_CLOSE =
       "\" style=\"width:97%;background:#030712;border:1px solid #334155;color:#e2e8f0;padding:0.6rem;border-radius:6px;font-family:monospace;font-size:0.85rem;\"></textarea>";
 
-  /** Output pre element opener. */
-  public static final String PRE_OUTPUT_OPEN = "<pre id=\"testOutput\" dir=\"ltr\">";
+  /** Output pre element opener with bidi plaintext and polite live-region announcements. */
+  public static final String PRE_OUTPUT_OPEN =
+      "<pre id=\"testOutput\" dir=\"auto\" aria-live=\"polite\">";
 
   /** Output pre element closer. */
   public static final String PRE_OUTPUT_CLOSE = "</pre>";
@@ -232,16 +232,16 @@ public final class DevStudioHtmlMarkupConstant {
   public static final String DIAG_BAR_LOCALE_PREFIX = "<span>";
 
   /** Mid markup separating localized label and value badge. */
-  public static final String DIAG_BAR_LABEL_VALUE_OPEN = ": <strong style=\"color:#38bdf8;\">";
+  public static final String DIAG_BAR_LABEL_VALUE_OPEN = ": <strong class=\"studio-diag-locale\">";
 
   /** Direction badge mid markup inside Studio i18n diagnostics strip. */
   public static final String DIAG_BAR_DIR_PREFIX = "</strong></span><span>";
 
   /** Direction value opener inside Studio i18n diagnostics strip. */
-  public static final String DIAG_BAR_DIR_VALUE_OPEN = ": <strong style=\"color:#a78bfa;\">";
+  public static final String DIAG_BAR_DIR_VALUE_OPEN = ": <strong class=\"studio-diag-dir\">";
 
   /** Supported locales badge suffix inside Studio i18n diagnostics strip. */
-  public static final String DIAG_BAR_LOCALES_VALUE = ": <strong style=\"color:#4ade80;\">20</strong></span>";
+  public static final String DIAG_BAR_LOCALES_VALUE = ": <strong class=\"studio-diag-count\">20</strong></span>";
 
   /** Zero missing keys indicator markup inside Studio i18n diagnostics strip. */
   public static final String DIAG_BAR_MISSING_ZERO_OPEN =
@@ -281,26 +281,42 @@ public final class DevStudioHtmlMarkupConstant {
   /** Accessible label attribute closing quote. */
   public static final String ATTR_ARIA_LABEL_CLOSE = "\"";
 
-  /** Stitch-verified WCAG AA responsive, dark/light, and 44px touch-target CSS overrides. */
+  /** Stitch-verified WCAG AA responsive, dark/light, focus-visible, and 44px touch-target CSS. */
   public static final String CSS_WCAG_RESPONSIVE_OVERRIDE =
       ".btn,button,select,input,textarea{min-height:44px;box-sizing:border-box;}"
+          + "a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #38bdf8;outline-offset:2px;}"
           + ".btn-primary{background:#047857 !important;color:#ffffff !important;}"
           + ".btn-primary:hover{background:#065f46 !important;}"
           + ".studio-touch{min-width:44px;min-height:44px;}"
+          + ".studio-card-title{font-weight:700;font-size:1.1rem;color:#ffffff;}"
+          + ".studio-tagline{font-size:0.8rem;color:#94a3b8;}"
+          + ".studio-card-badge{font-size:0.75rem;font-family:monospace;color:#34d399;background:rgba(16,185,129,0.14);padding:0.2rem 0.5rem;border-radius:4px;}"
+          + ".studio-card-path{font-family:monospace;font-size:0.8rem;color:#94a3b8;margin-bottom:0.85rem;}"
+          + ".studio-entity-count{font-size:0.82rem;font-family:monospace;color:#38bdf8;background:rgba(56,189,248,0.12);padding:0.18rem 0.55rem;border-radius:999px;vertical-align:middle;}"
+          + ".studio-jwt-status{font-size:0.8rem;color:#34d399;align-self:center;}"
+          + ".studio-diag-locale{color:#38bdf8;}"
+          + ".studio-diag-dir{color:#a78bfa;}"
+          + ".studio-diag-count{color:#4ade80;}"
           + ".studio-ok{color:#4ade80;}"
           + ".studio-warn{color:#fbbf24;}"
           + ".studio-warn-btn{border-color:#92400e;color:#fbbf24;}"
-          + "#testOutput{direction:ltr;text-align:left;unicode-bidi:isolate;font-family:monospace;overflow-x:auto;}"
+          + ".navbar{flex-wrap:wrap;gap:0.75rem;}"
+          + "#testOutput{unicode-bidi:plaintext;text-align:start;font-family:monospace;overflow-x:auto;}"
           + "@media (max-width:640px){.navbar{flex-direction:column;gap:0.75rem;align-items:stretch;}.grid{grid-template-columns:1fr;}#jwtTokenInput{width:100% !important;}}"
-          + "@media (prefers-color-scheme:light){body{background:#ffffff;color:#0f172a;}.navbar,.card,.tester-box,#studioI18nDiagBar{background:#ffffff !important;color:#0f172a !important;border-color:#cbd5e1 !important;}.btn-primary{background:#be185d !important;color:#ffffff !important;}.btn-secondary{background:#f1f5f9 !important;color:#0f172a !important;border-color:#94a3b8 !important;}.studio-ok{color:#166534;}.studio-warn,.studio-warn-btn{color:#92400e;border-color:#92400e;}pre,#testOutput,textarea,input{background:#f8fafc !important;color:#0f172a !important;border-color:#cbd5e1 !important;}p{color:#334155 !important;}}";
+          + "@media (prefers-color-scheme:light){body{background:#ffffff;color:#0f172a;}.navbar,.card,.tester-box,#studioI18nDiagBar{background:#ffffff !important;color:#0f172a !important;border-color:#cbd5e1 !important;}.btn-primary{background:#be185d !important;color:#ffffff !important;}.btn-secondary{background:#f1f5f9 !important;color:#0f172a !important;border-color:#94a3b8 !important;}.badge-online{color:#166534 !important;background:rgba(22,101,52,0.10) !important;border-color:rgba(22,101,52,0.35) !important;}.studio-card-title{color:#0f172a;}.studio-tagline{color:#334155;}.studio-card-badge{color:#166534;background:rgba(22,101,52,0.10);}.studio-card-path{color:#334155;}.studio-entity-count{color:#075985;background:rgba(7,89,133,0.10);}.studio-jwt-status,.studio-diag-count,.studio-ok{color:#166534;}.studio-diag-locale{color:#075985;}.studio-diag-dir{color:#6d28d9;}.studio-warn,.studio-warn-btn{color:#92400e;border-color:#92400e;}pre,#testOutput,textarea,input,select{background:#f8fafc !important;color:#0f172a !important;border-color:#cbd5e1 !important;}p{color:#334155 !important;}}";
 
   /** Dynamic section count badge opener inside Studio controllers heading. */
   public static final String SECTION_COUNT_BADGE_OPEN =
-      " <span id=\"studioEntityCount\" dir=\"ltr\" style=\"font-size:0.82rem;font-family:monospace;color:#38bdf8;background:rgba(56,189,248,0.12);padding:0.18rem 0.55rem;border-radius:999px;vertical-align:middle;\">";
+      " <span id=\"studioEntityCount\" dir=\"ltr\" class=\"studio-entity-count\">";
 
   /** Controller route monospace path div enforcing LTR isolation in RTL locales. */
-  public static final String CARD_PATH_OPEN =
-      "<div dir=\"ltr\" style=\"font-family:monospace;font-size:0.8rem;color:#94a3b8;margin-bottom:0.85rem;\">";
+  public static final String CARD_PATH_OPEN = "<div dir=\"ltr\" class=\"studio-card-path\">";
+
+  /** Main landmark opening tag replacing generic container div. */
+  public static final String TAG_MAIN_OPEN = "<main class=\"container\">";
+
+  /** Main landmark closing tag. */
+  public static final String TAG_MAIN_CLOSE = "</main>";
 
   /** Endpoint suffix for human-policy summary dynamic preset URL. */
   public static final String POLICY_SUMMARY_SUFFIX = "/policy-summary";
@@ -349,5 +365,40 @@ public final class DevStudioHtmlMarkupConstant {
 
   /** Closing HTML div for Developer Studio i18n telemetry diagnostics strip. */
   public static final String DIAG_BAR_CLOSE = "</div>";
+
+  /** Opening HTML div token replaced with semantic header element in navbar rendering. */
+  public static final String TAG_DIV_OPEN_SPACE = "<div ";
+
+  /** Semantic HTML header opening token replacing generic div wrapper. */
+  public static final String TAG_HEADER_OPEN_SPACE = "<header ";
+
+  /** Semantic HTML header closing tag. */
+  public static final String TAG_HEADER_CLOSE = "</header>";
+
+  /** Target blank attribute token replaced with noopener noreferrer hardening. */
+  public static final String ATTR_TARGET_BLANK = "target=\"_blank\"";
+
+  /** Hardened target blank attribute preventing reverse tabnabbing. */
+  public static final String ATTR_TARGET_BLANK_SAFE =
+      "target=\"_blank\" rel=\"noopener noreferrer\"";
+
+  /** Unicode line separator neutralized inside inline JS single-quoted string literals. */
+  public static final String RAW_LINE_SEPARATOR = "\u2028";
+
+  /** Escaped Unicode line separator inside inline JS literals. */
+  public static final String ESC_LINE_SEPARATOR = "\\u2028";
+
+  /** Unicode paragraph separator neutralized inside inline JS single-quoted string literals. */
+  public static final String RAW_PARAGRAPH_SEPARATOR = "\u2029";
+
+  /** Escaped Unicode paragraph separator inside inline JS literals. */
+  public static final String ESC_PARAGRAPH_SEPARATOR = "\\u2029";
+
+  /** Select element id token replaced with accessible aria-label markup. */
+  public static final String ATTR_HTTP_METHOD_SELECT_ID = "id=\"httpMethodSelect\"";
+
+  /** Select element id prefix with aria-label opener. */
+  public static final String ATTR_HTTP_METHOD_SELECT_ARIA_PREFIX =
+      "id=\"httpMethodSelect\" aria-label=\"";
 }
 

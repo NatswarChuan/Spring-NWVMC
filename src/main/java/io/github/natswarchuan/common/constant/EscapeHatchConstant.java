@@ -129,7 +129,7 @@ public final class EscapeHatchConstant {
   /** OpenAPI schema example package name for ejected artifacts. */
   public static final String EXAMPLE_PACKAGE_NAME = "com.example.api";
 
-  /** OpenAPI tag name for Developer Live Studio & Code Ejection endpoints. */
+  /** OpenAPI tag name for Developer Live Studio &amp; Code Ejection endpoints. */
   public static final String SWAGGER_TAG_STUDIO = "Developer Studio & Ejection";
 
   /** OpenAPI tag description for Developer Live Studio endpoints. */
@@ -139,6 +139,10 @@ public final class EscapeHatchConstant {
   /** Schema description for generatedFiles map field. */
   public static final String SCHEMA_FILES_MAP_DESC =
       "Ordered map of generated Java filenames to formatted source code";
+
+  /** Schema description for optional post-ejection migration checklist markdown. */
+  public static final String SCHEMA_MIGRATION_CHECKLIST_DESC =
+      "Post-ejection security, validation, and operational migration checklist in Markdown format";
 
   /** OpenAPI example value for ejected entity name. */
   public static final String EXAMPLE_ENTITY_NAME = "Product";

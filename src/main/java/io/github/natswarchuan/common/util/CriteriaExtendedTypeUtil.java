@@ -3,6 +3,8 @@ package io.github.natswarchuan.common.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.constant.FilterOperatorConstant;
+import io.github.natswarchuan.common.dto.CriteriaComparisonContextDto;
+import io.github.natswarchuan.common.dto.CriteriaOpContextDto;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
@@ -49,10 +51,11 @@ public final class CriteriaExtendedTypeUtil {
       return null;
     }
     for (final Object constant : constants) {
-      if (constant instanceof Enum<?> enumConst) {
-        if (enumConst.name().equalsIgnoreCase(rawValue)) {
-          return enumConst;
-        }
+      if (!(constant instanceof Enum<?> enumConst)) {
+        continue;
+      }
+      if (enumConst.name().equalsIgnoreCase(rawValue)) {
+        return enumConst;
       }
     }
     return null;
@@ -123,28 +126,22 @@ public final class CriteriaExtendedTypeUtil {
    * Builds an empty-safe SQL {@code IN} or {@code NOT IN} predicate so empty CSV lists never emit
    * malformed {@code IN ()} SQL syntax.
    *
-   * @param cb criteria builder
-   * @param path attribute path
-   * @param values comparable value list
-   * @param negated {@code true} for {@code NOT IN}, {@code false} for {@code IN}
+   * @param ctx criteria membership context carrying builder, path, values, and negation flag
    * @return resulting {@link Predicate}
    */
   @SuppressWarnings({CommonConstant.SUPPRESS_UNCHECKED, CommonConstant.SUPPRESS_RAWTYPES})
-  public static Predicate buildMembershipPredicate(
-      final CriteriaBuilder cb,
-      final Path path,
-      final List<?> values,
-      final boolean negated) {
-    if (Objects.isNull(values)) {
-      return emptyMembershipPredicate(cb, negated);
+  public static Predicate buildMembershipPredicate(final CriteriaOpContextDto ctx) {
+    final CriteriaBuilder cb = ctx.getCriteriaBuilder();
+    if (Objects.isNull(ctx.getValues())) {
+      return emptyMembershipPredicate(cb, ctx.isNegated());
     }
-    if (values.isEmpty()) {
-      return emptyMembershipPredicate(cb, negated);
+    if (ctx.getValues().isEmpty()) {
+      return emptyMembershipPredicate(cb, ctx.isNegated());
     }
-    if (negated) {
-      return cb.not(path.in(values));
+    if (ctx.isNegated()) {
+      return cb.not(ctx.getPath().in(ctx.getValues()));
     }
-    return path.in(values);
+    return ctx.getPath().in(ctx.getValues());
   }
 
   /** Returns conjunction for empty NOT IN or disjunction for empty IN clauses. */
@@ -161,14 +158,15 @@ public final class CriteriaExtendedTypeUtil {
    * {@code lte}, or default equality) for {@link Comparable} attributes.
    *
    * @param <Y> comparable attribute type
-   * @param cb criteria builder
-   * @param path target path
-   * @param operator filter operator
-   * @param value typed value
+   * @param ctx criteria comparison context holding builder, path, operator, and typed value
    * @return constructed {@link Predicate}
    */
   public static <Y extends Comparable<? super Y>> Predicate buildComparisonPredicate(
-      final CriteriaBuilder cb, final Path<Y> path, final String operator, final Y value) {
+      final CriteriaComparisonContextDto<Y> ctx) {
+    final CriteriaBuilder cb = ctx.getCriteriaBuilder();
+    final Path<Y> path = ctx.getPath();
+    final String operator = ctx.getOperator();
+    final Y value = ctx.getValue();
     if (Objects.equals(operator, FilterOperatorConstant.OP_NE)) {
       return cb.notEqual(path, value);
     }

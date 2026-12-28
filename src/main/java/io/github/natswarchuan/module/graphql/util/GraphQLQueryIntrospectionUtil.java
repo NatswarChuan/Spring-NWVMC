@@ -64,9 +64,6 @@ public final class GraphQLQueryIntrospectionUtil {
     }
     final String prefix = trimmed.substring(CommonConstant.ZERO, openIdx).trim();
     final String inner = trimmed.substring(openIdx + CommonConstant.ONE, closeIdx).trim();
-    if (!inner.contains(String.valueOf(GraphQLConstant.CHAR_OPEN_BRACE))) {
-      return trimmed;
-    }
     if (prefix.isEmpty()) {
       return inner;
     }
@@ -111,7 +108,7 @@ public final class GraphQLQueryIntrospectionUtil {
    */
   public static <V> String formatVariableLiteral(final V rawValue) {
     if (Objects.isNull(rawValue)) {
-      return CommonConstant.EMPTY_STRING;
+      return CommonConstant.STR_NULL;
     }
     if (rawValue instanceof Number) {
       return String.valueOf(rawValue);

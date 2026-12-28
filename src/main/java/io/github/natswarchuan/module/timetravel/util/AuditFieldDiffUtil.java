@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.timetravel.util;
 
 import io.github.natswarchuan.common.constant.AopConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.dto.AuditRecordBuildRequestDto;
 import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
 import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
 import io.github.natswarchuan.module.timetravel.constant.TimeTravelConstant;
@@ -12,7 +13,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.UUID;
 
 /**
  * Pure stateless builder synthesizing {@link EntityFieldDiffDto} entries and {@link
@@ -29,23 +29,18 @@ public final class AuditFieldDiffUtil {
   }
 
   /** Builds a complete {@link EntityAuditRecordDto} with computed field diffs. */
-  public static EntityAuditRecordDto buildAuditRecord(
-      final String entityName,
-      final UUID entityId,
-      final String action,
-      final String performedBy,
-      final Map<String, String> beforeState,
-      final Map<String, String> afterState) {
-    final List<EntityFieldDiffDto> diffs = computeFieldDiffs(action, beforeState, afterState);
+  public static EntityAuditRecordDto buildAuditRecord(final AuditRecordBuildRequestDto request) {
+    final List<EntityFieldDiffDto> diffs =
+        computeFieldDiffs(request.getAction(), request.getBeforeState(), request.getAfterState());
     String safeId = CommonConstant.EMPTY_STRING;
-    if (Objects.nonNull(entityId)) {
-      safeId = entityId.toString();
+    if (Objects.nonNull(request.getEntityId())) {
+      safeId = request.getEntityId().toString();
     }
     return EntityAuditRecordDto.builder()
-        .entityType(entityName)
+        .entityType(request.getEntityName())
         .entityId(safeId)
-        .action(action)
-        .performedBy(performedBy)
+        .action(request.getAction())
+        .performedBy(request.getPerformedBy())
         .timestamp(Instant.now().toString())
         .fieldDiffs(diffs)
         .build();
@@ -128,6 +123,21 @@ public final class AuditFieldDiffUtil {
                 .build());
       }
     }
+  }
+
+  /** Builds and records an audit entry enriched with resolved tenant and owner scope metadata. */
+  public static void recordScopedAudit(
+      final io.github.natswarchuan.module.timetravel.provider.AuditTrailStoreProvider store,
+      final EntityAuditRecordDto baseRecord,
+      final Map<String, String> scopeMeta) {
+    if (Objects.isNull(store)) {
+      return;
+    }
+    store.recordAudit(
+        baseRecord.toBuilder()
+            .tenantId(scopeMeta.get(io.github.natswarchuan.common.constant.BatchCopyConstant.FIELD_TENANT_ID))
+            .ownerId(scopeMeta.get(io.github.natswarchuan.common.constant.BatchCopyConstant.FIELD_OWNER_ID))
+            .build());
   }
 
   /** Reads a map entry safely when the map itself may be {@code null}. */

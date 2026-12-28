@@ -154,6 +154,7 @@ public final class EscapeHatchTemplateConstant {
   public static final String TEMPLATE_DTO_HEADER =
       "package %1$s;\n\n"
           + "import %2$s.%3$s;\n"
+          + "import com.fasterxml.jackson.annotation.JsonProperty;\n"
           + "import lombok.AllArgsConstructor;\n"
           + "import lombok.Builder;\n"
           + "import lombok.Getter;\n"
@@ -164,6 +165,22 @@ public final class EscapeHatchTemplateConstant {
           + "@NoArgsConstructor\n"
           + "@AllArgsConstructor\n"
           + "public class %3$sEjectedDto {\n\n";
+
+  /** Annotation marking read-only system, audit, tenant, and owner fields on ejected DTOs. */
+  public static final String ANNOTATION_READ_ONLY_FIELD =
+      "  @JsonProperty(access = JsonProperty.Access.READ_ONLY)\n";
+
+  /** Standalone migration checklist filename emitted with ejected artifacts. */
+  public static final String FILE_MIGRATION_CHECKLIST = "MIGRATION_CHECKLIST.md";
+
+  /** Markdown checklist reminding adopters to wire RBAC, tenant, and validation rules after ejection. */
+  public static final String TEMPLATE_MIGRATION_CHECKLIST =
+      "# Ejection Migration Checklist — %1$s\n\n"
+          + "1. Replace placeholder authorization with `@PreAuthorize` / Spring Security rules (fail-closed by default).\n"
+          + "2. Re-apply `@MultiTenant` tenant scoping and row-level ownership filters in `%1$sEjectedServiceImpl`.\n"
+          + "3. Verify `Page<%1$sEjectedDto>` pagination limits before exposing `GET %2$s` publicly.\n"
+          + "4. Confirm Jakarta validation annotations (`@NotNull`, `@NotBlank`, `@Size`) match domain rules.\n"
+          + "5. Remove unused `@AutoRestController` interface once cutover tests pass.\n";
 
   /** Line template declaring a typed field inside an ejected DTO. */
   public static final String TEMPLATE_DTO_FIELD = "  private %s %s;\n";
@@ -239,14 +256,55 @@ public final class EscapeHatchTemplateConstant {
   /** Annotation simple name indicating entity supports Lombok {@code toBuilder = true}. */
   public static final String METHOD_TO_BUILDER = "toBuilder";
 
-  /** Immutable audit/system fields excluded from {@code applyMutableFields} merge updates. */
+  /** Immutable audit/system/scope fields excluded from {@code applyMutableFields} merge updates. */
   public static final java.util.Set<String> PROTECTED_AUDIT_FIELDS =
       java.util.Set.of(
-          "id", "createdAt", "createdBy", "updatedAt", "updatedBy", "deleted", "version");
+          "id",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "updatedBy",
+          "deleted",
+          "version",
+          "tenantId",
+          "ownerId");
 
   /** Serial version UID field name ignored during DTO generation. */
   public static final String FIELD_SERIAL_VERSION_UID = "serialVersionUID";
 
   /** Synthetic JaCoCo/Kotlin field prefix ignored during DTO generation. */
   public static final String PREFIX_DOLLAR_SYNTHETIC = "$";
+
+  /** Package prefix identifying Jakarta Bean Validation constraint annotations. */
+  public static final String PREFIX_JAKARTA_CONSTRAINTS = "jakarta.validation.constraints.";
+
+  /** Annotation line indentation prefix inside generated standalone DTOs. */
+  public static final String PREFIX_INDENT_ANNOTATION = "  @";
+
+  /** Annotation attribute name skipped unless customized. */
+  public static final String ATTR_GROUPS = "groups";
+
+  /** Annotation attribute name skipped unless customized. */
+  public static final String ATTR_PAYLOAD = "payload";
+
+  /** Annotation attribute name skipped when using framework default message keys. */
+  public static final String ATTR_MESSAGE = "message";
+
+  /** Opening parenthesis for generated annotation parameters. */
+  public static final String ANN_OPEN_PAREN = "(";
+
+  /** Closing parenthesis for generated annotation parameters. */
+  public static final String ANN_CLOSE_PAREN = ")";
+
+  /** Comma separator between generated annotation attributes. */
+  public static final String ANN_ATTR_SEP = ", ";
+
+  /** Assignment token inside generated annotation attributes. */
+  public static final String ANN_ATTR_EQ = " = ";
+
+  /** Quoted string wrapper inside generated annotation attributes. */
+  public static final String ANN_QUOTE = "\"";
+
+  /** Newline token inside generated DTO source buffers. */
+  public static final String DTO_NEWLINE = "\n";
 }

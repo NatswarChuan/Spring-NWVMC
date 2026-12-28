@@ -8,6 +8,7 @@ import io.github.natswarchuan.module.event.EntityCreatedEvent;
 import io.github.natswarchuan.module.event.EntityDeletedEvent;
 import io.github.natswarchuan.module.event.EntityStateChangedEvent;
 import io.github.natswarchuan.module.event.EntityUpdatedEvent;
+import io.github.natswarchuan.module.event.dto.StateChangeEventContextDto;
 import io.github.natswarchuan.testapp.entity.Product;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,13 @@ public class EntityEventPublisherHelperTest {
     eventPublisherHelper.publishDeleted(product, Product.class);
     then(eventPublisher).should().publishEvent(any(EntityDeletedEvent.class));
 
-    eventPublisherHelper.publishStateChanged(product, Product.class, "DRAFT", "PUBLISHED");
+    eventPublisherHelper.publishStateChanged(
+        StateChangeEventContextDto.<Product>builder()
+            .entity(product)
+            .entityClass(Product.class)
+            .fromState("DRAFT")
+            .toState("PUBLISHED")
+            .build());
     then(eventPublisher).should().publishEvent(any(EntityStateChangedEvent.class));
   }
 

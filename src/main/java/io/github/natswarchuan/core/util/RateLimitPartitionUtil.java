@@ -159,11 +159,12 @@ public final class RateLimitPartitionUtil {
     if (Objects.isNull(request)) {
       return null;
     }
-    if (trustForwardedHeaders) {
-      final String forwardedFor = request.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR);
-      if (isPresentText(forwardedFor)) {
-        return extractFirstForwardedIp(forwardedFor);
-      }
+    if (!trustForwardedHeaders) {
+      return request.getRemoteAddr();
+    }
+    final String forwardedFor = request.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR);
+    if (isPresentText(forwardedFor)) {
+      return extractFirstForwardedIp(forwardedFor);
     }
     return request.getRemoteAddr();
   }

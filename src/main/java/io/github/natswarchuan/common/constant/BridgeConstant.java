@@ -469,8 +469,69 @@ public final class BridgeConstant {
   /** Trace ID servlet filter bean name. */
   public static final String BEAN_TRACE_ID_FILTER_REGISTRATION = "traceIdFilterRegistrationBean";
 
+  /** Servlet filter exception handler registration bean name. */
+  public static final String BEAN_EXCEPTION_HANDLER_FILTER_REGISTRATION =
+      "servletFilterExceptionHandlerRegistrationBean";
+
+  /** Request timezone servlet filter registration bean name. */
+  public static final String BEAN_TIMEZONE_FILTER_REGISTRATION =
+      "requestTimeZoneFilterRegistrationBean";
+
+  /** HTTP rate limiting servlet filter registration bean name. */
+  public static final String BEAN_RATE_LIMIT_FILTER_REGISTRATION =
+      "rateLimitingFilterRegistrationBean";
+
   /** Trace ID filter internal name. */
   public static final String FILTER_NAME_TRACE_ID = "traceIdFilter";
+
+  /** Servlet filter exception handler internal name. */
+  public static final String FILTER_NAME_EXCEPTION_HANDLER = "servletFilterExceptionHandler";
+
+  /** Request timezone filter internal name. */
+  public static final String FILTER_NAME_TIMEZONE = "requestTimeZoneFilter";
+
+  /** HTTP rate limiting filter internal name. */
+  public static final String FILTER_NAME_RATE_LIMIT = "rateLimitingFilter";
+
+  /** Filter order for {@code ServletFilterExceptionHandler} right after {@code TraceIdFilter}. */
+  public static final int FILTER_ORDER_EXCEPTION_HANDLER = Integer.MIN_VALUE + 1;
+
+  /** Filter order for {@code RequestTimeZoneFilter} right after exception handler. */
+  public static final int FILTER_ORDER_TIMEZONE = Integer.MIN_VALUE + 2;
+
+  /** Filter order for {@code RateLimitingFilter} after Spring Security (-100) before MVC. */
+  public static final int FILTER_ORDER_RATE_LIMIT = -90;
+
+  /** Spring Boot AopAutoConfiguration class name for ordering beforeName. */
+  public static final String CLASS_AOP_AUTO_CONFIGURATION =
+      "org.springframework.boot.autoconfigure.aop.AopAutoConfiguration";
+
+  /** Fully qualified class name of Spring {@code LocalValidatorFactoryBean}. */
+  public static final String CLASS_LOCAL_VALIDATOR_FACTORY_BEAN =
+      "org.springframework.validation.beanvalidation.LocalValidatorFactoryBean";
+
+  /** Method name binding a {@code MessageSource} to {@code LocalValidatorFactoryBean}. */
+  public static final String METHOD_SET_VALIDATION_MESSAGE_SOURCE = "setValidationMessageSource";
+
+  /** Method name initializing {@code LocalValidatorFactoryBean} properties reflectively. */
+  public static final String METHOD_AFTER_PROPERTIES_SET = "afterPropertiesSet";
+
+  /** Fully qualified class name of Spring {@code SimpMessagingTemplate}. */
+  public static final String CLASS_SIMP_MESSAGING_TEMPLATE =
+      "org.springframework.messaging.simp.SimpMessagingTemplate";
+
+  /** Fully qualified class name of Jakarta {@code ServletException}. */
+  public static final String CLASS_SERVLET_EXCEPTION = "jakarta.servlet.ServletException";
+
+  /** Active host Environment reference captured during reflective properties binding. */
+  public static final java.util.concurrent.atomic.AtomicReference<Object> ACTIVE_ENVIRONMENT =
+      new java.util.concurrent.atomic.AtomicReference<>();
+
+  /** Method name extracting root cause from {@code ServletException}. */
+  public static final String METHOD_GET_ROOT_CAUSE = "getRootCause";
+
+  /** Method name checking whether a singleton already exists inside BeanFactory. */
+  public static final String STR_CONTAINS_SINGLETON_CHECK = "containsSingleton";
 
   /** Root wildcard URL pattern for servlet filters. */
   public static final String URL_PATTERN_ALL = "/*";
@@ -567,6 +628,10 @@ public final class BridgeConstant {
   /** Spring Boot SecurityAutoConfiguration class name for ordering beforeName. */
   public static final String CLASS_SECURITY_AUTO_CONFIGURATION =
       "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration";
+
+  /** Debug log emitted when optional reflective filter bean registration is skipped. */
+  public static final String LOG_FILTER_BEAN_REG_SKIPPED =
+      "Reflective FilterRegistrationBean registration skipped for {}: {}";
 
   /** Swagger OpenAPI bean class name for host bean back-off checks. */
   public static final String CLASS_OPENAPI = "io.swagger.v3.oas.models.OpenAPI";
@@ -750,6 +815,28 @@ public final class BridgeConstant {
   /** Warning log template when SpEL keys lack javac {@code -parameters} metadata. */
   public static final String LOG_SPEL_MISSING_PARAM_NAMES =
       "Method [{}] lacks '-parameters' debug metadata; SpEL cache/lock keys may evaluate poorly unless compiled with '-parameters'.";
+
+  /** Spring Boot annotation class name for {@code @SpringBootApplication}. */
+  public static final String CLASS_SPRING_BOOT_APPLICATION =
+      "org.springframework.boot.autoconfigure.SpringBootApplication";
+
+  /** Spring annotation class name for {@code @ComponentScan}. */
+  public static final String CLASS_COMPONENT_SCAN =
+      "org.springframework.context.annotation.ComponentScan";
+
+  /** Spring Boot annotation class name for {@code @EntityScan}. */
+  public static final String CLASS_ENTITY_SCAN =
+      "org.springframework.boot.autoconfigure.domain.EntityScan";
+
+  /** Annotation attribute name specifying string package lists. */
+  public static final String ATTR_BASE_PACKAGES = "basePackages";
+
+  /** Annotation attribute name specifying marker classes whose packages are scanned. */
+  public static final String ATTR_BASE_PACKAGE_CLASSES = "basePackageClasses";
+
+  /** Debug log when reflective LocalValidatorFactoryBean wiring is unavailable. */
+  public static final String LOG_VALIDATOR_BRIDGE_SKIPPED =
+      "Skipped reflective LocalValidatorFactoryBean MessageSource binding: {}";
 
   private BridgeConstant() {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);

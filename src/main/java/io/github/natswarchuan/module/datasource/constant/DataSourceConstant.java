@@ -26,7 +26,8 @@ public final class DataSourceConstant {
   public static final String SUFFIX_REPLICA_POOL = "-ReplicaPool";
 
   private DataSourceConstant() {
-    // Utility constant class
+    throw new UnsupportedOperationException(
+        io.github.natswarchuan.common.constant.CommonConstant.MSG_UTILITY_CLASS);
   }
 }
 

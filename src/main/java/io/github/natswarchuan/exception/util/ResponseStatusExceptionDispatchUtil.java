@@ -85,30 +85,51 @@ public final class ResponseStatusExceptionDispatchUtil {
    * @return non-blank reason text
    */
   public static String extractReason(final Throwable ex, final int statusCode) {
-    if (Objects.nonNull(ex)) {
-      try {
-        final Method getReason =
-            ReflectionMetadataCacheUtil.resolveMethod(
-                ex.getClass(), ErrorConstant.METHOD_GET_REASON);
-        if (Objects.nonNull(getReason)) {
-          final Object reason = getReason.invoke(ex);
-          if (reason instanceof String text) {
-            if (!text.isBlank()) {
-              return text;
-            }
-          }
-        }
-      } catch (final Exception ignored) {
-        // Fallback below
-      }
-      if (Objects.nonNull(ex.getMessage())) {
-        return ex.getMessage();
-      }
+    final String reflectiveReason = extractReflectiveReason(ex);
+    if (Objects.nonNull(reflectiveReason)) {
+      return reflectiveReason;
+    }
+    final String throwableMessage = extractThrowableMessage(ex);
+    if (Objects.nonNull(throwableMessage)) {
+      return throwableMessage;
     }
     final StandardHttpStatus resolved = StandardHttpStatus.resolve(statusCode);
     if (Objects.nonNull(resolved)) {
       return resolved.getReasonPhrase();
     }
     return ErrorConstant.MSG_INTERNAL_SERVER;
+  }
+
+  /** Extracts {@link Throwable#getMessage()} safely when throwable is non-null. */
+  public static String extractThrowableMessage(final Throwable ex) {
+    if (Objects.isNull(ex)) {
+      return null;
+    }
+    return ex.getMessage();
+  }
+
+  /** Reflectively extracts a non-blank {@code getReason()} text when available. */
+  public static String extractReflectiveReason(final Throwable ex) {
+    if (Objects.isNull(ex)) {
+      return null;
+    }
+    try {
+      final Method getReason =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              ex.getClass(), ErrorConstant.METHOD_GET_REASON);
+      if (Objects.isNull(getReason)) {
+        return null;
+      }
+      final Object reason = getReason.invoke(ex);
+      if (!(reason instanceof String text)) {
+        return null;
+      }
+      if (text.isBlank()) {
+        return null;
+      }
+      return text;
+    } catch (final Exception ignored) {
+      return null;
+    }
   }
 }

@@ -11,7 +11,6 @@ import java.lang.annotation.Target;
  *
  * <p>Replaces host {@code @Service} across framework internals.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

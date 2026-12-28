@@ -49,6 +49,7 @@ public final class AotRuntimeHintsUtil {
     final Set<String> scanPackages = resolveScanPackages();
     final int controllerCount = registerDiscoveredControllers(hints, scanPackages);
     final int entityCount = registerDiscoveredEntities(hints, scanPackages);
+    registerHostBeansAndReferencedTypes(hints, scanPackages);
     log.info(AotConstant.LOG_FINISH_REGISTER_HINTS, controllerCount, entityCount);
   }
 
@@ -64,7 +65,7 @@ public final class AotRuntimeHintsUtil {
   }
 
   /**
-   * Registers JDK dynamic proxy hints for all 18 infrastructure proxy interface tuples.
+   * Registers JDK dynamic proxy hints for all 21 infrastructure proxy interface tuples.
    *
    * @param hints target {@link RuntimeHints}
    * @param classLoader active class loader
@@ -160,7 +161,7 @@ public final class AotRuntimeHintsUtil {
    * Registers JDK proxy hint, interface methods, and referenced generic/method types for a controller.
    *
    * @param hints target {@link RuntimeHints}
-   * @param controllerType controller interface or class annotated with {@link AutoRestController}
+   * @param controllerType controller interface or class annotated with {@code @AutoRestController}
    */
   public static void registerControllerGraph(
       final RuntimeHints hints, final Class<?> controllerType) {
@@ -216,7 +217,7 @@ public final class AotRuntimeHintsUtil {
     AotTypeGraphHintsUtil.registerTypeGraphVisited(hints, type, visited);
   }
 
-  /** Handles {@link WildcardType}, {@link TypeVariable}, and {@link GenericArrayType} bounds. */
+  /** Handles {@code WildcardType}, {@code TypeVariable}, and {@code GenericArrayType} bounds. */
   public static void registerComplexTypeBounds(
       final RuntimeHints hints, final Type type, final Set<Type> visited) {
     AotTypeGraphHintsUtil.registerComplexTypeBounds(hints, type, visited);
@@ -239,14 +240,27 @@ public final class AotRuntimeHintsUtil {
       final RuntimeHints hints, final Set<String> scanPackages) {
     final Set<Class<?>> entities = AotDiscoveryScanUtil.discoverJpaTypes(scanPackages);
     for (final Class<?> entityClass : entities) {
-      registerFullReflectionHint(hints, entityClass);
+      registerTypeGraph(hints, entityClass);
     }
     return entities.size();
   }
 
+  /** Registers type-graph hints for host beans and DTO/override classes declared on controllers. */
+  public static void registerHostBeansAndReferencedTypes(
+      final RuntimeHints hints, final Set<String> scanPackages) {
+    for (final Class<?> beanClass : AotDiscoveryScanUtil.discoverManagedHostBeans(scanPackages)) {
+      registerTypeGraph(hints, beanClass);
+    }
+    final Set<Class<?>> controllers = AotDiscoveryScanUtil.discoverControllers(scanPackages);
+    for (final Class<?> refType :
+        AotDiscoveryScanUtil.discoverControllerReferencedTypes(controllers)) {
+      registerTypeGraph(hints, refType);
+    }
+  }
+
   /**
    * Reflectively reads {@link RuntimeHints} from an AOT {@code GenerationContext} and registers
-   * discovered controller and entity hints for host packages.
+   * discovered controller, entity, host bean, and DTO/override hints for host packages.
    *
    * @param generationContext Spring AOT generation context
    * @param basePackages discovered base packages
@@ -267,6 +281,7 @@ public final class AotRuntimeHintsUtil {
       if (rawHints instanceof RuntimeHints hints) {
         registerDiscoveredControllers(hints, basePackages);
         registerDiscoveredEntities(hints, basePackages);
+        registerHostBeansAndReferencedTypes(hints, basePackages);
       }
     } catch (final Exception ex) {
       log.debug(AotConstant.LOG_AOT_INDEX_IO_ERROR, AotConstant.METHOD_GET_RUNTIME_HINTS, ex.getMessage());

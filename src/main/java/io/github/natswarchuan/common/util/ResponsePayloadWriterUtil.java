@@ -55,6 +55,12 @@ public final class ResponsePayloadWriterUtil {
     if (Objects.nonNull(downloadDto.getEtag())) {
       response.setHeader(CommonConstant.STR_ETAG, downloadDto.getEtag());
     }
+    response.setHeader(
+        io.github.natswarchuan.module.storage.constant.StorageConstant.HEADER_X_CONTENT_TYPE_OPTIONS,
+        io.github.natswarchuan.module.storage.constant.StorageConstant.HEADER_VALUE_NOSNIFF);
+    response.setHeader(
+        io.github.natswarchuan.module.storage.constant.StorageConstant.HEADER_CONTENT_SECURITY_POLICY,
+        io.github.natswarchuan.module.storage.constant.StorageConstant.HEADER_VALUE_CSP_SANDBOX);
     final byte[] contentBytes = downloadDto.getContentBytes();
     if (Objects.nonNull(contentBytes)) {
       response.setContentLength(contentBytes.length);
@@ -82,23 +88,43 @@ public final class ResponsePayloadWriterUtil {
     }
   }
 
-  /** Strips CR, LF, NUL, quote, and backslash tokens to prevent HTTP header injection. */
+  /** Strips control chars, quotes, semicolons, and path slashes to prevent header injection. */
   public static String sanitizeDispositionFilename(final String rawFileName) {
     if (Objects.isNull(rawFileName)) {
       return CommonConstant.STR_FILE_BIN;
     }
-    final String stripped =
-        rawFileName
-            .replace(CommonConstant.STR_R, CommonConstant.EMPTY_STRING)
-            .replace(CommonConstant.NEW_LINE, CommonConstant.EMPTY_STRING)
-            .replace(CommonConstant.STR_0, CommonConstant.EMPTY_STRING)
-            .replace(CommonConstant.STR_SYMBOL_8, CommonConstant.EMPTY_STRING)
-            .replace(CommonConstant.STR_SYMBOL_22, CommonConstant.EMPTY_STRING)
-            .trim();
+    final StringBuilder out = new StringBuilder(rawFileName.length());
+    for (int i = CommonConstant.ZERO; i < rawFileName.length(); i++) {
+      final char ch = rawFileName.charAt(i);
+      if (isSafeDispositionChar(ch)) {
+        out.append(ch);
+      }
+    }
+    final String stripped = out.toString().trim();
     if (stripped.isEmpty()) {
       return CommonConstant.STR_FILE_BIN;
     }
     return stripped;
+  }
+
+  /** Rejects CR/LF/control chars, quotes, semicolons, and slash delimiters in download filenames. */
+  public static boolean isSafeDispositionChar(final char ch) {
+    if (ch < CommonConstant.ASCII_PRINTABLE_MIN) {
+      return false;
+    }
+    if (ch == CommonConstant.ASCII_DEL) {
+      return false;
+    }
+    if (ch == '"') {
+      return false;
+    }
+    if (ch == ';') {
+      return false;
+    }
+    if (ch == CommonConstant.CHAR_BACKSLASH) {
+      return false;
+    }
+    return ch != CommonConstant.SLASH_CHAR;
   }
 
   /**

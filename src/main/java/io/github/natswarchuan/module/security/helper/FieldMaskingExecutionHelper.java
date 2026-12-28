@@ -58,7 +58,7 @@ public final class FieldMaskingExecutionHelper {
   }
 
   /**
-   * Returns whether the class carries an active {@link HumanPolicyDefinitionDto}.
+   * Returns whether the class carries an active {@code HumanPolicyDefinitionDto}.
    *
    * @param targetClass entity class
    * @return {@code true} if policy registered

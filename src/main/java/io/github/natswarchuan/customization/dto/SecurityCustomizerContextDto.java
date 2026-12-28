@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Strongly-typed context for Group 3: Security & Identity Customization.
+ * Strongly-typed context for Group 3: Security &amp; Identity Customization.
  *
  * <p>Covers Spring Security, Spring Authorization Server, and Spring CredHub.
  *

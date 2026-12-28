@@ -56,7 +56,11 @@ public class CustomEndpointInvokerHelperTest {
 
     when(frameworkContext.containsBean("missingBean")).thenReturn(false);
     assertThatThrownBy(() -> helper.resolveDelegateBean("missingBean"))
-        .isInstanceOf(CustomEndpointInvocationException.class);
+        .isInstanceOf(CustomEndpointInvocationException.class)
+        .satisfies(
+            ex ->
+                assertThat(((CustomEndpointInvocationException) ex).getStatusCode())
+                    .isEqualTo(500));
   }
 
   @Test

@@ -50,6 +50,7 @@ public class ControllerToApiProperties {
    * Maximum allowable page size per query to prevent memory exhaustion.
    */
   @Min(value = CommonConstant.ONE, message = ValidationConstant.MSG_VALUE_POSITIVE_OR_ZERO)
+  @Max(value = CommonConstant.MAX_PAGE_SIZE, message = ValidationConstant.MSG_SIZE_EXCEEDED)
   private int maxPageSize = CommonConstant.MAX_PAGE_SIZE;
 
   /**

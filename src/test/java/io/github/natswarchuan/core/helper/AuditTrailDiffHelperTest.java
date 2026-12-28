@@ -2,6 +2,7 @@ package io.github.natswarchuan.core.helper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.natswarchuan.common.dto.AuditDiffRequestDto;
 import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
 import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
 import java.util.List;
@@ -47,13 +48,15 @@ class AuditTrailDiffHelperTest {
     final SampleAuditableEntity oldEntity = new SampleAuditableEntity("Title", "DRAFT", 50.0);
     final SampleAuditableEntity newEntity = new SampleAuditableEntity("Title", "ACTIVE", 50.0);
 
-    final EntityAuditRecordDto record = helper.createAuditRecord(
-        oldEntity,
-        newEntity,
-        "UPDATE",
-        "compliance-officer",
-        "019302cb-8153-705a-8b1b-789a12345678"
-    );
+    final EntityAuditRecordDto record =
+        helper.createAuditRecord(
+            AuditDiffRequestDto.builder()
+                .oldEntity(oldEntity)
+                .newEntity(newEntity)
+                .action("UPDATE")
+                .performedBy("compliance-officer")
+                .entityId("019302cb-8153-705a-8b1b-789a12345678")
+                .build());
 
     assertThat(record.getEntityType()).isEqualTo("SampleAuditableEntity");
     assertThat(record.getAction()).isEqualTo("UPDATE");

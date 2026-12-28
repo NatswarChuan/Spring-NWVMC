@@ -73,30 +73,14 @@ public final class DynamicQueryParameterParserHelper {
       final int safePage,
       final int safeSize,
       final Map<String, String> queryParams) {
-    final String sortField = extractOrDefault(
-        queryParams,
-        ApiEndpointConstant.PARAM_SORT,
-        CommonConstant.FIELD_ID
-    );
+    final String sortField = extractOrDefault(queryParams, ApiEndpointConstant.PARAM_SORT, CommonConstant.FIELD_ID);
     validateFieldPathSafety(sortField);
     enforceRequestedSortGuardrails(queryParams, sortField);
-
-    final String sortDir = extractOrDefault(
-        queryParams,
-        ApiEndpointConstant.PARAM_DIR,
-        CommonConstant.SORT_ASC
-    );
-    final List<String> searchFields = parseCommaSeparatedList(
-        queryParams.get(ApiEndpointConstant.PARAM_SEARCH_FIELDS)
-    );
-    final List<String> requestedFields = parseCommaSeparatedList(
-        queryParams.get(ApiEndpointConstant.PARAM_FIELDS)
-    );
-    final List<String> expandRelations = parseCommaSeparatedList(
-        queryParams.get(ApiEndpointConstant.PARAM_EXPAND)
-    );
+    final String sortDir = extractOrDefault(queryParams, ApiEndpointConstant.PARAM_DIR, CommonConstant.SORT_ASC);
+    final List<String> searchFields = parseCommaSeparatedList(queryParams.get(ApiEndpointConstant.PARAM_SEARCH_FIELDS));
+    final List<String> requestedFields = parseCommaSeparatedList(queryParams.get(ApiEndpointConstant.PARAM_FIELDS));
+    final List<String> expandRelations = parseCommaSeparatedList(queryParams.get(ApiEndpointConstant.PARAM_EXPAND));
     final List<FilterCriteriaDto> filters = extractFilterCriteriaList(queryParams);
-
     return DynamicQueryRequestDto.builder()
         .page(safePage)
         .size(safeSize)

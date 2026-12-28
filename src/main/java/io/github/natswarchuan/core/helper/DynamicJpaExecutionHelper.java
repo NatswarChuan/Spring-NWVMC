@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.QueryGuardrailConstant;
+import io.github.natswarchuan.common.dto.CriteriaOpContextDto;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.response.PageResponse;
@@ -130,7 +131,13 @@ public final class DynamicJpaExecutionHelper {
     final Order order = predicateBuilderHelper.buildSortOrder(cb, root, queryRequest);
     CriteriaQueryDeterministicOrderUtil.applyDistinctIfJoined(cq, root);
     cq.select(root).where(predicates.toArray(new Predicate[CommonConstant.ZERO])).orderBy(
-        CriteriaQueryDeterministicOrderUtil.buildOrderListWithIdTieBreaker(cb, root, queryRequest, order));
+        CriteriaQueryDeterministicOrderUtil.buildOrderListWithIdTieBreaker(
+            CriteriaOpContextDto.builder()
+                .criteriaBuilder(cb)
+                .root(root)
+                .queryRequest(queryRequest)
+                .primaryOrder(order)
+                .build()));
     final TypedQuery<E> typedQuery = entityManager.createQuery(cq);
     applyResultBounds(typedQuery, queryRequest, applyPagination);
     return new ArrayList<>(new LinkedHashSet<>(typedQuery.getResultList()));

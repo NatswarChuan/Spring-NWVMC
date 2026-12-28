@@ -7,6 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
@@ -22,7 +23,6 @@ import lombok.experimental.SuperBuilder;
  * <p>Enqueued atomically within the same database transaction as the business entity mutation,
  * eliminating dual-write vulnerabilities.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-06
  */
@@ -74,5 +74,9 @@ public class OutboxEvent extends BaseAuditEntity {
 
   @Column(name = EventConstant.COL_OUTBOX_NEXT_RETRY_AT)
   private Instant nextRetryAt;
+
+  @Version
+  @Column(name = EventConstant.COL_OUTBOX_VERSION)
+  private Long version;
 }
 

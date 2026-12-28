@@ -167,6 +167,22 @@ public class CustomContainerErrorController implements ErrorController {
    * @return localized message string
    */
   public String resolveErrorMessage(final StandardHttpStatus status) {
+    final String clientMsg = resolveClientErrorMessage(status);
+    if (Objects.nonNull(clientMsg)) {
+      return clientMsg;
+    }
+    if (Objects.equals(status, StandardHttpStatus.SERVICE_UNAVAILABLE)) {
+      return resolveLocalizedMessageWithArgs(
+          ErrorConstant.ERR_SERVICE_UNAVAILABLE,
+          new String[] {ContainerErrorConstant.MSG_503},
+          ContainerErrorConstant.MSG_503);
+    }
+    return resolveLocalizedMessage(
+        I18nContextConstant.KEY_ERR_CONTAINER_500, ContainerErrorConstant.MSG_500);
+  }
+
+  /** Maps 4xx {@link StandardHttpStatus} codes to localized messages or {@code null}. */
+  public String resolveClientErrorMessage(final StandardHttpStatus status) {
     if (Objects.equals(status, StandardHttpStatus.UNAUTHORIZED)) {
       return resolveLocalizedMessage(ErrorConstant.ERR_UNAUTHORIZED, ContainerErrorConstant.MSG_401);
     }
@@ -197,18 +213,11 @@ public class CustomContainerErrorController implements ErrorController {
       return resolveLocalizedMessage(
           I18nContextConstant.KEY_ERR_CONTAINER_431, ContainerErrorConstant.MSG_431);
     }
-    if (Objects.equals(status, StandardHttpStatus.SERVICE_UNAVAILABLE)) {
-      return resolveLocalizedMessageWithArgs(
-          ErrorConstant.ERR_SERVICE_UNAVAILABLE,
-          new String[] {ContainerErrorConstant.MSG_503},
-          ContainerErrorConstant.MSG_503);
-    }
     if (Objects.equals(status, StandardHttpStatus.BAD_REQUEST)) {
       return resolveLocalizedMessage(
           I18nContextConstant.KEY_ERR_CONTAINER_400, ContainerErrorConstant.MSG_400);
     }
-    return resolveLocalizedMessage(
-        I18nContextConstant.KEY_ERR_CONTAINER_500, ContainerErrorConstant.MSG_500);
+    return null;
   }
 
   /**

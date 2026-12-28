@@ -12,7 +12,6 @@ import java.lang.annotation.Target;
  * <p>Instruments dynamic proxy controller dispatches to track latency and issue warning logs
  * when execution duration exceeds the configured threshold.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-06
  */
@@ -25,7 +24,6 @@ public @interface TrackExecutionTime {
    * Latency threshold in milliseconds beyond which warning alerts are generated.
    *
    * @return threshold duration in milliseconds
-   * @author NatswarChuan
    */
   long warningThresholdMs() default 500L;
 }

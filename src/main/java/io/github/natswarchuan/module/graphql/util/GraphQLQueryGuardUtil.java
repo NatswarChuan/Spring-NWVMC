@@ -137,13 +137,20 @@ public final class GraphQLQueryGuardUtil {
     return depth;
   }
 
-  /** Toggles string-literal quote flag unless escaped by a preceding backslash. */
+  /** Toggles string-literal quote flag unless escaped by an odd run of preceding backslashes. */
   public static boolean toggleQuoteIfUnescaped(
       final String query, final int index, final boolean currentQuoteState) {
-    if (index > CommonConstant.ZERO) {
-      if (query.charAt(index - CommonConstant.ONE) == '\\') {
-        return currentQuoteState;
+    int backslashes = CommonConstant.ZERO;
+    int cursor = index - CommonConstant.ONE;
+    while (cursor >= CommonConstant.ZERO) {
+      if (query.charAt(cursor) != CommonConstant.CHAR_BACKSLASH) {
+        break;
       }
+      backslashes = backslashes + CommonConstant.ONE;
+      cursor = cursor - CommonConstant.ONE;
+    }
+    if ((backslashes % CommonConstant.TWO) == CommonConstant.ONE) {
+      return currentQuoteState;
     }
     return !currentQuoteState;
   }

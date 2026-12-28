@@ -137,23 +137,16 @@ public final class EntityMetadataIntrospectorHelper {
     if (Objects.nonNull(cached)) {
       return cached;
     }
-    log.info(
-        LogConstant.START_METHOD_WITH_PARAM,
-        LogConstant.OP_EXTRACT_ENTITY_METADATA,
-        entityClass.getSimpleName()
-    );
-
+    log.info(LogConstant.START_METHOD_WITH_PARAM, LogConstant.OP_EXTRACT_ENTITY_METADATA, entityClass.getSimpleName());
     final EntityType<?> entityType = entityManager.getMetamodel().entity(entityClass);
     final List<String> basicFields = new ArrayList<>();
     final List<String> singularRelations = new ArrayList<>();
     final List<String> collectionRelations = new ArrayList<>();
     final List<RelationshipMetadataDto> relationships = new ArrayList<>();
-
     for (final Attribute<?, ?> attribute : entityType.getAttributes()) {
       collectFieldOrSingularRelation(attribute, basicFields, singularRelations);
       collectRelationshipMetadataIfAssociation(attribute, collectionRelations, relationships);
     }
-
     final EntityMetadataDto metadata = EntityMetadataDto.builder()
         .entityName(entityType.getName())
         .endpointBasePath(NamingConventionUtil.buildRestEndpointPath(entityClass.getSimpleName()))
@@ -164,13 +157,8 @@ public final class EntityMetadataIntrospectorHelper {
         .relationships(relationships)
         .supportedOperators(buildSupportedOperatorsList())
         .build();
-
     metadataCache.put(entityClass.getName(), metadata);
-    log.info(
-        LogConstant.FINISH_METHOD_WITH_RESULT,
-        LogConstant.OP_EXTRACT_ENTITY_METADATA,
-        metadata.getEntityName()
-    );
+    log.info(LogConstant.FINISH_METHOD_WITH_RESULT, LogConstant.OP_EXTRACT_ENTITY_METADATA, metadata.getEntityName());
     return metadata;
   }
 

@@ -13,7 +13,6 @@ import java.lang.annotation.Target;
  * <p>Enables automatic exponential backoff retry for transient network, deadlock, or database glitches
  * without polluting business service methods with imperative loops.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

@@ -7,6 +7,7 @@ import io.github.natswarchuan.common.util.MethodHandleCacheUtil;
 import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
 import io.github.natswarchuan.common.util.PropertyDescriptorCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoRestController;
+import io.github.natswarchuan.core.bridge.dto.MvcEndpointBindingDto;
 import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -50,7 +51,10 @@ public final class SpringMvcEndpointBridge {
     for (final Method method : beanClass.getDeclaredMethods()) {
       final List<String> httpMethods = resolveAllHttpMethods(method);
       if (!httpMethods.isEmpty()) {
-        registerEndpoint(handlerMapping, controllerBean, basePath, method);
+        registerEndpoint(
+            MvcEndpointBindingDto.builder()
+                .handlerMapping(handlerMapping).proxyInstance(controllerBean)
+                .basePath(basePath).method(method).build());
       }
     }
   }
@@ -87,144 +91,86 @@ public final class SpringMvcEndpointBridge {
     return candidate.trim();
   }
 
-  /**
-   * Registers a single controller method mapping into RequestMappingHandlerMapping reflectively.
-   *
-   * @param handlerMapping RequestMappingHandlerMapping instance
-   * @param proxyInstance target proxy or controller instance
-   * @param basePath base controller URL path
-   * @param method controller method
-   */
-  public static void registerEndpoint(
-      final Object handlerMapping,
-      final Object proxyInstance,
-      final String basePath,
-      final Method method) {
-    if (Objects.isNull(handlerMapping)) {
+  /** Registers a single controller method mapping into RequestMappingHandlerMapping reflectively. */
+  public static void registerEndpoint(final MvcEndpointBindingDto binding) {
+    if (Objects.isNull(binding.getHandlerMapping())) {
       return;
     }
-    if (Objects.isNull(proxyInstance)) {
+    if (Objects.isNull(binding.getProxyInstance())) {
       return;
     }
-    if (Objects.isNull(method)) {
+    if (Objects.isNull(binding.getMethod())) {
       return;
     }
-    final List<String> httpMethods = resolveAllHttpMethods(method);
+    final List<String> httpMethods = resolveAllHttpMethods(binding.getMethod());
     if (httpMethods.isEmpty()) {
       return;
     }
-    final String subPath = SpringMvcPathAnnotationBridge.resolveSubPath(method);
-    final String fullPath = SpringMvcPathAnnotationBridge.normalizeFullPath(basePath, subPath);
-    OpenApiDynamicPathsUtil.recordDynamicEndpoint(proxyInstance, fullPath, method);
+    final String subPath = SpringMvcPathAnnotationBridge.resolveSubPath(binding.getMethod());
+    final String fullPath = SpringMvcPathAnnotationBridge.normalizeFullPath(binding.getBasePath(), subPath);
+    OpenApiDynamicPathsUtil.recordDynamicEndpoint(binding.getProxyInstance(), fullPath, binding.getMethod());
     for (final String httpMethod : httpMethods) {
-      bindMapping(handlerMapping, proxyInstance, fullPath, httpMethod, method);
-      registerAliasPathsIfApplicable(
-          handlerMapping, proxyInstance, basePath, subPath, httpMethod, method);
+      final MvcEndpointBindingDto resolved = binding.toBuilder().subPath(subPath).fullPath(fullPath).httpMethod(httpMethod).build();
+      bindMapping(resolved);
+      registerAliasPathsIfApplicable(resolved);
     }
   }
 
-  /**
-   * Registers alias URI paths for AI, SSE stream, and policy endpoints when applicable.
-   *
-   * @param handlerMapping RequestMappingHandlerMapping instance
-   * @param proxyInstance controller instance
-   * @param basePath base URL path
-   * @param subPath method sub-path
-   * @param httpMethod HTTP method verb
-   * @param method target method
-   */
-  public static void registerAliasPathsIfApplicable(
-      final Object handlerMapping,
-      final Object proxyInstance,
-      final String basePath,
-      final String subPath,
-      final String httpMethod,
-      final Method method) {
+  /** Registers alias URI paths for AI, SSE stream, and policy endpoints when applicable. */
+  public static void registerAliasPathsIfApplicable(final MvcEndpointBindingDto binding) {
+    final String subPath = binding.getSubPath();
     if (Objects.equals(subPath, CommonConstant.STR_AI_QUERY)) {
-      bindAlias(handlerMapping, proxyInstance, basePath, CommonConstant.STR_AI_QUERY_2, httpMethod, method);
+      bindAlias(binding, CommonConstant.STR_AI_QUERY_2);
     }
     if (Objects.equals(subPath, CommonConstant.STR_AI_QUERY_2)) {
-      bindAlias(handlerMapping, proxyInstance, basePath, CommonConstant.STR_AI_QUERY, httpMethod, method);
+      bindAlias(binding, CommonConstant.STR_AI_QUERY);
     }
     if (Objects.equals(subPath, CommonConstant.STR_AI_CONTEXT)) {
-      bindAlias(handlerMapping, proxyInstance, basePath, CommonConstant.STR_AI_CONTEXT_2, httpMethod, method);
+      bindAlias(binding, CommonConstant.STR_AI_CONTEXT_2);
     }
     if (Objects.equals(subPath, CommonConstant.STR_AI_CONTEXT_2)) {
-      bindAlias(handlerMapping, proxyInstance, basePath, CommonConstant.STR_AI_CONTEXT, httpMethod, method);
+      bindAlias(binding, CommonConstant.STR_AI_CONTEXT);
     }
     if (Objects.equals(subPath, ApiEndpointConstant.PATH_EVENTS_STREAM)) {
-      bindAlias(handlerMapping, proxyInstance, basePath, ApiEndpointConstant.PATH_STREAM, httpMethod, method);
+      bindAlias(binding, ApiEndpointConstant.PATH_STREAM);
     }
     if (Objects.equals(subPath, ApiEndpointConstant.PATH_STREAM)) {
-      bindAlias(handlerMapping, proxyInstance, basePath, ApiEndpointConstant.PATH_EVENTS_STREAM, httpMethod, method);
+      bindAlias(binding, ApiEndpointConstant.PATH_EVENTS_STREAM);
     }
     if (Objects.equals(subPath, ApiEndpointConstant.PATH_HUMAN_POLICY)) {
-      bindAlias(handlerMapping, proxyInstance, basePath, PolicyConstant.PATH_POLICY_SUMMARY, httpMethod, method);
+      bindAlias(binding, PolicyConstant.PATH_POLICY_SUMMARY);
     }
     if (Objects.equals(subPath, PolicyConstant.PATH_POLICY_SUMMARY)) {
-      bindAlias(handlerMapping, proxyInstance, basePath, ApiEndpointConstant.PATH_HUMAN_POLICY, httpMethod, method);
+      bindAlias(binding, ApiEndpointConstant.PATH_HUMAN_POLICY);
     }
   }
 
-  /**
-   * Normalizes an alias subpath and binds the endpoint mapping.
-   *
-   * @param handlerMapping handler mapping instance
-   * @param proxyInstance controller proxy
-   * @param basePath base path
-   * @param aliasSubPath alias subpath
-   * @param httpMethod HTTP verb
-   * @param method target method
-   */
-  public static void bindAlias(
-      final Object handlerMapping,
-      final Object proxyInstance,
-      final String basePath,
-      final String aliasSubPath,
-      final String httpMethod,
-      final Method method) {
-    final String normalized = SpringMvcPathAnnotationBridge.normalizeFullPath(basePath, aliasSubPath);
-    bindMapping(handlerMapping, proxyInstance, normalized, httpMethod, method);
+  /** Normalizes an alias subpath and binds the endpoint mapping. */
+  public static void bindAlias(final MvcEndpointBindingDto binding, final String aliasSubPath) {
+    final String normalized = SpringMvcPathAnnotationBridge.normalizeFullPath(binding.getBasePath(), aliasSubPath);
+    bindMapping(binding.toBuilder().fullPath(normalized).build());
   }
 
-  /**
-   * Binds a single endpoint route mapping into RequestMappingHandlerMapping.
-   *
-   * @param handlerMapping RequestMappingHandlerMapping instance
-   * @param proxyInstance target proxy instance
-   * @param fullPath target URL path
-   * @param httpMethod HTTP method verb
-   * @param method controller method
-   */
-  public static void bindMapping(
-      final Object handlerMapping,
-      final Object proxyInstance,
-      final String fullPath,
-      final String httpMethod,
-      final Method method) {
+  /** Binds a single endpoint route mapping into RequestMappingHandlerMapping. */
+  public static void bindMapping(final MvcEndpointBindingDto binding) {
+    final String fullPath = binding.getFullPath();
+    final String httpMethod = binding.getHttpMethod();
+    final Method method = binding.getMethod();
     try {
-      final Object mappingInfo = createRequestMappingInfo(fullPath, httpMethod);
+      final Object mappingInfo =
+          SpringMvcPathAnnotationBridge.createRequestMappingInfo(
+              fullPath, httpMethod, binding.getHandlerMapping());
       if (Objects.isNull(mappingInfo)) {
         return;
       }
-      final MethodHandle registerHandle = resolveRegisterMappingHandle(handlerMapping);
+      final MethodHandle registerHandle = resolveRegisterMappingHandle(binding.getHandlerMapping());
       if (Objects.isNull(registerHandle)) {
         return;
       }
-      registerHandle.invoke(handlerMapping, mappingInfo, proxyInstance, method);
-      log.info(
-          CommonConstant.STR_MAPPED_DYNAMIC_ENDPOINT,
-          httpMethod,
-          fullPath,
-          method.getDeclaringClass().getSimpleName(),
-          method.getName());
+      registerHandle.invoke(binding.getHandlerMapping(), mappingInfo, binding.getProxyInstance(), method);
+      log.info(CommonConstant.STR_MAPPED_DYNAMIC_ENDPOINT, httpMethod, fullPath, method.getDeclaringClass().getSimpleName(), method.getName());
     } catch (final Throwable ex) {
-      log.debug(
-          CommonConstant.STR_REGISTER_MAPPING_INVOCATION_SKIPPED,
-          httpMethod,
-          fullPath,
-          ex.getMessage(),
-          ex);
+      log.debug(CommonConstant.STR_REGISTER_MAPPING_INVOCATION_SKIPPED, httpMethod, fullPath, ex.getMessage(), ex);
     }
   }
 

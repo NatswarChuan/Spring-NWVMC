@@ -147,16 +147,23 @@ public class AutoBodyMethodArgumentResolver implements DynamicMethodArgumentReso
         objectMapper, parameter, webRequest);
   }
 
-  /**
-   * Reads request body stream safely into a UTF-8 string.
-   *
-   * @param servletRequest HTTP servlet request instance
-   * @return request body string or null
-   */
+  /** Reads request body stream safely into a UTF-8 string bounded to {@code 10 MiB}. */
   public String readRequestBody(final HttpServletRequest servletRequest) {
     try {
       final InputStream inputStream = servletRequest.getInputStream();
-      return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
+      final byte[] payload =
+          inputStream.readNBytes(
+              io.github.natswarchuan.common.constant.BatchCopyConstant.MAX_AUTO_BODY_BYTES
+                  + CommonConstant.ONE);
+      if (payload.length
+          > io.github.natswarchuan.common.constant.BatchCopyConstant.MAX_AUTO_BODY_BYTES) {
+        throw new io.github.natswarchuan.exception.InvalidParameterException(
+            io.github.natswarchuan.common.constant.BatchCopyConstant.ERR_BODY_TOO_LARGE,
+            String.valueOf(payload.length));
+      }
+      return new String(payload, StandardCharsets.UTF_8);
+    } catch (final io.github.natswarchuan.exception.InvalidParameterException invalidEx) {
+      throw invalidEx;
     } catch (final Exception ex) {
       log.debug(CommonConstant.STR_FAILED_TO_READ_HTTP_REQUEST_BODY, ex.getMessage(), ex);
       return null;

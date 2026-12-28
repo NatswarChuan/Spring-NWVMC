@@ -219,6 +219,9 @@ public final class ControllerRateLimitEvaluatorHelper {
    * @return header/query parameter value or client IP fallback
    */
   public String resolveHttpFallbackPartitionKey(final String partitionPolicy) {
+    if (!io.github.natswarchuan.core.bridge.SecurityRuntimeBridge.isAuthenticated()) {
+      return resolveClientIpOrDefaultPartitionKey();
+    }
     final DynamicHttpRequest request = SpringRuntimeBridge.getCurrentHttpRequest();
     if (Objects.isNull(request)) {
       return resolveClientIpOrDefaultPartitionKey();

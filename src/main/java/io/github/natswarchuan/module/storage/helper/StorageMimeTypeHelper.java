@@ -55,10 +55,11 @@ public final class StorageMimeTypeHelper {
       return extensionMime;
     }
     final String explicitMime = normalizeExplicitMimeType(candidateContentType);
-    if (Objects.nonNull(explicitMime)) {
-      if (isSafeNonActiveMimeType(explicitMime)) {
-        return explicitMime;
-      }
+    if (Objects.isNull(explicitMime)) {
+      return StorageConstant.DEFAULT_CONTENT_TYPE;
+    }
+    if (isSafeNonActiveMimeType(explicitMime)) {
+      return explicitMime;
     }
     return StorageConstant.DEFAULT_CONTENT_TYPE;
   }
@@ -83,6 +84,12 @@ public final class StorageMimeTypeHelper {
       return false;
     }
     if (lower.startsWith(CommonConstant.STR_IMAGE_SVG_XML)) {
+      return false;
+    }
+    if (lower.startsWith(StorageConstant.TOKEN_MIME_XHTML)) {
+      return false;
+    }
+    if (lower.contains(StorageConstant.TOKEN_MIME_XML)) {
       return false;
     }
     return !lower.contains(StorageConstant.TOKEN_MIME_JAVASCRIPT);

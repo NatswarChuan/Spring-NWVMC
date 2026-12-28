@@ -25,7 +25,8 @@ public final class TenantConstant {
   public static final String DEFAULT_TENANT_FIELD = "tenantId";
 
   private TenantConstant() {
-    // Utility constant class
+    throw new UnsupportedOperationException(
+        io.github.natswarchuan.common.constant.CommonConstant.MSG_UTILITY_CLASS);
   }
 }
 

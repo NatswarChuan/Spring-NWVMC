@@ -137,13 +137,13 @@ public final class EntitySecurityEvaluatorHelper {
     if (shouldBypassUnsecuredEntity(metadata, hasDbPolicy, defaultDeny)) {
       return;
     }
-    if (isPermitAllWithoutDbOverride(metadata, hasDbPolicy)) {
-      return;
-    }
-    validateAuthentication(entityClass.getSimpleName(), methodName);
     final Set<String> combinedRequired =
         this.authorityDecisionHelper.resolveCombinedRequiredAuthorities(
             metadata, entityClass, methodName);
+    if (isPermitAllForOperation(metadata, hasDbPolicy, combinedRequired)) {
+      return;
+    }
+    validateAuthentication(entityClass.getSimpleName(), methodName);
     if (combinedRequired.isEmpty()) {
       assertNonEmptyOrAllow(entityClass.getSimpleName(), methodName, defaultDeny);
       return;
@@ -152,6 +152,15 @@ public final class EntitySecurityEvaluatorHelper {
         callerAuthorities,
         combinedRequired,
         entityClass.getSimpleName() + CommonConstant.COLON_SEPARATOR + methodName);
+  }
+
+  /** Delegates operation-aware {@code permitAll} check to {@link EntitySecurityPolicyMergeUtil}. */
+  public boolean isPermitAllForOperation(
+      final EntitySecurityMetadataDto metadata,
+      final boolean hasDbPolicy,
+      final Set<String> operationRequiredRoles) {
+    return EntitySecurityPolicyMergeUtil.isPermitAllForOperation(
+        metadata, hasDbPolicy, operationRequiredRoles);
   }
 
   /**
@@ -261,20 +270,9 @@ public final class EntitySecurityEvaluatorHelper {
         .build();
   }
 
-  /**
-   * Checks whether a {@link HumanPolicyDefinitionDto} declares read, write, or delete roles.
-   *
-   * @param def policy definition DTO
-   * @return {@code true} if any role list is non-empty
-   */
+  /** Delegates non-empty role check to {@link EntitySecurityPolicyMergeUtil}. */
   public boolean hasAnyPolicyRoles(final HumanPolicyDefinitionDto def) {
-    if (!def.getReadRoles().isEmpty()) {
-      return true;
-    }
-    if (!def.getWriteRoles().isEmpty()) {
-      return true;
-    }
-    return !def.getDeleteRoles().isEmpty();
+    return EntitySecurityPolicyMergeUtil.hasAnyPolicyRoles(def);
   }
 
   /**

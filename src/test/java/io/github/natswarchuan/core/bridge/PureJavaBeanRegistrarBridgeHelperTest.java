@@ -3,6 +3,7 @@ package io.github.natswarchuan.core.bridge;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.config.JacksonConfig;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoBean;
@@ -90,9 +91,11 @@ public class PureJavaBeanRegistrarBridgeHelperTest {
     PureJavaBeanRegistrarBridge.registerCoreRuntimeSingletons(context, beanFactory);
 
     assertThat(beanFactory.containsSingleton("frameworkContext")).isTrue();
-    assertThat(beanFactory.containsSingleton("messageHelper")).isTrue();
+    assertThat(beanFactory.containsSingleton("messageHelper")).isFalse();
     assertThat(beanFactory.containsSingleton("traceIdFilter")).isTrue();
     assertThat(beanFactory.containsSingleton("traceIdFilterRegistrationBean")).isTrue();
+    PureJavaBeanRegistrarBridge.registerSingleFrameworkClass(beanFactory, MessageHelper.class);
+    assertThat(beanFactory.containsBeanDefinition("messageHelper")).isTrue();
     context.close();
   }
 

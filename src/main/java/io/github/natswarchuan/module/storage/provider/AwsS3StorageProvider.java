@@ -23,6 +23,7 @@ import io.github.natswarchuan.module.storage.helper.StoragePathSanitizerHelper;
 import io.github.natswarchuan.module.storage.util.AwsS3RequestBuilderUtil;
 import io.github.natswarchuan.module.storage.util.StorageHttpClientUtil;
 import io.github.natswarchuan.module.storage.util.StorageTenantAclUtil;
+import io.github.natswarchuan.module.storage.util.StorageUploadSupportUtil;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -66,18 +67,12 @@ public class AwsS3StorageProvider implements FileStorageProvider {
     AwsS3RequestBuilderUtil.assertActiveCredentials(s3Props);
     pathSanitizerHelper.validateSafePath(requestDto.getFolderPath());
     final String fileId = UuidUtil.generateUuidV7String();
-    final String sanitizedName =
-        pathSanitizerHelper.sanitizeFileName(requestDto.getOriginalFileName());
-    final String scopedFolder =
-        StorageTenantAclUtil.applyTenantFolderPrefix(properties, requestDto.getFolderPath());
-    final String objectKey =
-        AwsS3RequestBuilderUtil.buildObjectKey(scopedFolder, fileId, sanitizedName);
-    final byte[] fileBytes = AwsS3RequestBuilderUtil.resolveFileBytes(requestDto);
-    final String sha256 = checksumHelper.calculateSha256(fileBytes);
-    final String contentType =
-        mimeTypeHelper.resolveContentType(sanitizedName, requestDto.getContentType());
+    final String sanitizedName = pathSanitizerHelper.sanitizeFileName(requestDto.getOriginalFileName());
+    final String scopedFolder = StorageTenantAclUtil.applyTenantFolderPrefix(properties, requestDto.getFolderPath());
+    final String objectKey = AwsS3RequestBuilderUtil.buildObjectKey(scopedFolder, fileId, sanitizedName);
+    final byte[] fileBytes = AwsS3RequestBuilderUtil.resolveFileBytes(requestDto, properties.getMaxFileSize());
+    final String contentType = mimeTypeHelper.resolveContentType(sanitizedName, requestDto.getContentType());
     log.debug(StorageConstant.LOG_STARTING_FILE_UPLOAD, sanitizedName, fileBytes.length);
-
     final String host = AwsS3RequestBuilderUtil.resolveHost(s3Props);
     final String resourcePath = AwsS3RequestBuilderUtil.buildResourcePath(s3Props, objectKey);
     final PresignedUrlSigningRequestDto signingReq =
@@ -85,24 +80,17 @@ public class AwsS3StorageProvider implements FileStorageProvider {
             .httpMethod(CommonConstant.HTTP_METHOD_PUT)
             .expirationSeconds(s3Props.getPresignedUrlTtlSeconds())
             .build();
-    performDirectHttpUpload(
-        signingReq, AwsS3RequestBuilderUtil.buildUploadPayload(fileBytes, contentType));
-
-    final String storagePath =
-        s3Props.getBucketName() + CommonConstant.SLASH_SEPARATOR + objectKey;
+    performDirectHttpUpload(signingReq, AwsS3RequestBuilderUtil.buildUploadPayload(fileBytes, contentType));
+    final String storagePath = s3Props.getBucketName() + CommonConstant.SLASH_SEPARATOR + objectKey;
     log.debug(StorageConstant.LOG_FINISHED_FILE_UPLOAD, fileId, storagePath);
-    return FileUploadResultDto.builder()
+    return StorageUploadSupportUtil.prepareUploadResultBuilder(
+            requestDto, StorageConstant.PROVIDER_S3, storagePath)
         .fileId(objectKey)
         .storedFileName(sanitizedName)
-        .originalFileName(requestDto.getOriginalFileName())
         .downloadUrl(buildPublicOrPresignedUrl(host, resourcePath, s3Props))
-        .storagePath(storagePath)
-        .provider(StorageConstant.PROVIDER_S3)
         .contentType(contentType)
         .sizeBytes(fileBytes.length)
-        .checksumSha256(sha256)
-        .metadata(requestDto.getMetadata())
-        .uploadedAt(LocalDateTime.now())
+        .checksumSha256(checksumHelper.calculateSha256(fileBytes))
         .build();
   }
 

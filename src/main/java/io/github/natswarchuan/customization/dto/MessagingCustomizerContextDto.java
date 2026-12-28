@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Strongly-typed context for Group 6: Messaging & Event Integration Customization.
+ * Strongly-typed context for Group 6: Messaging &amp; Event Integration Customization.
  *
  * <p>Covers Spring Integration, Spring Cloud Stream, Spring AMQP (RabbitMQ),
  * Spring for Apache Kafka, and Spring for Apache Pulsar.

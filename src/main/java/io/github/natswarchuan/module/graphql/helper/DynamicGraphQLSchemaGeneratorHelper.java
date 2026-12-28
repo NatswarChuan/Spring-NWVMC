@@ -3,7 +3,9 @@ package io.github.natswarchuan.module.graphql.helper;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.helper.EntityMetadataIntrospectorHelper;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.graphql.constant.GraphQLConstant;
+import io.github.natswarchuan.module.security.helper.EntitySecurityEvaluatorHelper;
 import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -34,38 +36,72 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
 
   private final EntityMetadataIntrospectorHelper introspectorHelper;
   private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
+  private final EntitySecurityEvaluatorHelper entitySecurityEvaluatorHelper;
 
   /** Backward-compatible constructor for tests without field-level masking. */
   public DynamicGraphQLSchemaGeneratorHelper(
       final EntityMetadataIntrospectorHelper introspectorHelper) {
-    this(introspectorHelper, null);
+    this(introspectorHelper, null, null);
   }
 
-  /** Primary DI constructor stripping {@code @FieldSecurity}-restricted fields from SDL output. */
+  /** Backward-compatible 2-arg constructor stripping restricted fields from SDL output. */
   public DynamicGraphQLSchemaGeneratorHelper(
       final EntityMetadataIntrospectorHelper introspectorHelper,
       final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this(introspectorHelper, fieldSecurityMaskingHelper, null);
+  }
+
+  /** Primary DI constructor hiding unauthorized entities and restricted fields from SDL. */
+  public DynamicGraphQLSchemaGeneratorHelper(
+      final EntityMetadataIntrospectorHelper introspectorHelper,
+      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper,
+      final EntitySecurityEvaluatorHelper entitySecurityEvaluatorHelper) {
     this.introspectorHelper = introspectorHelper;
     this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+    this.entitySecurityEvaluatorHelper = entitySecurityEvaluatorHelper;
   }
 
   /**
-   * Generates the complete GraphQL Schema Definition Language (SDL) string for all registered entities.
+   * Generates the complete GraphQL Schema Definition Language (SDL) string for authorized entities.
    *
    * @return comprehensive GraphQL SDL string
    */
   public String generateSchemaSdl() {
     final StringBuilder sdl = new StringBuilder();
-    final Map<String, Class<?>> entities = introspectorHelper.getAllRegisteredEntities();
+    final List<Class<?>> visibleEntities = collectAuthorizedEntities(introspectorHelper.getAllRegisteredEntities());
 
     appendCustomDirectives(sdl);
-    for (final Class<?> entityClass : entities.values()) {
+    for (final Class<?> entityClass : visibleEntities) {
       appendEntityTypeDefinition(sdl, entityClass);
       appendInputTypeDefinition(sdl, entityClass);
     }
-    appendRootQueryDefinition(sdl, entities.values());
+    appendRootQueryDefinition(sdl, visibleEntities);
 
     return sdl.toString();
+  }
+
+  /** Filters registered entities keeping only types readable by the active caller. */
+  public List<Class<?>> collectAuthorizedEntities(final Map<String, Class<?>> entities) {
+    final List<Class<?>> visible = new ArrayList<>();
+    for (final Class<?> entityClass : entities.values()) {
+      if (isEntityVisibleToCaller(entityClass)) {
+        visible.add(entityClass);
+      }
+    }
+    return visible;
+  }
+
+  /** Evaluates entity-level read access safely, returning {@code false} when denied. */
+  public boolean isEntityVisibleToCaller(final Class<?> entityClass) {
+    if (Objects.isNull(entitySecurityEvaluatorHelper)) {
+      return true;
+    }
+    try {
+      entitySecurityEvaluatorHelper.evaluateSecurity(entityClass, CommonConstant.METHOD_GET_ALL);
+      return true;
+    } catch (final BaseBusinessException denied) {
+      return false;
+    }
   }
 
   /**
@@ -180,26 +216,6 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
   }
 
   /**
-   * Appends Root Mutation definition with create, update, and delete operations for each entity.
-   *
-   * @param sdl target string builder
-   * @param entities collection of entity classes
-   */
-  public void appendRootMutationDefinition(final StringBuilder sdl, final Collection<Class<?>> entities) {
-    sdl.append(CommonConstant.STR_TYPE_MUTATION_N);
-    for (final Class<?> entityClass : entities) {
-      final String entityName = entityClass.getSimpleName();
-      sdl.append(CommonConstant.STR_CREATE).append(entityName)
-          .append(CommonConstant.STR_INPUT_2).append(entityName).append(CommonConstant.STR_INPUT_3).append(entityName).append(CommonConstant.NEW_LINE);
-      sdl.append(CommonConstant.STR_UPDATE).append(entityName)
-          .append(CommonConstant.STR_ID_ID_INPUT).append(entityName).append(CommonConstant.STR_INPUT_3).append(entityName).append(CommonConstant.NEW_LINE);
-      sdl.append(CommonConstant.STR_DELETE).append(entityName)
-          .append(CommonConstant.STR_ID_ID_BOOLEAN_N);
-    }
-    sdl.append(CommonConstant.STR_N_3);
-  }
-
-  /**
    * Maps a Java class type to its corresponding GraphQL scalar string representation.
    *
    * @param type Java class type
@@ -212,6 +228,27 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
     if (Objects.equals(type, String.class)) {
       return GraphQLConstant.SCALAR_STRING;
     }
+    final String numericScalar = mapNumericJavaType(type);
+    if (Objects.nonNull(numericScalar)) {
+      return numericScalar;
+    }
+    if (Objects.equals(type, Boolean.class)) {
+      return GraphQLConstant.SCALAR_BOOLEAN;
+    }
+    if (Objects.equals(type, boolean.class)) {
+      return GraphQLConstant.SCALAR_BOOLEAN;
+    }
+    if (Date.class.isAssignableFrom(type)) {
+      return CommonConstant.STR_DATE_TIME;
+    }
+    if (Temporal.class.isAssignableFrom(type)) {
+      return CommonConstant.STR_DATE_TIME;
+    }
+    return GraphQLConstant.SCALAR_STRING;
+  }
+
+  /** Maps Java integer and floating-point types to GraphQL Int/Float scalars or {@code null}. */
+  public String mapNumericJavaType(final Class<?> type) {
     if (Objects.equals(type, Integer.class)) {
       return GraphQLConstant.SCALAR_INT;
     }
@@ -230,22 +267,16 @@ public final class DynamicGraphQLSchemaGeneratorHelper {
     if (Objects.equals(type, Double.class)) {
       return GraphQLConstant.SCALAR_FLOAT;
     }
+    if (Objects.equals(type, double.class)) {
+      return GraphQLConstant.SCALAR_FLOAT;
+    }
     if (Objects.equals(type, Float.class)) {
       return GraphQLConstant.SCALAR_FLOAT;
     }
-    if (Objects.equals(type, Boolean.class)) {
-      return GraphQLConstant.SCALAR_BOOLEAN;
+    if (Objects.equals(type, float.class)) {
+      return GraphQLConstant.SCALAR_FLOAT;
     }
-    if (Objects.equals(type, boolean.class)) {
-      return GraphQLConstant.SCALAR_BOOLEAN;
-    }
-    if (Date.class.isAssignableFrom(type)) {
-      return CommonConstant.STR_DATE_TIME;
-    }
-    if (Temporal.class.isAssignableFrom(type)) {
-      return CommonConstant.STR_DATE_TIME;
-    }
-    return GraphQLConstant.SCALAR_STRING;
+    return null;
   }
 }
 

@@ -190,55 +190,30 @@ public final class AwsS3RequestBuilderUtil {
     return trimmed + CommonConstant.SLASH_SEPARATOR + cleanName;
   }
 
-  /**
-   * Resolves raw binary content from an upload request descriptor.
-   *
-   * @param requestDto upload request descriptor
-   * @return raw file byte array
-   */
+  /** Resolves raw binary content enforcing maximum upload size to prevent streaming OOM. */
   public static byte[] resolveFileBytes(final FileUploadRequestDto requestDto) {
-    if (Objects.nonNull(requestDto.getContentBytes())) {
-      return requestDto.getContentBytes();
-    }
-    if (Objects.isNull(requestDto.getContentStream())) {
-      return new byte[CommonConstant.ZERO];
-    }
-    try (final InputStream stream = requestDto.getContentStream()) {
-      return stream.readAllBytes();
-    } catch (final Exception ex) {
-      throw new StorageException(
-          CommonConstant.STR_RESOLVE_FILE_BYTES,
-          requestDto.getOriginalFileName(),
-          ex.getMessage());
-    }
+    return LocalDiskFileUtil.resolveFileBytes(requestDto);
   }
 
-  /**
-   * Resolves effective presigned URL TTL seconds from request override or configured default.
-   *
-   * @param s3Props S3 properties
-   * @param requestDto presigned URL request
-   * @return TTL seconds
-   */
+  /** Resolves raw binary content bounded to configured {@code maxFileSizeBytes}. */
+  public static byte[] resolveFileBytes(
+      final FileUploadRequestDto requestDto, final long maxFileSizeBytes) {
+    return LocalDiskFileUtil.resolveFileBytes(requestDto, maxFileSizeBytes);
+  }
+
+  /** Resolves effective presigned URL TTL seconds clamped within {@code [1, 3600]}. */
   public static long resolveEffectiveTtlSeconds(
       final AwsS3StorageProperties s3Props, final PresignedUrlRequestDto requestDto) {
-    if (requestDto.getExpirationSeconds() > CommonConstant.ZERO_LONG) {
-      return requestDto.getExpirationSeconds();
+    final long requested = requestDto.getExpirationSeconds();
+    if (requested > CommonConstant.ZERO_LONG) {
+      return LocalDiskFileUtil.resolveEffectiveTtlSeconds(requested);
     }
-    return s3Props.getPresignedUrlTtlSeconds();
+    return LocalDiskFileUtil.resolveEffectiveTtlSeconds(s3Props.getPresignedUrlTtlSeconds());
   }
 
-  /**
-   * Resolves effective HTTP method for presigned S3 requests.
-   *
-   * @param requestDto presigned URL request
-   * @return resolved HTTP method name
-   */
+  /** Resolves and allowlists HTTP method for presigned S3 requests ({@code GET}/{@code PUT}). */
   public static String resolveEffectiveHttpMethod(final PresignedUrlRequestDto requestDto) {
-    if (Objects.nonNull(requestDto.getHttpMethod())) {
-      return requestDto.getHttpMethod();
-    }
-    return CommonConstant.HTTP_METHOD_GET;
+    return LocalDiskFileUtil.resolveEffectiveHttpMethod(requestDto.getHttpMethod());
   }
 
   /**

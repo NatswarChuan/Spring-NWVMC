@@ -1,5 +1,6 @@
 package io.github.natswarchuan.module.event.constant;
 
+import java.lang.reflect.Constructor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +19,8 @@ class CloudEventConstantTest {
   @Test
   @DisplayName("Should verify private constructor throws UnsupportedOperationException")
   void testPrivateConstructor() throws Exception {
-    final var constructor = CloudEventConstant.class.getDeclaredConstructor();
+    final Constructor<CloudEventConstant> constructor =
+        CloudEventConstant.class.getDeclaredConstructor();
     constructor.setAccessible(true);
     assertThatThrownBy(constructor::newInstance)
         .hasCauseInstanceOf(UnsupportedOperationException.class);

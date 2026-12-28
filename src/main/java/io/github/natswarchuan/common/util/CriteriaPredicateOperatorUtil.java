@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.RoleConstant;
+import io.github.natswarchuan.common.dto.CriteriaOpContextDto;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
@@ -129,33 +130,31 @@ public final class CriteriaPredicateOperatorUtil {
    */
   public static <E> Predicate buildKeysetCursorPredicate(
       final CriteriaBuilder cb, final Root<E> root, final String afterCursorId) {
-    return buildKeysetCursorPredicate(cb, root, afterCursorId, CommonConstant.SORT_ASC);
+    return buildKeysetCursorPredicate(
+        CriteriaOpContextDto.builder()
+            .criteriaBuilder(cb)
+            .root(root)
+            .afterCursorId(afterCursorId)
+            .sortDirection(CommonConstant.SORT_ASC)
+            .build());
   }
 
   /**
    * Constructs an O(1) keyset pagination predicate honoring requested sort direction ({@code ASC}
    * -> {@code id > cursor}, {@code DESC} -> {@code id < cursor}).
    *
-   * @param <E> entity type
-   * @param cb {@link CriteriaBuilder} instance
-   * @param root entity query root
-   * @param afterCursorId UUIDv7 cursor identifier from previous slice
-   * @param sortDirection requested keyset traversal direction ({@code ASC} or {@code DESC})
+   * @param ctx criteria keyset context carrying builder, root, cursor ID, and direction
    * @return {@link Predicate} comparing the UUIDv7 primary key
    * @throws InvalidParameterException if cursor identifier is not a valid UUID
    */
-  public static <E> Predicate buildKeysetCursorPredicate(
-      final CriteriaBuilder cb,
-      final Root<E> root,
-      final String afterCursorId,
-      final String sortDirection) {
+  public static Predicate buildKeysetCursorPredicate(final CriteriaOpContextDto ctx) {
     try {
-      final UUID cursorUuid = UUID.fromString(afterCursorId.trim());
-      final Path<UUID> idPath = root.get(CommonConstant.FIELD_ID);
-      if (CommonConstant.SORT_DESC.equalsIgnoreCase(sortDirection)) {
-        return cb.lessThan(idPath, cursorUuid);
+      final UUID cursorUuid = UUID.fromString(ctx.getAfterCursorId().trim());
+      final Path<UUID> idPath = ctx.getRoot().get(CommonConstant.FIELD_ID);
+      if (CommonConstant.SORT_DESC.equalsIgnoreCase(ctx.getSortDirection())) {
+        return ctx.getCriteriaBuilder().lessThan(idPath, cursorUuid);
       }
-      return cb.greaterThan(idPath, cursorUuid);
+      return ctx.getCriteriaBuilder().greaterThan(idPath, cursorUuid);
     } catch (final IllegalArgumentException ex) {
       log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
       throw new InvalidParameterException(CommonConstant.FIELD_ID, ex.getMessage());

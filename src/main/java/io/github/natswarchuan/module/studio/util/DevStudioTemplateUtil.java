@@ -48,12 +48,19 @@ public final class DevStudioTemplateUtil {
    * @return formatted endpoint count badge label
    */
   public static String formatCardBadge(final MessageHelper helper) {
+    return formatCardBadge(helper, null);
+  }
+
+  /** Formats card endpoint badge using discovered OpenAPI route count for {@code basePath}. */
+  public static String formatCardBadge(final MessageHelper helper, final String basePath) {
     if (Objects.isNull(helper)) {
       return DevStudioI18nConstant.DEF_CARD_BADGE_FALLBACK;
     }
-    final String[] args = new String[] {DevStudioI18nConstant.DEF_CARD_ENDPOINT_COUNT};
+    final String count = DevStudioScriptAndPresetUtil.resolveControllerEndpointCount(basePath);
     return helper.getMessageOrDefault(
-        DevStudioI18nConstant.KEY_CARD_BADGE, args, DevStudioI18nConstant.DEF_CARD_BADGE_FALLBACK);
+        DevStudioI18nConstant.KEY_CARD_BADGE,
+        new String[] {count},
+        DevStudioI18nConstant.DEF_CARD_BADGE_FALLBACK);
   }
 
   /**
@@ -116,7 +123,7 @@ public final class DevStudioTemplateUtil {
    * Builds the localized JS status strings list from active i18n bundles.
    *
    * @param helper active message helper
-   * @return ordered list [generating, jwtActive, jwtBanner, tokenError, executing, error]
+   * @return ordered list [generating, jwtActive, jwtBanner, tokenError, executing, error, copied]
    */
   public static List<String> buildJsMessages(final MessageHelper helper) {
     return List.of(
@@ -125,7 +132,8 @@ public final class DevStudioTemplateUtil {
         msg(helper, DevStudioI18nConstant.KEY_JS_JWT_BANNER, DevStudioI18nConstant.DEF_JS_JWT_BANNER),
         msg(helper, DevStudioI18nConstant.KEY_JS_TOKEN_ERROR, DevStudioI18nConstant.DEF_JS_TOKEN_ERROR),
         msg(helper, DevStudioI18nConstant.KEY_JS_EXECUTING, DevStudioI18nConstant.DEF_JS_EXECUTING),
-        msg(helper, DevStudioI18nConstant.KEY_JS_ERROR, DevStudioI18nConstant.DEF_JS_ERROR));
+        msg(helper, DevStudioI18nConstant.KEY_JS_ERROR, DevStudioI18nConstant.DEF_JS_ERROR),
+        msg(helper, DevStudioI18nConstant.KEY_JS_COPIED, DevStudioI18nConstant.DEF_JS_COPIED));
   }
 
   /**

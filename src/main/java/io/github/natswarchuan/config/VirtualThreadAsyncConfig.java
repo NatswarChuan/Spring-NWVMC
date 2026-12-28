@@ -59,6 +59,16 @@ public class VirtualThreadAsyncConfig {
       ReflectionMetadataCacheUtil.resolveMethod(
               executorClass, CommonConstant.STR_SET_VIRTUAL_THREADS, boolean.class)
           .invoke(executor, true);
+      final Method terminationSetter =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              executorClass,
+              io.github.natswarchuan.common.constant.BatchCopyConstant.METHOD_SET_TASK_TERMINATION_TIMEOUT,
+              long.class);
+      if (Objects.nonNull(terminationSetter)) {
+        terminationSetter.invoke(
+            executor,
+            io.github.natswarchuan.common.constant.BatchCopyConstant.VIRTUAL_THREAD_TERMINATION_TIMEOUT_MILLIS);
+      }
 
       final Class<?> decoratorInterface =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_TASK_DECORATOR);
@@ -101,15 +111,15 @@ public class VirtualThreadAsyncConfig {
       return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
           proxy, CommonConstant.STR_DECORATE, methodName);
     }
-    if (Objects.equals(methodName, CommonConstant.STR_DECORATE)) {
-      if (Objects.isNull(args)) {
-        return null;
-      }
-      if (args.length < CommonConstant.ONE) {
-        return null;
-      }
-      return taskDecorator.decorate((Runnable) args[CommonConstant.ZERO]);
+    if (!Objects.equals(methodName, CommonConstant.STR_DECORATE)) {
+      return null;
     }
-    return null;
+    if (Objects.isNull(args)) {
+      return null;
+    }
+    if (args.length < CommonConstant.ONE) {
+      return null;
+    }
+    return taskDecorator.decorate((Runnable) args[CommonConstant.ZERO]);
   }
 }

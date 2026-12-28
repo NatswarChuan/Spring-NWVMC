@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EscapeHatchConstant;
 import io.github.natswarchuan.common.constant.EscapeHatchTemplateConstant;
 import io.github.natswarchuan.module.studio.dto.EjectedCodeBundleDto;
+import io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto;
 import java.lang.reflect.Field;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -37,44 +38,70 @@ public final class ControllerEjectionGeneratorUtil {
       final Class<?> entityClass, final String basePath, final String basePackage) {
     final String safePackage = resolveBasePackage(entityClass, basePackage);
     final String entityName = entityClass.getSimpleName();
-    final String entityPkg = resolveEntityPackage(entityClass);
-    final Class<?> idType = resolveEntityIdType(entityClass);
-    final String idTypeName = idType.getSimpleName();
-    final String idImportLine = formatIdImportLine(idType);
-    final Map<String, String> files = new LinkedHashMap<>();
-    files.put(
-        entityName + EscapeHatchConstant.SUFFIX_EJECTED_DTO_FILE,
-        buildDtoSource(entityClass, safePackage + EscapeHatchConstant.PKG_SUFFIX_DTO, entityPkg));
-    files.put(
-        entityName + EscapeHatchConstant.SUFFIX_EJECTED_REPOSITORY_FILE,
-        String.format(
-            EscapeHatchTemplateConstant.TEMPLATE_REPOSITORY,
-            safePackage + EscapeHatchConstant.PKG_SUFFIX_REPOSITORY,
-            entityPkg,
-            entityName,
-            idImportLine,
-            idTypeName));
-    files.put(
-        entityName + EscapeHatchConstant.SUFFIX_EJECTED_SERVICE_FILE,
-        String.format(
-            EscapeHatchTemplateConstant.TEMPLATE_SERVICE,
-            safePackage + EscapeHatchConstant.PKG_SUFFIX_SERVICE,
-            safePackage + EscapeHatchConstant.PKG_SUFFIX_DTO,
-            entityName,
-            idImportLine,
-            idTypeName));
-    files.put(
-        entityName + EscapeHatchConstant.SUFFIX_EJECTED_SERVICE_IMPL_FILE,
-        formatServiceImplSource(safePackage, entityPkg, entityName, idImportLine, idTypeName));
-    files.put(
-        entityName + EscapeHatchConstant.SUFFIX_EJECTED_CONTROLLER_FILE,
-        formatControllerSource(safePackage, entityName, basePath, idImportLine, idTypeName));
+    final Map<String, String> files = buildEjectedFilesMap(entityClass, basePath, safePackage);
+    final String checklist =
+        String.format(EscapeHatchTemplateConstant.TEMPLATE_MIGRATION_CHECKLIST, entityName, basePath);
     return EjectedCodeBundleDto.builder()
         .entityName(entityName)
         .basePath(basePath)
         .packageName(safePackage)
         .generatedFiles(files)
+        .migrationChecklist(checklist)
         .build();
+  }
+
+  /** Synthesizes the standalone DTO, Repository, Service, ServiceImpl, and Controller source map. */
+  public static Map<String, String> buildEjectedFilesMap(
+      final Class<?> entityClass, final String basePath, final String safePackage) {
+    final String entityName = entityClass.getSimpleName();
+    final String entityPkg = resolveEntityPackage(entityClass);
+    final Class<?> idType = resolveEntityIdType(entityClass);
+    final EjectionTemplateContextDto templateCtx =
+        EjectionTemplateContextDto.builder()
+            .basePackage(safePackage)
+            .entityPackage(entityPkg)
+            .entityName(entityName)
+            .basePath(basePath)
+            .idImportLine(formatIdImportLine(idType))
+            .idTypeName(idType.getSimpleName())
+            .build();
+    final Map<String, String> files = new LinkedHashMap<>();
+    files.put(
+        entityName + EscapeHatchConstant.SUFFIX_EJECTED_DTO_FILE,
+        buildDtoSource(entityClass, safePackage + EscapeHatchConstant.PKG_SUFFIX_DTO, entityPkg));
+    putRepositoryAndServiceSources(files, templateCtx);
+    files.put(
+        entityName + EscapeHatchConstant.SUFFIX_EJECTED_SERVICE_IMPL_FILE,
+        formatServiceImplSource(templateCtx));
+    files.put(
+        entityName + EscapeHatchConstant.SUFFIX_EJECTED_CONTROLLER_FILE,
+        formatControllerSource(templateCtx));
+    return files;
+  }
+
+  /** Populates generated Repository and Service interface source entries into {@code files}. */
+  public static void putRepositoryAndServiceSources(
+      final Map<String, String> files, final EjectionTemplateContextDto ctx) {
+    final String entityName = ctx.getEntityName();
+    final String basePkg = ctx.getBasePackage();
+    files.put(
+        entityName + EscapeHatchConstant.SUFFIX_EJECTED_REPOSITORY_FILE,
+        String.format(
+            EscapeHatchTemplateConstant.TEMPLATE_REPOSITORY,
+            basePkg + EscapeHatchConstant.PKG_SUFFIX_REPOSITORY,
+            ctx.getEntityPackage(),
+            entityName,
+            ctx.getIdImportLine(),
+            ctx.getIdTypeName()));
+    files.put(
+        entityName + EscapeHatchConstant.SUFFIX_EJECTED_SERVICE_FILE,
+        String.format(
+            EscapeHatchTemplateConstant.TEMPLATE_SERVICE,
+            basePkg + EscapeHatchConstant.PKG_SUFFIX_SERVICE,
+            basePkg + EscapeHatchConstant.PKG_SUFFIX_DTO,
+            entityName,
+            ctx.getIdImportLine(),
+            ctx.getIdTypeName()));
   }
 
   /** Resolves the declared {@code @Id} field type, falling back to {@link java.util.UUID}. */
@@ -115,30 +142,27 @@ public final class ControllerEjectionGeneratorUtil {
   public static String formatServiceImplSource(
       final String basePkg, final String entityPkg, final String entityName) {
     return formatServiceImplSource(
-        basePkg,
-        entityPkg,
-        entityName,
-        EscapeHatchTemplateConstant.DEFAULT_ID_IMPORT_LINE,
-        EscapeHatchTemplateConstant.DEFAULT_ID_TYPE_NAME);
+        EjectionTemplateContextDto.builder()
+            .basePackage(basePkg)
+            .entityPackage(entityPkg)
+            .entityName(entityName)
+            .idImportLine(EscapeHatchTemplateConstant.DEFAULT_ID_IMPORT_LINE)
+            .idTypeName(EscapeHatchTemplateConstant.DEFAULT_ID_TYPE_NAME)
+            .build());
   }
 
   /** Formats ejected {@code @Service} implementation with dynamic primary key type. */
-  public static String formatServiceImplSource(
-      final String basePkg,
-      final String entityPkg,
-      final String entityName,
-      final String idImportLine,
-      final String idTypeName) {
+  public static String formatServiceImplSource(final EjectionTemplateContextDto ctx) {
     return String.format(
         EscapeHatchTemplateConstant.TEMPLATE_SERVICE_IMPL,
-        basePkg + EscapeHatchConstant.PKG_SUFFIX_SERVICE_IMPL,
-        basePkg + EscapeHatchConstant.PKG_SUFFIX_DTO,
-        entityName,
-        entityPkg,
-        basePkg + EscapeHatchConstant.PKG_SUFFIX_REPOSITORY,
-        basePkg + EscapeHatchConstant.PKG_SUFFIX_SERVICE,
-        idImportLine,
-        idTypeName);
+        ctx.getBasePackage() + EscapeHatchConstant.PKG_SUFFIX_SERVICE_IMPL,
+        ctx.getBasePackage() + EscapeHatchConstant.PKG_SUFFIX_DTO,
+        ctx.getEntityName(),
+        ctx.getEntityPackage(),
+        ctx.getBasePackage() + EscapeHatchConstant.PKG_SUFFIX_REPOSITORY,
+        ctx.getBasePackage() + EscapeHatchConstant.PKG_SUFFIX_SERVICE,
+        ctx.getIdImportLine(),
+        ctx.getIdTypeName());
   }
 
   /**
@@ -152,29 +176,26 @@ public final class ControllerEjectionGeneratorUtil {
   public static String formatControllerSource(
       final String basePkg, final String entityName, final String basePath) {
     return formatControllerSource(
-        basePkg,
-        entityName,
-        basePath,
-        EscapeHatchTemplateConstant.DEFAULT_ID_IMPORT_LINE,
-        EscapeHatchTemplateConstant.DEFAULT_ID_TYPE_NAME);
+        EjectionTemplateContextDto.builder()
+            .basePackage(basePkg)
+            .entityName(entityName)
+            .basePath(basePath)
+            .idImportLine(EscapeHatchTemplateConstant.DEFAULT_ID_IMPORT_LINE)
+            .idTypeName(EscapeHatchTemplateConstant.DEFAULT_ID_TYPE_NAME)
+            .build());
   }
 
   /** Formats ejected {@code @RestController} source code with dynamic primary key type. */
-  public static String formatControllerSource(
-      final String basePkg,
-      final String entityName,
-      final String basePath,
-      final String idImportLine,
-      final String idTypeName) {
+  public static String formatControllerSource(final EjectionTemplateContextDto ctx) {
     return String.format(
         EscapeHatchTemplateConstant.TEMPLATE_CONTROLLER,
-        basePkg + EscapeHatchConstant.PKG_SUFFIX_CONTROLLER,
-        basePkg + EscapeHatchConstant.PKG_SUFFIX_DTO,
-        entityName,
-        basePkg + EscapeHatchConstant.PKG_SUFFIX_SERVICE,
-        basePath,
-        idImportLine,
-        idTypeName);
+        ctx.getBasePackage() + EscapeHatchConstant.PKG_SUFFIX_CONTROLLER,
+        ctx.getBasePackage() + EscapeHatchConstant.PKG_SUFFIX_DTO,
+        ctx.getEntityName(),
+        ctx.getBasePackage() + EscapeHatchConstant.PKG_SUFFIX_SERVICE,
+        ctx.getBasePath(),
+        ctx.getIdImportLine(),
+        ctx.getIdTypeName());
   }
 
   /**

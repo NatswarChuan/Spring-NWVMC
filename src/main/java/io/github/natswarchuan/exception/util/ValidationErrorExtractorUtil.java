@@ -71,6 +71,7 @@ public final class ValidationErrorExtractorUtil {
         return false;
       }
       collectFieldErrorsFromBinding(getFieldErrors.invoke(bindingResult), details);
+      ValidationBindingErrorUtil.collectGlobalErrorsFromBinding(bindingResult, details);
       return true;
     } catch (final Exception ignored) {
       log.debug(CommonConstant.STR_REFLECTIVE_BINDING_RESULT_INSPECTION);
@@ -183,14 +184,7 @@ public final class ValidationErrorExtractorUtil {
       return;
     }
     for (final Object err : resolvableList) {
-      final Method getMsg =
-          ReflectionMetadataCacheUtil.resolveMethod(
-              err.getClass(), ReflectionBridgeConstant.METHOD_GET_DEFAULT_MESSAGE);
-      details.add(
-          ValidationErrorDetail.builder()
-              .field(paramName)
-              .message(invokeGetterAsString(getMsg, err))
-              .build());
+      details.add(ValidationBindingErrorUtil.buildResolvableValidationDetail(err, paramName));
     }
   }
 

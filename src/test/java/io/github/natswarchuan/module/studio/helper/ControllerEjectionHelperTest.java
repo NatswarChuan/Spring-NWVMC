@@ -158,6 +158,11 @@ public class ControllerEjectionHelperTest {
           compiler.getTask(null, fileManager, diagnostics, options, null, compilationUnits).call();
       assertThat(compiled).withFailMessage(() -> diagnostics.getDiagnostics().toString()).isTrue();
     }
+    assertThat(bundle.getGeneratedFiles()).hasSize(5);
+    assertThat(bundle.getMigrationChecklist())
+        .isNotBlank()
+        .contains("SampleAotEntity")
+        .contains("Migration Checklist");
   }
 
   /**

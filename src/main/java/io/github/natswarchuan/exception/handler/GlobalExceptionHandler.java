@@ -112,7 +112,9 @@ public class GlobalExceptionHandler {
     final int status = StandardHttpStatus.FORBIDDEN.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, SecurityConstant.ERR_FORBIDDEN, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper, status, SecurityConstant.ERR_FORBIDDEN, SecurityConstant.MSG_FORBIDDEN);
+        io.github.natswarchuan.exception.dto.LocalizedErrorRequestDto.builder()
+            .messageHelper(messageHelper).statusCode(status)
+            .errorCode(SecurityConstant.ERR_FORBIDDEN).fallbackMessage(SecurityConstant.MSG_FORBIDDEN).build());
   }
 
   /**
@@ -125,7 +127,9 @@ public class GlobalExceptionHandler {
     final int status = StandardHttpStatus.UNAUTHORIZED.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, SecurityConstant.ERR_UNAUTHORIZED, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper, status, SecurityConstant.ERR_UNAUTHORIZED, SecurityConstant.MSG_UNAUTHORIZED);
+        io.github.natswarchuan.exception.dto.LocalizedErrorRequestDto.builder()
+            .messageHelper(messageHelper).statusCode(status)
+            .errorCode(SecurityConstant.ERR_UNAUTHORIZED).fallbackMessage(SecurityConstant.MSG_UNAUTHORIZED).build());
   }
 
   /** Catches HTTP method not supported exceptions (405). */
@@ -133,7 +137,9 @@ public class GlobalExceptionHandler {
     final int status = StandardHttpStatus.METHOD_NOT_ALLOWED.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper, status, ErrorConstant.ERR_METHOD_NOT_ALLOWED, ErrorConstant.MSG_METHOD_NOT_ALLOWED);
+        io.github.natswarchuan.exception.dto.LocalizedErrorRequestDto.builder()
+            .messageHelper(messageHelper).statusCode(status)
+            .errorCode(ErrorConstant.ERR_METHOD_NOT_ALLOWED).fallbackMessage(ErrorConstant.MSG_METHOD_NOT_ALLOWED).build());
   }
 
   /** Catches unsupported HTTP media type exceptions (415). */
@@ -141,17 +147,18 @@ public class GlobalExceptionHandler {
     final int status = StandardHttpStatus.UNSUPPORTED_MEDIA_TYPE.value();
     log.warn(LogConstant.LOG_WARN_BUSINESS, status, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper, status, ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ErrorConstant.MSG_UNSUPPORTED_MEDIA_TYPE);
+        io.github.natswarchuan.exception.dto.LocalizedErrorRequestDto.builder()
+            .messageHelper(messageHelper).statusCode(status)
+            .errorCode(ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE).fallbackMessage(ErrorConstant.MSG_UNSUPPORTED_MEDIA_TYPE).build());
   }
 
   /** Catches malformed or unreadable JSON request body exceptions (400). */
   public Object handleHttpMessageNotReadable(final Exception ex) {
     log.warn(LogConstant.LOG_VALIDATION_ERROR, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper,
-        StandardHttpStatus.BAD_REQUEST.value(),
-        ErrorConstant.ERR_MALFORMED_JSON,
-        ErrorConstant.MSG_MALFORMED_JSON);
+        io.github.natswarchuan.exception.dto.LocalizedErrorRequestDto.builder()
+            .messageHelper(messageHelper).statusCode(StandardHttpStatus.BAD_REQUEST.value())
+            .errorCode(ErrorConstant.ERR_MALFORMED_JSON).fallbackMessage(ErrorConstant.MSG_MALFORMED_JSON).build());
   }
 
   /** Catches concurrency failures including locking conflicts (409 with Retry-After). */
@@ -172,10 +179,9 @@ public class GlobalExceptionHandler {
     final int status = StandardHttpStatus.CONFLICT.value();
     log.warn(LogConstant.LOG_DATA_INTEGRITY_VIOLATION, status, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper,
-        status,
-        ErrorConstant.ERR_DATA_INTEGRITY_VIOLATION,
-        ErrorConstant.MSG_DATA_INTEGRITY_VIOLATION);
+        io.github.natswarchuan.exception.dto.LocalizedErrorRequestDto.builder()
+            .messageHelper(messageHelper).statusCode(status)
+            .errorCode(ErrorConstant.ERR_DATA_INTEGRITY_VIOLATION).fallbackMessage(ErrorConstant.MSG_DATA_INTEGRITY_VIOLATION).build());
   }
 
   /** Catches request payload size exceeded exceptions (413). */
@@ -183,10 +189,9 @@ public class GlobalExceptionHandler {
     final int status = StandardHttpStatus.PAYLOAD_TOO_LARGE.value();
     log.warn(LogConstant.LOG_PAYLOAD_TOO_LARGE, status, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper,
-        status,
-        ErrorConstant.ERR_PAYLOAD_TOO_LARGE,
-        ErrorConstant.MSG_PAYLOAD_TOO_LARGE);
+        io.github.natswarchuan.exception.dto.LocalizedErrorRequestDto.builder()
+            .messageHelper(messageHelper).statusCode(status)
+            .errorCode(ErrorConstant.ERR_PAYLOAD_TOO_LARGE).fallbackMessage(ErrorConstant.MSG_PAYLOAD_TOO_LARGE).build());
   }
 
   /** Catches Resilience4j circuit breaker trip rejections (503). */
@@ -220,10 +225,9 @@ public class GlobalExceptionHandler {
   public Object handleUnexpectedException(final Exception ex) {
     log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
     return ExceptionResponseFactoryUtil.buildLocalizedErrorEntity(
-        messageHelper,
-        StandardHttpStatus.INTERNAL_SERVER_ERROR.value(),
-        ErrorConstant.ERR_INTERNAL_SERVER,
-        ErrorConstant.MSG_INTERNAL_SERVER);
+        io.github.natswarchuan.exception.dto.LocalizedErrorRequestDto.builder()
+            .messageHelper(messageHelper).statusCode(StandardHttpStatus.INTERNAL_SERVER_ERROR.value())
+            .errorCode(ErrorConstant.ERR_INTERNAL_SERVER).fallbackMessage(ErrorConstant.MSG_INTERNAL_SERVER).build());
   }
 
   /** Universally dispatches any Throwable to the matching handler method. */

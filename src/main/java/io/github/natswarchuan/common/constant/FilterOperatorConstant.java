@@ -33,10 +33,10 @@ public final class FilterOperatorConstant {
   /** Operator token for greater than or equal comparison (>=). */
   public static final String OP_GTE = "gte";
 
-  /** Operator token for strictly less than comparison (<). */
+  /** Operator token for strictly less than comparison ({@code <}). */
   public static final String OP_LT = "lt";
 
-  /** Operator token for less than or equal comparison (<=). */
+  /** Operator token for less than or equal comparison ({@code <=}). */
   public static final String OP_LTE = "lte";
 
   /** Operator token for collection membership comparison (IN). */

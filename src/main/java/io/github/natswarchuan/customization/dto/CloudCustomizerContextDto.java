@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Strongly-typed context for Group 5: Spring Cloud & Distributed Systems Customization.
+ * Strongly-typed context for Group 5: Spring Cloud &amp; Distributed Systems Customization.
  *
  * <p>Covers Spring Cloud Config, Spring Cloud Netflix, Spring Cloud Gateway,
  * Spring Cloud OpenFeign, Spring Cloud Circuit Breaker, Spring Cloud Consul,

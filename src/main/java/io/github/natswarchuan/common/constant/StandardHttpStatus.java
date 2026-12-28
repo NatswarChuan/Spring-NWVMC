@@ -1,6 +1,7 @@
 package io.github.natswarchuan.common.constant;
 
 import java.io.Serializable;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -40,6 +41,20 @@ public static final StandardHttpStatus OK = new StandardHttpStatus(200, "OK");
   public static final StandardHttpStatus BAD_GATEWAY = new StandardHttpStatus(502, "Bad Gateway");
   public static final StandardHttpStatus SERVICE_UNAVAILABLE = new StandardHttpStatus(503, "Service Unavailable");
   public static final StandardHttpStatus GATEWAY_TIMEOUT = new StandardHttpStatus(504, "Gateway Timeout");
+
+  private static final Map<Integer, StandardHttpStatus> STATUS_BY_CODE =
+      Map.ofEntries(
+          Map.entry(200, OK), Map.entry(201, CREATED), Map.entry(202, ACCEPTED),
+          Map.entry(204, NO_CONTENT), Map.entry(301, MOVED_PERMANENTLY), Map.entry(302, FOUND),
+          Map.entry(304, NOT_MODIFIED), Map.entry(400, BAD_REQUEST), Map.entry(401, UNAUTHORIZED),
+          Map.entry(403, FORBIDDEN), Map.entry(404, NOT_FOUND), Map.entry(405, METHOD_NOT_ALLOWED),
+          Map.entry(406, NOT_ACCEPTABLE), Map.entry(409, CONFLICT), Map.entry(410, GONE),
+          Map.entry(412, PRECONDITION_FAILED), Map.entry(413, PAYLOAD_TOO_LARGE),
+          Map.entry(415, UNSUPPORTED_MEDIA_TYPE), Map.entry(422, UNPROCESSABLE_ENTITY),
+          Map.entry(429, TOO_MANY_REQUESTS), Map.entry(431, REQUEST_HEADER_FIELDS_TOO_LARGE),
+          Map.entry(500, INTERNAL_SERVER_ERROR), Map.entry(501, NOT_IMPLEMENTED),
+          Map.entry(502, BAD_GATEWAY), Map.entry(503, SERVICE_UNAVAILABLE),
+          Map.entry(504, GATEWAY_TIMEOUT));
 
   private final int statusCode;
   private final String reasonPhrase;
@@ -135,59 +150,9 @@ public static final StandardHttpStatus OK = new StandardHttpStatus(200, "OK");
    * @return resolved StandardHttpStatus instance
    */
   public static StandardHttpStatus valueOf(final int code) {
-    if (code == 200) {
-      return OK;
-    }
-    if (code == 201) {
-      return CREATED;
-    }
-    if (code == 202) {
-      return ACCEPTED;
-    }
-    if (code == 204) {
-      return NO_CONTENT;
-    }
-    if (code == 400) {
-      return BAD_REQUEST;
-    }
-    if (code == 401) {
-      return UNAUTHORIZED;
-    }
-    if (code == 403) {
-      return FORBIDDEN;
-    }
-    if (code == 404) {
-      return NOT_FOUND;
-    }
-    if (code == 405) {
-      return METHOD_NOT_ALLOWED;
-    }
-    if (code == 409) {
-      return CONFLICT;
-    }
-    if (code == 413) {
-      return PAYLOAD_TOO_LARGE;
-    }
-    if (code == 415) {
-      return UNSUPPORTED_MEDIA_TYPE;
-    }
-    if (code == 422) {
-      return UNPROCESSABLE_ENTITY;
-    }
-    if (code == 429) {
-      return TOO_MANY_REQUESTS;
-    }
-    if (code == 500) {
-      return INTERNAL_SERVER_ERROR;
-    }
-    if (code == 502) {
-      return BAD_GATEWAY;
-    }
-    if (code == 503) {
-      return SERVICE_UNAVAILABLE;
-    }
-    if (code == 504) {
-      return GATEWAY_TIMEOUT;
+    final StandardHttpStatus known = STATUS_BY_CODE.get(code);
+    if (Objects.nonNull(known)) {
+      return known;
     }
     return new StandardHttpStatus(code, "HTTP " + code);
   }

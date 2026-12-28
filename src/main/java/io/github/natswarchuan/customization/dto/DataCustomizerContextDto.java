@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Strongly-typed context for Group 4: Data Access & Persistence Customization.
+ * Strongly-typed context for Group 4: Data Access &amp; Persistence Customization.
  *
  * <p>Covers Spring Data, Spring Data JPA, Spring Data JDBC, Spring Data R2DBC,
  * Spring Data MongoDB, Spring Data Redis, Spring Data KeyValue, Spring Data Cassandra,

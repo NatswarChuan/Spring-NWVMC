@@ -50,6 +50,7 @@ public final class StartupDiagnosticsUtil {
           SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
     }
     validateQueryGuardrails(properties.getQueryGuardrails());
+    validateRateLimitProperties(properties.getSecurity());
     validateAndHardenSecurity(properties.getSecurity(), properties.getStudio());
   }
 
@@ -61,36 +62,12 @@ public final class StartupDiagnosticsUtil {
    */
   public static void validateQueryGuardrails(
       final io.github.natswarchuan.config.properties.QueryGuardrailProperties guardrails) {
-    if (Objects.isNull(guardrails)) {
-      return;
-    }
-    if (guardrails.getMaxJoinDepth()
-        < io.github.natswarchuan.common.constant.QueryGuardrailConstant.MIN_GUARDRAIL_LIMIT) {
-      throw new InvalidConfigurationException(
-          io.github.natswarchuan.common.constant.QueryGuardrailConstant.ERR_INVALID_GUARDRAIL_LIMIT,
-          io.github.natswarchuan.common.constant.QueryGuardrailConstant.MSG_INVALID_MAX_JOIN_DEPTH);
-    }
-    if (guardrails.getMaxFilterCriteria()
-        < io.github.natswarchuan.common.constant.QueryGuardrailConstant.MIN_GUARDRAIL_LIMIT) {
-      throw new InvalidConfigurationException(
-          io.github.natswarchuan.common.constant.QueryGuardrailConstant.ERR_INVALID_GUARDRAIL_LIMIT,
-          io.github.natswarchuan.common.constant.QueryGuardrailConstant
-              .MSG_INVALID_MAX_FILTER_CRITERIA);
-    }
-    if (guardrails.getMaxPageSize()
-        < io.github.natswarchuan.common.constant.QueryGuardrailConstant.MIN_GUARDRAIL_LIMIT) {
-      throw new InvalidConfigurationException(
-          io.github.natswarchuan.common.constant.QueryGuardrailConstant.ERR_INVALID_GUARDRAIL_LIMIT,
-          io.github.natswarchuan.common.constant.QueryGuardrailConstant
-              .MSG_INVALID_GUARDRAIL_PAGE_SIZE);
-    }
-    if (guardrails.getMaxUnpagedFetchLimit()
-        < io.github.natswarchuan.common.constant.QueryGuardrailConstant.MIN_GUARDRAIL_LIMIT) {
-      throw new InvalidConfigurationException(
-          io.github.natswarchuan.common.constant.QueryGuardrailConstant.ERR_INVALID_GUARDRAIL_LIMIT,
-          io.github.natswarchuan.common.constant.QueryGuardrailConstant
-              .MSG_INVALID_MAX_UNPAGED_FETCH_LIMIT);
-    }
+    StartupPropertyValidatorUtil.validateQueryGuardrails(guardrails);
+  }
+
+  /** Validates positive rate-limit thresholds and warns when HTTP throttling is disabled. */
+  public static void validateRateLimitProperties(final SecurityPolicyProperties security) {
+    StartupPropertyValidatorUtil.validateRateLimitProperties(security);
   }
 
   /**
@@ -156,10 +133,14 @@ public final class StartupDiagnosticsUtil {
           SecurityConstant.STR_GRAPHQL_INTROSPECTION_ENABLED,
           Boolean.TRUE);
     }
+    if (security.isWebsocketAllowQueryToken()) {
+      log.warn(SecurityConstant.LOG_WARN_WS_QUERY_TOKEN_ENABLED);
+    }
   }
 
   /**
-   * Verifies configured JWT HMAC secret satisfies RFC 7518 256-bit minimum byte length.
+   * Verifies configured JWT HMAC secret satisfies RFC 7518 256-bit minimum byte length and rejects
+   * blank/whitespace secrets before falling back to any default value.
    *
    * @param security security policy properties
    */
@@ -169,6 +150,10 @@ public final class StartupDiagnosticsUtil {
     }
     final String secret = security.getJwtSecret();
     if (Objects.isNull(secret)) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_WEAK_JWT_SECRET);
+    }
+    if (secret.isBlank()) {
       throw new InvalidConfigurationException(
           SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_WEAK_JWT_SECRET);
     }

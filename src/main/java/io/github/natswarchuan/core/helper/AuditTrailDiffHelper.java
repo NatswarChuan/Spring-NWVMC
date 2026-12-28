@@ -2,6 +2,7 @@ package io.github.natswarchuan.core.helper;
 
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.dto.AuditDiffRequestDto;
 import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
 import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
@@ -35,28 +36,19 @@ public final class AuditTrailDiffHelper {
    * Constructs an immutable {@link EntityAuditRecordDto} capturing field mutations between two
    * snapshots.
    *
-   * @param <T> entity type
-   * @param oldEntity prior entity snapshot
-   * @param newEntity updated entity snapshot
-   * @param action mutation action (CREATE, UPDATE, DELETE, TRANSITION)
-   * @param performedBy actor identity
-   * @param entityId entity identifier
+   * @param request audit diff request containing entity snapshots and actor metadata
    * @return structured audit record DTO
    */
-  public <T> EntityAuditRecordDto createAuditRecord(
-      final T oldEntity,
-      final T newEntity,
-      final String action,
-      final String performedBy,
-      final String entityId) {
-    final List<EntityFieldDiffDto> diffs = computeFieldDiffs(oldEntity, newEntity);
-    final String entityName = resolveEntityClassName(newEntity, oldEntity);
+  public EntityAuditRecordDto createAuditRecord(final AuditDiffRequestDto request) {
+    final List<EntityFieldDiffDto> diffs =
+        computeFieldDiffs(request.getOldEntity(), request.getNewEntity());
+    final String entityName = resolveEntityClassName(request.getNewEntity(), request.getOldEntity());
 
     return EntityAuditRecordDto.builder()
         .entityType(entityName)
-        .entityId(entityId)
-        .action(action)
-        .performedBy(performedBy)
+        .entityId(request.getEntityId())
+        .action(request.getAction())
+        .performedBy(request.getPerformedBy())
         .timestamp(Instant.now().toString())
         .fieldDiffs(diffs)
         .build();
@@ -79,11 +71,12 @@ public final class AuditTrailDiffHelper {
     if (Objects.isNull(newEntity)) {
       return diffs;
     }
-
+    final AuditDiffRequestDto pair =
+        AuditDiffRequestDto.builder().oldEntity(oldEntity).newEntity(newEntity).build();
     final Class<?> targetClass = newEntity.getClass();
     for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(targetClass)) {
       if (isAuditableField(field)) {
-        processFieldDiff(field, oldEntity, newEntity, diffs);
+        processFieldDiff(field, pair, diffs);
       }
     }
     return diffs;
@@ -92,20 +85,17 @@ public final class AuditTrailDiffHelper {
   /**
    * Evaluates and records a difference on a single field if values differ.
    *
-   * @param <T> entity type
    * @param field reflection field
-   * @param oldEntity prior snapshot
-   * @param newEntity updated snapshot
+   * @param pair snapshot pair request DTO
    * @param diffs destination diff list
    */
-  public <T> void processFieldDiff(
+  public void processFieldDiff(
       final Field field,
-      final T oldEntity,
-      final T newEntity,
+      final AuditDiffRequestDto pair,
       final List<EntityFieldDiffDto> diffs) {
     field.trySetAccessible();
-    final String oldVal = extractFieldValueAsString(field, oldEntity);
-    final String newVal = extractFieldValueAsString(field, newEntity);
+    final String oldVal = extractFieldValueAsString(field, pair.getOldEntity());
+    final String newVal = extractFieldValueAsString(field, pair.getNewEntity());
 
     if (!Objects.equals(oldVal, newVal)) {
       diffs.add(

@@ -46,7 +46,29 @@ public final class StorageValidationHelper {
     final String ext = pathSanitizerHelper.extractExtension(requestDto.getOriginalFileName());
     validateNotBlockedExtension(ext, properties.getBlockedExtensions());
     validateExtensionIfConfigured(requestDto.getOriginalFileName(), properties.getAllowedExtensions());
-    StorageMagicByteUtil.assertMagicBytesMatchExtension(ext, requestDto.getContentBytes());
+    StorageMagicByteUtil.assertMagicBytesMatchExtension(ext, resolveMagicByteSample(requestDto));
+  }
+
+  /** Extracts available bytes or bounded stream header prefix for magic-byte validation. */
+  public byte[] resolveMagicByteSample(final FileUploadRequestDto requestDto) {
+    if (Objects.nonNull(requestDto.getContentBytes())) {
+      return requestDto.getContentBytes();
+    }
+    final java.io.InputStream stream = requestDto.getContentStream();
+    if (Objects.isNull(stream)) {
+      return null;
+    }
+    if (!stream.markSupported()) {
+      return null;
+    }
+    try {
+      stream.mark(StorageConstant.STREAM_BUFFER_SIZE);
+      final byte[] sample = stream.readNBytes(StorageConstant.STREAM_BUFFER_SIZE);
+      stream.reset();
+      return sample;
+    } catch (final Exception ex) {
+      return null;
+    }
   }
 
   /** Rejects active markup/script extensions unless explicitly removed from {@code blockedExtensions}. */
@@ -65,7 +87,9 @@ public final class StorageValidationHelper {
     if (blocked) {
       throw new StorageConfigurationException(
           CommonConstant.STR_ALLOWED_EXTENSIONS,
-          StorageConstant.ERR_BLOCKED_EXTENSION + extension);
+          StorageConstant.ERR_BLOCKED_EXTENSION
+              + extension
+              + StorageConstant.ERR_BLOCKED_EXTENSION_OVERRIDE_HINT);
     }
   }
 

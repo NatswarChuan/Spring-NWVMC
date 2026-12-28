@@ -13,7 +13,6 @@ import java.lang.annotation.Target;
  * <p>Enforces sliding-window rate limiting per IP address or tenant context
  * using token-bucket algorithm, protecting downstream resources from DDoS and noisy neighbors.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

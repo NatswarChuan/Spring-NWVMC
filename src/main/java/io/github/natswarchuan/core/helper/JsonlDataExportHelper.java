@@ -114,23 +114,36 @@ public final class JsonlDataExportHelper {
         entityClass.getSimpleName(),
         queryRequest.getSortField());
     final List<E> records = jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
-    if (Objects.nonNull(records)) {
-      for (final E record : records) {
-        if (Objects.isNull(record)) {
-          continue;
-        }
-        final String json = serializeObjectToJson(sanitizeRecordForExport(record));
-        if (!json.isEmpty()) {
-          writer.write(json);
-          writer.write(CommonConstant.NEW_LINE);
-        }
-      }
-    }
+    writeRecordsToJsonlWriter(records, writer);
     writer.flush();
     log.info(
         LogConstant.FINISH_ENTITY_OPERATION,
         LogConstant.OP_EXPORT_JSONL,
         entityClass.getSimpleName());
+  }
+
+  /** Writes non-null records as newline-delimited JSON rows to {@code writer}. */
+  public <E> void writeRecordsToJsonlWriter(final List<E> records, final Writer writer)
+      throws IOException {
+    if (Objects.isNull(records)) {
+      return;
+    }
+    for (final E record : records) {
+      writeSingleJsonlRecord(record, writer);
+    }
+  }
+
+  /** Serializes and writes a single non-null record line when JSON output is non-empty. */
+  public <E> void writeSingleJsonlRecord(final E record, final Writer writer) throws IOException {
+    if (Objects.isNull(record)) {
+      return;
+    }
+    final String json = serializeObjectToJson(sanitizeRecordForExport(record));
+    if (json.isEmpty()) {
+      return;
+    }
+    writer.write(json);
+    writer.write(CommonConstant.NEW_LINE);
   }
 
   /**

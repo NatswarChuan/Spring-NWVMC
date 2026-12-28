@@ -172,7 +172,7 @@ public final class AotConstant {
   public static final String CLASS_EXCEPTION_RESOLVER_COMPOSITE =
       "org.springframework.web.servlet.handler.HandlerExceptionResolverComposite";
 
-  /** JDK dynamic proxy interface tuples covering all 18 infrastructure proxies. */
+  /** JDK dynamic proxy interface tuples covering all 21 infrastructure proxies. */
   public static final List<List<String>> PROXY_INTERFACE_TUPLES =
       List.of(
           List.of(BridgeConstant.CLASS_APPLICATION_LISTENER),
@@ -193,6 +193,9 @@ public final class AotConstant {
           List.of(BridgeConstant.CLASS_TRANSACTION_SYNCHRONIZATION),
           List.of(BridgeConstant.CLASS_REST_CLIENT_EXCHANGE_FUNCTION),
           List.of(CLASS_HANDSHAKE_INTERCEPTOR),
+          List.of(
+              io.github.natswarchuan.module.realtime.websocket.constant.WebSocketStompConstant
+                  .CLASS_CHANNEL_INTERCEPTOR),
           List.of(BridgeConstant.CLASS_WEBSOCKET_MESSAGE_BROKER_CONFIGURER),
           List.of(BridgeConstant.CLASS_SMART_INSTANTIATION_AWARE_BPP));
 
@@ -259,10 +262,7 @@ public final class AotConstant {
 
   /** Default base packages scanned for @AutoRestController and @Entity definitions during AOT. */
   public static final List<String> DEFAULT_SCAN_PACKAGES =
-      List.of(
-          CommonConstant.BASE_SCAN_PACKAGE,
-          BridgeConstant.PACKAGE_COM_EXAMPLE,
-          BridgeConstant.PACKAGE_IO_GITHUB);
+      List.of(CommonConstant.BASE_SCAN_PACKAGE, BridgeConstant.PACKAGE_COM_EXAMPLE);
 
   /** Full reflection member categories applied to dynamic entities, DTOs, and properties. */
   public static final MemberCategory[] FULL_REFLECTION_CATEGORIES = {

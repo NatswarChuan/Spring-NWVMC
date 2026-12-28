@@ -78,14 +78,20 @@ public final class WebSocketStompSessionUtil {
 
   /** Falls back to active runtime security context when handshake authenticated without raw JWT. */
   public static void applyContextAttributes(final Map<String, Object> attrs) {
-    if (SecurityRuntimeBridge.isAuthenticated()) {
-      final String principal = SecurityRuntimeBridge.getCurrentPrincipal();
-      if (Objects.nonNull(principal)) {
-        attrs.put(WebSocketStompConstant.ATTR_WS_PRINCIPAL, principal);
-      }
-    }
+    putAuthenticatedPrincipalIfPresent(attrs);
     if (TenantContextHolder.isTenantBound()) {
       putIfNonBlankTenant(attrs, TenantContextHolder.getTenantId());
+    }
+  }
+
+  /** Stores current security principal in session attributes when authenticated. */
+  public static void putAuthenticatedPrincipalIfPresent(final Map<String, Object> attrs) {
+    if (!SecurityRuntimeBridge.isAuthenticated()) {
+      return;
+    }
+    final String principal = SecurityRuntimeBridge.getCurrentPrincipal();
+    if (Objects.nonNull(principal)) {
+      attrs.put(WebSocketStompConstant.ATTR_WS_PRINCIPAL, principal);
     }
   }
 
@@ -112,6 +118,26 @@ public final class WebSocketStompSessionUtil {
     return null;
   }
 
+  /** Resolves immutable role list captured on the WebSocket session, or {@code null} when absent. */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static java.util.List<String> resolveSessionRoles(final Object accessor) {
+    final Map<String, Object> attrs = readSessionAttributes(accessor);
+    if (Objects.isNull(attrs)) {
+      return null;
+    }
+    final Object rawRoles = attrs.get(WebSocketStompConstant.ATTR_WS_ROLES);
+    if (!(rawRoles instanceof java.util.Collection<?> roleCollection)) {
+      return null;
+    }
+    final java.util.List<String> roles = new java.util.ArrayList<>();
+    for (final Object role : roleCollection) {
+      if (Objects.nonNull(role)) {
+        roles.add(role.toString());
+      }
+    }
+    return roles;
+  }
+
   /** Returns {@code true} when WebSocket handshake recorded an authenticated principal. */
   public static boolean hasSessionPrincipal(final Object accessor) {
     final Map<String, Object> attrs = readSessionAttributes(accessor);
@@ -124,14 +150,9 @@ public final class WebSocketStompSessionUtil {
 
   /** Resolves bound tenant from session attributes first, then bound ThreadLocal (never public). */
   public static String resolveBoundTenantOrNull(final Object accessor) {
-    final Map<String, Object> attrs = readSessionAttributes(accessor);
-    if (Objects.nonNull(attrs)) {
-      final Object rawTenant = attrs.get(WebSocketStompConstant.ATTR_WS_TENANT_ID);
-      if (rawTenant instanceof String sessionTenant) {
-        if (!sessionTenant.isBlank()) {
-          return sessionTenant.trim();
-        }
-      }
+    final String sessionTenant = extractSessionTenantOrNull(readSessionAttributes(accessor));
+    if (Objects.nonNull(sessionTenant)) {
+      return sessionTenant;
     }
     if (!TenantContextHolder.isTenantBound()) {
       return null;
@@ -144,5 +165,20 @@ public final class WebSocketStompSessionUtil {
       return null;
     }
     return threadTenant.trim();
+  }
+
+  /** Reads trimmed non-blank tenant string from WebSocket session attributes, or {@code null}. */
+  public static String extractSessionTenantOrNull(final Map<String, Object> attrs) {
+    if (Objects.isNull(attrs)) {
+      return null;
+    }
+    final Object rawTenant = attrs.get(WebSocketStompConstant.ATTR_WS_TENANT_ID);
+    if (!(rawTenant instanceof String sessionTenant)) {
+      return null;
+    }
+    if (sessionTenant.isBlank()) {
+      return null;
+    }
+    return sessionTenant.trim();
   }
 }

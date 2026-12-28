@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
 import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
 import io.github.natswarchuan.module.timetravel.dto.HistoricalEntitySnapshotDto;
+import io.github.natswarchuan.module.timetravel.dto.TimeTravelReconstructionRequestDto;
 import io.github.natswarchuan.module.timetravel.exception.TimeTravelReconstructionException;
 import io.github.natswarchuan.module.timetravel.helper.EntityTimeTravelReconstructionHelper;
 import java.time.Instant;
@@ -85,13 +86,15 @@ class TimeTravelSubsystemTest {
 
     // Time-travel to target time between t1 and t2 (e.g. t1 + 30 mins)
     Instant asOfTarget = t1.plus(30, ChronoUnit.MINUTES);
-    HistoricalEntitySnapshotDto snapshot = timeTravelHelper.reconstructStateAtTimestamp(
-        entityId,
-        "Order",
-        liveState,
-        auditRecords,
-        asOfTarget
-    );
+    HistoricalEntitySnapshotDto snapshot =
+        timeTravelHelper.reconstructStateAtTimestamp(
+            TimeTravelReconstructionRequestDto.builder()
+                .entityId(entityId)
+                .entityName("Order")
+                .currentState(liveState)
+                .auditRecords(auditRecords)
+                .asOf(asOfTarget)
+                .build());
 
     Assertions.assertNotNull(snapshot);
     Assertions.assertTrue(snapshot.isExistedAtTimestamp());
@@ -119,13 +122,15 @@ class TimeTravelSubsystemTest {
 
     // Inquire 3 hours ago (before creation)
     Instant beforeCreation = now.minus(3, ChronoUnit.HOURS);
-    HistoricalEntitySnapshotDto snapshot = timeTravelHelper.reconstructStateAtTimestamp(
-        entityId,
-        "Product",
-        liveState,
-        List.of(insertAudit),
-        beforeCreation
-    );
+    HistoricalEntitySnapshotDto snapshot =
+        timeTravelHelper.reconstructStateAtTimestamp(
+            TimeTravelReconstructionRequestDto.builder()
+                .entityId(entityId)
+                .entityName("Product")
+                .currentState(liveState)
+                .auditRecords(List.of(insertAudit))
+                .asOf(beforeCreation)
+                .build());
 
     Assertions.assertFalse(snapshot.isExistedAtTimestamp());
     Assertions.assertTrue(snapshot.getReconstructedFields().isEmpty());
@@ -139,13 +144,14 @@ class TimeTravelSubsystemTest {
 
     Assertions.assertThrows(
         TimeTravelReconstructionException.class,
-        () -> timeTravelHelper.reconstructStateAtTimestamp(
-            entityId,
-            "Product",
-            Map.of(),
-            List.of(),
-            future
-        )
-    );
+        () ->
+            timeTravelHelper.reconstructStateAtTimestamp(
+                TimeTravelReconstructionRequestDto.builder()
+                    .entityId(entityId)
+                    .entityName("Product")
+                    .currentState(Map.of())
+                    .auditRecords(List.of())
+                    .asOf(future)
+                    .build()));
   }
 }

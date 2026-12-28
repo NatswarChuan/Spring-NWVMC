@@ -82,15 +82,17 @@ public class SecurityConfig {
 
   /** Resolves host-supplied {@code CorsConfigurationSource} bean if registered, else default. */
   public Object resolveHostOrDefaultCorsSource() {
-    if (Objects.nonNull(frameworkContext)) {
-      final Class<?> corsClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CORS_CONFIGURATION_SOURCE);
-      if (Objects.nonNull(corsClass)) {
-        final Object hostCors = frameworkContext.getBean(corsClass);
-        if (Objects.nonNull(hostCors)) {
-          return hostCors;
-        }
-      }
+    if (Objects.isNull(frameworkContext)) {
+      return corsConfigurationSource();
+    }
+    final Class<?> corsClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_CORS_CONFIGURATION_SOURCE);
+    if (Objects.isNull(corsClass)) {
+      return corsConfigurationSource();
+    }
+    final Object hostCors = frameworkContext.getBean(corsClass);
+    if (Objects.nonNull(hostCors)) {
+      return hostCors;
     }
     return corsConfigurationSource();
   }

@@ -32,11 +32,13 @@ public final class DevExBannerUtil {
     final String contextPath = resolveContextPath(environment);
 
     log.info(DevExConstant.BANNER_LINE);
-    log.info(
-        DevExConstant.BANNER_TITLE_PREFIX
-            + FrameworkVersionUtil.resolveVersion()
-            + DevExConstant.BANNER_TITLE_SUFFIX);
-    logSwaggerBannerLine(port, contextPath);
+    if (!shouldHideVersionFingerprint(properties)) {
+      log.info(
+          DevExConstant.BANNER_TITLE_PREFIX
+              + FrameworkVersionUtil.resolveVersion()
+              + DevExConstant.BANNER_TITLE_SUFFIX);
+    }
+    logSwaggerBannerLine(environment, port, contextPath);
     logStudioBannerLine(port, contextPath, properties);
     log.info(DevExConstant.BANNER_TELEMETRY, port, contextPath);
     log.info(DevExConstant.BANNER_SUMMARY);
@@ -44,14 +46,56 @@ public final class DevExBannerUtil {
     log.info(DevExConstant.BANNER_LINE);
   }
 
-  /** Logs Swagger UI URL only when Springdoc is detected on the classpath. */
+  /** Returns {@code true} when Studio fingerprint suppression hides the framework version. */
+  public static boolean shouldHideVersionFingerprint(final ControllerToApiProperties properties) {
+    if (Objects.isNull(properties)) {
+      return false;
+    }
+    return properties.getStudio().isHideFrameworkFingerprint();
+  }
+
+  /** Backward-compatible 2-arg Swagger banner log helper. */
   public static void logSwaggerBannerLine(final String port, final String contextPath) {
-    if (Objects.nonNull(
-        ReflectionMetadataCacheUtil.resolveClass(ErrorConstant.CLASS_SPRINGDOC_SWAGGER_UI))) {
-      log.info(DevExConstant.BANNER_DOCS, port, contextPath);
+    logSwaggerBannerLine(null, port, contextPath);
+  }
+
+  /** Logs Swagger UI URL only when Springdoc is present and not disabled via property. */
+  public static void logSwaggerBannerLine(
+      final Object environment, final String port, final String contextPath) {
+    if (!isSwaggerUiEnabled(environment)) {
+      log.info(DevExConstant.BANNER_DOCS_ABSENT);
       return;
     }
-    log.info(DevExConstant.BANNER_DOCS_ABSENT);
+    log.info(DevExConstant.BANNER_DOCS, port, contextPath);
+  }
+
+  /** Checks classpath presence and {@code springdoc.swagger-ui.enabled} (default {@code true}). */
+  public static boolean isSwaggerUiEnabled(final Object environment) {
+    if (Objects.isNull(
+        ReflectionMetadataCacheUtil.resolveClass(ErrorConstant.CLASS_SPRINGDOC_SWAGGER_UI))) {
+      return false;
+    }
+    if (Objects.isNull(environment)) {
+      return true;
+    }
+    try {
+      final Method getProp =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              environment.getClass(), CommonConstant.STR_GET_PROPERTY, String.class);
+      if (Objects.isNull(getProp)) {
+        return true;
+      }
+      final Object raw =
+          getProp.invoke(
+              environment,
+              io.github.natswarchuan.common.constant.BatchCopyConstant.PROP_SPRINGDOC_SWAGGER_ENABLED);
+      if (Objects.isNull(raw)) {
+        return true;
+      }
+      return Boolean.parseBoolean(raw.toString().trim());
+    } catch (final Exception ignored) {
+      return true;
+    }
   }
 
   /** Logs Dev Studio URL when enabled, or concise opt-in instructions when disabled. */

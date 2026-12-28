@@ -66,7 +66,7 @@ public final class EscapeHatchDispatchHelper {
   }
 
   /**
-   * Executes an interface {@code default} method override using {@link MethodHandles#privateLookupIn}
+   * Executes an interface {@code default} method override using {@code MethodHandles.privateLookupIn}
    * and normalizes its return payload into the expected endpoint response type.
    *
    * @param proxy dynamic proxy instance
@@ -202,16 +202,20 @@ public final class EscapeHatchDispatchHelper {
 
   /**
    * Prevents accidental infinite recursion when a {@code @ServiceOverride} bean lookup resolves
-   * back to a JDK dynamic proxy instance itself.
+   * back to a Spring-NWVMC controller dynamic proxy instance.
    *
    * @param candidate resolved Spring bean candidate
-   * @return non-proxy target bean or {@code null}
+   * @return target bean, or {@code null} when backed by {@code ControllerProxyInvocationHandler}
    */
   public Object rejectProxyCandidate(final Object candidate) {
     if (Objects.isNull(candidate)) {
       return null;
     }
-    if (Proxy.isProxyClass(candidate.getClass())) {
+    if (!Proxy.isProxyClass(candidate.getClass())) {
+      return candidate;
+    }
+    if (Proxy.getInvocationHandler(candidate)
+        instanceof io.github.natswarchuan.core.proxy.handler.ControllerProxyInvocationHandler<?>) {
       return null;
     }
     return candidate;

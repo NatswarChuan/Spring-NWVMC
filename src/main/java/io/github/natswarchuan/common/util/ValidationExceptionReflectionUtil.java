@@ -2,6 +2,7 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ReflectionBridgeConstant;
+import io.github.natswarchuan.common.dto.ReflectionTypeResolutionDto;
 import java.lang.reflect.Constructor;
 import java.util.Objects;
 
@@ -44,10 +45,12 @@ public final class ValidationExceptionReflectionUtil {
       return null;
     }
     return instantiateValidationException(
-        bindingResultImplClass,
-        exceptionClass,
-        resolveExceptionCtorTypes(methodParamClass, bindingResultClass),
-        parameter);
+        ReflectionTypeResolutionDto.builder()
+            .bindingResultImplClass(bindingResultImplClass)
+            .exceptionClass(exceptionClass)
+            .ctorTypes(resolveExceptionCtorTypes(methodParamClass, bindingResultClass))
+            .parameter(parameter)
+            .build());
   }
 
   /**
@@ -71,24 +74,18 @@ public final class ValidationExceptionReflectionUtil {
   /**
    * Reflectively constructs BeanPropertyBindingResult and wraps it into validation exception.
    *
-   * @param bindingResultImplClass BeanPropertyBindingResult class
-   * @param exceptionClass MethodArgumentNotValidException class
-   * @param ctorTypes MethodParameter and BindingResult classes
-   * @param parameter host MethodParameter instance
+   * @param ctx descriptor holding binding result class, exception class, ctor types, and parameter
    * @return constructed exception or {@code null}
    */
-  public static Exception instantiateValidationException(
-      final Class<?> bindingResultImplClass,
-      final Class<?> exceptionClass,
-      final Class<?>[] ctorTypes,
-      final Object parameter) {
+  public static Exception instantiateValidationException(final ReflectionTypeResolutionDto ctx) {
+    final Class<?>[] ctorTypes = ctx.getCtorTypes();
     if (ctorTypes.length < CommonConstant.TWO) {
       return null;
     }
     final Constructor<?> bindingCtor = ReflectionMetadataCacheUtil.resolveConstructor(
-        bindingResultImplClass, Object.class, String.class);
+        ctx.getBindingResultImplClass(), Object.class, String.class);
     final Constructor<?> exCtor =
-        ReflectionMetadataCacheUtil.resolveConstructor(exceptionClass, ctorTypes);
+        ReflectionMetadataCacheUtil.resolveConstructor(ctx.getExceptionClass(), ctorTypes);
     if (Objects.isNull(bindingCtor)) {
       return null;
     }
@@ -98,7 +95,7 @@ public final class ValidationExceptionReflectionUtil {
     try {
       final Object bindingResult =
           bindingCtor.newInstance(CommonConstant.EMPTY_STRING, CommonConstant.METHOD_CREATE);
-      final Object built = exCtor.newInstance(parameter, bindingResult);
+      final Object built = exCtor.newInstance(ctx.getParameter(), bindingResult);
       if (built instanceof Exception createdException) {
         return createdException;
       }

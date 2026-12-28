@@ -32,45 +32,70 @@ public final class SpringCacheRedisEvictionUtil {
    */
   public static boolean tryEvictPrefixFromRedisCache(
       final Object cache, final String entityPrefix) {
+    if (Objects.isNull(entityPrefix)) {
+      return false;
+    }
+    if (entityPrefix.isBlank()) {
+      return false;
+    }
     try {
-      final Method getNative = ReflectionMetadataCacheUtil.resolveMethod(
-          cache.getClass(), BridgeConstant.STR_GET_NATIVE_CACHE);
-      final Method getName = ReflectionMetadataCacheUtil.resolveMethod(
-          cache.getClass(), BridgeConstant.STR_GET_NAME);
-      if (Objects.isNull(getNative)) {
-        return false;
-      }
-      if (Objects.isNull(getName)) {
-        return false;
-      }
-      final Object nativeWriter = getNative.invoke(cache);
-      final Class<?> writerClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_CACHE_WRITER);
+      final Object targetCache = SpringCacheTierOpsUtil.unwrapDecoratedCache(cache);
+      final Object nativeWriter = resolveNativeCacheWriter(targetCache);
       if (Objects.isNull(nativeWriter)) {
         return false;
       }
-      if (Objects.isNull(writerClass)) {
-        return false;
-      }
-      if (!writerClass.isInstance(nativeWriter)) {
-        return false;
-      }
-      final String cacheName = String.valueOf(getName.invoke(cache));
-      final String keyPrefix = resolveRedisKeyPrefix(cache, cacheName);
-      final byte[] pattern =
-          (keyPrefix + entityPrefix + BridgeConstant.REDIS_WILDCARD)
-              .getBytes(StandardCharsets.UTF_8);
-      final Method cleanMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          writerClass, BridgeConstant.STR_CLEAN, String.class, byte[].class);
-      if (Objects.isNull(cleanMethod)) {
-        return false;
-      }
-      cleanMethod.invoke(nativeWriter, cacheName, pattern);
-      return true;
+      return invokeRedisWriterClean(targetCache, nativeWriter, entityPrefix);
     } catch (final Exception ex) {
       log.debug(CommonConstant.STR_REFLECTIVE_CAFFEINE_CACHE_MANAGER_IN, ex.getMessage(), ex);
       return false;
     }
+  }
+
+  /** Extracts the underlying {@code RedisCacheWriter} instance when present and compatible. */
+  public static Object resolveNativeCacheWriter(final Object targetCache) throws Exception {
+    final Method getNative = ReflectionMetadataCacheUtil.resolveMethod(
+        targetCache.getClass(), BridgeConstant.STR_GET_NATIVE_CACHE);
+    if (Objects.isNull(getNative)) {
+      return null;
+    }
+    final Object nativeWriter = getNative.invoke(targetCache);
+    final Class<?> writerClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_CACHE_WRITER);
+    if (Objects.isNull(nativeWriter)) {
+      return null;
+    }
+    if (Objects.isNull(writerClass)) {
+      return null;
+    }
+    if (!writerClass.isInstance(nativeWriter)) {
+      return null;
+    }
+    return nativeWriter;
+  }
+
+  /** Invokes {@code RedisCacheWriter#clean(String, byte[])} with prefix-scoped wildcard bytes. */
+  public static boolean invokeRedisWriterClean(
+      final Object targetCache, final Object nativeWriter, final String entityPrefix)
+      throws Exception {
+    final Method getName = ReflectionMetadataCacheUtil.resolveMethod(
+        targetCache.getClass(), BridgeConstant.STR_GET_NAME);
+    if (Objects.isNull(getName)) {
+      return false;
+    }
+    final Class<?> writerClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_CACHE_WRITER);
+    final Method cleanMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        writerClass, BridgeConstant.STR_CLEAN, String.class, byte[].class);
+    if (Objects.isNull(cleanMethod)) {
+      return false;
+    }
+    final String cacheName = String.valueOf(getName.invoke(targetCache));
+    final String keyPrefix = resolveRedisKeyPrefix(targetCache, cacheName);
+    final byte[] pattern =
+        (keyPrefix + entityPrefix + BridgeConstant.REDIS_WILDCARD)
+            .getBytes(StandardCharsets.UTF_8);
+    cleanMethod.invoke(nativeWriter, cacheName, pattern);
+    return true;
   }
 
   /**

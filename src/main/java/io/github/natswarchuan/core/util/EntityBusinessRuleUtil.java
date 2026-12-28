@@ -49,10 +49,8 @@ public final class EntityBusinessRuleUtil {
       final UUID explicitId) {
     final Optional<E> activeMatch =
         jpaExecutionHelper.findByIdWithEagerRelations(entityClass, explicitId);
-    if (Objects.nonNull(activeMatch)) {
-      if (activeMatch.isPresent()) {
-        return activeMatch;
-      }
+    if (isPresentOptional(activeMatch)) {
+      return activeMatch;
     }
     final Optional<E> rawMatch =
         jpaExecutionHelper.findRawByIdIncludingSoftDeleted(entityClass, explicitId);
@@ -62,28 +60,28 @@ public final class EntityBusinessRuleUtil {
     return rawMatch;
   }
 
+  /** Returns {@code true} when optional reference is non-null and holds a value. */
+  public static <E> boolean isPresentOptional(final Optional<E> optional) {
+    if (Objects.isNull(optional)) {
+      return false;
+    }
+    return optional.isPresent();
+  }
+
   /**
    * Queries persistence storage for another record holding the same unique attribute value.
    *
-   * @param <E> entity type
-   * @param jpaExecutionHelper JPA execution helper
-   * @param entityClass entity class
-   * @param fieldName unique field name
-   * @param value normalized field value
-   * @param currentId current record primary key (nullable on creation)
+   * @param ctx unique-field check context descriptor
    */
-  public static <E> void assertUniqueFieldValueUnused(
-      final DynamicJpaExecutionHelper jpaExecutionHelper,
-      final Class<E> entityClass,
-      final String fieldName,
-      final String value,
-      final UUID currentId) {
+  public static void assertUniqueFieldValueUnused(
+      final io.github.natswarchuan.core.dto.EntityRuleCheckContextDto ctx) {
     final DynamicQueryRequestDto queryDto =
-        ChildCollectionSyncUtil.buildSingleFieldEqualsQuery(fieldName, value);
+        ChildCollectionSyncUtil.buildSingleFieldEqualsQuery(ctx.getFieldName(), ctx.getValue());
     queryDto.setSize(CommonConstant.TWO);
-    final List<E> existingMatches =
-        jpaExecutionHelper.fetchMatchingRecords(entityClass, queryDto, false);
-    ChildCollectionSyncUtil.assertNoConflictingIdMatch(existingMatches, currentId, fieldName);
+    final List<?> existingMatches =
+        ctx.getJpaExecutionHelper().fetchMatchingRecords(ctx.getEntityClass(), queryDto, false);
+    ChildCollectionSyncUtil.assertNoConflictingIdMatch(
+        existingMatches, ctx.getCurrentId(), ctx.getFieldName());
   }
 
   /**
@@ -121,19 +119,31 @@ public final class EntityBusinessRuleUtil {
   /** Extracts active tenant identifier from entity field or bound {@link TenantContextHolder}. */
   public static String resolveTenantValueForUniqueScope(
       final Object entity, final String tenantField) {
-    if (PureJavaBeanAccessorUtil.isReadableProperty(entity, tenantField)) {
-      final Object propVal = PureJavaBeanAccessorUtil.getPropertyValue(entity, tenantField);
-      if (Objects.nonNull(propVal)) {
-        final String text = propVal.toString().trim();
-        if (!text.isEmpty()) {
-          return text;
-        }
-      }
+    final String entityTenant = readNonEmptyTenantProperty(entity, tenantField);
+    if (Objects.nonNull(entityTenant)) {
+      return entityTenant;
     }
     if (TenantContextHolder.isTenantBound()) {
       return TenantContextHolder.getTenantId();
     }
     return null;
+  }
+
+  /** Reads a trimmed non-empty tenant property string from {@code entity}, or {@code null}. */
+  public static String readNonEmptyTenantProperty(
+      final Object entity, final String tenantField) {
+    if (!PureJavaBeanAccessorUtil.isReadableProperty(entity, tenantField)) {
+      return null;
+    }
+    final Object propVal = PureJavaBeanAccessorUtil.getPropertyValue(entity, tenantField);
+    if (Objects.isNull(propVal)) {
+      return null;
+    }
+    final String text = propVal.toString().trim();
+    if (text.isEmpty()) {
+      return null;
+    }
+    return text;
   }
 
   /**

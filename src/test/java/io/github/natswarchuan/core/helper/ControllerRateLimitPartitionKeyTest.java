@@ -58,6 +58,7 @@ public class ControllerRateLimitPartitionKeyTest {
     request.addHeader("tenantCode", "header-tenant");
     RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
     TenantContextHolder.setTenantId("tenant-acme");
+    SecurityContextHolderBridge.setAuthentication("alice@company.com", null, List.of("ROLE_USER"));
 
     final Method spelMethod =
         SamplePartitionedRateLimitController.class.getMethod("spelLimited", String.class);
@@ -88,6 +89,7 @@ public class ControllerRateLimitPartitionKeyTest {
     request.setParameter("tenantCode", "query-tenant");
     final MockHttpServletResponse response = new MockHttpServletResponse();
     RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, response));
+    SecurityContextHolderBridge.setAuthentication("alice@company.com", null, List.of("ROLE_USER"));
 
     final Method spelMethod =
         SamplePartitionedRateLimitController.class.getMethod("spelLimited", String.class);
@@ -134,6 +136,7 @@ public class ControllerRateLimitPartitionKeyTest {
     request.setParameter("tenantCode", "throttled-tenant");
     final MockHttpServletResponse response = new MockHttpServletResponse();
     RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, response));
+    SecurityContextHolderBridge.setAuthentication("alice@company.com", null, List.of("ROLE_USER"));
 
     final Method spelMethod =
         SamplePartitionedRateLimitController.class.getMethod("spelLimited", String.class);
@@ -151,5 +154,22 @@ public class ControllerRateLimitPartitionKeyTest {
     assertThat(response.getHeader(RateLimitConstant.HEADER_RATE_LIMIT_REMAINING)).isEqualTo("0");
     assertThat(response.getHeader(RateLimitConstant.HEADER_RETRY_AFTER)).isEqualTo("60");
     assertThat(response.getHeader(RateLimitConstant.HEADER_RATE_LIMIT_RESET)).isNotBlank();
+  }
+
+  @Test
+  @DisplayName("Unauthenticated callers cannot spoof header or query fallback keys for #expr")
+  public void resolvePartitionKey_UnauthenticatedHeaderSpoof_FallsBackToClientIp()
+      throws NoSuchMethodException {
+    final MockHttpServletRequest request = new MockHttpServletRequest();
+    request.setRemoteAddr("198.51.100.42");
+    request.addHeader("tenantCode", "spoofed-header");
+    request.setParameter("tenantCode", "spoofed-param");
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+    final Method spelMethod =
+        SamplePartitionedRateLimitController.class.getMethod("spelLimited", String.class);
+
+    assertThat(
+            this.evaluatorHelper.resolvePartitionKey("#tenantCode", spelMethod, new Object[] {null}))
+        .isEqualTo("198.51.100.42");
   }
 }

@@ -12,7 +12,6 @@ import java.lang.annotation.Target;
  * <p>Protects sensitive fields (salary, SSN, PII, internal flags) by masking or nullifying
  * values when accessed by callers lacking authorized view roles.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-06
  */
@@ -25,7 +24,6 @@ public @interface FieldSecurity {
    * Roles authorized to view the unmasked raw value of this field.
    *
    * @return array of authorized role names
-   * @author NatswarChuan
    */
   String[] viewRoles() default {};
 
@@ -33,7 +31,6 @@ public @interface FieldSecurity {
    * Mask replacement string pattern applied when caller lacks viewing roles.
    *
    * @return mask string
-   * @author NatswarChuan
    */
   String maskPattern() default "******";
 
@@ -42,7 +39,6 @@ public @interface FieldSecurity {
    * Useful for numeric, date or nested object attributes.
    *
    * @return {@code true} if field value should be cleared to null
-   * @author NatswarChuan
    */
   boolean nullifyInsteadOfMask() default false;
 }

@@ -3,7 +3,7 @@ package io.github.natswarchuan.customization.customizer;
 import io.github.natswarchuan.customization.dto.CloudCustomizerContextDto;
 
 /**
- * SPI Customizer for Group 5: Spring Cloud & Distributed Systems.
+ * SPI Customizer for Group 5: Spring Cloud &amp; Distributed Systems.
  *
  * <p>Provides deep interception and configuration hooks for:
  * <ul>

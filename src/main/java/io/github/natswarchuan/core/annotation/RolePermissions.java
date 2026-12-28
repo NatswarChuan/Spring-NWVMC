@@ -9,7 +9,6 @@ import java.lang.annotation.Target;
 /**
  * Marks the permission collection, relation, or CSV code list inside a {@link SecurityRoleEntity}.
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */

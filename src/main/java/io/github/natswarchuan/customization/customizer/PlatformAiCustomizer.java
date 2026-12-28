@@ -3,7 +3,7 @@ package io.github.natswarchuan.customization.customizer;
 import io.github.natswarchuan.customization.dto.PlatformAiCustomizerContextDto;
 
 /**
- * Pure Java SPI Customizer for Group 2: Core Platform & Generative AI.
+ * Pure Java SPI Customizer for Group 2: Core Platform &amp; Generative AI.
  *
  * <p>Provides deep interception and configuration hooks for platform bootstrap and AI engines.
  *

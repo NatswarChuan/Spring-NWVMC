@@ -191,12 +191,13 @@ public final class SpringCacheTierOpsUtil {
       return false;
     }
     try {
+      final Object targetCache = unwrapDecoratedCache(cache);
       final Method getNative = ReflectionMetadataCacheUtil.resolveMethod(
-          cache.getClass(), BridgeConstant.STR_GET_NATIVE_CACHE);
+          targetCache.getClass(), BridgeConstant.STR_GET_NATIVE_CACHE);
       if (Objects.isNull(getNative)) {
         return false;
       }
-      final Object nativeStore = getNative.invoke(cache);
+      final Object nativeStore = getNative.invoke(targetCache);
       if (nativeStore instanceof Cache<?, ?> caffeineCache) {
         ((Cache<Object, Object>) caffeineCache)
             .asMap()
@@ -212,6 +213,29 @@ public final class SpringCacheTierOpsUtil {
       return false;
     }
     return false;
+  }
+
+  /** Unwraps decorated caches such as {@code TransactionAwareCacheDecorator#getTargetCache()}. */
+  public static Object unwrapDecoratedCache(final Object cache) {
+    Object current = cache;
+    for (int depth = CommonConstant.ZERO; depth < CommonConstant.FIVE; depth++) {
+      final Method getTarget = ReflectionMetadataCacheUtil.resolveMethod(
+          current.getClass(),
+          io.github.natswarchuan.common.constant.BatchCopyConstant.METHOD_GET_TARGET_CACHE);
+      if (Objects.isNull(getTarget)) {
+        return current;
+      }
+      try {
+        final Object next = getTarget.invoke(current);
+        if (Objects.isNull(next)) {
+          return current;
+        }
+        current = next;
+      } catch (final Exception ignored) {
+        return current;
+      }
+    }
+    return current;
   }
 
   /**

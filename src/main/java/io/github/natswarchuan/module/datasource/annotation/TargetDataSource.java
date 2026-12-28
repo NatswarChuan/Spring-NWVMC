@@ -13,7 +13,6 @@ import java.lang.annotation.Target;
  * <p>When omitted, methods marked with {@code @Transactional(readOnly = true)} automatically
  * route to {@link DataSourceConstant#DATASOURCE_REPLICA}.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

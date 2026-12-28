@@ -3,7 +3,7 @@ package io.github.natswarchuan.common.constant;
 /**
  * A core set of shared constants across the entire system.
  *
- * <p>Strictly follow the Zero Hard-Code & Zero Magic Number/String rules.
+ * <p>Strictly follow the Zero Hard-Code &amp; Zero Magic Number/String rules.
  * @author NatswarChuan
  */
 public final class CommonConstant {
@@ -45,6 +45,48 @@ public final class CommonConstant {
 
   /** URI path slash. */
   public static final String SLASH_SEPARATOR = "/";
+
+  /** URI path slash character. */
+  public static final char SLASH_CHAR = '/';
+
+  /** Single-dot relative path segment. */
+  public static final String DOT_STR = ".";
+
+  /** Double-dot parent traversal path segment. */
+  public static final String DOUBLE_DOT_STR = "..";
+
+  /** ASCII space / lowest printable control-character boundary ({@code 0x20}). */
+  public static final int ASCII_PRINTABLE_MIN = 0x20;
+
+  /** ASCII DEL control character ({@code 0x7F}). */
+  public static final int ASCII_DEL = 0x7F;
+
+  /** Standard lowercase hex W3C trace ID length ({@code 32}). */
+  public static final int W3C_TRACE_ID_HEX_LENGTH = 32;
+
+  /** Standard lowercase hex W3C span ID length ({@code 16}). */
+  public static final int W3C_SPAN_ID_HEX_LENGTH = 16;
+
+  /** Lowercase hex digit start character ({@code 'a'}). */
+  public static final char HEX_CHAR_A = 'a';
+
+  /** Lowercase hex digit end character ({@code 'f'}). */
+  public static final char HEX_CHAR_F = 'f';
+
+  /** Null character delimiter ({@code '\0'}). */
+  public static final char CHAR_NUL = '\0';
+
+  /** Carriage return character ({@code '\r'}). */
+  public static final char CHAR_CR = '\r';
+
+  /** Line feed character ({@code '\n'}). */
+  public static final char CHAR_LF = '\n';
+
+  /** Backslash character used in path normalization. */
+  public static final char CHAR_BACKSLASH = '\\';
+
+  /** End-of-stream sentinel returned by {@link java.io.InputStream#read()}. */
+  public static final int STREAM_EOF = -1;
 
   /** Colon delimiter used in composite authority and target keys. */
   public static final String COLON_SEPARATOR = ":";
@@ -2562,7 +2604,7 @@ public final class CommonConstant {
   public static final String STR_BRAND_DISPLAY_FLEX_ALIGN_ITEMS_CENTE = ".brand{display:flex;align-items:center;gap:0.75rem;}";
 
   /** Constant value for STR_LOGO_BACKGROUND_LINEAR_GRADIENT_135D. */
-  public static final String STR_LOGO_BACKGROUND_LINEAR_GRADIENT_135D = ".logo{background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:800;font-size:1.1rem;padding:0.4rem 0.8rem;border-radius:8px;}";
+  public static final String STR_LOGO_BACKGROUND_LINEAR_GRADIENT_135D = ".logo{background:linear-gradient(135deg,#065f46,#047857);color:#fff;font-weight:800;font-size:1.1rem;padding:0.4rem 0.8rem;border-radius:8px;}";
 
   /** Constant value for STR_BADGE_ONLINE_BACKGROUND_RGBA_16_185. */
   public static final String STR_BADGE_ONLINE_BACKGROUND_RGBA_16_185 = ".badge-online{background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3);padding:0.25rem 0.6rem;border-radius:9999px;font-size:0.75rem;font-weight:600;}";
@@ -2622,7 +2664,8 @@ public final class CommonConstant {
   public static final String STR_DIV_2 = "</div>";
 
   /** Constant value for STR_DIV_STYLE_FONT_SIZE_0_8REM_COLOR_94A. */
-  public static final String STR_DIV_STYLE_FONT_SIZE_0_8REM_COLOR_94A = "<div style=\"font-size:0.8rem;color:#94a3b8;\">";
+  public static final String STR_DIV_STYLE_FONT_SIZE_0_8REM_COLOR_94A =
+      "<div class=\"studio-tagline\">";
 
   /** Constant value for STR_DIV_DIV. */
   public static final String STR_DIV_DIV = "</div></div>";
@@ -2661,7 +2704,7 @@ public final class CommonConstant {
   public static final String STR_DIV_STYLE_DISPLAY_FLEX_JUSTIFY_CONTE = "<div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;\">";
 
   /** Constant value for STR_SPAN_STYLE_FONT_WEIGHT_700_FONT_SIZE. */
-  public static final String STR_SPAN_STYLE_FONT_WEIGHT_700_FONT_SIZE = "<span style=\"font-weight:700;font-size:1.1rem;color:#fff;\">";
+  public static final String STR_SPAN_STYLE_FONT_WEIGHT_700_FONT_SIZE = "<span class=\"studio-card-title\">";
 
   /** Constant value for STR_SPAN_STYLE_FONT_SIZE_0_75REM_FONT_FA. */
   public static final String STR_SPAN_STYLE_FONT_SIZE_0_75REM_FONT_FA = "<span style=\"font-size:0.75rem;font-family:monospace;color:#10b981;background:rgba(16,185,129,0.1);padding:0.2rem 0.5rem;border-radius:4px;\">38 Endpoints</span>";
@@ -2703,7 +2746,7 @@ public final class CommonConstant {
   public static final String STR_INPUT_ID_JWT_TOKEN_INPUT_TYPE_TEXT_P = "<input id=\"jwtTokenInput\" type=\"text\" placeholder=\"Bearer JWT Token (auto-filled on click)\" style=\"width:45%;\" />";
 
   /** Constant value for STR_SPAN_ID_JWT_STATUS_BADGE_STYLE_FONT. */
-  public static final String STR_SPAN_ID_JWT_STATUS_BADGE_STYLE_FONT = "<span id=\"jwtStatusBadge\" style=\"font-size:0.8rem;color:#34d399;align-self:center;\"></span>";
+  public static final String STR_SPAN_ID_JWT_STATUS_BADGE_STYLE_FONT = "<span id=\"jwtStatusBadge\" class=\"studio-jwt-status\" role=\"status\" aria-live=\"polite\"></span>";
 
   /** Constant value for STR_BUTTON_ID_PRESET_CUSTOMIZERS_ONCLICK. */
   public static final String STR_BUTTON_ID_PRESET_CUSTOMIZERS_ONCLICK = "<button id=\"presetCustomizers\" onclick=\"loadPreset('GET','/api/v1/system/customizers','')\" class=\"btn btn-secondary\" style=\"cursor:pointer;\">7-Group SPI Telemetry</button>";
@@ -3013,7 +3056,7 @@ public final class CommonConstant {
   public static final String STR_IS_COMMITTED = "isCommitted";
 
   /** Current release version string of the Spring-NWVMC Enterprise Framework. */
-  public static final String FRAMEWORK_VERSION = "0.1.4";
+  public static final String FRAMEWORK_VERSION = "0.1.5";
 
   /** JSON Patch operation field identifier used in validation errors. */
   public static final String STR_PATCH_FIELD_OP = "op";

@@ -244,7 +244,13 @@ public final class DynamicControllerProxyRegistrarHelper {
   public <C> void registerSingleMethodMappingIfPresent(
       final C proxyInstance, final String basePath, final Method method) {
     final Object mappingHandler = resolveMappingHandler(basePath);
-    SpringMvcEndpointBridge.registerEndpoint(mappingHandler, proxyInstance, basePath, method);
+    SpringMvcEndpointBridge.registerEndpoint(
+        io.github.natswarchuan.core.bridge.dto.MvcEndpointBindingDto.builder()
+            .handlerMapping(mappingHandler)
+            .proxyInstance(proxyInstance)
+            .basePath(basePath)
+            .method(method)
+            .build());
   }
 
   /**

@@ -27,7 +27,7 @@ public final class GraphQLQueryParserUtil {
 
   /**
    * Performs single-pass {@code $variable} replacement so substituted values containing {@code $var}
-   * markers are never re-expanded in subsequent iterations.
+   * markers are never re-expanded, enforcing a {@code 64 KiB} expanded query cap.
    */
   public static String substituteVariablesSinglePass(
       final String unwrappedQuery, final Map<String, ?> variables) {
@@ -48,9 +48,19 @@ public final class GraphQLQueryParserUtil {
       } else {
         matcher.appendReplacement(output, Matcher.quoteReplacement(matcher.group()));
       }
+      assertExpandedQuerySizeWithinCap(output.length());
     }
     matcher.appendTail(output);
+    assertExpandedQuerySizeWithinCap(output.length());
     return output.toString();
+  }
+
+  /** Rejects expanded GraphQL documents exceeding {@code 64 KiB} to block expansion bombs. */
+  public static void assertExpandedQuerySizeWithinCap(final int currentLength) {
+    if (currentLength > io.github.natswarchuan.common.constant.BatchCopyConstant.MAX_GRAPHQL_EXPANDED_QUERY_BYTES) {
+      throw new InvalidParameterException(
+          GraphQLConstant.KEYWORD_QUERY, GraphQLConstant.MSG_TOO_MANY_OPERATIONS);
+    }
   }
 
   /** Parses top-level GraphQL operations with balanced braces/parens and operation count cap. */
@@ -75,17 +85,15 @@ public final class GraphQLQueryParserUtil {
         continue;
       }
       idx = skipWhitespaceAndCommas(queryText, idx);
-      String argsText = CommonConstant.EMPTY_STRING;
-      if (hasCharAt(queryText, idx, GraphQLConstant.CHAR_OPEN_PAREN)) {
-        final int closeParen = findBalancedClose(queryText, idx, GraphQLConstant.CHAR_OPEN_PAREN, GraphQLConstant.CHAR_CLOSE_PAREN);
-        argsText = queryText.substring(idx + CommonConstant.ONE, closeParen).trim();
-        idx = skipWhitespaceAndCommas(queryText, closeParen + CommonConstant.ONE);
+      final int argsEnd = findOptionalBlockEnd(queryText, idx, GraphQLConstant.CHAR_OPEN_PAREN);
+      final String argsText = extractTrimmedBlock(queryText, idx, argsEnd);
+      if (argsEnd > idx) {
+        idx = skipWhitespaceAndCommas(queryText, argsEnd + CommonConstant.ONE);
       }
-      String fieldsText = CommonConstant.EMPTY_STRING;
-      if (hasCharAt(queryText, idx, GraphQLConstant.CHAR_OPEN_BRACE)) {
-        final int closeBrace = findBalancedClose(queryText, idx, GraphQLConstant.CHAR_OPEN_BRACE, GraphQLConstant.CHAR_CLOSE_BRACE);
-        fieldsText = queryText.substring(idx + CommonConstant.ONE, closeBrace).trim();
-        idx = closeBrace + CommonConstant.ONE;
+      final int fieldsEnd = findOptionalBlockEnd(queryText, idx, GraphQLConstant.CHAR_OPEN_BRACE);
+      final String fieldsText = extractTrimmedBlock(queryText, idx, fieldsEnd);
+      if (fieldsEnd > idx) {
+        idx = fieldsEnd + CommonConstant.ONE;
       }
       ops.add(buildParsedOperation(rawHeader, argsText, fieldsText));
       if (ops.size() > maxOperations) {
@@ -94,6 +102,24 @@ public final class GraphQLQueryParserUtil {
       }
     }
     return ops;
+  }
+
+  /** Returns the matching closing delimiter index for an optional block, or {@code idx}. */
+  public static int findOptionalBlockEnd(
+      final String queryText, final int idx, final char openChar) {
+    if (!hasCharAt(queryText, idx, openChar)) {
+      return idx;
+    }
+    return findBalancedClose(queryText, idx, openChar);
+  }
+
+  /** Extracts trimmed content inside {@code (openIdx, closeIdx)} or empty string when absent. */
+  public static String extractTrimmedBlock(
+      final String queryText, final int openIdx, final int closeIdx) {
+    if (closeIdx <= openIdx) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    return queryText.substring(openIdx + CommonConstant.ONE, closeIdx).trim();
   }
 
   /** Constructs a parsed operation DTO splitting optional {@code alias: field} headers. */
@@ -117,7 +143,11 @@ public final class GraphQLQueryParserUtil {
 
   /** Finds the matching closing delimiter respecting quoted strings and escaped quotes. */
   public static int findBalancedClose(
-      final String text, final int openIndex, final char openChar, final char closeChar) {
+      final String text, final int openIndex, final char openChar) {
+    char closeChar = GraphQLConstant.CHAR_CLOSE_BRACE;
+    if (openChar == GraphQLConstant.CHAR_OPEN_PAREN) {
+      closeChar = GraphQLConstant.CHAR_CLOSE_PAREN;
+    }
     int depth = CommonConstant.ZERO;
     boolean inQuotes = false;
     for (int i = openIndex; i < text.length(); i++) {
@@ -132,28 +162,52 @@ public final class GraphQLQueryParserUtil {
       if (ch == openChar) {
         depth = depth + CommonConstant.ONE;
       }
-      if (ch == closeChar) {
-        depth = depth - CommonConstant.ONE;
-        if (depth == CommonConstant.ZERO) {
-          return i;
-        }
+      if (ch != closeChar) {
+        continue;
+      }
+      depth = depth - CommonConstant.ONE;
+      if (depth == CommonConstant.ZERO) {
+        return i;
       }
     }
     throw new InvalidParameterException(
         GraphQLConstant.KEYWORD_QUERY, GraphQLConstant.MSG_ERR_EMPTY_QUERY);
   }
 
-  /** Advances cursor past whitespace and optional GraphQL insignificant commas. */
+  /** Advances cursor past whitespace, GraphQL insignificant commas, and {@code #} comment lines. */
   public static int skipWhitespaceAndCommas(final String text, final int start) {
     int idx = start;
     while (idx < text.length()) {
       final char ch = text.charAt(idx);
-      if (!Character.isWhitespace(ch)) {
-        if (ch != ',') {
-          break;
-        }
+      if (ch == io.github.natswarchuan.common.constant.BatchCopyConstant.CHAR_HASH) {
+        idx = skipCommentLine(text, idx);
+        continue;
       }
+      if (Character.isWhitespace(ch)) {
+        idx = idx + CommonConstant.ONE;
+        continue;
+      }
+      if (ch == ',') {
+        idx = idx + CommonConstant.ONE;
+        continue;
+      }
+      break;
+    }
+    return idx;
+  }
+
+  /** Advances cursor to the end of a {@code # ...} GraphQL line comment. */
+  public static int skipCommentLine(final String text, final int hashIndex) {
+    int idx = hashIndex;
+    while (idx < text.length()) {
+      final char ch = text.charAt(idx);
       idx = idx + CommonConstant.ONE;
+      if (ch == CommonConstant.CHAR_LF) {
+        break;
+      }
+      if (ch == CommonConstant.CHAR_CR) {
+        break;
+      }
     }
     return idx;
   }
@@ -169,15 +223,16 @@ public final class GraphQLQueryParserUtil {
       if (ch == GraphQLConstant.CHAR_OPEN_BRACE) {
         break;
       }
-      if (Character.isWhitespace(ch)) {
-        final int next = skipWhitespaceAndCommas(text, idx);
-        if (hasCharAt(text, next, GraphQLConstant.CHAR_COLON)) {
-          idx = skipWhitespaceAndCommas(text, next + CommonConstant.ONE);
-          continue;
-        }
-        break;
+      if (!Character.isWhitespace(ch)) {
+        idx = idx + CommonConstant.ONE;
+        continue;
       }
-      idx = idx + CommonConstant.ONE;
+      final int next = skipWhitespaceAndCommas(text, idx);
+      if (hasCharAt(text, next, GraphQLConstant.CHAR_COLON)) {
+        idx = skipWhitespaceAndCommas(text, next + CommonConstant.ONE);
+        continue;
+      }
+      break;
     }
     return idx;
   }
@@ -193,7 +248,7 @@ public final class GraphQLQueryParserUtil {
     return text.charAt(index) == expected;
   }
 
-  /** Extracts an integer argument value from a GraphQL argument list or returns {@code fallback}. */
+  /** Extracts an integer argument value, rejecting overflowing values with HTTP 400. */
   public static int extractIntArg(
       final String argsString, final String argName, final int fallback) {
     if (Objects.isNull(argsString)) {
@@ -205,7 +260,11 @@ public final class GraphQLQueryParserUtil {
     if (!matcher.find()) {
       return fallback;
     }
-    return Integer.parseInt(matcher.group(CommonConstant.ONE));
+    try {
+      return Integer.parseInt(matcher.group(CommonConstant.ONE));
+    } catch (final NumberFormatException ex) {
+      throw new InvalidParameterException(argName, matcher.group(CommonConstant.ONE));
+    }
   }
 
   /** Extracts a quoted string argument value from a GraphQL argument list or returns {@code null}. */

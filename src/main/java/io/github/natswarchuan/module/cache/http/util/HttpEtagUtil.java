@@ -19,12 +19,7 @@ public final class HttpEtagUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /**
-   * Formats the HTTP {@code Cache-Control} directive string for {@link HttpCacheable}.
-   *
-   * @param cacheable annotation configuration
-   * @return directive header value
-   */
+  /** Formats {@code Cache-Control} honoring {@code isPrivate} (which defaults to {@code true}). */
   public static String buildCacheControlDirective(final HttpCacheable cacheable) {
     final StringBuilder builder = new StringBuilder();
     if (cacheable.isPrivate()) {

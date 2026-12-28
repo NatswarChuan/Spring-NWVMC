@@ -136,25 +136,30 @@ public final class NwvmcBeanFactoryAotProcessor implements BeanFactoryInitializa
     if (Objects.isNull(raw)) {
       return;
     }
-    Object collectionCandidate = raw;
-    if (unwrapEntityScan) {
-      final Method getNames =
-          ReflectionMetadataCacheUtil.resolveMethod(
-              raw.getClass(), AotConstant.METHOD_GET_PACKAGE_NAMES);
-      if (Objects.isNull(getNames)) {
-        return;
-      }
-      try {
-        collectionCandidate = getNames.invoke(raw);
-      } catch (final Exception ex) {
-        return;
-      }
-    }
+    final Object collectionCandidate = resolveCollectionCandidate(raw, unwrapEntityScan);
     if (!(collectionCandidate instanceof Collection<?> names)) {
       return;
     }
     for (final Object item : names) {
       addIfNonBlankPackage(item, target);
+    }
+  }
+
+  /** Unwraps {@code EntityScanPackages#getPackageNames()} reflectively when requested. */
+  public Object resolveCollectionCandidate(final Object raw, final boolean unwrapEntityScan) {
+    if (!unwrapEntityScan) {
+      return raw;
+    }
+    final Method getNames =
+        ReflectionMetadataCacheUtil.resolveMethod(
+            raw.getClass(), AotConstant.METHOD_GET_PACKAGE_NAMES);
+    if (Objects.isNull(getNames)) {
+      return null;
+    }
+    try {
+      return getNames.invoke(raw);
+    } catch (final Exception ex) {
+      return null;
     }
   }
 

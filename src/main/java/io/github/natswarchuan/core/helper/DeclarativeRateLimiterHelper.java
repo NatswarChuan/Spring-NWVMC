@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.RateLimitConstant;
 import io.github.natswarchuan.common.dto.RateLimitBucketDto;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.dto.EntityRuleCheckContextDto;
 import io.github.natswarchuan.core.provider.RateLimiterProvider;
 import io.github.natswarchuan.exception.RateLimitExceededException;
 import java.util.Objects;
@@ -47,7 +48,13 @@ public final class DeclarativeRateLimiterHelper implements RateLimiterProvider {
         .compute(
             partitionKey,
             (key, existing) ->
-                computeAndCaptureNextBucket(existing, currentNano, windowNanos, observedCount));
+                computeAndCaptureNextBucket(
+                    EntityRuleCheckContextDto.builder()
+                        .existingBucket(existing)
+                        .currentNano(currentNano)
+                        .windowNanos(windowNanos)
+                        .observedCount(observedCount)
+                        .build()));
 
     final int currentCount = observedCount[CommonConstant.ZERO];
     if (currentCount > maxRequests) {
@@ -61,19 +68,13 @@ public final class DeclarativeRateLimiterHelper implements RateLimiterProvider {
    * Atomically computes the next bucket state and records the exact incremented count inside the
    * map lock so concurrent requests never observe stale or post-reset counts.
    *
-   * @param existing current bucket or {@code null}
-   * @param currentNano current monotonic timestamp in nanoseconds
-   * @param windowNanos window length in nanoseconds
-   * @param observedCount single-element array capturing this caller's slot count
+   * @param ctx bucket update descriptor carrying existing bucket, timestamps, and count holder
    * @return updated bucket descriptor
    */
-  public RateLimitBucketDto computeAndCaptureNextBucket(
-      final RateLimitBucketDto existing,
-      final long currentNano,
-      final long windowNanos,
-      final int[] observedCount) {
-    final RateLimitBucketDto updated = computeNextBucket(existing, currentNano, windowNanos);
-    observedCount[CommonConstant.ZERO] = updated.getCounter().get();
+  public RateLimitBucketDto computeAndCaptureNextBucket(final EntityRuleCheckContextDto ctx) {
+    final RateLimitBucketDto updated =
+        computeNextBucket(ctx.getExistingBucket(), ctx.getCurrentNano(), ctx.getWindowNanos());
+    ctx.getObservedCount()[CommonConstant.ZERO] = updated.getCounter().get();
     return updated;
   }
 

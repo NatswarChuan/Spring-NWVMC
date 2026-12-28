@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
  * @since 2026-12-03
  */
 @Getter
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class WebhookDispatchRequestDto {

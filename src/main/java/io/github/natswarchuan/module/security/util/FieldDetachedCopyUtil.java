@@ -1,17 +1,21 @@
 package io.github.natswarchuan.module.security.util;
 
+import io.github.natswarchuan.common.constant.BatchCopyConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.response.PageResponse;
 import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.module.security.dto.DetachedCopyStateDto;
+import io.github.natswarchuan.module.security.dto.FieldCopyContextDto;
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -55,13 +59,20 @@ public final class FieldDetachedCopyUtil {
     return (T) copyGraphNode(source, new DetachedCopyStateDto());
   }
 
-  /** Recursively clones a graph node while preventing cycles and lazy-proxy initialization. */
+  /** Recursively clones a graph node while preventing cycles, deep recursion, and lazy init. */
   public static Object copyGraphNode(final Object source, final DetachedCopyStateDto state) {
     if (Objects.isNull(source)) {
       return null;
     }
+    if (state.getDepth() >= BatchCopyConstant.MAX_DETACHED_COPY_DEPTH) {
+      return null;
+    }
     if (isImmutableOrScalar(source)) {
       return source;
+    }
+    final Object dateClone = cloneJdkDateIfApplicable(source);
+    if (Objects.nonNull(dateClone)) {
+      return dateClone;
     }
     if (!state.getPersistenceUtil().isLoaded(source)) {
       return null;
@@ -70,11 +81,38 @@ public final class FieldDetachedCopyUtil {
     if (Objects.nonNull(existingCopy)) {
       return existingCopy;
     }
-    return copyCompositeNode(source, state);
+    state.enterNode();
+    try {
+      return copyCompositeNode(source, state);
+    } finally {
+      state.exitNode();
+    }
   }
 
-  /** Dispatches copying for PageResponse, collections, maps, and POJO/entity instances. */
+  /** Clones mutable JDK {@link Date} subclasses without JPMS-restricted field reflection. */
+  public static Object cloneJdkDateIfApplicable(final Object source) {
+    if (source instanceof java.sql.Timestamp ts) {
+      final java.sql.Timestamp copy = new java.sql.Timestamp(ts.getTime());
+      copy.setNanos(ts.getNanos());
+      return copy;
+    }
+    if (source instanceof java.sql.Date sqlDate) {
+      return new java.sql.Date(sqlDate.getTime());
+    }
+    if (source instanceof java.sql.Time sqlTime) {
+      return new java.sql.Time(sqlTime.getTime());
+    }
+    if (source instanceof Date utilDate) {
+      return new Date(utilDate.getTime());
+    }
+    return null;
+  }
+
+  /** Dispatches copying for arrays, PageResponse, collections, maps, records, and POJOs. */
   public static Object copyCompositeNode(final Object source, final DetachedCopyStateDto state) {
+    if (source.getClass().isArray()) {
+      return copyArray(source, state);
+    }
     if (source instanceof PageResponse<?> page) {
       return copyPageResponse(page, state);
     }
@@ -87,7 +125,27 @@ public final class FieldDetachedCopyUtil {
     if (source instanceof Map<?, ?> map) {
       return copyMap(map, state);
     }
+    if (source.getClass().isRecord()) {
+      return source;
+    }
     return copyPojoOrEntity(source, state);
+  }
+
+  /** Copies arbitrary primitive or object arrays without invoking JDK reflective field access. */
+  public static Object copyArray(final Object arraySource, final DetachedCopyStateDto state) {
+    final int length = Array.getLength(arraySource);
+    final Class<?> componentType = arraySource.getClass().getComponentType();
+    final Object cloned = Array.newInstance(componentType, length);
+    state.getVisited().put(arraySource, cloned);
+    for (int i = CommonConstant.ZERO; i < length; i++) {
+      final Object element = Array.get(arraySource, i);
+      if (componentType.isPrimitive()) {
+        Array.set(cloned, i, element);
+      } else {
+        Array.set(cloned, i, copyGraphNode(element, state));
+      }
+    }
+    return cloned;
   }
 
   /** Clones a {@link PageResponse} carrying detached copies of its page content. */
@@ -161,7 +219,13 @@ public final class FieldDetachedCopyUtil {
       state.getVisited().put(source, copy);
       state.getVisited().put(unwrapped, copy);
       for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(targetClass)) {
-        copySingleLoadedField(field, unwrapped, copy, state);
+        copySingleLoadedField(
+            FieldCopyContextDto.builder()
+                .field(field)
+                .source(unwrapped)
+                .copy(copy)
+                .copyState(state)
+                .build());
       }
       return copy;
     } catch (final Exception ex) {
@@ -170,22 +234,22 @@ public final class FieldDetachedCopyUtil {
     }
   }
 
-  /** Copies one loaded field from {@code source} into {@code copy} without lazy initialization. */
-  public static void copySingleLoadedField(
-      final Field field, final Object source, final Object copy, final DetachedCopyStateDto state) {
+  /** Copies one loaded field from source into copy without lazy initialization. */
+  public static void copySingleLoadedField(final FieldCopyContextDto ctx) {
+    final Field field = ctx.getField();
     if (Modifier.isStatic(field.getModifiers())) {
       return;
     }
     if (Modifier.isFinal(field.getModifiers())) {
       return;
     }
-    if (!state.getPersistenceUtil().isLoaded(source, field.getName())) {
+    if (!ctx.getCopyState().getPersistenceUtil().isLoaded(ctx.getSource(), field.getName())) {
       return;
     }
     try {
       field.trySetAccessible();
-      final Object rawVal = field.get(source);
-      field.set(copy, copyGraphNode(rawVal, state));
+      final Object rawVal = field.get(ctx.getSource());
+      field.set(ctx.getCopy(), copyGraphNode(rawVal, ctx.getCopyState()));
     } catch (final Exception ex) {
       log.debug(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
     }

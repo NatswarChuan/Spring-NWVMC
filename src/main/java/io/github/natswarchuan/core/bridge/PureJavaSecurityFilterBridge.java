@@ -73,10 +73,8 @@ public final class PureJavaSecurityFilterBridge {
       if (Objects.nonNull(existingProxy)) {
         updateFilterChainProxyChains(existingProxy, customChain);
       }
-      wireSecurityRegistrationBeanDelegate(applicationContext, newFilterChainProxy);
-      wireServletContainerSecurityFilterDelegate(
+      SecurityContainerWiringBridge.wireAllSecurityDelegates(
           applicationContext, newFilterChainProxy, customChain);
-      wireMockMvcEmbeddedFilterChainProxy(applicationContext, newFilterChainProxy, customChain);
       log.info(
           CommonConstant.STR_STATELESS_SECURITY_FILTER_CHAIN_WIRE,
           customChain.getClass().getSimpleName(),

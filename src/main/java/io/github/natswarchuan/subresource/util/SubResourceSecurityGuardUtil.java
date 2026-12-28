@@ -55,10 +55,11 @@ public final class SubResourceSecurityGuardUtil {
     if (isScalarFieldType(field.getType())) {
       throw new SubResourceNotFoundException(targetClass.getSimpleName(), fieldName);
     }
-    if (targetClass.isAnnotationPresent(Entity.class)) {
-      if (!isJpaAssociationField(field)) {
-        throw new SubResourceNotFoundException(targetClass.getSimpleName(), fieldName);
-      }
+    if (!targetClass.isAnnotationPresent(Entity.class)) {
+      return;
+    }
+    if (!isJpaAssociationField(field)) {
+      throw new SubResourceNotFoundException(targetClass.getSimpleName(), fieldName);
     }
   }
 
@@ -139,5 +140,23 @@ public final class SubResourceSecurityGuardUtil {
       }
     }
     return active;
+  }
+
+  /** Rejects nested sub-resource paths exceeding {@link io.github.natswarchuan.common.constant.BatchCopyConstant#MAX_SUBRESOURCE_DEPTH}. */
+  public static void assertDepthWithinLimit(final int depth) {
+    if (depth > io.github.natswarchuan.common.constant.BatchCopyConstant.MAX_SUBRESOURCE_DEPTH) {
+      throw new io.github.natswarchuan.exception.InvalidParameterException(
+          io.github.natswarchuan.common.constant.BatchCopyConstant.ERR_SUBRESOURCE_DEPTH_EXCEEDED,
+          String.valueOf(depth));
+    }
+  }
+
+  /** Rejects expanded sub-resource collections exceeding {@link io.github.natswarchuan.common.constant.BatchCopyConstant#MAX_SUBRESOURCE_COLLECTION_SIZE}. */
+  public static void assertCollectionSizeWithinLimit(final int size) {
+    if (size > io.github.natswarchuan.common.constant.BatchCopyConstant.MAX_SUBRESOURCE_COLLECTION_SIZE) {
+      throw new io.github.natswarchuan.exception.InvalidParameterException(
+          io.github.natswarchuan.common.constant.BatchCopyConstant.ERR_SUBRESOURCE_SIZE_EXCEEDED,
+          String.valueOf(size));
+    }
   }
 }

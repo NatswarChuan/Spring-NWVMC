@@ -1,6 +1,7 @@
 package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.dto.CriteriaOpContextDto;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -51,24 +52,17 @@ public final class CriteriaQueryDeterministicOrderUtil {
    * Appends a deterministic {@code id} tie-breaker order after {@code primaryOrder} when sorting
    * on a non-unique column and when the entity exposes an {@code id} attribute.
    *
-   * @param <E> entity type
-   * @param cb criteria builder
-   * @param root criteria root
-   * @param queryRequest parsed query request carrying sort field and direction
-   * @param primaryOrder resolved primary order clause
+   * @param ctx criteria ordering context carrying builder, root, query request, and primary order
    * @return immutable order list for {@link CriteriaQuery#orderBy(List)}
    */
-  public static <E> List<Order> buildOrderListWithIdTieBreaker(
-      final CriteriaBuilder cb,
-      final Root<E> root,
-      final DynamicQueryRequestDto queryRequest,
-      final Order primaryOrder) {
+  public static List<Order> buildOrderListWithIdTieBreaker(final CriteriaOpContextDto ctx) {
     final List<Order> orders = new ArrayList<>();
-    orders.add(primaryOrder);
-    if (isSortingByIdField(queryRequest)) {
+    orders.add(ctx.getPrimaryOrder());
+    if (isSortingByIdField(ctx.getQueryRequest())) {
       return orders;
     }
-    final Order tieBreaker = resolveIdTieBreakerOrder(cb, root, queryRequest);
+    final Order tieBreaker =
+        resolveIdTieBreakerOrder(ctx.getCriteriaBuilder(), ctx.getRoot(), ctx.getQueryRequest());
     if (Objects.nonNull(tieBreaker)) {
       orders.add(tieBreaker);
     }

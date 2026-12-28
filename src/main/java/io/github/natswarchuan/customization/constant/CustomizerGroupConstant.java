@@ -18,22 +18,22 @@ public final class CustomizerGroupConstant {
   /** Identifier for Group 1: Spring Core Modules. */
   public static final String GROUP_1_CORE = "SpringCore";
 
-  /** Identifier for Group 2: Core Platform & Generative AI. */
+  /** Identifier for Group 2: Core Platform &amp; Generative AI. */
   public static final String GROUP_2_PLATFORM_AI = "PlatformAi";
 
-  /** Identifier for Group 3: Security & Identity. */
+  /** Identifier for Group 3: Security &amp; Identity. */
   public static final String GROUP_3_SECURITY = "SecurityIdentity";
 
-  /** Identifier for Group 4: Data Access & Persistence. */
+  /** Identifier for Group 4: Data Access &amp; Persistence. */
   public static final String GROUP_4_DATA = "DataAccess";
 
-  /** Identifier for Group 5: Spring Cloud & Distributed Systems. */
+  /** Identifier for Group 5: Spring Cloud &amp; Distributed Systems. */
   public static final String GROUP_5_CLOUD = "SpringCloud";
 
-  /** Identifier for Group 6: Messaging & Event Integration. */
+  /** Identifier for Group 6: Messaging &amp; Event Integration. */
   public static final String GROUP_6_MESSAGING = "MessagingIntegration";
 
-  /** Identifier for Group 7: Architecture & Modularity Extensions. */
+  /** Identifier for Group 7: Architecture &amp; Modularity Extensions. */
   public static final String GROUP_7_ARCHITECTURE = "ArchitectureExtension";
 
   /** Display title for Group 1. */

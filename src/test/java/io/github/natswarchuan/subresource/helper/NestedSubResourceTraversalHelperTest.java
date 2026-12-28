@@ -9,6 +9,7 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.helper.DynamicQueryParameterParserHelper;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
 import io.github.natswarchuan.exception.SubResourceNotFoundException;
+import io.github.natswarchuan.subresource.dto.SubResourceTraversalRequestDto;
 import io.github.natswarchuan.subresource.dto.SubResourceTraversalResultDto;
 import jakarta.persistence.EntityManager;
 import java.util.Collections;
@@ -86,7 +87,9 @@ public class NestedSubResourceTraversalHelperTest {
 
     final Map<String, String> queryParams = Map.of("status", "ACTIVE", "page", "0", "size", "10");
     final SubResourceTraversalResultDto result =
-        traversalHelper.traverseSubResources(SampleParent.class, rootId, request, queryParams);
+        traversalHelper.traverseSubResources(
+            SubResourceTraversalRequestDto.<SampleParent>builder()
+                .rootEntityClass(SampleParent.class).rootId(rootId).request(request).queryParams(queryParams).build());
 
     assertThat(result).isNotNull();
     assertThat(result.isCollection()).isTrue();
@@ -122,7 +125,8 @@ public class NestedSubResourceTraversalHelperTest {
 
     final SubResourceTraversalResultDto result =
         traversalHelper.traverseSubResources(
-            SampleParent.class, rootId, request, Collections.emptyMap());
+            SubResourceTraversalRequestDto.<SampleParent>builder()
+                .rootEntityClass(SampleParent.class).rootId(rootId).request(request).queryParams(Collections.emptyMap()).build());
 
     assertThat(result).isNotNull();
     assertThat(result.isCollection()).isFalse();
@@ -165,7 +169,8 @@ public class NestedSubResourceTraversalHelperTest {
 
     final SubResourceTraversalResultDto result =
         traversalHelper.traverseSubResources(
-            SampleParent.class, rootId, request, Map.of("author", "Alice"));
+            SubResourceTraversalRequestDto.<SampleParent>builder()
+                .rootEntityClass(SampleParent.class).rootId(rootId).request(request).queryParams(Map.of("author", "Alice")).build());
 
     assertThat(result).isNotNull();
     assertThat(result.isCollection()).isTrue();
@@ -203,7 +208,8 @@ public class NestedSubResourceTraversalHelperTest {
 
     final SubResourceTraversalResultDto result =
         traversalHelper.traverseSubResources(
-            SampleParent.class, rootId, request, Collections.emptyMap());
+            SubResourceTraversalRequestDto.<SampleParent>builder()
+                .rootEntityClass(SampleParent.class).rootId(rootId).request(request).queryParams(Collections.emptyMap()).build());
 
     assertThat(result).isNotNull();
     assertThat(result.isCollection()).isFalse();
@@ -234,7 +240,8 @@ public class NestedSubResourceTraversalHelperTest {
         SubResourceNotFoundException.class,
         () ->
             traversalHelper.traverseSubResources(
-                SampleParent.class, rootId, request, Collections.emptyMap()));
+                SubResourceTraversalRequestDto.<SampleParent>builder()
+                    .rootEntityClass(SampleParent.class).rootId(rootId).request(request).queryParams(Collections.emptyMap()).build()));
   }
 
   /** Verifies missing root entity throws {@link ResourceNotFoundException}. */
@@ -249,6 +256,7 @@ public class NestedSubResourceTraversalHelperTest {
         ResourceNotFoundException.class,
         () ->
             traversalHelper.traverseSubResources(
-                SampleParent.class, rootId, request, Collections.emptyMap()));
+                SubResourceTraversalRequestDto.<SampleParent>builder()
+                    .rootEntityClass(SampleParent.class).rootId(rootId).request(request).queryParams(Collections.emptyMap()).build()));
   }
 }

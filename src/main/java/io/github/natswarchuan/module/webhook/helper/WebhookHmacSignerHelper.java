@@ -31,43 +31,23 @@ public final class WebhookHmacSignerHelper {
    *
    * @param payload the serialized string payload to sign
    * @param secretKey the shared secret key
-   * @return signature string formatted as "sha256=<hex-digest>"
+   * @return signature string formatted as {@code "sha256=<hex-digest>"}
    * @throws WebhookDeliveryException if key or algorithm is invalid
    */
   public String computeSignature(final String payload, final String secretKey) {
     log.info(WebhookConstant.LOG_SIGNATURE_START);
-
-    if (Objects.isNull(secretKey)) {
-      throw new WebhookDeliveryException(
-          StandardHttpStatus.BAD_REQUEST,
-          WebhookConstant.ERR_EMPTY_SECRET_KEY,
-          CommonConstant.STR_SECRET_KEY_CANNOT_BE_NULL
-      );
-    }
-
-    if (secretKey.isBlank()) {
-      throw new WebhookDeliveryException(
-          StandardHttpStatus.BAD_REQUEST,
-          WebhookConstant.ERR_EMPTY_SECRET_KEY,
-          CommonConstant.STR_SECRET_KEY_CANNOT_BE_BLANK
-      );
-    }
-
+    validateSecretKey(secretKey);
     String safePayload = CommonConstant.EMPTY_STRING;
     if (Objects.nonNull(payload)) {
       safePayload = payload;
     }
-
     try {
       SecretKeySpec keySpec = new SecretKeySpec(
-          secretKey.getBytes(StandardCharsets.UTF_8),
-          WebhookConstant.HMAC_SHA256_ALGORITHM
-      );
+          secretKey.getBytes(StandardCharsets.UTF_8), WebhookConstant.HMAC_SHA256_ALGORITHM);
       Mac mac = Mac.getInstance(WebhookConstant.HMAC_SHA256_ALGORITHM);
       mac.init(keySpec);
       byte[] rawHmac = mac.doFinal(safePayload.getBytes(StandardCharsets.UTF_8));
       String hexSignature = HexFormat.of().formatHex(rawHmac);
-
       log.info(WebhookConstant.LOG_SIGNATURE_FINISH);
       return WebhookConstant.SIGNATURE_PREFIX.concat(hexSignature);
     } catch (NoSuchAlgorithmException | InvalidKeyException ex) {
@@ -75,8 +55,23 @@ public final class WebhookHmacSignerHelper {
       throw new WebhookDeliveryException(
           StandardHttpStatus.INTERNAL_SERVER_ERROR,
           WebhookConstant.ERR_WEBHOOK_DELIVERY_FAILED,
-          ex.getMessage()
-      );
+          ex.getMessage());
+    }
+  }
+
+  /** Rejects null or blank webhook HMAC secret keys with HTTP 400. */
+  public void validateSecretKey(final String secretKey) {
+    if (Objects.isNull(secretKey)) {
+      throw new WebhookDeliveryException(
+          StandardHttpStatus.BAD_REQUEST,
+          WebhookConstant.ERR_EMPTY_SECRET_KEY,
+          CommonConstant.STR_SECRET_KEY_CANNOT_BE_NULL);
+    }
+    if (secretKey.isBlank()) {
+      throw new WebhookDeliveryException(
+          StandardHttpStatus.BAD_REQUEST,
+          WebhookConstant.ERR_EMPTY_SECRET_KEY,
+          CommonConstant.STR_SECRET_KEY_CANNOT_BE_BLANK);
     }
   }
 

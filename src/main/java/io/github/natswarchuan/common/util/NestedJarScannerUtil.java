@@ -1,6 +1,7 @@
 package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.dto.TextAndScannerContextDto;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLDecoder;
@@ -84,7 +85,13 @@ public final class NestedJarScannerUtil {
     }
     final String outerPath = decodeFilesystemPath(strippedSpec.substring(CommonConstant.ZERO, bangIdx));
     final String innerEntrySpec = resolveInnerEntrySpec(strippedSpec, bangIdx);
-    readOuterArchive(outerPath, innerEntrySpec, packagePath, classNames);
+    readOuterArchive(
+        TextAndScannerContextDto.builder()
+            .outerPath(outerPath)
+            .innerEntrySpec(innerEntrySpec)
+            .packagePath(packagePath)
+            .classNames(classNames)
+            .build());
     return classNames;
   }
 
@@ -92,43 +99,36 @@ public final class NestedJarScannerUtil {
    * Opens the enclosing fat-JAR archive and reads either an inner nested library JAR or
    * {@code BOOT-INF/classes/} entries safely with bounded resources.
    *
-   * @param outerPath filesystem path to the outer fat JAR
-   * @param innerEntrySpec inner JAR entry path inside the fat JAR
-   * @param packagePath slash-separated base package path
-   * @param classNames accumulator list
+   * @param ctx scanner context holding outer JAR path, inner entry spec, package path, and output
    */
-  public static void readOuterArchive(
-      final String outerPath,
-      final String innerEntrySpec,
-      final String packagePath,
-      final List<String> classNames) {
-    try (final JarFile outerJar = new JarFile(outerPath)) {
-      if (innerEntrySpec.endsWith(CommonConstant.JAR_FILE_EXTENSION)) {
-        scanEmbeddedJarEntry(outerJar, innerEntrySpec, packagePath, classNames);
+  public static void readOuterArchive(final TextAndScannerContextDto ctx) {
+    try (final JarFile outerJar = new JarFile(ctx.getOuterPath())) {
+      if (ctx.getInnerEntrySpec().endsWith(CommonConstant.JAR_FILE_EXTENSION)) {
+        scanEmbeddedJarEntry(
+            TextAndScannerContextDto.builder()
+                .outerJar(outerJar)
+                .innerEntrySpec(ctx.getInnerEntrySpec())
+                .packagePath(ctx.getPackagePath())
+                .classNames(ctx.getClassNames())
+                .build());
         return;
       }
-      ClasspathEntryScannerUtil.collectClassNamesFromJarFile(outerJar, packagePath, classNames);
+      ClasspathEntryScannerUtil.collectClassNamesFromJarFile(
+          outerJar, ctx.getPackagePath(), ctx.getClassNames());
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_JAR_SCANNING_FAILED_FOR, outerPath, ex.getMessage(), ex);
+      log.debug(CommonConstant.STR_JAR_SCANNING_FAILED_FOR, ctx.getOuterPath(), ex.getMessage(), ex);
     }
   }
 
   /**
    * Streams an embedded {@code BOOT-INF/lib/*.jar} entry and collects matching class names.
    *
-   * @param outerJar opened outer fat-JAR archive
-   * @param innerEntrySpec nested JAR entry path
-   * @param packagePath slash-separated base package path
-   * @param classNames accumulator list
+   * @param ctx scanner context holding opened outer JAR, inner entry spec, package path, and output
    * @throws Exception if streaming fails
    */
-  public static void scanEmbeddedJarEntry(
-      final JarFile outerJar,
-      final String innerEntrySpec,
-      final String packagePath,
-      final List<String> classNames)
-      throws Exception {
-    final JarEntry jarEntry = outerJar.getJarEntry(innerEntrySpec);
+  public static void scanEmbeddedJarEntry(final TextAndScannerContextDto ctx) throws Exception {
+    final JarFile outerJar = ctx.getOuterJar();
+    final JarEntry jarEntry = outerJar.getJarEntry(ctx.getInnerEntrySpec());
     if (Objects.isNull(jarEntry)) {
       return;
     }
@@ -136,7 +136,8 @@ public final class NestedJarScannerUtil {
         final JarInputStream jarStream = new JarInputStream(rawStream)) {
       JarEntry innerEntry = jarStream.getNextJarEntry();
       while (Objects.nonNull(innerEntry)) {
-        ClasspathEntryScannerUtil.addJarEntryIfMatchingClass(innerEntry, packagePath, classNames);
+        ClasspathEntryScannerUtil.addJarEntryIfMatchingClass(
+            innerEntry, ctx.getPackagePath(), ctx.getClassNames());
         innerEntry = jarStream.getNextJarEntry();
       }
     }

@@ -8,19 +8,22 @@ import io.github.natswarchuan.module.storage.constant.StorageSignatureConstant;
 import io.github.natswarchuan.module.storage.dto.FileMetadataDto;
 import io.github.natswarchuan.module.storage.exception.StorageException;
 import io.github.natswarchuan.module.storage.exception.StorageFileNotFoundException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Pure Java HTTP client transport utility reusing a shared thread-safe {@code HttpClient} for S3
- * presigned URL PUT, GET, DELETE, and HEAD operations with strict non-2xx fail-fast enforcement.
+ * Pure Java HTTP client transport utility reusing a shared redirect-free {@code HttpClient} for S3
+ * presigned URL operations with explicit timeouts, bounded download caps, and query redaction.
  *
  * @author NatswarChuan
- * @version 0.1.1
+ * @version 0.1.5
  * @since 2026-11-14
  */
 @Slf4j
@@ -30,63 +33,62 @@ public final class StorageHttpClientUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /**
-   * Executes a direct HTTP GET request against a presigned URL and fails fast on 404 or non-2xx.
-   *
-   * @param presignedGetUrl fully signed S3 GET URL
-   * @param fileIdentifier logical file identifier for error diagnostics
-   * @return raw object bytes
-   * @throws StorageFileNotFoundException when remote storage returns 404
-   * @throws StorageException when HTTP status &gt;= 300 or transport fails
-   */
+  /** Executes a bounded HTTP GET against a presigned URL failing fast on 404 or non-2xx. */
   public static byte[] executePresignedGet(
       final String presignedGetUrl, final String fileIdentifier) {
+    return executePresignedGet(
+        presignedGetUrl, fileIdentifier, StorageConstant.DEFAULT_MAX_FILE_SIZE_BYTES);
+  }
+
+  /** Executes a bounded HTTP GET against a presigned URL capped at {@code maxBytes}. */
+  public static byte[] executePresignedGet(
+      final String presignedGetUrl, final String fileIdentifier, final long maxBytes) {
     try {
       final HttpRequest request =
-          HttpRequest.newBuilder().uri(URI.create(presignedGetUrl)).GET().build();
-      final HttpResponse<byte[]> response =
+          HttpRequest.newBuilder()
+              .uri(URI.create(presignedGetUrl))
+              .timeout(Duration.ofSeconds(StorageConstant.DEFAULT_STORAGE_HTTP_TIMEOUT_SECONDS))
+              .GET()
+              .build();
+      final HttpResponse<InputStream> response =
           StorageSignatureConstant.SHARED_HTTP_CLIENT.send(
-              request, HttpResponse.BodyHandlers.ofByteArray());
+              request, HttpResponse.BodyHandlers.ofInputStream());
       final int status = response.statusCode();
       if (status == StandardHttpStatus.NOT_FOUND.value()) {
+        closeQuietly(response.body());
         throw new StorageFileNotFoundException(fileIdentifier);
       }
       if (status >= ReflectionBridgeConstant.HTTP_STATUS_REDIRECT_START) {
-        log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, CommonConstant.HTTP_METHOD_GET, status, fileIdentifier);
+        closeQuietly(response.body());
+        log.error(
+            StorageConstant.LOG_S3_HTTP_CALL_FAILED,
+            CommonConstant.HTTP_METHOD_GET,
+            status,
+            fileIdentifier);
         throw new StorageException(
             CommonConstant.STR_DOWNLOAD,
             fileIdentifier,
             StorageConstant.ERR_S3_HTTP_STATUS + status);
       }
-      return response.body();
+      return LocalDiskFileUtil.readBoundedStreamBytes(response.body(), maxBytes, fileIdentifier);
     } catch (final StorageFileNotFoundException notFoundEx) {
       throw notFoundEx;
     } catch (final StorageException storageEx) {
       throw storageEx;
     } catch (final Exception ex) {
-      if (ex instanceof InterruptedException) {
-        Thread.currentThread().interrupt();
-      }
-      log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, CommonConstant.HTTP_METHOD_GET, CommonConstant.ZERO, fileIdentifier, ex);
-      throw new StorageException(CommonConstant.STR_DOWNLOAD, fileIdentifier, ex.getMessage());
+      return throwRedactedError(CommonConstant.STR_DOWNLOAD, fileIdentifier, ex);
     }
   }
 
-  /**
-   * Executes a strict HTTP PUT upload against a presigned URL, failing fast on HTTP &gt;= 300 or
-   * transport errors.
-   *
-   * @param presignedPutUrl fully signed S3 PUT URL
-   * @param contentType payload MIME type
-   * @param fileBytes raw payload bytes
-   * @throws StorageException when remote storage rejects the upload or network fails
-   */
+  /** Executes a strict HTTP PUT upload against a presigned URL with timeout and redaction. */
   public static void executePresignedPut(
       final String presignedPutUrl, final String contentType, final byte[] fileBytes) {
+    final String safeTarget = stripUrlQueryForLog(presignedPutUrl);
     try {
       final HttpRequest request =
           HttpRequest.newBuilder()
               .uri(URI.create(presignedPutUrl))
+              .timeout(Duration.ofSeconds(StorageConstant.DEFAULT_STORAGE_HTTP_TIMEOUT_SECONDS))
               .header(CommonConstant.STR_CONTENT_TYPE, contentType)
               .PUT(HttpRequest.BodyPublishers.ofByteArray(fileBytes))
               .build();
@@ -99,7 +101,7 @@ public final class StorageHttpClientUtil {
             StorageConstant.LOG_S3_HTTP_CALL_FAILED,
             CommonConstant.HTTP_METHOD_PUT,
             status,
-            stripUrlQueryForLog(presignedPutUrl));
+            safeTarget);
         throw new StorageException(
             CommonConstant.STR_UPLOAD,
             CommonConstant.STR_REQUEST_DTO,
@@ -108,32 +110,20 @@ public final class StorageHttpClientUtil {
     } catch (final StorageException storageEx) {
       throw storageEx;
     } catch (final Exception ex) {
-      if (ex instanceof InterruptedException) {
-        Thread.currentThread().interrupt();
-      }
-      log.error(
-          StorageConstant.LOG_S3_HTTP_CALL_FAILED,
-          CommonConstant.HTTP_METHOD_PUT,
-          CommonConstant.ZERO,
-          stripUrlQueryForLog(presignedPutUrl),
-          ex);
-      throw new StorageException(CommonConstant.STR_UPLOAD, CommonConstant.STR_REQUEST_DTO, ex.getMessage());
+      throwRedactedError(CommonConstant.STR_UPLOAD, safeTarget, ex);
     }
   }
 
-  /**
-   * Executes a direct HTTP DELETE request against a presigned S3 URL.
-   *
-   * @param presignedDeleteUrl fully signed S3 DELETE URL
-   * @param fileIdentifier object identifier
-   * @return {@code true} if deleted (2xx), {@code false} when object was absent (404)
-   * @throws StorageException when status &gt;= 300 (other than 404) or transport fails
-   */
+  /** Executes a direct HTTP DELETE request against a presigned S3 URL. */
   public static boolean executePresignedDelete(
       final String presignedDeleteUrl, final String fileIdentifier) {
     try {
       final HttpRequest request =
-          HttpRequest.newBuilder().uri(URI.create(presignedDeleteUrl)).DELETE().build();
+          HttpRequest.newBuilder()
+              .uri(URI.create(presignedDeleteUrl))
+              .timeout(Duration.ofSeconds(StorageConstant.DEFAULT_STORAGE_HTTP_TIMEOUT_SECONDS))
+              .DELETE()
+              .build();
       final HttpResponse<Void> response =
           StorageSignatureConstant.SHARED_HTTP_CLIENT.send(
               request, HttpResponse.BodyHandlers.discarding());
@@ -142,7 +132,11 @@ public final class StorageHttpClientUtil {
         return false;
       }
       if (status >= ReflectionBridgeConstant.HTTP_STATUS_REDIRECT_START) {
-        log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, CommonConstant.HTTP_METHOD_DELETE, status, fileIdentifier);
+        log.error(
+            StorageConstant.LOG_S3_HTTP_CALL_FAILED,
+            CommonConstant.HTTP_METHOD_DELETE,
+            status,
+            fileIdentifier);
         throw new StorageException(
             CommonConstant.STR_DELETE_2,
             fileIdentifier,
@@ -152,29 +146,19 @@ public final class StorageHttpClientUtil {
     } catch (final StorageException storageEx) {
       throw storageEx;
     } catch (final Exception ex) {
-      if (ex instanceof InterruptedException) {
-        Thread.currentThread().interrupt();
-      }
-      log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, CommonConstant.HTTP_METHOD_DELETE, CommonConstant.ZERO, fileIdentifier, ex);
-      throw new StorageException(CommonConstant.STR_DELETE_2, fileIdentifier, ex.getMessage());
+      throwRedactedError(CommonConstant.STR_DELETE_2, fileIdentifier, ex);
+      return false;
     }
   }
 
-  /**
-   * Executes an HTTP HEAD probe against a presigned S3 URL and resolves existence/metadata.
-   *
-   * @param presignedHeadUrl fully signed S3 HEAD URL
-   * @param fileIdentifier object identifier
-   * @param storagePath logical bucket/key path
-   * @return populated {@link Optional} containing {@link FileMetadataDto}, or empty when 404
-   * @throws StorageException on unexpected non-2xx/404 status or transport errors
-   */
+  /** Executes an HTTP HEAD probe against a presigned S3 URL and resolves existence/metadata. */
   public static Optional<FileMetadataDto> executePresignedHead(
       final String presignedHeadUrl, final String fileIdentifier, final String storagePath) {
     try {
       final HttpRequest request =
           HttpRequest.newBuilder()
               .uri(URI.create(presignedHeadUrl))
+              .timeout(Duration.ofSeconds(StorageConstant.DEFAULT_STORAGE_HTTP_TIMEOUT_SECONDS))
               .method(StorageConstant.HTTP_METHOD_HEAD, HttpRequest.BodyPublishers.noBody())
               .build();
       final HttpResponse<Void> response =
@@ -185,46 +169,52 @@ public final class StorageHttpClientUtil {
         return Optional.empty();
       }
       if (status >= ReflectionBridgeConstant.HTTP_STATUS_REDIRECT_START) {
-        log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, StorageConstant.HTTP_METHOD_HEAD, status, fileIdentifier);
+        log.error(
+            StorageConstant.LOG_S3_HTTP_CALL_FAILED,
+            StorageConstant.HTTP_METHOD_HEAD,
+            status,
+            fileIdentifier);
         throw new StorageException(
             CommonConstant.METHOD_GET_METADATA,
             fileIdentifier,
             StorageConstant.ERR_S3_HTTP_STATUS + status);
       }
-      final long size = response.headers().firstValueAsLong(StorageConstant.HEADER_CONTENT_LENGTH)
-          .orElse(CommonConstant.ZERO_LONG);
-      final String contentType = response.headers().firstValue(StorageConstant.HEADER_CONTENT_TYPE)
-          .orElse(StorageConstant.DEFAULT_CONTENT_TYPE);
-      return Optional.of(
-          FileMetadataDto.builder()
-              .fileId(fileIdentifier)
-              .fileName(fileIdentifier)
-              .provider(StorageConstant.PROVIDER_S3)
-              .storagePath(storagePath)
-              .contentType(contentType)
-              .sizeBytes(size)
-              .lastModified(LocalDateTime.now())
-              .build());
+      return Optional.of(buildHeadMetadataDto(response, fileIdentifier, storagePath));
     } catch (final StorageException storageEx) {
       throw storageEx;
     } catch (final Exception ex) {
-      if (ex instanceof InterruptedException) {
-        Thread.currentThread().interrupt();
-      }
-      log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, StorageConstant.HTTP_METHOD_HEAD, CommonConstant.ZERO, fileIdentifier, ex);
-      throw new StorageException(CommonConstant.METHOD_GET_METADATA, fileIdentifier, ex.getMessage());
+      throwRedactedError(CommonConstant.METHOD_GET_METADATA, fileIdentifier, ex);
+      return Optional.empty();
     }
   }
 
-  /**
-   * Strips query parameters (such as {@code X-Amz-Signature} and {@code X-Amz-Credential}) from
-   * presigned URLs before writing diagnostic error logs.
-   *
-   * @param rawUrl signed or unsigned target URL
-   * @return scheme, authority, and path without query or fragment segments
-   */
+  /** Builds a {@link FileMetadataDto} from HTTP HEAD response headers. */
+  public static FileMetadataDto buildHeadMetadataDto(
+      final HttpResponse<Void> response, final String fileIdentifier, final String storagePath) {
+    final long size =
+        response
+            .headers()
+            .firstValueAsLong(StorageConstant.HEADER_CONTENT_LENGTH)
+            .orElse(CommonConstant.ZERO_LONG);
+    final String contentType =
+        response
+            .headers()
+            .firstValue(StorageConstant.HEADER_CONTENT_TYPE)
+            .orElse(StorageConstant.DEFAULT_CONTENT_TYPE);
+    return FileMetadataDto.builder()
+        .fileId(fileIdentifier)
+        .fileName(fileIdentifier)
+        .provider(StorageConstant.PROVIDER_S3)
+        .storagePath(storagePath)
+        .contentType(contentType)
+        .sizeBytes(size)
+        .lastModified(LocalDateTime.now())
+        .build();
+  }
+
+  /** Strips query strings (including {@code X-Amz-Signature}) from URLs and exception messages. */
   public static String stripUrlQueryForLog(final String rawUrl) {
-    if (java.util.Objects.isNull(rawUrl)) {
+    if (Objects.isNull(rawUrl)) {
       return CommonConstant.EMPTY_STRING;
     }
     final int queryIndex = rawUrl.indexOf(StorageConstant.QUERY_STRING_DELIMITER);
@@ -233,5 +223,41 @@ public final class StorageHttpClientUtil {
     }
     return rawUrl;
   }
-}
 
+  /** Redacts all query string tokens (credentials, security tokens, signatures) from messages. */
+  public static String redactSignedQueryTokens(final String rawMessage) {
+    if (Objects.isNull(rawMessage)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    return StorageConstant.PATTERN_URL_QUERY_SEGMENT
+        .matcher(rawMessage)
+        .replaceAll(StorageConstant.REDACTED_QUERY_MARKER);
+  }
+
+  /** Handles transport errors consistently with interrupt preservation and query redaction. */
+  public static byte[] throwRedactedError(
+      final String operation, final String target, final Exception ex) {
+    if (ex instanceof InterruptedException) {
+      Thread.currentThread().interrupt();
+    }
+    final String safeMsg = redactSignedQueryTokens(ex.getMessage());
+    log.error(StorageConstant.LOG_S3_HTTP_CALL_FAILED, operation, CommonConstant.ZERO, target);
+    throw new StorageException(operation, target, safeMsg);
+  }
+
+  /** Closes an HTTP response body stream quietly without masking the primary error. */
+  public static void closeQuietly(final InputStream stream) {
+    if (Objects.isNull(stream)) {
+      return;
+    }
+    try {
+      stream.close();
+    } catch (final Exception ignored) {
+      log.trace(
+          StorageConstant.LOG_S3_HTTP_CALL_FAILED,
+          CommonConstant.STR_DOWNLOAD,
+          CommonConstant.ZERO,
+          redactSignedQueryTokens(ignored.getMessage()));
+    }
+  }
+}

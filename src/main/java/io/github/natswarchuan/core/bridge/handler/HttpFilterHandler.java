@@ -5,7 +5,7 @@ import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.context.DynamicHttpResponse;
 
 /**
- * Pure Java filter handler interface executed by {@link DynamicServletFilterBridge}.
+ * Pure Java filter handler interface executed by {@code DynamicServletFilterBridge}.
  *
  * @author NatswarChuan
  * @version 0.0.1

@@ -9,6 +9,7 @@ import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.BatchExecutionResultDto;
 import io.github.natswarchuan.common.dto.BatchRowErrorDto;
 import io.github.natswarchuan.common.util.ControllerProxyContextUtil;
+import io.github.natswarchuan.core.dto.BulkImportRowContextDto;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
 import io.github.natswarchuan.core.util.CsvImportSecurityGuardUtil;
 import java.util.ArrayList;
@@ -48,43 +49,39 @@ public final class JsonlDataImportHelper {
       final Class<E> entityClass,
       final String jsonlContent,
       final ProxyInvocationDependenciesHelper deps) {
-    return importJsonlWithChunkSize(entityClass, jsonlContent, CommonConstant.DEFAULT_CHUNK_SIZE, deps);
+    return importJsonlWithChunkSize(
+        BulkImportRowContextDto.<E>builder()
+            .entityClass(entityClass).content(jsonlContent)
+            .chunkSize(CommonConstant.DEFAULT_CHUNK_SIZE).deps(deps).build());
   }
 
   /**
    * Imports records from JSON Lines content with specified chunk size.
    *
    * @param <E> entity type
-   * @param entityClass target entity class
-   * @param jsonlContent raw JSON Lines content
-   * @param chunkSize chunk size for persistence
-   * @param deps bundled dependencies
+   * @param req bulk import request descriptor
    * @return {@link BatchExecutionResultDto}
    */
-  public <E> BatchExecutionResultDto importJsonlWithChunkSize(
-      final Class<E> entityClass,
-      final String jsonlContent,
-      final int chunkSize,
-      final ProxyInvocationDependenciesHelper deps) {
+  public <E> BatchExecutionResultDto importJsonlWithChunkSize(final BulkImportRowContextDto<E> req) {
+    final Class<E> entityClass = req.getEntityClass();
     Objects.requireNonNull(entityClass);
-    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_IMPORT_JSONL, entityClass.getSimpleName(), chunkSize);
-
-    if (Objects.isNull(jsonlContent)) {
+    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_IMPORT_JSONL, entityClass.getSimpleName(), req.getChunkSize());
+    if (Objects.isNull(req.getContent())) {
       return buildEmptyBatchResult();
     }
-    final List<String> rawLines = splitJsonlLines(jsonlContent);
+    final List<String> rawLines = splitJsonlLines(req.getContent());
     if (rawLines.isEmpty()) {
       return buildEmptyBatchResult();
     }
     CsvImportSecurityGuardUtil.validateImportRowLimit(rawLines.size());
-
     final List<E> validEntities = new ArrayList<>();
     final List<BatchRowErrorDto> errors = new ArrayList<>();
-
-    parseAllJsonlLines(entityClass, rawLines, validEntities, errors);
-
-    final BatchExecutionResultDto result = persistValidEntities(entityClass, validEntities, errors, chunkSize, deps);
-
+    final BulkImportRowContextDto<E> batchCtx =
+        BulkImportRowContextDto.<E>builder()
+            .entityClass(entityClass).rawLines(rawLines).validEntities(validEntities)
+            .parseErrors(errors).chunkSize(req.getChunkSize()).deps(req.getDeps()).build();
+    parseAllJsonlLines(batchCtx);
+    final BatchExecutionResultDto result = persistValidEntities(batchCtx);
     log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_IMPORT_JSONL, entityClass.getSimpleName());
     return result;
   }
@@ -93,24 +90,20 @@ public final class JsonlDataImportHelper {
    * Parses all raw JSONL lines into valid entities or diagnostic row errors.
    *
    * @param <E> entity type
-   * @param entityClass target entity class
-   * @param rawLines list of raw lines
-   * @param validEntities destination list for valid instances
-   * @param errors destination list for row errors
+   * @param ctx batch import line-parsing context
    */
-  public <E> void parseAllJsonlLines(
-      final Class<E> entityClass,
-      final List<String> rawLines,
-      final List<E> validEntities,
-      final List<BatchRowErrorDto> errors) {
+  public <E> void parseAllJsonlLines(final BulkImportRowContextDto<E> ctx) {
     int rowNumber = CommonConstant.ZERO;
-    for (final String line : rawLines) {
+    for (final String line : ctx.getRawLines()) {
       rowNumber = rowNumber + CommonConstant.ONE;
       final String trimmedLine = line.trim();
       if (isIgnorableLine(trimmedLine)) {
         continue;
       }
-      processSingleJsonlRow(entityClass, rowNumber, trimmedLine, validEntities, errors);
+      processSingleJsonlRow(
+          BulkImportRowContextDto.<E>builder()
+              .entityClass(ctx.getEntityClass()).index(rowNumber).dataLine(trimmedLine)
+              .validEntities(ctx.getValidEntities()).parseErrors(ctx.getParseErrors()).build());
     }
   }
 
@@ -131,31 +124,18 @@ public final class JsonlDataImportHelper {
    * Deserializes and processes a single JSON line row.
    *
    * @param <E> entity type
-   * @param entityClass target entity class
-   * @param rowNumber current line row index
-   * @param line JSON line payload
-   * @param validEntities destination valid list
-   * @param errors destination errors list
+   * @param rowCtx single JSONL row context
    */
-  public <E> void processSingleJsonlRow(
-      final Class<E> entityClass,
-      final int rowNumber,
-      final String line,
-      final List<E> validEntities,
-      final List<BatchRowErrorDto> errors) {
+  public <E> void processSingleJsonlRow(final BulkImportRowContextDto<E> rowCtx) {
     try {
-      final JsonNode payloadNode = objectMapper.readTree(line);
-      CsvImportSecurityGuardUtil.assertJsonlPayloadAllowed(entityClass, payloadNode);
-      final E entity = objectMapper.treeToValue(payloadNode, entityClass);
-      validEntities.add(entity);
+      final JsonNode payloadNode = objectMapper.readTree(rowCtx.getDataLine());
+      CsvImportSecurityGuardUtil.assertJsonlPayloadAllowed(rowCtx.getEntityClass(), payloadNode);
+      rowCtx.getValidEntities().add(objectMapper.treeToValue(payloadNode, rowCtx.getEntityClass()));
     } catch (JsonProcessingException e) {
-      final BatchRowErrorDto errorDto = BatchRowErrorDto.builder()
-          .rowIndex(rowNumber)
-          .fieldName(CommonConstant.FIELD_PAYLOAD)
-          .errorCode(ErrorConstant.ERR_VALIDATION_FAILED)
-          .errorMessage(e.getOriginalMessage())
-          .build();
-      errors.add(errorDto);
+      rowCtx.getParseErrors().add(
+          BatchRowErrorDto.builder()
+              .rowIndex(rowCtx.getIndex()).fieldName(CommonConstant.FIELD_PAYLOAD)
+              .errorCode(ErrorConstant.ERR_VALIDATION_FAILED).errorMessage(e.getOriginalMessage()).build());
     }
   }
 
@@ -163,50 +143,39 @@ public final class JsonlDataImportHelper {
    * Persists valid entity instances using chunked batch persistence service.
    *
    * @param <E> entity type
-   * @param entityClass target entity class
-   * @param validEntities list of parsed entities
-   * @param errors list of initial parse errors
-   * @param chunkSize batch chunk size
-   * @param deps bundled dependencies
+   * @param ctx batch persistence context
    * @return {@link BatchExecutionResultDto}
    */
-  public <E> BatchExecutionResultDto persistValidEntities(
-      final Class<E> entityClass,
-      final List<E> validEntities,
-      final List<BatchRowErrorDto> errors,
-      final int chunkSize,
-      final ProxyInvocationDependenciesHelper deps) {
+  public <E> BatchExecutionResultDto persistValidEntities(final BulkImportRowContextDto<E> ctx) {
+    final List<E> validEntities = ctx.getValidEntities();
+    final List<BatchRowErrorDto> errors = ctx.getParseErrors();
     final int initialFailures = errors.size();
-    final int validCount = validEntities.size();
-    final int totalSubmitted = validCount + initialFailures;
-
+    final int totalSubmitted = validEntities.size() + initialFailures;
     if (validEntities.isEmpty()) {
       return BatchExecutionResultDto.builder()
-          .totalSubmitted(totalSubmitted)
-          .totalProcessed(initialFailures)
-          .successCount(CommonConstant.ZERO)
-          .failureCount(initialFailures)
-          .errors(errors)
-          .build();
+          .totalSubmitted(totalSubmitted).totalProcessed(initialFailures)
+          .successCount(CommonConstant.ZERO).failureCount(initialFailures).errors(errors).build();
     }
+    CsvImportSecurityGuardUtil.injectSecurityScopesForImport(ctx.getEntityClass(), ctx.getDeps(), validEntities);
+    final BatchExecutionResultDto batchResult = ctx.getDeps().getBatchProcessingService()
+        .executeChunkedBatch(ctx.getEntityClass(), validEntities, ctx.getChunkSize());
+    return mergeBatchExecutionResult(errors, batchResult, totalSubmitted);
+  }
 
-    ControllerProxyContextUtil.injectTenantIdForListIfPresent(deps, validEntities);
-    CsvImportSecurityGuardUtil.injectOwnerFieldForListIfActive(entityClass, deps, validEntities);
-    final BatchExecutionResultDto batchResult = deps.getBatchProcessingService()
-        .executeChunkedBatch(entityClass, validEntities, chunkSize);
-
-    final List<BatchRowErrorDto> combinedErrors = new ArrayList<>(errors);
+  /** Combines initial JSONL parse failures with chunked persistence execution counts and errors. */
+  public BatchExecutionResultDto mergeBatchExecutionResult(
+      final List<BatchRowErrorDto> parseErrors,
+      final BatchExecutionResultDto batchResult,
+      final int totalSubmitted) {
+    final List<BatchRowErrorDto> combinedErrors = new ArrayList<>(parseErrors);
     if (Objects.nonNull(batchResult.getErrors())) {
       combinedErrors.addAll(batchResult.getErrors());
     }
-
     final int totalSuccess = batchResult.getSuccessCount();
-    final int totalFailures = initialFailures + batchResult.getFailureCount();
-    final int totalProcessed = totalSuccess + totalFailures;
-
+    final int totalFailures = parseErrors.size() + batchResult.getFailureCount();
     return BatchExecutionResultDto.builder()
         .totalSubmitted(totalSubmitted)
-        .totalProcessed(totalProcessed)
+        .totalProcessed(totalSuccess + totalFailures)
         .successCount(totalSuccess)
         .failureCount(totalFailures)
         .errors(combinedErrors)

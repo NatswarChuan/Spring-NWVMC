@@ -33,16 +33,22 @@ public final class AnalyticsExportSecurityUtil {
   public static String resolveParamAlias(
       final Map<String, String> queryParams, final String primaryKey, final String fallbackKey) {
     final String primary = queryParams.get(primaryKey);
-    if (Objects.nonNull(primary)) {
-      if (!primary.isBlank()) {
-        return primary.trim();
-      }
+    if (hasNonBlankValue(primary)) {
+      return primary.trim();
     }
     final String secondary = queryParams.get(fallbackKey);
     if (Objects.isNull(secondary)) {
       return null;
     }
     return secondary.trim();
+  }
+
+  /** Returns {@code true} when {@code value} is non-null and not blank. */
+  public static boolean hasNonBlankValue(final String value) {
+    if (Objects.isNull(value)) {
+      return false;
+    }
+    return !value.isBlank();
   }
 
   /**

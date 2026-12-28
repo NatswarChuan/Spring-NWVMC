@@ -67,16 +67,17 @@ public final class RestClientExchangeInvocationHandler implements InvocationHand
     if (args.length < CommonConstant.TWO) {
       return null;
     }
-    final Object clientResponse = args[CommonConstant.ONE];
+    return buildCallResponse(args[CommonConstant.ONE]);
+  }
+
+  /** Extracts status, body, headers, and timing from a reflective {@code ClientHttpResponse}. */
+  public ThirdPartyCallResponseDto buildCallResponse(final Object clientResponse)
+      throws Exception {
     final int statusCode = extractStatusCode(clientResponse);
     final String body = extractResponseBody(clientResponse);
     final Map<String, String> headerMap = extractResponseHeaders(clientResponse);
     final long durationMs = System.currentTimeMillis() - startTimeMillis;
-    log.info(
-        ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_SUCCESS,
-        serviceName,
-        durationMs
-    );
+    log.info(ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_SUCCESS, serviceName, durationMs);
     return ThirdPartyCallResponseDto.builder()
         .serviceName(serviceName)
         .statusCode(statusCode)

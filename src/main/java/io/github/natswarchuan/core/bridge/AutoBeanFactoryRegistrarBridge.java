@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
+import io.github.natswarchuan.core.bridge.dto.AutoBeanFactoryRegistrationDto;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -82,7 +83,9 @@ public final class AutoBeanFactoryRegistrarBridge {
           beanFactory, targetBeanClass);
     }
     registerRootFactoryBeanDefinition(
-        beanFactory, configBeanName, method, autoBean, primaryName, targetBeanClass);
+        AutoBeanFactoryRegistrationDto.builder()
+            .beanFactory(beanFactory).configBeanName(configBeanName).method(method)
+            .autoBean(autoBean).primaryName(primaryName).targetBeanClass(targetBeanClass).build());
   }
 
   /**
@@ -141,60 +144,36 @@ public final class AutoBeanFactoryRegistrarBridge {
    * Creates and registers a {@code RootBeanDefinition} pointing to an {@link AutoBean} factory
    * method and binds any configured aliases.
    *
-   * @param beanFactory host BeanDefinitionRegistry
-   * @param configBeanName factory bean name
-   * @param method factory method
-   * @param autoBean AutoBean metadata
-   * @param primaryName primary bean name
-   * @param targetBeanClass resolved target return class
+   * @param req registration descriptor carrying factory, method, annotation, name, and type
    */
-  public static void registerRootFactoryBeanDefinition(
-      final Object beanFactory,
-      final String configBeanName,
-      final Method method,
-      final AutoBean autoBean,
-      final String primaryName,
-      final Class<?> targetBeanClass) {
+  public static void registerRootFactoryBeanDefinition(final AutoBeanFactoryRegistrationDto req) {
     try {
       final Class<?> rbdClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_ROOT_BEAN_DEFINITION);
       final Class<?> bdInterface =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_BEAN_DEFINITION);
       final Object bd = ReflectionMetadataCacheUtil.resolveConstructor(rbdClass).newInstance();
-      ReflectionMetadataCacheUtil
-          .resolveMethod(rbdClass, CommonConstant.STR_SET_BEAN_CLASS, Class.class)
-          .invoke(bd, targetBeanClass);
-      ReflectionMetadataCacheUtil
-          .resolveMethod(rbdClass, CommonConstant.STR_SET_TARGET_TYPE, Class.class)
-          .invoke(bd, targetBeanClass);
-      ReflectionMetadataCacheUtil
-          .resolveMethod(rbdClass, CommonConstant.STR_SET_FACTORY_BEAN_NAME, String.class)
-          .invoke(bd, configBeanName);
-      ReflectionMetadataCacheUtil
-          .resolveMethod(rbdClass, CommonConstant.STR_SET_FACTORY_METHOD_NAME, String.class)
-          .invoke(bd, method.getName());
-      ReflectionMetadataCacheUtil
-          .resolveMethod(rbdClass, CommonConstant.STR_SET_AUTOWIRE_MODE, int.class)
-          .invoke(bd, BridgeConstant.AUTOWIRE_CONSTRUCTOR);
+      AutoBeanDefinitionBuilderBridge.applyBeanTargetAndAutowire(bd, rbdClass, req.getTargetBeanClass());
+      AutoBeanDefinitionBuilderBridge.applyFactoryMethodMetadata(bd, req.getConfigBeanName(), req.getMethod());
       ReflectionMetadataCacheUtil
           .resolveMethod(rbdClass, CommonConstant.STR_SET_PRIMARY, boolean.class)
-          .invoke(bd, autoBean.primary());
+          .invoke(bd, req.getAutoBean().primary());
       ReflectionMetadataCacheUtil
           .resolveMethod(
-              beanFactory.getClass(),
+              req.getBeanFactory().getClass(),
               CommonConstant.STR_REGISTER_BEAN_DEFINITION,
               String.class,
               bdInterface)
-          .invoke(beanFactory, primaryName, bd);
-      registerAliases(beanFactory, primaryName, autoBean.value());
+          .invoke(req.getBeanFactory(), req.getPrimaryName(), bd);
+      registerAliases(req.getBeanFactory(), req.getPrimaryName(), req.getAutoBean().value());
     } catch (final Exception ex) {
-      log.error(CommonConstant.STR_FAILED_TO_REGISTER_AUTO_BEAN, primaryName, ex.getMessage(), ex);
+      log.error(CommonConstant.STR_FAILED_TO_REGISTER_AUTO_BEAN, req.getPrimaryName(), ex.getMessage(), ex);
       throw new InvalidConfigurationException(
           SecurityConstant.ERR_INVALID_CONFIGURATION,
           String.format(
               CommonConstant.MSG_BEAN_DEFINITION_REGISTRATION_FAILED,
-              primaryName,
-              targetBeanClass.getName(),
+              req.getPrimaryName(),
+              req.getTargetBeanClass().getName(),
               ex.getMessage()));
     }
   }
@@ -245,7 +224,20 @@ public final class AutoBeanFactoryRegistrarBridge {
    * @param beanFactory host BeanFactory
    */
   public static void resetAspectJAutoProxyAdvisorCache(final Object beanFactory) {
+    if (Objects.isNull(beanFactory)) {
+      return;
+    }
     try {
+      final Method containsSingleton = ReflectionMetadataCacheUtil.resolveMethod(
+          beanFactory.getClass(), CommonConstant.STR_CONTAINS_SINGLETON, String.class);
+      if (Objects.isNull(containsSingleton)) {
+        return;
+      }
+      final Object alreadyCreated =
+          containsSingleton.invoke(beanFactory, BridgeConstant.BEAN_INTERNAL_AUTO_PROXY_CREATOR);
+      if (!Boolean.TRUE.equals(alreadyCreated)) {
+        return;
+      }
       final Object creator = SpringRuntimeBridge.getBean(
           beanFactory, BridgeConstant.BEAN_INTERNAL_AUTO_PROXY_CREATOR);
       if (Objects.isNull(creator)) {

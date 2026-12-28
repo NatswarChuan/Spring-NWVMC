@@ -89,7 +89,10 @@ public final class NamingConventionUtil {
       }
     }
     final String computed = builder.toString();
-    ReflectionCacheConstant.KEBAB_CASE_CACHE.putIfAbsent(trimmed, computed);
+    if (ReflectionCacheConstant.KEBAB_CASE_CACHE.size()
+        < io.github.natswarchuan.common.constant.BatchCopyConstant.MAX_KEBAB_CASE_CACHE_SIZE) {
+      ReflectionCacheConstant.KEBAB_CASE_CACHE.putIfAbsent(trimmed, computed);
+    }
     return computed;
   }
 

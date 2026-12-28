@@ -141,6 +141,19 @@ public final class SubResourcePathParserUtil {
         .build();
   }
 
+  /** Builds a completed traversal DTO after resolving nested path segments and masking. */
+  public static SubResourceTraversalResultDto buildCompletedTraversalResult(
+      final SubResourceTraversalResultDto baseMetadata,
+      final io.github.natswarchuan.subresource.dto.SubResourceTraversalStateDto state,
+      final Object maskedData) {
+    return baseMetadata.toBuilder()
+        .collection(state.isCollection())
+        .totalElements(state.getTotalElements())
+        .data(maskedData)
+        .evaluatedAt(Instant.now())
+        .build();
+  }
+
   /**
    * Assembles breadcrumb trace hierarchy prepending root entity name before segments.
    *

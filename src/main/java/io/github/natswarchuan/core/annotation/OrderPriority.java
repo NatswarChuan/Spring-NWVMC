@@ -12,7 +12,6 @@ import java.lang.annotation.Target;
  * <p>Replaces host {@code @Order} across framework components.
  * Lower values indicate higher execution priority.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

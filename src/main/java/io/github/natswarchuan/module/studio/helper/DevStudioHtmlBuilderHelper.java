@@ -1,10 +1,12 @@
 package io.github.natswarchuan.module.studio.helper;
 
+import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.helper.MessageHelper;
 import io.github.natswarchuan.common.util.FrameworkVersionUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.module.devex.util.DevExBannerUtil;
 import io.github.natswarchuan.module.studio.constant.DevStudioConstant;
 import io.github.natswarchuan.module.studio.constant.DevStudioHtmlMarkupConstant;
 import io.github.natswarchuan.module.studio.constant.DevStudioI18nConstant;
@@ -12,6 +14,7 @@ import io.github.natswarchuan.module.studio.util.DevStudioDiagnosticsUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioHeadUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioScriptAndPresetUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioTemplateUtil;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -71,7 +74,7 @@ public final class DevStudioHtmlBuilderHelper {
     appendMainContainerStart(sb, controllers);
     appendControllerCards(sb, controllers);
     appendInteractiveTesterSection(sb, controllers);
-    sb.append(CommonConstant.STR_DIV_2);
+    sb.append(DevStudioHtmlMarkupConstant.TAG_MAIN_CLOSE);
     appendScriptSection(sb, controllers);
     sb.append(CommonConstant.STR_BODY_HTML);
     return sb.toString();
@@ -98,11 +101,15 @@ public final class DevStudioHtmlBuilderHelper {
     final String title = msgText(DevStudioI18nConstant.KEY_TITLE, DevStudioConstant.STUDIO_TITLE);
     final String tagline =
         msgText(DevStudioI18nConstant.KEY_TAGLINE, DevStudioConstant.STUDIO_TAGLINE);
-    sb.append(CommonConstant.STR_DIV_CLASS_NAVBAR).append(CommonConstant.STR_DIV_CLASS_BRAND);
+    sb.append(
+            CommonConstant.STR_DIV_CLASS_NAVBAR.replace(
+                DevStudioHtmlMarkupConstant.TAG_DIV_OPEN_SPACE,
+                DevStudioHtmlMarkupConstant.TAG_HEADER_OPEN_SPACE))
+        .append(CommonConstant.STR_DIV_CLASS_BRAND);
     sb.append(CommonConstant.STR_SPAN_CLASS_LOGO_NWVMC_SPAN);
     DevStudioHeadUtil.appendNavbarTitle(sb, title, tagline);
     appendNavbarActions(sb, activeLang);
-    sb.append(CommonConstant.STR_DIV_2);
+    sb.append(DevStudioHtmlMarkupConstant.TAG_HEADER_CLOSE);
   }
 
   /**
@@ -120,21 +127,21 @@ public final class DevStudioHtmlBuilderHelper {
         msgText(DevStudioI18nConstant.KEY_NAV_SWAGGER, DevStudioConstant.BTN_OPEN_SWAGGER);
     final String telemetry =
         msgText(DevStudioI18nConstant.KEY_NAV_TELEMETRY, DevStudioConstant.BTN_OPEN_TELEMETRY);
-    final String versionBadge =
-        DevStudioConstant.STUDIO_VERSION_PREFIX
-            + FrameworkVersionUtil.resolveVersion()
-            + DevStudioConstant.STUDIO_VERSION_SUFFIX;
     sb.append(CommonConstant.STR_DIV_STYLE_DISPLAY_FLEX_ALIGN_ITEMS_C);
-    sb.append(DevStudioHtmlMarkupConstant.CARD_BADGE_OPEN)
-        .append(DevStudioHeadUtil.escapeHtml(versionBadge))
-        .append(DevStudioHtmlMarkupConstant.SPAN_CLOSE);
+    if (!this.frameworkProperties.getStudio().isHideFrameworkFingerprint()) {
+      final String versionBadge =
+          DevStudioConstant.STUDIO_VERSION_PREFIX
+              + FrameworkVersionUtil.resolveVersion()
+              + DevStudioConstant.STUDIO_VERSION_SUFFIX;
+      sb.append(DevStudioHtmlMarkupConstant.CARD_BADGE_OPEN)
+          .append(DevStudioHeadUtil.escapeHtml(versionBadge))
+          .append(DevStudioHtmlMarkupConstant.SPAN_CLOSE);
+    }
     sb.append(CommonConstant.STR_SPAN_CLASS_BADGE_ONLINE)
         .append(DevStudioHeadUtil.escapeHtml(status))
         .append(CommonConstant.STR_SPAN);
     DevStudioHeadUtil.appendLanguageSelector(sb, activeLang, langLabel);
-    if (Objects.nonNull(
-        io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil.resolveClass(
-            io.github.natswarchuan.common.constant.ErrorConstant.CLASS_SPRINGDOC_SWAGGER_UI))) {
+    if (DevExBannerUtil.isSwaggerUiEnabled(BridgeConstant.ACTIVE_ENVIRONMENT.get())) {
       appendNavButton(sb, DevStudioConstant.URL_SWAGGER_UI, swagger);
     }
     appendNavButton(sb, DevStudioConstant.URL_TELEMETRY, telemetry);
@@ -151,7 +158,10 @@ public final class DevStudioHtmlBuilderHelper {
   public void appendNavButton(final StringBuilder sb, final String href, final String label) {
     sb.append(CommonConstant.STR_A_HREF)
         .append(DevStudioHeadUtil.escapeHtml(href))
-        .append(CommonConstant.STR_CLASS_BTN_BTN_SECONDARY_TARGET_BLANK)
+        .append(
+            CommonConstant.STR_CLASS_BTN_BTN_SECONDARY_TARGET_BLANK.replace(
+                DevStudioHtmlMarkupConstant.ATTR_TARGET_BLANK,
+                DevStudioHtmlMarkupConstant.ATTR_TARGET_BLANK_SAFE))
         .append(DevStudioHeadUtil.escapeHtml(label))
         .append(CommonConstant.STR_A);
   }
@@ -181,7 +191,7 @@ public final class DevStudioHtmlBuilderHelper {
     if (Objects.nonNull(controllers)) {
       entityCount = controllers.size();
     }
-    sb.append(CommonConstant.STR_DIV_CLASS_CONTAINER);
+    sb.append(DevStudioHtmlMarkupConstant.TAG_MAIN_OPEN);
     DevStudioScriptAndPresetUtil.appendSectionHeading(sb, heading, entityCount);
     sb.append(CommonConstant.STR_DIV_CLASS_GRID);
   }
@@ -199,7 +209,10 @@ public final class DevStudioHtmlBuilderHelper {
     }
     final List<String> cardLabels = DevStudioTemplateUtil.buildCardLabels(this.messageHelper);
     for (final Map.Entry<String, String> entry : controllers.entrySet()) {
-      DevStudioTemplateUtil.appendControllerCard(sb, entry, cardLabels);
+      final List<String> scopedLabels = new ArrayList<>(cardLabels);
+      scopedLabels.set(
+          CommonConstant.ZERO, DevStudioTemplateUtil.formatCardBadge(this.messageHelper, entry.getKey()));
+      DevStudioTemplateUtil.appendControllerCard(sb, entry, scopedLabels);
     }
   }
 

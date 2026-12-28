@@ -14,7 +14,6 @@ import java.lang.annotation.Target;
  * <p>Enables controller interfaces to remain pure dispatching contracts without procedural code,
  * supporting automated state transitions, numeric adjustments, and entity domain method calls.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-02
  */

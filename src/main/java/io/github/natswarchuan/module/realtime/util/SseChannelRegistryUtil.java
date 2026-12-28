@@ -2,6 +2,7 @@ package io.github.natswarchuan.module.realtime.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EventConstant;
+import io.github.natswarchuan.module.realtime.dto.SseEmitterRegistrationDto;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentMap;
@@ -24,31 +25,26 @@ public final class SseChannelRegistryUtil {
   }
 
   /**
-   * Atomically registers an SSE emitter under {@code channelKey}, evicting oldest excess emitters
+   * Atomically registers an SSE emitter under its channel key, evicting oldest excess emitters
    * within the same {@link ConcurrentMap#compute} critical section.
    *
-   * @param emitterMap channel-keyed emitter registry
-   * @param channelKey resolved channel key (already tenant-scoped when active)
-   * @param emitter SSE emitter instance
-   * @param maxPerEntity maximum emitters retained per channel
+   * @param req registration descriptor carrying map, channel key, emitter, and capacity cap
    */
-  public static void addEmitterAtomically(
-      final ConcurrentMap<String, CopyOnWriteArrayList<Object>> emitterMap,
-      final String channelKey,
-      final Object emitter,
-      final int maxPerEntity) {
-    if (Objects.isNull(emitterMap)) {
+  public static void addEmitterAtomically(final SseEmitterRegistrationDto req) {
+    if (Objects.isNull(req.getEmitterMap())) {
       return;
     }
-    if (Objects.isNull(channelKey)) {
+    if (Objects.isNull(req.getChannelKey())) {
       return;
     }
-    if (Objects.isNull(emitter)) {
+    if (Objects.isNull(req.getEmitter())) {
       return;
     }
-    emitterMap.compute(
-        channelKey,
-        (key, existing) -> appendWithCapacityLimit(existing, emitter, maxPerEntity));
+    req.getEmitterMap()
+        .compute(
+            req.getChannelKey(),
+            (key, existing) ->
+                appendWithCapacityLimit(existing, req.getEmitter(), req.getMaxPerEntity()));
   }
 
   /**

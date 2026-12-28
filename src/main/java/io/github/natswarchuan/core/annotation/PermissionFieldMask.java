@@ -10,7 +10,6 @@ import java.lang.annotation.Target;
  * Marks optional field-level mask expression or protected attribute names granted by a {@link
  * SecurityPermissionEntity}.
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */

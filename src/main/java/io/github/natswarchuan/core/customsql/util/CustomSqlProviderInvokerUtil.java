@@ -28,45 +28,51 @@ public final class CustomSqlProviderInvokerUtil {
 
   /** Invokes {@code providerMethod()} when declared or {@link CustomSqlProvider#generateSql}. */
   public static String resolveDynamicProviderSql(
-      final RuntimeContext context,
-      final CustomQuery customQuery,
-      final String queryName,
-      final Map<String, Object> paramMap) {
+      final io.github.natswarchuan.core.customsql.dto.CustomSqlExecutionContextDto ctx) {
+    final CustomQuery customQuery = ctx.getCustomQuery();
     final Class<?> providerClass = customQuery.sqlProvider();
     if (Objects.equals(providerClass, Void.class)) {
       return null;
     }
-    if (!customQuery.providerMethod().isBlank()) {
-      final String invoked =
-          invokeNamedProviderMethod(context, providerClass, customQuery.providerMethod(), paramMap);
-      if (Objects.nonNull(invoked)) {
-        return invoked;
-      }
+    final String invoked = tryInvokeConfiguredProviderMethod(ctx.getContext(), customQuery, ctx.getParamMap());
+    if (Objects.nonNull(invoked)) {
+      return invoked;
     }
-    final CustomSqlProvider provider = resolveSqlProvider(context, providerClass);
+    final CustomSqlProvider provider = resolveSqlProvider(ctx.getContext(), providerClass);
     if (Objects.isNull(provider)) {
       return null;
     }
-    return provider.generateSql(queryName, paramMap);
+    return provider.generateSql(ctx.getMethodName(), ctx.getParamMap());
+  }
+
+  /** Invokes {@code customQuery.providerMethod()} only when non-blank. */
+  public static String tryInvokeConfiguredProviderMethod(
+      final RuntimeContext context,
+      final CustomQuery customQuery,
+      final Map<String, Object> paramMap) {
+    if (customQuery.providerMethod().isBlank()) {
+      return null;
+    }
+    return invokeNamedProviderMethod(
+        io.github.natswarchuan.core.customsql.dto.CustomSqlExecutionContextDto.builder()
+            .context(context).providerClass(customQuery.sqlProvider())
+            .methodName(customQuery.providerMethod()).paramMap(paramMap).build());
   }
 
   /** Invokes a declared {@code providerMethod} accepting {@code (Map)} or zero arguments. */
   public static String invokeNamedProviderMethod(
-      final RuntimeContext context,
-      final Class<?> providerClass,
-      final String methodName,
-      final Map<String, Object> paramMap) {
+      final io.github.natswarchuan.core.customsql.dto.CustomSqlExecutionContextDto ctx) {
     try {
-      final Object target = instantiateOrResolveProvider(context, providerClass);
+      final Object target = instantiateOrResolveProvider(ctx.getContext(), ctx.getProviderClass());
       if (Objects.isNull(target)) {
         return null;
       }
       final Method withMap =
-          ReflectionMetadataCacheUtil.resolveMethod(providerClass, methodName, Map.class);
+          ReflectionMetadataCacheUtil.resolveMethod(ctx.getProviderClass(), ctx.getMethodName(), Map.class);
       if (Objects.nonNull(withMap)) {
-        return Objects.toString(withMap.invoke(target, paramMap), null);
+        return Objects.toString(withMap.invoke(target, ctx.getParamMap()), null);
       }
-      final Method noArg = ReflectionMetadataCacheUtil.resolveMethod(providerClass, methodName);
+      final Method noArg = ReflectionMetadataCacheUtil.resolveMethod(ctx.getProviderClass(), ctx.getMethodName());
       if (Objects.nonNull(noArg)) {
         return Objects.toString(noArg.invoke(target), null);
       }
@@ -79,15 +85,9 @@ public final class CustomSqlProviderInvokerUtil {
   /** Resolves provider bean from {@link RuntimeContext} or instantiates via default constructor. */
   public static Object instantiateOrResolveProvider(
       final RuntimeContext context, final Class<?> providerClass) {
-    if (Objects.nonNull(context)) {
-      try {
-        final Object bean = context.getBean(providerClass);
-        if (Objects.nonNull(bean)) {
-          return bean;
-        }
-      } catch (final Exception ex) {
-        log.warn(CommonConstant.STR_CUSTOM_SQL_PROVIDER_BEAN_NOT_FOUND_I, ex.getMessage(), ex);
-      }
+    final Object bean = lookupProviderBeanOrNull(context, providerClass);
+    if (Objects.nonNull(bean)) {
+      return bean;
     }
     try {
       final Constructor<?> ctor = ReflectionMetadataCacheUtil.resolveConstructor(providerClass);
@@ -96,6 +96,20 @@ public final class CustomSqlProviderInvokerUtil {
       }
       return ctor.newInstance();
     } catch (final Exception ex) {
+      return null;
+    }
+  }
+
+  /** Attempts to resolve {@code providerClass} from {@link RuntimeContext}, returning null on miss. */
+  public static Object lookupProviderBeanOrNull(
+      final RuntimeContext context, final Class<?> providerClass) {
+    if (Objects.isNull(context)) {
+      return null;
+    }
+    try {
+      return context.getBean(providerClass);
+    } catch (final Exception ex) {
+      log.warn(CommonConstant.STR_CUSTOM_SQL_PROVIDER_BEAN_NOT_FOUND_I, ex.getMessage(), ex);
       return null;
     }
   }

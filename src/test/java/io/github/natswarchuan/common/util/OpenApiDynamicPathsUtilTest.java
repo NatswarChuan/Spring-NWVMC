@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.common.constant.StandardHttpMethodConstant;
+import io.github.natswarchuan.common.dto.OpenApiOperationRequestDto;
 import io.github.natswarchuan.module.security.controller.AuthController;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -95,9 +96,21 @@ class OpenApiDynamicPathsUtilTest {
     assertThat(openApi.getPaths()).containsKey("/api/v1/auth/token/{tenantId}");
 
     final Operation getOp =
-        OpenApiDynamicPathsUtil.buildOperation("Auth API", "/api/v1/items", tokenMethod, "GET");
+        OpenApiDynamicPathsUtil.buildOperation(
+            OpenApiOperationRequestDto.builder()
+                .tag("Auth API")
+                .fullPath("/api/v1/items")
+                .method(tokenMethod)
+                .httpVerb("GET")
+                .build());
     final Operation postOp =
-        OpenApiDynamicPathsUtil.buildOperation("Auth API", "/api/v1/items", tokenMethod, "POST");
+        OpenApiDynamicPathsUtil.buildOperation(
+            OpenApiOperationRequestDto.builder()
+                .tag("Auth API")
+                .fullPath("/api/v1/items")
+                .method(tokenMethod)
+                .httpVerb("POST")
+                .build());
     assertThat(getOp.getOperationId()).isNotEqualTo(postOp.getOperationId());
     assertThat(getOp.getOperationId()).doesNotContain(" ");
   }

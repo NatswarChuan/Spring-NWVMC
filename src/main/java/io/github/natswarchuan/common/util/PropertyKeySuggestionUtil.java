@@ -104,7 +104,7 @@ public final class PropertyKeySuggestionUtil {
       return;
     }
     final String normalized = normalizePropertyKey(rawKey);
-    if (!normalized.startsWith(PropertySuggestionConstant.PREFIX_APP_FRAMEWORK_DOT)) {
+    if (!isTrackedFrameworkPrefix(normalized)) {
       return;
     }
     if (knownKeys.contains(normalized)) {
@@ -121,6 +121,14 @@ public final class PropertyKeySuggestionUtil {
       return;
     }
     log.warn(CommonConstant.LOG_UNKNOWN_PROPERTY_NO_SUGGESTION, rawKey);
+  }
+
+  /** Returns {@code true} for keys under {@code app.framework.} or {@code spring-nwvmc.}. */
+  public static boolean isTrackedFrameworkPrefix(final String normalized) {
+    if (normalized.startsWith(PropertySuggestionConstant.PREFIX_APP_FRAMEWORK_DOT)) {
+      return true;
+    }
+    return normalized.startsWith(PropertySuggestionConstant.PREFIX_SPRING_NWVMC_DOT);
   }
 
   /**
@@ -244,13 +252,7 @@ public final class PropertyKeySuggestionUtil {
         methodName, PropertySuggestionConstant.GET_PREFIX_BOOLEAN.length());
   }
 
-  /**
-   * Returns the substring after {@code prefixLen} when longer than the prefix, else {@code null}.
-   *
-   * @param text full identifier text
-   * @param prefixLen prefix character count
-   * @return suffix text or {@code null}
-   */
+  /** Returns substring after {@code prefixLen} when longer than prefix, else {@code null}. */
   public static String substringAfterPrefix(final String text, final int prefixLen) {
     if (text.length() <= prefixLen) {
       return null;
@@ -280,17 +282,9 @@ public final class PropertyKeySuggestionUtil {
     return builder.toString().toLowerCase(Locale.ROOT);
   }
 
-  /**
-   * Converts a camelCase identifier into lowercase kebab-case.
-   *
-   * @param value camelCase input string
-   * @return lowercase kebab-case string
-   */
+  /** Converts a camelCase identifier into lowercase kebab-case. */
   public static String toKebabCase(final String value) {
-    final String withHyphens =
-        value.replaceAll(
-            PropertySuggestionConstant.REGEX_CAMEL_BOUNDARY,
-            PropertySuggestionConstant.REPLACEMENT_KEBAB);
-    return withHyphens.toLowerCase(Locale.ROOT);
+    return value.replaceAll(PropertySuggestionConstant.REGEX_CAMEL_BOUNDARY, PropertySuggestionConstant.REPLACEMENT_KEBAB)
+        .toLowerCase(Locale.ROOT);
   }
 }

@@ -109,6 +109,24 @@ public final class ExceptionClassificationUtil {
     if (exName.contains(CommonConstant.STR_HTTP_MESSAGE_NOT_READABLE_EXCEPTION)) {
       return handler.handleHttpMessageNotReadable((Exception) ex);
     }
+    if (exName.contains(CommonConstant.STR_MAX_UPLOAD_SIZE_EXCEEDED_EXCEPTION)) {
+      return handler.handleMaxUploadSizeExceeded((Exception) ex);
+    }
+    if (exName.contains(CommonConstant.STR_SIZE_LIMIT_EXCEEDED_EX)) {
+      return handler.handleMaxUploadSizeExceeded((Exception) ex);
+    }
+    if (exName.contains(CommonConstant.STR_NO_RESOURCE_FOUND_EXCEPTION)) {
+      return handler.handleNoResourceFound((Exception) ex);
+    }
+    if (exName.contains(io.github.natswarchuan.common.constant.ErrorConstant.STR_RESPONSE_STATUS_EXCEPTION)) {
+      return ResponseStatusExceptionDispatchUtil.dispatchResponseStatusException(handler, ex);
+    }
+    return dispatchPersistenceOrLocking(handler, ex, exName);
+  }
+
+  /** Dispatches JPA locking, integrity violation, and entity-not-found exceptions. */
+  public static Object dispatchPersistenceOrLocking(
+      final GlobalExceptionHandler handler, final Throwable ex, final String exName) {
     if (exName.contains(CommonConstant.STR_CONCURRENCY_FAILURE_EXCEPTION)) {
       return handler.handleConcurrencyFailure((Exception) ex);
     }
@@ -126,18 +144,6 @@ public final class ExceptionClassificationUtil {
     }
     if (exName.contains(CommonConstant.STR_ENTITY_NOT_FOUND_EXCEPTION)) {
       return handler.handleNoResourceFound((Exception) ex);
-    }
-    if (exName.contains(CommonConstant.STR_MAX_UPLOAD_SIZE_EXCEEDED_EXCEPTION)) {
-      return handler.handleMaxUploadSizeExceeded((Exception) ex);
-    }
-    if (exName.contains(CommonConstant.STR_SIZE_LIMIT_EXCEEDED_EX)) {
-      return handler.handleMaxUploadSizeExceeded((Exception) ex);
-    }
-    if (exName.contains(CommonConstant.STR_NO_RESOURCE_FOUND_EXCEPTION)) {
-      return handler.handleNoResourceFound((Exception) ex);
-    }
-    if (exName.contains(io.github.natswarchuan.common.constant.ErrorConstant.STR_RESPONSE_STATUS_EXCEPTION)) {
-      return ResponseStatusExceptionDispatchUtil.dispatchResponseStatusException(handler, ex);
     }
     return null;
   }

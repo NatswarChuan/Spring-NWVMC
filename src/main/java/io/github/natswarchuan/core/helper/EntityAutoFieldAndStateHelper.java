@@ -14,7 +14,7 @@ import java.util.Objects;
 /**
  * Helper managing automated field population and state machine lifecycle transitions.
  *
- * <p>Automates {@link AutoCode}, {@link AutoSlug}, and {@link ComputedField} formula calculations,
+ * <p>Automates {@code @AutoCode}, {@code @AutoSlug}, and {@code @ComputedField} formula calculations,
  * and validates {@link StateMachine} transition rules and declarative human policies.
  *
  * @author NatswarChuan
@@ -224,27 +224,23 @@ public final class EntityAutoFieldAndStateHelper {
     }
 
     EntityStateMachineUtil.verifyStateMachineAnnotationTransition(field, oldState, newState);
-    verifyHumanPolicyStateTransition(field, existing, oldState, newState);
+    verifyHumanPolicyStateTransition(
+        io.github.natswarchuan.core.dto.EntityRuleCheckContextDto.builder()
+            .field(field).source(existing).oldState(oldState).newState(newState).build());
   }
 
-  /**
-   * Validates transition rules declared via human-language policy configuration when applicable.
-   *
-   * @param <E> entity type
-   * @param field the state field
-   * @param existing existing managed entity instance
-   * @param oldState current state value
-   * @param newState incoming target state value
-   */
-  public <E> void verifyHumanPolicyStateTransition(
-      final Field field, final E existing, final String oldState, final String newState) {
+  /** Validates transition rules declared via human-language policy configuration when applicable. */
+  public void verifyHumanPolicyStateTransition(
+      final io.github.natswarchuan.core.dto.EntityRuleCheckContextDto ctx) {
+    final Field field = ctx.getField();
     if (!EntityStateMachineUtil.isPolicyApplicableForField(
-        humanPolicyRegistryHelper, field, existing)) {
+        humanPolicyRegistryHelper, field, ctx.getSource())) {
       return;
     }
-    if (!humanPolicyRegistryHelper.isTransitionPermitted(existing.getClass(), oldState, newState)) {
+    if (!humanPolicyRegistryHelper.isTransitionPermitted(
+        ctx.getSource().getClass(), ctx.getOldState(), ctx.getNewState())) {
       throw new BusinessRuleViolationException(
-          field.getName(), oldState + EnterpriseOperationConstant.COLON_SEPARATOR + newState);
+          field.getName(), ctx.getOldState() + EnterpriseOperationConstant.COLON_SEPARATOR + ctx.getNewState());
     }
   }
 

@@ -2,6 +2,7 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
+import io.github.natswarchuan.common.dto.TextAndScannerContextDto;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -58,7 +59,14 @@ public final class CsvParsingAndCoercionUtil {
     for (int i = CommonConstant.ZERO; i < line.length(); i = i + CommonConstant.ONE) {
       final char ch = line.charAt(i);
       if (ch == '"') {
-        final int updatedIndex = processQuoteCharacter(line, i, cellBuilder, inQuotes);
+        final TextAndScannerContextDto quoteCtx =
+            TextAndScannerContextDto.builder()
+                .text(line)
+                .index(i)
+                .cellBuilder(cellBuilder)
+                .inQuotes(inQuotes)
+                .build();
+        final int updatedIndex = processQuoteCharacter(quoteCtx);
         inQuotes = resolveNewQuoteState(inQuotes, updatedIndex, i);
         i = updatedIndex;
         continue;
@@ -106,25 +114,18 @@ public final class CsvParsingAndCoercionUtil {
   /**
    * Processes quote character and appends escaped quote when inside quotes.
    *
-   * @param line line text
-   * @param index current index
-   * @param cellBuilder destination buffer
-   * @param inQuotes current quote state
+   * @param ctx quote scanning context carrying line text, index, cell buffer, and quote flag
    * @return updated loop index
    */
-  public static int processQuoteCharacter(
-      final String line,
-      final int index,
-      final StringBuilder cellBuilder,
-      final boolean inQuotes) {
-    if (!inQuotes) {
-      return index;
+  public static int processQuoteCharacter(final TextAndScannerContextDto ctx) {
+    if (!ctx.isInQuotes()) {
+      return ctx.getIndex();
     }
-    if (isEscapedQuote(line, index)) {
-      cellBuilder.append('"');
-      return index + CommonConstant.ONE;
+    if (isEscapedQuote(ctx.getText(), ctx.getIndex())) {
+      ctx.getCellBuilder().append('"');
+      return ctx.getIndex() + CommonConstant.ONE;
     }
-    return index;
+    return ctx.getIndex();
   }
 
   /**

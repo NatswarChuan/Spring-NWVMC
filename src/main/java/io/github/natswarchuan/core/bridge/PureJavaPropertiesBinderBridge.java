@@ -68,10 +68,31 @@ public final class PureJavaPropertiesBinderBridge {
         beanFactory, CommonConstant.STR_CONTROLLER_TO_API_PROPERTIES, mainProps);
 
     final FileStorageProperties storageProps =
-        bindPropertiesFromEnvironmentOrDefault(
-            environment, StorageConstant.CONFIG_PREFIX_STORAGE, FileStorageProperties.class);
+        resolveUnifiedStorageProperties(environment, mainProps);
     PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
         beanFactory, CommonConstant.STR_FILE_STORAGE_PROPERTIES, storageProps);
+  }
+
+  /**
+   * Unifies {@link FileStorageProperties} with {@link ControllerToApiProperties#getStorage()} so
+   * both beans refer to the single runtime-bound configuration instance.
+   *
+   * @param environment host Spring Environment (nullable)
+   * @param mainProps bound root framework properties
+   * @return unified {@link FileStorageProperties} instance
+   */
+  public static FileStorageProperties resolveUnifiedStorageProperties(
+      final Object environment, final ControllerToApiProperties mainProps) {
+    if (Objects.isNull(mainProps)) {
+      return bindPropertiesFromEnvironmentOrDefault(
+          environment, StorageConstant.CONFIG_PREFIX_STORAGE, FileStorageProperties.class);
+    }
+    final FileStorageProperties nested = mainProps.getStorage();
+    if (Objects.nonNull(nested)) {
+      return nested;
+    }
+    return bindPropertiesFromEnvironmentOrDefault(
+        environment, StorageConstant.CONFIG_PREFIX_STORAGE, FileStorageProperties.class);
   }
 
   /**
@@ -91,7 +112,11 @@ public final class PureJavaPropertiesBinderBridge {
       return null;
     }
     try {
-      return getEnv.invoke(applicationContext);
+      final Object env = getEnv.invoke(applicationContext);
+      if (Objects.nonNull(env)) {
+        BridgeConstant.ACTIVE_ENVIRONMENT.set(env);
+      }
+      return env;
     } catch (final Exception ex) {
       return null;
     }
@@ -161,17 +186,6 @@ public final class PureJavaPropertiesBinderBridge {
         new EntityEventPublisherHelper(runtimeContext, cloudHelper);
     PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
         beanFactory, CommonConstant.STR_ENTITY_EVENT_PUBLISHER_HELPER, eventHelper);
-
-    PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
-        beanFactory, CommonConstant.STR_MESSAGE_HELPER, new MessageHelper());
-    PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
-        beanFactory,
-        CommonConstant.STR_THIRD_PARTY_REST_CLIENT_HELPER,
-        new ThirdPartyRestClientHelper());
-    PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
-        beanFactory,
-        CommonConstant.STR_WEB_SOCKET_ENTITY_BROADCASTER_HELPER,
-        new WebSocketEntityBroadcasterHelper());
 
     final ControllerToApiProperties boundProps = resolveFrameworkPropertiesOrNull(beanFactory);
     final TraceIdFilter traceIdFilter =

@@ -9,7 +9,8 @@ package io.github.natswarchuan.module.webhook.constant;
 public final class WebhookConstant {
 
   private WebhookConstant() {
-    // Private constructor to prevent instantiation in utility class
+    throw new UnsupportedOperationException(
+        io.github.natswarchuan.common.constant.CommonConstant.MSG_UTILITY_CLASS);
   }
 
   /**
@@ -251,5 +252,87 @@ public final class WebhookConstant {
 
   /** Diagnostic error when remote webhook endpoint sends malformed HTTP status line. */
   public static final String ERR_MALFORMED_HTTP_STATUS = "Malformed HTTP status line: ";
+
+  /** Maximum bytes read for an HTTP webhook response status line (slowloris defense). */
+  public static final int MAX_STATUS_LINE_BYTES = 8192;
+
+  /** Regex matching raw IPv4 dotted-quad literal hostnames (SNI omitted). */
+  public static final String REGEX_IPV4_LITERAL = "^[0-9.]+$";
+
+  /** Bracket prefix identifying raw IPv6 literal hostnames (SNI omitted). */
+  public static final String IPV6_BRACKET_PREFIX = "[";
+
+  /** Diagnostic field label for request target CRLF rejection. */
+  public static final String FIELD_TARGET = "target";
+
+  /** Diagnostic field label for Host header CRLF rejection. */
+  public static final String FIELD_HOST = "host";
+
+  /** Diagnostic field label for signature header name CRLF rejection. */
+  public static final String FIELD_SECRET_HEADER = "secretHeader";
+
+  /** Diagnostic field label for signature value CRLF rejection. */
+  public static final String FIELD_SIGNATURE = "signature";
+
+  /** Diagnostic field label for event action CRLF rejection. */
+  public static final String FIELD_EVENT_ACTION = "eventAction";
+
+  /** Diagnostic field label for delivery ID CRLF rejection. */
+  public static final String FIELD_DELIVERY_ID = "deliveryId";
+
+  /** Diagnostic field label for timestamp header CRLF rejection. */
+  public static final String FIELD_TIMESTAMP = "timestamp";
+
+  /** First octet threshold for RFC 1112 / 6890 IPv4 reserved block ({@code 240.0.0.0/4}). */
+  public static final int IPV4_RESERVED_FIRST_OCTET = 240;
+
+  /** First octet of RFC 2544 benchmarking block ({@code 198.18.0.0/15}). */
+  public static final int IPV4_BENCHMARK_FIRST_OCTET = 198;
+
+  /** Bitmask isolating top 7 bits of RFC 2544 second octet. */
+  public static final int IPV4_BENCHMARK_SECOND_MASK = 0xFE;
+
+  /** Masked second octet value for RFC 2544 ({@code 18}). */
+  public static final int IPV4_BENCHMARK_SECOND_PREFIX = 18;
+
+  /** First octet of RFC 6890 IETF protocol assignments ({@code 192.0.0.0/24}). */
+  public static final int IPV4_IETF_FIRST_OCTET = 192;
+
+  /** Byte 0 of IPv6 NAT64 well-known prefix ({@code 64:ff9b::/96}). */
+  public static final int IPV6_NAT64_B0 = 0x00;
+
+  /** Byte 1 of IPv6 NAT64 well-known prefix. */
+  public static final int IPV6_NAT64_B1 = 0x64;
+
+  /** Byte 2 of IPv6 NAT64 well-known prefix. */
+  public static final int IPV6_NAT64_B2 = 0xFF;
+
+  /** Byte 3 of IPv6 NAT64 well-known prefix. */
+  public static final int IPV6_NAT64_B3 = 0x9B;
+
+  /** Leading byte of 6to4/Teredo/documentation IPv6 prefixes ({@code 0x20}). */
+  public static final int IPV6_GLOBAL_LEAD_BYTE = 0x20;
+
+  /** Second byte of 6to4 transition prefix ({@code 2002::/16}). */
+  public static final int IPV6_6TO4_B1 = 0x02;
+
+  /** Second byte of Teredo/documentation IPv6 prefix ({@code 2001::}). */
+  public static final int IPV6_2001_B1 = 0x01;
+
+  /** Third byte of RFC 3849 IPv6 documentation prefix ({@code 2001:db8::/32}). */
+  public static final int IPV6_DOC_B2 = 0x0D;
+
+  /** Fourth byte of RFC 3849 IPv6 documentation prefix. */
+  public static final int IPV6_DOC_B3 = 0xB8;
+
+  /** Restricted {@code .internal} private DNS suffix blocked by SSRF guard. */
+  public static final String HOST_DOT_INTERNAL = ".internal";
+
+  /** Actionable developer hint appended to SSRF errors. */
+  public static final String ERR_SSRF_DEV_HINT =
+      " (for local testing only, set app.framework.webhook.allow-loopback=true)";
+
+  /** Maximum concurrent outbound webhook deliveries on virtual threads. */
+  public static final int MAX_CONCURRENT_WEBHOOK_DISPATCHES = 64;
 }
 

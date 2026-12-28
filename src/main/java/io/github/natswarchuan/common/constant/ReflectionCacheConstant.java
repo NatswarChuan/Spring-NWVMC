@@ -138,6 +138,10 @@ public final class ReflectionCacheConstant {
   public static final AtomicReference<Validator> FALLBACK_VALIDATOR =
       new AtomicReference<>();
 
+  /** Global toggle controlling fail-fast errors when SpEL keys lack javac {@code -parameters}. */
+  public static final java.util.concurrent.atomic.AtomicBoolean SPEL_FAIL_FAST_MISSING_PARAMETERS =
+      new java.util.concurrent.atomic.AtomicBoolean(false);
+
   private ReflectionCacheConstant() {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }

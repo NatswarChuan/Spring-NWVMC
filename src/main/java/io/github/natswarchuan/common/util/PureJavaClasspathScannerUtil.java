@@ -2,6 +2,7 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ReflectionCacheConstant;
+import io.github.natswarchuan.common.dto.TextAndScannerContextDto;
 import java.io.File;
 import java.lang.annotation.Annotation;
 import java.net.URL;
@@ -202,32 +203,32 @@ public final class PureJavaClasspathScannerUtil {
       final List<Class<?>> result) {
     final ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
     for (final String className : classNames) {
-      loadAndAddIfAnnotated(className, classLoader, annotationClass, result);
+      loadAndAddIfAnnotated(
+          TextAndScannerContextDto.builder()
+              .className(className)
+              .classLoader(classLoader)
+              .annotationClass(annotationClass)
+              .matchingClasses(result)
+              .build());
     }
   }
 
   /**
    * Loads a single candidate class by name and adds it to the result list if annotated.
    *
-   * @param className candidate class name
-   * @param classLoader class loader
-   * @param annotationClass target annotation class
-   * @param result output list of matching classes
+   * @param ctx scanner context holding class name, loader, marker annotation, and output list
    */
-  public static void loadAndAddIfAnnotated(
-      final String className,
-      final ClassLoader classLoader,
-      final Class<? extends Annotation> annotationClass,
-      final List<Class<?>> result) {
-    final Class<?> candidate = ReflectionMetadataCacheUtil.resolveClassNoInit(className, classLoader);
+  public static void loadAndAddIfAnnotated(final TextAndScannerContextDto ctx) {
+    final Class<?> candidate =
+        ReflectionMetadataCacheUtil.resolveClassNoInit(ctx.getClassName(), ctx.getClassLoader());
     if (Objects.isNull(candidate)) {
       return;
     }
-    if (!candidate.isAnnotationPresent(annotationClass)) {
+    if (!candidate.isAnnotationPresent(ctx.getAnnotationClass())) {
       return;
     }
-    if (!result.contains(candidate)) {
-      result.add(candidate);
+    if (!ctx.getMatchingClasses().contains(candidate)) {
+      ctx.getMatchingClasses().add(candidate);
     }
   }
 }

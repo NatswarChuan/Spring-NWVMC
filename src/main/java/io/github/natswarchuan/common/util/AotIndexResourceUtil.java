@@ -126,7 +126,7 @@ public final class AotIndexResourceUtil {
       }
       builder.append(entry.getKey()).append(AotConstant.EQUALS_SEPARATOR);
       builder.append(String.join(CommonConstant.COMMA_SEPARATOR, entry.getValue()));
-      builder.append(System.lineSeparator());
+      builder.append(CommonConstant.NEW_LINE);
     }
     return builder.toString();
   }

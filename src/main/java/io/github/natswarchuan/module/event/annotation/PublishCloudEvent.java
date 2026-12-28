@@ -14,7 +14,6 @@ import java.lang.annotation.Target;
  * <p>Can be attached at the JPA Entity class level or Controller interface level.
  * Events are dispatched post-commit via {@code ApplicationEventPublisher}.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

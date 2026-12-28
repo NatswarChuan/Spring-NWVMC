@@ -67,12 +67,13 @@ public final class HttpCacheResponseReflectionUtil {
     return body;
   }
 
-  /**
-   * Resolves the incoming {@code If-None-Match} HTTP header value using cached reflection lookups.
-   *
-   * @return header value, or {@code null} if absent
-   */
+  /** Resolves the incoming {@code If-None-Match} HTTP header value using cached reflection lookups. */
   public static String resolveIfNoneMatchHeader() {
+    return resolveRequestHeader(HttpCacheConstant.HEADER_IF_NONE_MATCH);
+  }
+
+  /** Resolves any named HTTP request header via cached reflection lookups, or {@code null}. */
+  public static String resolveRequestHeader(final String headerName) {
     final Object attrs = SpringRuntimeBridge.getCurrentRequestAttributes();
     if (Objects.isNull(attrs)) {
       return null;
@@ -93,7 +94,7 @@ public final class HttpCacheResponseReflectionUtil {
       if (Objects.isNull(getHeader)) {
         return null;
       }
-      return (String) getHeader.invoke(req, HttpCacheConstant.HEADER_IF_NONE_MATCH);
+      return (String) getHeader.invoke(req, headerName);
     } catch (final Throwable ex) {
       log.debug(CommonConstant.STR_FAILED_TO_RESOLVE_IF_NONE_MATCH_HEAD, ex.getMessage(), ex);
       return null;
@@ -249,6 +250,34 @@ public final class HttpCacheResponseReflectionUtil {
         ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_HTTP_STATUS_CODE);
     return ReflectionMetadataCacheUtil.resolveConstructor(
         entityClass, Object.class, multiValueMapClass, httpStatusCodeClass);
+  }
+
+  /** Returns {@code true} when {@code responseEntity} carries an HTTP 4xx or 5xx status code. */
+  public static boolean isErrorHttpResponse(final Object responseEntity) {
+    final MethodHandle getCode =
+        MethodHandleCacheUtil.resolveMethodHandle(
+            responseEntity.getClass(), CommonConstant.STR_GET_STATUS_CODE);
+    if (Objects.isNull(getCode)) {
+      return false;
+    }
+    try {
+      final Object statusObj = getCode.invoke(responseEntity);
+      if (Objects.isNull(statusObj)) {
+        return false;
+      }
+      final MethodHandle valueHandle =
+          MethodHandleCacheUtil.resolveMethodHandle(statusObj.getClass(), CommonConstant.STR_VALUE);
+      if (Objects.isNull(valueHandle)) {
+        return false;
+      }
+      final Object code = valueHandle.invoke(statusObj);
+      if (code instanceof Integer intCode) {
+        return intCode >= StandardHttpStatus.BAD_REQUEST.value();
+      }
+      return false;
+    } catch (final Throwable ignored) {
+      return false;
+    }
   }
 }
 

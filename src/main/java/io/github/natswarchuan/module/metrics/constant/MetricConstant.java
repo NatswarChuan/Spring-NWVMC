@@ -195,8 +195,29 @@ public final class MetricConstant {
   /** Lightweight SQL liveness ping query executed by {@code DynamicEntityHealthIndicatorHelper}. */
   public static final String QUERY_HEALTH_PING = "SELECT 1";
 
+  /** Regex matching UUID strings or purely numeric path segments for tag normalization. */
+  public static final String REGEX_DYNAMIC_TAG_SEGMENT =
+      "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|\\b\\d{3,}\\b";
+
+  /** Compiled pattern replacing dynamic ID segments in Micrometer tag values. */
+  public static final java.util.regex.Pattern PATTERN_DYNAMIC_TAG_SEGMENT =
+      java.util.regex.Pattern.compile(REGEX_DYNAMIC_TAG_SEGMENT);
+
+  /** Placeholder substituted for collapsed dynamic IDs inside metric tags. */
+  public static final String PLACEHOLDER_DYNAMIC_ID = "{id}";
+
+  /** Overflow bucket tag emitted when distinct tag values exceed {@link #MAX_TAG_CARDINALITY}. */
+  public static final String TAG_OVERFLOW_OTHER = "other";
+
+  /** Maximum character length permitted for sanitized Micrometer tag values. */
+  public static final int MAX_TAG_LENGTH = 64;
+
+  /** Maximum distinct values tracked per Micrometer tag dimension before collapsing. */
+  public static final int MAX_TAG_CARDINALITY = 100;
+
   private MetricConstant() {
-    // Utility constant class
+    throw new UnsupportedOperationException(
+        io.github.natswarchuan.common.constant.CommonConstant.MSG_UTILITY_CLASS);
   }
 }
 

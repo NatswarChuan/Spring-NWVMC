@@ -123,7 +123,12 @@ public class EntityEventSseBroadcasterListener {
     TransactionRuntimeBridge.executeAfterCommit(
         () ->
             sseEmitterRegistryHelper.broadcastToTenant(
-                entityName, activeTenant, eventType, sanitizedPayload));
+                io.github.natswarchuan.module.realtime.dto.SseTenantBroadcastDto.builder()
+                    .entityName(entityName)
+                    .tenantId(activeTenant)
+                    .eventType(eventType)
+                    .data(sanitizedPayload)
+                    .build()));
   }
 
   /**

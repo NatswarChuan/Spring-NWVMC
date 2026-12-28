@@ -129,7 +129,9 @@ public final class DynamicJpaPatchHelper {
       return;
     }
     EntityStateMachineUtil.verifyStateMachineAnnotationTransition(field, oldState, newState);
-    autoFieldAndStateHelper.verifyHumanPolicyStateTransition(field, patched, oldState, newState);
+    autoFieldAndStateHelper.verifyHumanPolicyStateTransition(
+        io.github.natswarchuan.core.dto.EntityRuleCheckContextDto.builder()
+            .field(field).source(patched).oldState(oldState).newState(newState).build());
   }
 
   /** Runs registered pre-update hooks and entity lifecycle callback safely. */

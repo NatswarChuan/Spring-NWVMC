@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.ReflectiveInvocationRequestDto;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.bridge.dto.BridgeWiringContextDto;
 import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.module.security.dto.SecurityExceptionHandlersDto;
 import io.github.natswarchuan.module.security.handler.CustomAccessDeniedHandler;
@@ -43,28 +44,45 @@ public final class SecurityExceptionHandlerProxyBridge {
     final Object exCustomizer =
         SecurityFilterChainBridge.createCustomizerProxy(
             customizerClass,
-            configurer -> {
-              SecurityFilterChainBridge.invokeAccessibleMethod(
-                  ReflectiveInvocationRequestDto.builder()
-                      .target(configurer)
-                      .methodName(CommonConstant.STR_AUTHENTICATION_ENTRY_POINT)
-                      .paramTypes(new Class<?>[] {entryPointInterface})
-                      .args(new Object[] {entryPointProxy})
-                      .build());
-              SecurityFilterChainBridge.invokeAccessibleMethod(
-                  ReflectiveInvocationRequestDto.builder()
-                      .target(configurer)
-                      .methodName(CommonConstant.STR_ACCESS_DENIED_HANDLER)
-                      .paramTypes(new Class<?>[] {deniedHandlerInterface})
-                      .args(new Object[] {deniedHandlerProxy})
-                      .build());
-            });
+            configurer ->
+                applyHandlersToConfigurer(
+                    BridgeWiringContextDto.builder()
+                        .target(configurer)
+                        .primaryClass(entryPointInterface)
+                        .secondary(entryPointProxy)
+                        .secondaryClass(deniedHandlerInterface)
+                        .tertiary(deniedHandlerProxy)
+                        .build()));
     SecurityFilterChainBridge.invokeAccessibleMethod(
         ReflectiveInvocationRequestDto.builder()
             .target(http)
             .methodName(CommonConstant.STR_EXCEPTION_HANDLING)
             .paramTypes(new Class<?>[] {customizerClass})
             .args(new Object[] {exCustomizer})
+            .build());
+  }
+
+  /** Registers both authentication entry point and access denied handler on HttpSecurity configurer. */
+  public static void applyHandlersToConfigurer(final BridgeWiringContextDto ctx) throws Exception {
+    registerSingleHandler(ctx.getTarget(), ctx.getPrimaryClass(), ctx.getSecondary());
+    registerSingleHandler(ctx.getTarget(), ctx.getSecondaryClass(), ctx.getTertiary());
+  }
+
+  /** Invokes the matching handler registration setter on the Spring exception configurer. */
+  public static void registerSingleHandler(
+      final Object configurer, final Class<?> handlerInterface, final Object handlerProxy)
+      throws Exception {
+    String setterName = CommonConstant.STR_ACCESS_DENIED_HANDLER;
+    if (Objects.equals(
+        handlerInterface.getName(), BridgeConstant.CLASS_AUTHENTICATION_ENTRY_POINT)) {
+      setterName = CommonConstant.STR_AUTHENTICATION_ENTRY_POINT;
+    }
+    SecurityFilterChainBridge.invokeAccessibleMethod(
+        ReflectiveInvocationRequestDto.builder()
+            .target(configurer)
+            .methodName(setterName)
+            .paramTypes(new Class<?>[] {handlerInterface})
+            .args(new Object[] {handlerProxy})
             .build());
   }
 

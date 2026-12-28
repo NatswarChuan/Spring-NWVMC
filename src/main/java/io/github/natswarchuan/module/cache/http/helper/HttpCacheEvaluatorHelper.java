@@ -36,33 +36,17 @@ public final class HttpCacheEvaluatorHelper {
   private final ObjectMapper objectMapper;
   private final DynamicEntityMetricsHelper metricsHelper;
 
-  /**
-   * Initializes helper without metrics tracking for isolated unit tests.
-   *
-   * @param objectMapper Jackson JSON mapper
-   */
+  /** Initializes helper without metrics tracking for isolated unit tests. */
   public HttpCacheEvaluatorHelper(final ObjectMapper objectMapper) {
     this(objectMapper, null);
   }
-
-  /**
-   * Initializes helper with Jackson mapper and Micrometer metrics tracking.
-   *
-   * @param objectMapper Jackson JSON mapper
-   * @param metricsHelper observability metrics helper
-   */
+  /** Initializes helper with Jackson mapper and Micrometer metrics tracking. */
   public HttpCacheEvaluatorHelper(
       final ObjectMapper objectMapper, final DynamicEntityMetricsHelper metricsHelper) {
     this.objectMapper = objectMapper;
     this.metricsHelper = metricsHelper;
   }
-
-  /**
-   * Computes an RFC 7232 weak ETag based on payload SHA-256 digest.
-   *
-   * @param payload response body object
-   * @return weak ETag string (e.g. W/"a1b2c3d4...")
-   */
+  /** Computes an RFC 7232 weak ETag based on payload SHA-256 digest. */
   public String computePayloadHash(final Object payload) {
     if (Objects.isNull(payload)) {
       return HttpCacheConstant.PREFIX_WEAK_ETAG + CommonConstant.STR_NULL + HttpCacheConstant.SUFFIX_ETAG;
@@ -86,26 +70,35 @@ public final class HttpCacheEvaluatorHelper {
     }
   }
 
-  /**
-   * Resolves caller tenant and authority fingerprint mixed into ETags to prevent cross-tenant hits.
-   *
-   * @return stable identity salt string
-   */
+  /** Resolves caller tenant, authority, roles, and Accept-Language salt mixed into ETags. */
   public String resolveIdentityCacheSalt() {
     final String tenant =
         Objects.requireNonNullElse(TenantContextHolder.getTenantId(), CommonConstant.EMPTY_STRING);
     final String principal =
         Objects.requireNonNullElse(
             SecurityRuntimeBridge.getCurrentPrincipal(), CommonConstant.EMPTY_STRING);
-    return tenant + CommonConstant.COLON_SEPARATOR + principal + CommonConstant.COLON_SEPARATOR;
+    final String roles =
+        String.join(CommonConstant.COMMA_SEPARATOR, SecurityRuntimeBridge.getCurrentAuthorities());
+    final String langHeader =
+        HttpCacheResponseReflectionUtil.resolveRequestHeader(HttpCacheConstant.HEADER_ACCEPT_LANGUAGE);
+    final String locale = resolveEffectiveLocaleSalt(langHeader);
+    return tenant + CommonConstant.COLON_SEPARATOR + principal + CommonConstant.COLON_SEPARATOR
+        + roles + CommonConstant.COLON_SEPARATOR + locale + CommonConstant.COLON_SEPARATOR;
   }
 
-  /**
-   * Serializes the payload safely into UTF-8 bytes for hashing, returning {@code null} on failure.
-   *
-   * @param payload response body
-   * @return byte array representation or {@code null}
-   */
+  /** Returns trimmed {@code Accept-Language} header or JVM default locale tag when absent. */
+  public String resolveEffectiveLocaleSalt(final String acceptLanguageHeader) {
+    if (Objects.isNull(acceptLanguageHeader)) {
+      return java.util.Locale.getDefault().toLanguageTag();
+    }
+    final String trimmed = acceptLanguageHeader.trim();
+    if (trimmed.isEmpty()) {
+      return java.util.Locale.getDefault().toLanguageTag();
+    }
+    return trimmed;
+  }
+
+  /** Serializes payload safely into UTF-8 bytes for hashing, or {@code null} on failure. */
   public byte[] serializePayload(final Object payload) {
     try {
       if (payload instanceof String stringPayload) {
@@ -133,18 +126,9 @@ public final class HttpCacheEvaluatorHelper {
     return HttpEtagUtil.stripWeakPrefix(rawTag);
   }
 
-  /**
-   * Evaluates the full caching logic for an endpoint execution.
-   *
-   * @param cacheable annotation descriptor
-   * @param incomingIfNoneMatch client header value
-   * @param payload response body
-   * @return evaluation result
-   */
+  /** Evaluates the full caching logic for an endpoint execution. */
   public HttpCacheEvaluationResultDto evaluateCache(
-      final HttpCacheable cacheable,
-      final String incomingIfNoneMatch,
-      final Object payload) {
+      final HttpCacheable cacheable, final String incomingIfNoneMatch, final Object payload) {
     final String cacheControl = buildCacheControlDirective(cacheable);
     if (!cacheable.generateETag()) {
       return HttpCacheEvaluationResultDto.builder()
@@ -163,14 +147,7 @@ public final class HttpCacheEvaluatorHelper {
         .build();
   }
 
-  /**
-   * Enriches an existing response with HTTP caching headers or converts to 304 Not Modified.
-   *
-   * @param <T> response type
-   * @param cacheable annotation descriptor
-   * @param originalResponse original response entity
-   * @return enriched response or HTTP 304
-   */
+  /** Enriches response with HTTP caching headers or converts to 304 Not Modified. */
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <T> T applyHttpCaching(final HttpCacheable cacheable, final T originalResponse) {
     if (Objects.isNull(cacheable)) {
@@ -235,7 +212,7 @@ public final class HttpCacheEvaluatorHelper {
       return result;
     }
     if (result.getClass().getName().contains(CommonConstant.STR_RESPONSE_ENTITY)) {
-      return applyHttpCaching(cacheable, result);
+      return applyHttpCacheIfNonError(cacheable, result);
     }
     if (!isCacheableReadOperation(method)) {
       return result;
@@ -245,6 +222,14 @@ public final class HttpCacheEvaluatorHelper {
       return result;
     }
     return applyHttpCaching(cacheable, wrapped);
+  }
+
+  /** Applies HTTP cache headers only when {@code responseEntity} represents a non-error status. */
+  public Object applyHttpCacheIfNonError(final HttpCacheable cacheable, final Object result) {
+    if (isErrorHttpResponse(result)) {
+      return result;
+    }
+    return applyHttpCaching(cacheable, result);
   }
 
   /**
@@ -262,6 +247,11 @@ public final class HttpCacheEvaluatorHelper {
       return true;
     }
     return ControllerProxyObjectUtil.isReadMethod(method.getName());
+  }
+
+  /** Skips ETag/Cache-Control headers on 4xx/5xx responses so errors are never cached. */
+  public boolean isErrorHttpResponse(final Object responseEntity) {
+    return HttpCacheResponseReflectionUtil.isErrorHttpResponse(responseEntity);
   }
 
   /**

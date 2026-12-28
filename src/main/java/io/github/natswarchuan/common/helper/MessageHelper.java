@@ -4,10 +4,13 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.I18nConstant;
 import io.github.natswarchuan.common.constant.I18nContextConstant;
+import io.github.natswarchuan.common.dto.RuntimeDispatchContextDto;
+import io.github.natswarchuan.common.util.HostMessageSourceLookupUtil;
 import io.github.natswarchuan.common.util.LocaleContextUtil;
 import io.github.natswarchuan.common.util.LocaleResolutionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.module.studio.util.DevStudioDiagnosticsUtil;
 import java.lang.reflect.Method;
 import java.text.MessageFormat;
@@ -20,11 +23,11 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Enterprise pure Java helper for resolving multilingual localized messages (i18n).
  *
- * <p>Resolves localized strings via standard Java {@link ResourceBundle} or delegates
- * reflectively to host {@code MessageSource} when available.
+ * <p>Resolves localized strings via standard Java {@link ResourceBundle} or delegates reflectively
+ * to host {@code MessageSource} when available, avoiding double {@link MessageFormat} evaluation.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.5
  * @since 2026-11-02
  */
 @Slf4j
@@ -32,45 +35,55 @@ import lombok.extern.slf4j.Slf4j;
 public final class MessageHelper {
 
   private final Object hostMessageSource;
+  private final RuntimeContext runtimeContext;
+  private volatile Object lazyResolvedMessageSource;
   private final ConcurrentHashMap<String, String> hostTranslationCache = new ConcurrentHashMap<>();
 
-  /**
-   * Initializes pure Java message helper using standard ResourceBundle resolution.
-   */
+  /** Initializes pure Java message helper using standard ResourceBundle resolution. */
   public MessageHelper() {
     this.hostMessageSource = null;
+    this.runtimeContext = null;
   }
 
-  /**
-   * Initializes message helper with an optional host message source.
-   *
-   * @param hostMessageSource host message source instance
-   */
+  /** Initializes message helper with an optional host message source. */
   public MessageHelper(final Object hostMessageSource) {
     this.hostMessageSource = hostMessageSource;
+    this.runtimeContext = null;
   }
 
-  /**
-   * Sets the active thread's locale.
-   *
-   * @param locale active locale
-   */
+  /** Primary DI constructor lazily resolving the host {@code MessageSource} reflectively. */
+  public MessageHelper(final RuntimeContext runtimeContext) {
+    this.hostMessageSource = null;
+    this.runtimeContext = runtimeContext;
+  }
+
+  /** Returns explicit or lazily resolved host {@code MessageSource}, or {@code null}. */
+  public Object resolveHostMessageSource() {
+    if (Objects.nonNull(this.hostMessageSource)) {
+      return this.hostMessageSource;
+    }
+    final Object cached = this.lazyResolvedMessageSource;
+    if (Objects.nonNull(cached)) {
+      return cached;
+    }
+    final Object resolved = HostMessageSourceLookupUtil.findHostMessageSourceBean(this.runtimeContext);
+    if (Objects.nonNull(resolved)) {
+      this.lazyResolvedMessageSource = resolved;
+    }
+    return resolved;
+  }
+
+  /** Sets the active thread's locale. */
   public void setLocale(final Locale locale) {
     LocaleContextUtil.setLocale(locale);
   }
 
-  /**
-   * Clears the active thread's locale context.
-   */
+  /** Clears the active thread's locale context. */
   public void clearLocale() {
     LocaleContextUtil.clearLocale();
   }
 
-  /**
-   * Gets the active thread's locale.
-   *
-   * @return current locale
-   */
+  /** Gets the active thread's locale. */
   public Locale getLocale() {
     final Locale local = LocaleContextUtil.getLocale();
     if (Objects.nonNull(local)) {
@@ -79,25 +92,12 @@ public final class MessageHelper {
     return resolveSpringLocaleIfPresent();
   }
 
-  /**
-   * Resolves a localized message by key and arguments using the active thread's Locale.
-   *
-   * @param code message key in {@code messages*.properties}
-   * @param args interpolation arguments array
-   * @return localized message string
-   */
+  /** Resolves a localized message by key and arguments using the active thread's Locale. */
   public String getMessage(final String code, final String[] args) {
     return getMessageForLocale(code, args, getLocale());
   }
 
-  /**
-   * Resolves a localized message by key or returns a deterministic fallback when missing.
-   *
-   * @param code message key in {@code messages*.properties}
-   * @param args optional interpolation arguments array
-   * @param defaultValue fallback text if key is unresolved or blank
-   * @return localized message string or default fallback
-   */
+  /** Resolves a localized message by key or returns a deterministic fallback when missing. */
   public String getMessageOrDefault(
       final String code, final String[] args, final String defaultValue) {
     if (Objects.isNull(code)) {
@@ -116,14 +116,7 @@ public final class MessageHelper {
     return resolved;
   }
 
-  /**
-   * Resolves a localized message by key, arguments, and explicit target Locale.
-   *
-   * @param code message key in {@code messages*.properties}
-   * @param args interpolation arguments array
-   * @param locale explicit target locale
-   * @return localized message string
-   */
+  /** Resolves a localized message by key, arguments, and explicit target Locale. */
   public String getMessageForLocale(final String code, final String[] args, final Locale locale) {
     if (!LocaleResolutionUtil.isSafeMessageKey(code)) {
       return CommonConstant.EMPTY_STRING;
@@ -136,12 +129,7 @@ public final class MessageHelper {
     return resolveViaResourceBundle(code, args, targetLocale);
   }
 
-  /**
-   * Resolves the effective target locale or falls back to the active thread locale.
-   *
-   * @param locale candidate locale
-   * @return non-null target locale
-   */
+  /** Resolves the effective target locale or falls back to the active thread locale. */
   public Locale resolveTargetLocale(final Locale locale) {
     if (Objects.nonNull(locale)) {
       return locale;
@@ -149,60 +137,48 @@ public final class MessageHelper {
     return getLocale();
   }
 
-  /**
-   * Resolves localized message via host MessageSource reflection.
-   *
-   * @param code message key
-   * @param args format arguments
-   * @param locale target locale
-   * @return resolved message or null
-   */
-  public String resolveViaHostMessageSource(final String code, final String[] args, final Locale locale) {
-    if (Objects.isNull(this.hostMessageSource)) {
+  /** Resolves localized message via host {@code MessageSource} without double formatting. */
+  public String resolveViaHostMessageSource(
+      final String code, final String[] args, final Locale locale) {
+    final Object messageSource = resolveHostMessageSource();
+    if (Objects.isNull(messageSource)) {
       return null;
     }
-    final String cacheKey = locale.toLanguageTag() + I18nContextConstant.PIPE_DELIMITER + code;
-    final String cachedPattern = this.hostTranslationCache.get(cacheKey);
-    if (Objects.nonNull(cachedPattern)) {
-      return formatMessagePattern(cachedPattern, args);
+    final boolean hasArgs = Objects.nonNull(HostMessageSourceLookupUtil.resolveInvokeArgs(args));
+    final String cacheKey = HostMessageSourceLookupUtil.buildCacheKey(locale, code);
+    final String cached = lookupHostCacheIfNoArgs(hasArgs, cacheKey);
+    if (Objects.nonNull(cached)) {
+      return cached;
     }
-    try {
-      final Method method = ReflectionMetadataCacheUtil.resolveMethod(
-          this.hostMessageSource.getClass(),
-          CommonConstant.STR_GET_MESSAGE,
-          String.class,
-          Object[].class,
-          String.class,
-          Locale.class
-      );
-      if (Objects.isNull(method)) {
-        return null;
-      }
-      final Object result = method.invoke(this.hostMessageSource, code, null, code, locale);
-      if (Objects.nonNull(result)) {
-        final String pattern = result.toString();
-        if (pattern.equals(code)) {
-          return null;
-        }
-        storeInBoundedCache(this.hostTranslationCache, cacheKey, pattern);
-        return formatMessagePattern(pattern, args);
-      }
-    } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_HOST_MESSAGE_SOURCE_RESOLUTION_FAILE, ex.getMessage(), ex);
+    final String resolved =
+        HostMessageSourceLookupUtil.invokeGetMessage(
+            RuntimeDispatchContextDto.builder()
+                .target(messageSource)
+                .messageCode(code)
+                .messageArgs(args)
+                .locale(locale)
+                .build());
+    if (Objects.isNull(resolved)) {
+      return null;
     }
-    return null;
+    if (!hasArgs) {
+      storeInBoundedCache(this.hostTranslationCache, cacheKey, resolved);
+    }
+    return resolved;
   }
 
-  /**
-   * Resolves localized message via standard Java ResourceBundle with thread-safe in-memory cache.
-   *
-   * @param code message key
-   * @param args format arguments
-   * @param locale target locale
-   * @return resolved message or fallback code
-   */
-  public String resolveViaResourceBundle(final String code, final String[] args, final Locale locale) {
-    final String cacheKey = locale.toLanguageTag() + I18nContextConstant.PIPE_DELIMITER + code;
+  /** Returns cached host translation when call has no interpolation arguments. */
+  public String lookupHostCacheIfNoArgs(final boolean hasArgs, final String cacheKey) {
+    if (hasArgs) {
+      return null;
+    }
+    return this.hostTranslationCache.get(cacheKey);
+  }
+
+  /** Resolves localized message via standard Java ResourceBundle with thread-safe bounded cache. */
+  public String resolveViaResourceBundle(
+      final String code, final String[] args, final Locale locale) {
+    final String cacheKey = HostMessageSourceLookupUtil.buildCacheKey(locale, code);
     final String cachedPattern = I18nContextConstant.BUNDLE_TRANSLATION_CACHE.get(cacheKey);
     if (Objects.nonNull(cachedPattern)) {
       return formatMessagePattern(cachedPattern, args);
@@ -225,13 +201,7 @@ public final class MessageHelper {
     }
   }
 
-  /**
-   * Formats a cached translation template with positional arguments only when provided.
-   *
-   * @param rawPattern cached translation pattern
-   * @param args optional interpolation arguments
-   * @return formatted localized string
-   */
+  /** Formats a cached translation template with positional arguments only when provided. */
   public String formatMessagePattern(final String rawPattern, final String[] args) {
     if (Objects.isNull(args)) {
       return rawPattern;
@@ -242,13 +212,7 @@ public final class MessageHelper {
     return rawPattern;
   }
 
-  /**
-   * Stores a resolved message pattern into a thread-safe map up to the configured max entry cap.
-   *
-   * @param targetCache target translation cache
-   * @param cacheKey composite locale-and-key identifier
-   * @param pattern resolved message template
-   */
+  /** Stores a resolved message pattern into a thread-safe map up to the configured max entry cap. */
   public void storeInBoundedCache(
       final ConcurrentHashMap<String, String> targetCache,
       final String cacheKey,
@@ -258,11 +222,7 @@ public final class MessageHelper {
     }
   }
 
-  /**
-   * Reflectively resolves Locale from host LocaleContextHolder if present on classpath.
-   *
-   * @return resolved Locale or configured default English Locale
-   */
+  /** Reflectively resolves Locale from host {@code LocaleContextHolder} if present on classpath. */
   public Locale resolveSpringLocaleIfPresent() {
     try {
       final Class<?> holderClass =
@@ -280,7 +240,7 @@ public final class MessageHelper {
         return resolvedLocale;
       }
     } catch (final Exception ignored) {
-      // Host LocaleContextHolder not present
+      log.trace(CommonConstant.STR_HOST_MESSAGE_SOURCE_RESOLUTION_FAILE, ignored.getMessage());
     }
     return Locale.forLanguageTag(I18nConstant.DEFAULT_LOCALE_TAG);
   }

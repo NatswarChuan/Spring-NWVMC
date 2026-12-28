@@ -1,31 +1,48 @@
 # Contributing to Spring-NWVMC (`io.github.natswarchuan:spring-nwvmc`)
 
-Thank you for contributing to **Spring-NWVMC**. Every pull request must preserve the zero-compile-time-Spring-coupling guarantee in the framework core (`controller-to-api-framework`) and pass all automated checks.
+Thank you for contributing to **Spring-NWVMC**. Every pull request must preserve the minimal compile-time Spring-coupling guarantee in the framework core (`controller-to-api-framework`) and pass all automated checks.
 
-## Prerequisites
+## Local Development Prerequisites
 
 - **JDK**: OpenJDK 21 (LTS) enforced by `maven-enforcer-plugin`
 - **Maven**: 3.9+
+- **Node.js**: 20+ (required when updating `docs/` or `controller-to-api-ui/`)
 
 ## Architectural Standards
 
-1. **Zero Core Spring Coupling**: Classes outside `io.github.natswarchuan.autoconfigure` and `io.github.natswarchuan.config` must not introduce `import org.springframework.*` statements.
-2. **Style & Structure**:
+1. **Pure Java Core Allowlist (`15` classes / `<= 30` `import org.springframework.*` statements)**: Static Spring imports inside `controller-to-api-framework/src/main/java` are strictly restricted to this exact 15-class allowlist:
+   - `autoconfigure/`: `ControllerToApiAutoConfiguration`, `NwvmcBeanDefinitionRegistrar`, `NwvmcBeanFactoryAotProcessor`, `NwvmcRuntimeHintsRegistrar`, `NwvmcStartupFailureAnalyzer`
+   - `common/`: `constant/AotConstant`, `util/AotRuntimeHintsUtil`, `util/AotTypeGraphHintsUtil`
+   - `config/properties/`: `CacheEngineProperties`, `ControllerToApiProperties`, `FileStorageProperties`, `HumanPolicyConfigurationProperties`
+   - `core/`: `controller/CustomContainerErrorController`, `service/impl/DynamicEntityAnalyticsWorkflowServiceImpl`, `service/impl/DynamicEntityCrudServiceImpl`
+2. **Code Structure & Style**:
    - Follow [Google Java Style](https://google.github.io/styleguide/javaguide.html).
-   - Keep methods concise, classes `<= 300` lines, and method parameters `<= 3`.
-   - Use top-level Java types only (no inner, nested, or anonymous classes).
-   - Align file suffixes strictly with package folders (`*Util` -> `util/`, `*Helper` -> `helper/`, `*Constant` -> `constant/`).
-3. **21-Bundle i18n Parity**: Any addition or change to `error.*` or `studio.*` keys must update `messages.properties` and all 20 `messages_{lang}.properties` files in `src/main/resources/i18n/`, verified by `I18nBundleIntegrityTest`.
+   - Keep methods `<= 40` lines, classes `<= 300` lines, and parameters `<= 3`.
+   - Use top-level Java classes only (no inner, nested, anonymous classes, `enum`, or `record` declarations).
+   - Align filenames and packages strictly (`*Util` -> `util/`, `*Helper` -> `helper/`, `*Constant` -> `constant/`).
+   - Place all literal strings and numbers inside `*Constant` classes.
+3. **21-Bundle i18n Parity**: Any addition or change to `error.*` or `studio.*` keys in `DevStudioI18nConstant` must update `messages.properties` and all 20 `messages_{lang}.properties` files in `src/main/resources/i18n/`, verified by `I18nBundleIntegrityTest`.
 
 ## Verification Commands
 
 ```bash
-# Run full unit & integration suite, delombok Javadoc check, and source JAR packaging
-mvn clean install
+# 1. Build framework, run full unit & integration suite, strict Javadoc check & install
+mvn -f controller-to-api-framework/pom.xml clean install
 
-# Verify Spring Boot matrix compatibility
-mvn clean verify "-Dspring-boot.version=3.4.5"
+# 2. Verify Spring Boot 3.4+/3.5+ compatibility (with matching springdoc)
+mvn -f controller-to-api-framework/pom.xml clean verify "-Dspring-boot.version=3.4.5" "-Dspringdoc.version=2.8.9"
 
-# Verify CycloneDX 1.6 SBOM generation
-mvn -Ppublish clean package -DskipTests -Dgpg.skip=true
+# 3. Verify CycloneDX 1.6 SBOM and 3-JAR packaging
+mvn -f controller-to-api-framework/pom.xml -Ppublish clean package -DskipTests -Dgpg.skip=true
+
+# 4. Verify reference consumer integration tests & AOT
+mvn -f controller-to-api-implementation/pom.xml clean verify
+JWT_SECRET="ci-aot-verification-secret-at-least-32-bytes-long!" mvn -f controller-to-api-implementation/pom.xml spring-boot:process-aot
+
+# 5. Run Apache JMeter load test (0.0% error rate required against running dev app)
+mvn -f controller-to-api-implementation/pom.xml -Pjmeter "jmeter:configure@configuration" "jmeter:jmeter@jmeter-tests" "jmeter:results@jmeter-check-results"
+
+# 6. Build documentation portal & companion UI
+npm --prefix docs run build
+npm --prefix controller-to-api-ui run lint && npm --prefix controller-to-api-ui test && npm --prefix controller-to-api-ui run build
 ```

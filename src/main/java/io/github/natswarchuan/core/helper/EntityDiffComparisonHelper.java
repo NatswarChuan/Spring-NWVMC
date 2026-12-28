@@ -147,8 +147,11 @@ public final class EntityDiffComparisonHelper {
   public <E> List<EntityFieldDiffDto> computeEntityFieldDiffs(
       final Class<E> entityClass, final E source, final E target) {
     final List<EntityFieldDiffDto> diffs = new ArrayList<>();
+    final io.github.natswarchuan.core.dto.EntityRuleCheckContextDto pairCtx =
+        io.github.natswarchuan.core.dto.EntityRuleCheckContextDto.builder()
+            .source(source).target(target).diffs(diffs).build();
     for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass)) {
-      evaluateSingleFieldDiff(field, source, target, diffs);
+      evaluateSingleFieldDiff(field, pairCtx);
     }
     return diffs;
   }
@@ -157,38 +160,32 @@ public final class EntityDiffComparisonHelper {
    * Evaluates a single reflective field for equality between source and target instances.
    *
    * @param field reflection field
-   * @param source source instance
-   * @param target target instance
-   * @param diffs destination difference list
+   * @param ctx snapshot pair and destination difference list descriptor
    */
   public void evaluateSingleFieldDiff(
-      final Field field,
-      final Object source,
-      final Object target,
-      final List<EntityFieldDiffDto> diffs) {
+      final Field field, final io.github.natswarchuan.core.dto.EntityRuleCheckContextDto ctx) {
     if (!isComparableScalarField(field)) {
       return;
     }
-    if (!canExposeDiffField(source.getClass(), field.getName())) {
+    if (!canExposeDiffField(ctx.getSource().getClass(), field.getName())) {
       return;
     }
     field.trySetAccessible();
-    final Object sourceVal = readFieldValueSafely(field, source);
-    final Object targetVal = readFieldValueSafely(field, target);
+    final Object sourceVal = readFieldValueSafely(field, ctx.getSource());
+    final Object targetVal = readFieldValueSafely(field, ctx.getTarget());
 
     if (Objects.equals(sourceVal, targetVal)) {
       return;
     }
 
     final String changeType = resolveChangeType(sourceVal, targetVal);
-    final EntityFieldDiffDto diff =
+    ctx.getDiffs().add(
         EntityFieldDiffDto.builder()
             .fieldName(field.getName())
             .oldValue(Objects.toString(sourceVal, CommonConstant.EMPTY_STRING))
             .newValue(Objects.toString(targetVal, CommonConstant.EMPTY_STRING))
             .changeType(changeType)
-            .build();
-    diffs.add(diff);
+            .build());
   }
 
   /**

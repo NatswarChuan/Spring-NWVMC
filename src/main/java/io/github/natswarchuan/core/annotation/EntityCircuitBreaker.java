@@ -13,7 +13,6 @@ import java.lang.annotation.Target;
  * <p>Protects downstream entity and service methods against cascading failures by monitoring
  * call success rates and tripping the circuit when errors exceed the configured threshold.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

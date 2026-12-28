@@ -12,7 +12,6 @@ import java.lang.annotation.Target;
  * <p>Replaces host {@code @Component} across framework internals,
  * allowing framework components to be managed by any DI container or standalone runtime.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

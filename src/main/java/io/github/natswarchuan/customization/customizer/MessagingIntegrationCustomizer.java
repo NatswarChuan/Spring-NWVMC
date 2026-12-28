@@ -3,7 +3,7 @@ package io.github.natswarchuan.customization.customizer;
 import io.github.natswarchuan.customization.dto.MessagingCustomizerContextDto;
 
 /**
- * SPI Customizer for Group 6: Messaging & Event Integration.
+ * SPI Customizer for Group 6: Messaging &amp; Event Integration.
  *
  * <p>Provides deep interception and configuration hooks for:
  * <ul>

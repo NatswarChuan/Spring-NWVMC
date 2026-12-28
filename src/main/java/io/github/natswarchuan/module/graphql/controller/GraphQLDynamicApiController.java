@@ -145,16 +145,23 @@ public class GraphQLDynamicApiController {
     log.info(GraphQLConstant.LOG_START_QUERY_EXECUTION, request.getQuery());
     final GraphQLResponseDto response = executionHelper.executeGraphQL(request);
     final DynamicHttpResponse httpResponse = SpringRuntimeBridge.getCurrentHttpResponse();
-    if (Objects.nonNull(httpResponse)) {
-      final GraphQLErrorExtensionDto ext = response.getExtensions();
-      if (Objects.nonNull(ext)) {
-        if (Objects.nonNull(ext.getHttpStatus())) {
-          httpResponse.setStatus(ext.getHttpStatus());
-        }
-      }
-    }
+    applyErrorExtensionStatus(httpResponse, response.getExtensions());
     log.info(GraphQLConstant.LOG_FINISH_QUERY_EXECUTION);
     return response;
+  }
+
+  /** Applies GraphQL extension HTTP status onto the servlet response when present. */
+  public void applyErrorExtensionStatus(
+      final DynamicHttpResponse httpResponse, final GraphQLErrorExtensionDto ext) {
+    if (Objects.isNull(httpResponse)) {
+      return;
+    }
+    if (Objects.isNull(ext)) {
+      return;
+    }
+    if (Objects.nonNull(ext.getHttpStatus())) {
+      httpResponse.setStatus(ext.getHttpStatus());
+    }
   }
 
   /**

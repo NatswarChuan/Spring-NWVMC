@@ -31,8 +31,12 @@ public final class HttpCacheConstant {
   /** Standard HTTP response header instructing shared caches which request headers vary output. */
   public static final String HEADER_VARY = "Vary";
 
-  /** Vary header value isolating responses per caller credentials and tenant header. */
-  public static final String VALUE_VARY_AUTH_TENANT = "Authorization, X-Tenant-ID";
+  /** Standard HTTP request header conveying preferred client language tag. */
+  public static final String HEADER_ACCEPT_LANGUAGE = "Accept-Language";
+
+  /** Vary header value isolating responses per caller credentials, locale, and tenant header. */
+  public static final String VALUE_VARY_AUTH_TENANT =
+      "Authorization, Accept-Language, X-Tenant-ID";
 
   /** Weak ETag prefix per RFC 7232. */
   public static final String PREFIX_WEAK_ETAG = "W/\"";

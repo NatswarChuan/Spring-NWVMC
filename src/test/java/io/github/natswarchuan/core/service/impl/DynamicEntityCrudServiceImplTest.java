@@ -2,12 +2,15 @@ package io.github.natswarchuan.core.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.common.constant.TestConstant;
+import io.github.natswarchuan.core.dto.DynamicBatchDeleteContextDto;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.response.PageResponse;
 import io.github.natswarchuan.common.util.UuidUtil;
@@ -178,7 +181,9 @@ public class DynamicEntityCrudServiceImplTest {
 
     assertThat(crudService.existsMatching(Product.class, requestDto)).isTrue();
     crudService.deleteBatch(Product.class, List.of(id));
-    verify(enterpriseOperationsHelper).executeBatchDelete(Product.class, List.of(id));
+    verify(enterpriseOperationsHelper)
+        .executeBatchDeleteWithHooks(
+            eq(Product.class), eq(List.of(id)), any(DynamicBatchDeleteContextDto.class));
     assertThat(crudService.restoreById(Product.class, id)).isSameAs(product);
   }
 }

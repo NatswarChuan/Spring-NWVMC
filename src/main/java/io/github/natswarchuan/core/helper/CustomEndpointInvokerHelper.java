@@ -19,7 +19,7 @@ import lombok.extern.slf4j.Slf4j;
  * Helper component executing declarative custom endpoint invocations dynamically.
  *
  * <p>Resolves the target Spring bean, locates the matching method, invokes it with
- * the supplied arguments, and normalizes the return value into a {@link ResponseEntity}.
+ * the supplied arguments, and normalizes the return value into a {@code ResponseEntity}.
  *
  * @author NatswarChuan
  * @version 0.0.1
@@ -91,14 +91,14 @@ public final class CustomEndpointInvokerHelper {
     }
     if (Objects.isNull(frameworkContext)) {
       throw new CustomEndpointInvocationException(
-          StandardHttpStatus.NOT_FOUND,
+          StandardHttpStatus.INTERNAL_SERVER_ERROR,
           CustomEndpointConstant.ERR_DELEGATE_BEAN_NOT_FOUND,
           CommonConstant.STR_TARGET_DELEGATE_BEAN_NOT_FOUND_IN_AP + trimmedName
       );
     }
     if (!frameworkContext.containsBean(trimmedName)) {
       throw new CustomEndpointInvocationException(
-          StandardHttpStatus.NOT_FOUND,
+          StandardHttpStatus.INTERNAL_SERVER_ERROR,
           CustomEndpointConstant.ERR_DELEGATE_BEAN_NOT_FOUND,
           CommonConstant.STR_TARGET_DELEGATE_BEAN_NOT_FOUND_IN_AP + trimmedName
       );

@@ -111,70 +111,62 @@ public final class DeveloperFriendlyDiagnosticsHelper {
           .recommendedFix(CommonConstant.STR_ENTITY_CLASS_CANNOT_BE_NULL)
           .build();
     }
-
     final String name = entityClass.getSimpleName();
     final Field idField = findIdField(entityClass);
-    final boolean hasId = Objects.nonNull(idField);
     final boolean hasDefaultCtor = hasNoArgConstructor(entityClass);
+    final EntityValidationDiagnosticDto structuralIssue =
+        diagnoseStructuralIssue(entityClass, idField, hasDefaultCtor);
+    if (Objects.nonNull(structuralIssue)) {
+      return structuralIssue;
+    }
+    return diagnoseAnnotationsAndBuildSuccess(entityClass, name, idField);
+  }
 
-    if (!hasId) {
+  /** Checks {@code @Id}, no-arg constructor, and UUID {@code id} field invariants. */
+  public EntityValidationDiagnosticDto diagnoseStructuralIssue(
+      final Class<?> entityClass, final Field idField, final boolean hasDefaultCtor) {
+    final String name = entityClass.getSimpleName();
+    if (Objects.isNull(idField)) {
       log.warn(DevExConstant.MSG_MISSING_ID_FIX, name);
       return EntityValidationDiagnosticDto.builder()
-          .entityName(name)
-          .hasIdAnnotation(false)
-          .hasDefaultConstructor(hasDefaultCtor)
+          .entityName(name).hasIdAnnotation(false).hasDefaultConstructor(hasDefaultCtor)
           .fullyCompliant(false)
-          .recommendedFix(formatDiagnosticFix(DevExConstant.MSG_MISSING_ID_FIX, name))
-          .build();
+          .recommendedFix(formatDiagnosticFix(DevExConstant.MSG_MISSING_ID_FIX, name)).build();
     }
-
     if (!hasDefaultCtor) {
       log.warn(DevExConstant.MSG_MISSING_CONSTRUCTOR_FIX, name);
       return EntityValidationDiagnosticDto.builder()
-          .entityName(name)
-          .hasIdAnnotation(true)
-          .hasDefaultConstructor(false)
-          .primaryKeyFieldName(idField.getName())
-          .fullyCompliant(false)
-          .recommendedFix(formatDiagnosticFix(DevExConstant.MSG_MISSING_CONSTRUCTOR_FIX, name))
-          .build();
+          .entityName(name).hasIdAnnotation(true).hasDefaultConstructor(false)
+          .primaryKeyFieldName(idField.getName()).fullyCompliant(false)
+          .recommendedFix(formatDiagnosticFix(DevExConstant.MSG_MISSING_CONSTRUCTOR_FIX, name)).build();
     }
-
     if (!hasUuidPrimaryKeyNamedId(idField)) {
       return EntityValidationDiagnosticDto.builder()
-          .entityName(name)
-          .hasIdAnnotation(true)
-          .hasDefaultConstructor(true)
-          .primaryKeyFieldName(idField.getName())
-          .fullyCompliant(false)
-          .recommendedFix(String.format(ErrorConstant.MSG_ENTITY_PRIMARY_KEY_TYPE, name))
-          .build();
+          .entityName(name).hasIdAnnotation(true).hasDefaultConstructor(true)
+          .primaryKeyFieldName(idField.getName()).fullyCompliant(false)
+          .recommendedFix(String.format(ErrorConstant.MSG_ENTITY_PRIMARY_KEY_TYPE, name)).build();
     }
+    return null;
+  }
+
+  /** Validates declarative entity annotations and returns the final diagnostic DTO. */
+  public EntityValidationDiagnosticDto diagnoseAnnotationsAndBuildSuccess(
+      final Class<?> entityClass, final String name, final Field idField) {
     if (!BaseAuditEntity.class.isAssignableFrom(entityClass)) {
       log.warn(ErrorConstant.MSG_ENTITY_NON_AUDIT_WARN, name);
     }
-
     try {
       EntityFailFastValidatorUtil.validateEntityAnnotations(entityClass);
     } catch (final InvalidConfigurationException ex) {
       return EntityValidationDiagnosticDto.builder()
-          .entityName(name)
-          .hasIdAnnotation(true)
-          .hasDefaultConstructor(true)
-          .primaryKeyFieldName(idField.getName())
-          .fullyCompliant(false)
-          .recommendedFix(ex.getMessage())
-          .build();
+          .entityName(name).hasIdAnnotation(true).hasDefaultConstructor(true)
+          .primaryKeyFieldName(idField.getName()).fullyCompliant(false)
+          .recommendedFix(ex.getMessage()).build();
     }
-
     log.debug(DevExConstant.MSG_ENTITY_VALID, name, idField.getName());
     return EntityValidationDiagnosticDto.builder()
-        .entityName(name)
-        .hasIdAnnotation(true)
-        .hasDefaultConstructor(true)
-        .primaryKeyFieldName(idField.getName())
-        .fullyCompliant(true)
-        .build();
+        .entityName(name).hasIdAnnotation(true).hasDefaultConstructor(true)
+        .primaryKeyFieldName(idField.getName()).fullyCompliant(true).build();
   }
 
   /**

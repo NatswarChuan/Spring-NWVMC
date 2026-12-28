@@ -20,23 +20,35 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 @Slf4j
 public final class W3cTraceContextPropagatorHelper {
 
-  /**
-   * Parses an incoming W3C traceparent header or synthesizes a fresh compliant context.
-   *
-   * @param incomingTraceparent raw traceparent header value
-   * @param incomingTracestate raw tracestate header value
-   * @param incomingRequestId optional legacy X-Request-ID
-   * @return structured {@link W3cTraceContextDto}
-   */
+  /** Parses an incoming W3C traceparent header after sanitizing CRLF control characters. */
   public W3cTraceContextDto parseOrGenerateContext(
       final String incomingTraceparent,
       final String incomingTracestate,
       final String incomingRequestId) {
+    final String safeTracestate = sanitizeHeaderControlChars(incomingTracestate);
     if (isValidW3cTraceparent(incomingTraceparent)) {
-      return parseValidTraceparent(incomingTraceparent, incomingTracestate);
+      return parseValidTraceparent(incomingTraceparent, safeTracestate);
     }
+    return generateFreshContext(incomingRequestId, safeTracestate);
+  }
 
-    return generateFreshContext(incomingRequestId, incomingTracestate);
+  /** Strips CR, LF, and control characters from inbound trace headers to stop log injection. */
+  public String sanitizeHeaderControlChars(final String rawHeader) {
+    if (Objects.isNull(rawHeader)) {
+      return null;
+    }
+    final StringBuilder cleaned = new StringBuilder(rawHeader.length());
+    for (int i = CommonConstant.ZERO; i < rawHeader.length(); i++) {
+      final char ch = rawHeader.charAt(i);
+      if (ch < CommonConstant.ASCII_PRINTABLE_MIN) {
+        continue;
+      }
+      if (ch == CommonConstant.ASCII_DEL) {
+        continue;
+      }
+      cleaned.append(ch);
+    }
+    return cleaned.toString();
   }
 
   /**
@@ -120,22 +132,42 @@ public final class W3cTraceContextPropagatorHelper {
     return raw.substring(0, 16);
   }
 
-  /**
-   * Resolves or converts an incoming request ID into a 32-hex trace ID.
-   *
-   * @param incomingRequestId optional incoming request ID
-   * @return 32-hex trace ID string
-   */
+  /** Resolves or converts an incoming hex request ID into a 32-char lowercase hex trace ID. */
   public String resolveTraceId(final String incomingRequestId) {
     if (Objects.isNull(incomingRequestId)) {
       return generate32HexTraceId();
     }
     final String sanitized =
         incomingRequestId.trim().replace(CommonConstant.HYPHEN_SEPARATOR, CommonConstant.EMPTY_STRING);
-    if (sanitized.length() == 32) {
-      return sanitized.toLowerCase();
+    if (sanitized.length() != CommonConstant.W3C_TRACE_ID_HEX_LENGTH) {
+      return generate32HexTraceId();
     }
-    return generate32HexTraceId();
+    final String lower = sanitized.toLowerCase(java.util.Locale.ROOT);
+    if (!isValidLowerHex32(lower)) {
+      return generate32HexTraceId();
+    }
+    return lower;
+  }
+
+  /** Returns {@code true} only when {@code candidate} consists strictly of 32 lowercase hex chars. */
+  public boolean isValidLowerHex32(final String candidate) {
+    for (int i = CommonConstant.ZERO; i < candidate.length(); i++) {
+      if (!isLowerHexChar(candidate.charAt(i))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Returns {@code true} when {@code ch} is an ASCII decimal digit or lowercase {@code a..f}. */
+  public boolean isLowerHexChar(final char ch) {
+    if (Character.isDigit(ch)) {
+      return true;
+    }
+    if (ch < CommonConstant.HEX_CHAR_A) {
+      return false;
+    }
+    return ch <= CommonConstant.HEX_CHAR_F;
   }
 }
 

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.dto.ReflectionTypeResolutionDto;
 import io.github.natswarchuan.core.controller.AutoApiController;
 import io.github.natswarchuan.core.proxy.handler.ControllerProxyInvocationHandler;
 import java.lang.reflect.Method;
@@ -40,19 +41,30 @@ public final class AutoBodyTypeAndValidationUtil {
    */
   public static JavaType resolveTargetJavaType(
       final ObjectMapper objectMapper, final Object parameter, final Object webRequest) {
+    final Class<?> dtoOverride =
+        AutoBodyDtoOverrideUtil.resolveConfiguredDtoOverride(parameter, webRequest);
     final Class<?> entityClass = resolveControllerEntityClass(webRequest);
+    Class<?> effectiveTarget = entityClass;
+    if (Objects.nonNull(dtoOverride)) {
+      effectiveTarget = dtoOverride;
+    }
     final Class<?> paramType = Objects.requireNonNullElse(
         MethodParameterReflectionUtil.resolveParameterType(parameter), Object.class);
     final Type genericParamType = Objects.requireNonNullElse(
         MethodParameterReflectionUtil.resolveGenericParameterType(parameter), Object.class);
 
-    final JavaType parameterized = resolveParameterizedJavaType(
-        objectMapper, entityClass, paramType, genericParamType);
+    final ReflectionTypeResolutionDto typeReq =
+        ReflectionTypeResolutionDto.builder()
+            .objectMapper(objectMapper)
+            .entityClass(effectiveTarget)
+            .paramType(paramType)
+            .genericParamType(genericParamType)
+            .build();
+    final JavaType parameterized = resolveParameterizedJavaType(typeReq);
     if (Objects.nonNull(parameterized)) {
       return parameterized;
     }
-    final JavaType entityBound = resolveEntityBoundJavaType(
-        objectMapper, entityClass, paramType, genericParamType);
+    final JavaType entityBound = resolveEntityBoundJavaType(typeReq);
     if (Objects.nonNull(entityBound)) {
       return entityBound;
     }
@@ -62,29 +74,24 @@ public final class AutoBodyTypeAndValidationUtil {
   /**
    * Resolves parameterized collection {@link JavaType} if {@code genericParamType} is parameterized.
    *
-   * @param objectMapper host ObjectMapper
-   * @param entityClass resolved entity class or {@code null}
-   * @param paramType erased parameter class
-   * @param genericParamType generic type descriptor
+   * @param req reflective type resolution request
    * @return constructed collection JavaType or {@code null}
    */
-  public static JavaType resolveParameterizedJavaType(
-      final ObjectMapper objectMapper,
-      final Class<?> entityClass,
-      final Class<?> paramType,
-      final Type genericParamType) {
-    if (!(genericParamType instanceof ParameterizedType pt)) {
+  public static JavaType resolveParameterizedJavaType(final ReflectionTypeResolutionDto req) {
+    if (!(req.getGenericParamType() instanceof ParameterizedType pt)) {
       return null;
     }
     final Type[] typeArgs = pt.getActualTypeArguments();
     if (typeArgs.length <= CommonConstant.ZERO) {
       return null;
     }
-    final Class<?> resolvedElemClass = resolveElementClass(typeArgs[CommonConstant.ZERO], entityClass);
+    final Class<?> resolvedElemClass =
+        resolveElementClass(typeArgs[CommonConstant.ZERO], req.getEntityClass());
     if (Objects.isNull(resolvedElemClass)) {
       return null;
     }
-    return constructCollectionJavaType(objectMapper, paramType, resolvedElemClass);
+    return constructCollectionJavaType(
+        req.getObjectMapper(), req.getParamType(), resolvedElemClass);
   }
 
   /**
@@ -129,25 +136,18 @@ public final class AutoBodyTypeAndValidationUtil {
   /**
    * Resolves entity-bound {@link JavaType} when controller parameter uses erased Object or TypeVariable.
    *
-   * @param objectMapper host ObjectMapper
-   * @param entityClass resolved entity class or {@code null}
-   * @param paramType erased parameter class
-   * @param genericParamType generic type descriptor
+   * @param req reflective type resolution request
    * @return constructed entity JavaType or {@code null}
    */
-  public static JavaType resolveEntityBoundJavaType(
-      final ObjectMapper objectMapper,
-      final Class<?> entityClass,
-      final Class<?> paramType,
-      final Type genericParamType) {
-    if (Objects.isNull(entityClass)) {
+  public static JavaType resolveEntityBoundJavaType(final ReflectionTypeResolutionDto req) {
+    if (Objects.isNull(req.getEntityClass())) {
       return null;
     }
-    if (Objects.equals(paramType, Object.class)) {
-      return objectMapper.getTypeFactory().constructType(entityClass);
+    if (Objects.equals(req.getParamType(), Object.class)) {
+      return req.getObjectMapper().getTypeFactory().constructType(req.getEntityClass());
     }
-    if (genericParamType instanceof TypeVariable<?>) {
-      return objectMapper.getTypeFactory().constructType(entityClass);
+    if (req.getGenericParamType() instanceof TypeVariable<?>) {
+      return req.getObjectMapper().getTypeFactory().constructType(req.getEntityClass());
     }
     return null;
   }

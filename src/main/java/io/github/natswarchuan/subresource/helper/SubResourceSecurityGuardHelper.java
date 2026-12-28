@@ -179,6 +179,37 @@ public final class SubResourceSecurityGuardHelper {
     return null;
   }
 
+  /** Verifies caller read access against generic element type even when a collection is empty. */
+  public void assertEmptyCollectionReadable(final Object parent, final String propertyName) {
+    if (Objects.isNull(parent)) {
+      return;
+    }
+    if (Objects.isNull(entitySecurityEvaluatorHelper)) {
+      return;
+    }
+    final Class<?> parentClass = JpaProxyUnwrapUtil.resolveRealEntityClass(parent);
+    final java.lang.reflect.Field field =
+        io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil.resolveFieldByName(
+            parentClass, propertyName);
+    if (Objects.isNull(field)) {
+      return;
+    }
+    if (!(field.getGenericType() instanceof java.lang.reflect.ParameterizedType pt)) {
+      return;
+    }
+    final java.lang.reflect.Type[] args = pt.getActualTypeArguments();
+    if (args.length == CommonConstant.ZERO) {
+      return;
+    }
+    if (!(args[CommonConstant.ZERO] instanceof Class<?> elementClass)) {
+      return;
+    }
+    if (elementClass.isAnnotationPresent(Entity.class)) {
+      entitySecurityEvaluatorHelper.evaluateSecurity(
+          elementClass, CommonConstant.METHOD_NAVIGATE_SUB_RESOURCES);
+    }
+  }
+
   /** Produces a detached masked copy of sub-resource response payloads prior to serialization. */
   public Object applyDetachedMasking(final Object payload) {
     if (Objects.isNull(fieldSecurityMaskingHelper)) {

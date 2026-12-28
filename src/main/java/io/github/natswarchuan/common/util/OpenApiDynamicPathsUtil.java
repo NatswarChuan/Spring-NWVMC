@@ -3,6 +3,7 @@ package io.github.natswarchuan.common.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
 import io.github.natswarchuan.common.constant.StandardHttpMethodConstant;
+import io.github.natswarchuan.common.dto.OpenApiOperationRequestDto;
 import io.github.natswarchuan.core.bridge.SpringMvcEndpointBridge;
 import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.swagger.v3.oas.models.Components;
@@ -69,7 +70,14 @@ public final class OpenApiDynamicPathsUtil {
     final PathItem pathItem =
         OpenApiConstant.DYNAMIC_OPENAPI_PATHS.computeIfAbsent(fullPath, k -> new PathItem());
     for (final String verb : httpMethods) {
-      final Operation operation = buildOperation(tag, fullPath, method, verb);
+      final OpenApiOperationRequestDto request =
+          OpenApiOperationRequestDto.builder()
+              .tag(tag)
+              .fullPath(fullPath)
+              .method(method)
+              .httpVerb(verb)
+              .build();
+      final Operation operation = buildOperation(request);
       configureOperationForVerb(pathItem, verb, operation);
     }
   }
@@ -97,30 +105,33 @@ public final class OpenApiDynamicPathsUtil {
    */
   public static Operation buildOperation(
       final String tag, final String fullPath, final Method method) {
-    return buildOperation(tag, fullPath, method, CommonConstant.EMPTY_STRING);
+    return buildOperation(
+        OpenApiOperationRequestDto.builder()
+            .tag(tag)
+            .fullPath(fullPath)
+            .method(method)
+            .httpVerb(CommonConstant.EMPTY_STRING)
+            .build());
   }
 
   /**
    * Builds an OpenAPI {@link Operation} descriptor honoring HTTP verb uniqueness and Swagger
    * annotations as well as dynamic path and query parameters.
    *
-   * @param tag controller group tag
-   * @param fullPath full URI path
-   * @param method controller method
-   * @param httpVerb resolved HTTP verb
+   * @param request operation synthesis request descriptor
    * @return configured Operation instance
    */
-  public static Operation buildOperation(
-      final String tag, final String fullPath, final Method method, final String httpVerb) {
+  public static Operation buildOperation(final OpenApiOperationRequestDto request) {
+    final Method method = request.getMethod();
+    final String fullPath = request.getFullPath();
     final Operation operation = new Operation();
-    operation.setTags(List.of(tag));
+    operation.setTags(List.of(request.getTag()));
     operation.setSummary(
         method.getName()
             + OpenApiConstant.SUMMARY_OPEN_PAREN
             + fullPath
             + OpenApiConstant.SUMMARY_CLOSE_PAREN);
-    operation.setOperationId(
-        OpenApiParameterSchemaUtil.buildUniqueOperationId(tag, fullPath, method, httpVerb));
+    operation.setOperationId(OpenApiParameterSchemaUtil.buildUniqueOperationId(request));
     OpenApiAnnotationExtractorUtil.applyOperationAnnotation(operation, method, fullPath);
     OpenApiParameterSchemaUtil.appendPathParameters(operation, fullPath);
     OpenApiParameterSchemaUtil.appendQueryParameters(operation, method);

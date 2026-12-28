@@ -10,6 +10,7 @@ import io.github.natswarchuan.config.handler.AutoResponseBodyMethodReturnValueHa
 import io.github.natswarchuan.config.resolver.AutoBodyMethodArgumentResolver;
 import io.github.natswarchuan.config.resolver.AutoParamMethodArgumentResolver;
 import io.github.natswarchuan.config.resolver.AutoVariableMethodArgumentResolver;
+import io.github.natswarchuan.core.bridge.dto.BridgeProxyInvocationDto;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
 import java.lang.reflect.Method;
@@ -52,7 +53,10 @@ public final class DynamicWebMvcBridge {
           configurerInterface.getClassLoader(),
           new Class<?>[] {configurerInterface},
           (proxy, method, args) ->
-              invokeWebMvcConfigurerProxy(validator, objectMapper, proxy, method, args));
+              invokeWebMvcConfigurerProxy(
+                  BridgeProxyInvocationDto.builder()
+                      .validator(validator).objectMapper(objectMapper)
+                      .proxy(proxy).method(method).args(args).build()));
     } catch (final Exception ex) {
       log.error(CommonConstant.STR_FAILED_TO_CREATE_WEB_MVC_CONFIGURER, ex.getMessage(), ex);
       throw new InvalidConfigurationException(
@@ -63,37 +67,28 @@ public final class DynamicWebMvcBridge {
   /**
    * Dispatches method invocations on the dynamic WebMvcConfigurer proxy.
    *
-   * @param validator host validator instance
-   * @param objectMapper Jackson ObjectMapper
-   * @param proxy dynamic proxy instance
-   * @param method invoked method
-   * @param args invocation arguments
+   * @param req proxy invocation descriptor
    * @return invocation result
    */
-  public static Object invokeWebMvcConfigurerProxy(
-      final Object validator,
-      final ObjectMapper objectMapper,
-      final Object proxy,
-      final Method method,
-      final Object[] args) {
-    final String methodName = method.getName();
+  public static Object invokeWebMvcConfigurerProxy(final BridgeProxyInvocationDto req) {
+    final String methodName = req.getMethod().getName();
     if (Objects.equals(methodName, CommonConstant.STR_GET_VALIDATOR)) {
-      return validator;
+      return req.getValidator();
     }
     if (Objects.equals(methodName, CommonConstant.STR_ADD_ARGUMENT_RESOLVERS)) {
-      registerResolversIfPresent(args, validator, objectMapper);
+      registerResolversIfPresent(req.getArgs(), req.getValidator(), req.getObjectMapper());
       return null;
     }
     if (Objects.equals(methodName, CommonConstant.STR_ADD_RETURN_VALUE_HANDLERS)) {
-      registerHandlersIfPresent(args, objectMapper);
+      registerHandlersIfPresent(req.getArgs(), req.getObjectMapper());
       return null;
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+      return ControllerProxyObjectUtil.invokeProxyEquals(req.getProxy(), req.getArgs());
     }
     if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
       return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
-          proxy, CommonConstant.STR_DYNAMIC_WEB_MVC_CONFIGURER_PROXY, methodName);
+          req.getProxy(), CommonConstant.STR_DYNAMIC_WEB_MVC_CONFIGURER_PROXY, methodName);
     }
     return null;
   }

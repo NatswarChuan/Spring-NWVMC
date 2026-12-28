@@ -1,6 +1,7 @@
 package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.dto.TextAndScannerContextDto;
 import java.util.Collection;
 import java.util.Objects;
 
@@ -55,10 +56,7 @@ public final class StringDistanceUtil {
    */
   public static int computeLevenshteinDistance(final String left, final String right) {
     if (Objects.isNull(left)) {
-      if (Objects.isNull(right)) {
-        return CommonConstant.ZERO;
-      }
-      return right.length();
+      return resolveSafeLength(right);
     }
     if (Objects.isNull(right)) {
       return left.length();
@@ -70,25 +68,38 @@ public final class StringDistanceUtil {
       prev[j] = j;
     }
     for (int i = CommonConstant.ONE; i <= leftLen; i++) {
-      final int[] curr = computeRow(left.charAt(i - CommonConstant.ONE), right, prev, i);
+      final TextAndScannerContextDto rowCtx =
+          TextAndScannerContextDto.builder()
+              .leftChar(left.charAt(i - CommonConstant.ONE))
+              .prevRow(prev)
+              .index(i)
+              .build();
+      final int[] curr = computeRow(right, rowCtx);
       System.arraycopy(curr, CommonConstant.ZERO, prev, CommonConstant.ZERO, curr.length);
     }
     return prev[rightLen];
   }
 
+  /** Returns string length or zero when null. */
+  public static int resolveSafeLength(final String value) {
+    if (Objects.isNull(value)) {
+      return CommonConstant.ZERO;
+    }
+    return value.length();
+  }
+
   /**
    * Computes one dynamic-programming row for Levenshtein distance calculation.
    *
-   * @param leftChar character from left string at current row
    * @param right right comparison string
-   * @param prev previous row costs
-   * @param rowIndex current 1-based row index
+   * @param ctx DP row context holding left character, previous row costs, and 1-based row index
    * @return computed cost row array
    */
-  public static int[] computeRow(
-      final char leftChar, final String right, final int[] prev, final int rowIndex) {
+  public static int[] computeRow(final String right, final TextAndScannerContextDto ctx) {
+    final int[] prev = ctx.getPrevRow();
+    final char leftChar = ctx.getLeftChar();
     final int[] curr = new int[right.length() + CommonConstant.ONE];
-    curr[CommonConstant.ZERO] = rowIndex;
+    curr[CommonConstant.ZERO] = ctx.getIndex();
     for (int j = CommonConstant.ONE; j <= right.length(); j++) {
       int cost = CommonConstant.ONE;
       if (leftChar == right.charAt(j - CommonConstant.ONE)) {

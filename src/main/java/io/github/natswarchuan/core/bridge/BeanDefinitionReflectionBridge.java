@@ -267,17 +267,24 @@ public final class BeanDefinitionReflectionBridge {
       final Object beanFactory, final Class<?> chainType, final boolean allowFrameworkChainName) {
     final String[] names = getBeanNamesForType(beanFactory, chainType);
     for (final String name : names) {
-      if (Objects.equals(name, BridgeConstant.BEAN_DEFAULT_SECURITY_FILTER_CHAIN)) {
+      if (isIgnorableSecurityChainName(name, allowFrameworkChainName)) {
         continue;
-      }
-      if (!allowFrameworkChainName) {
-        if (Objects.equals(name, BridgeConstant.BEAN_SECURITY_FILTER_CHAIN)) {
-          continue;
-        }
       }
       return true;
     }
     return false;
+  }
+
+  /** Checks whether a chain bean name represents a default Boot or framework chain. */
+  public static boolean isIgnorableSecurityChainName(
+      final String name, final boolean allowFrameworkChainName) {
+    if (Objects.equals(name, BridgeConstant.BEAN_DEFAULT_SECURITY_FILTER_CHAIN)) {
+      return true;
+    }
+    if (allowFrameworkChainName) {
+      return false;
+    }
+    return Objects.equals(name, BridgeConstant.BEAN_SECURITY_FILTER_CHAIN);
   }
 
   /**

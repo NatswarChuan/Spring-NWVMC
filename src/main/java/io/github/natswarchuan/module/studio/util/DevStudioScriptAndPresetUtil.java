@@ -41,6 +41,33 @@ public final class DevStudioScriptAndPresetUtil {
     return controllers.keySet().stream().sorted().findFirst().orElse(DevStudioConstant.URL_TELEMETRY);
   }
 
+  /** Counts registered OpenAPI paths matching {@code basePath}, falling back to default count. */
+  public static String resolveControllerEndpointCount(final String basePath) {
+    if (Objects.isNull(basePath)) {
+      return DevStudioI18nConstant.DEF_CARD_ENDPOINT_COUNT;
+    }
+    final String normalized = basePath.trim();
+    if (normalized.isEmpty()) {
+      return DevStudioI18nConstant.DEF_CARD_ENDPOINT_COUNT;
+    }
+    int matched = CommonConstant.ZERO;
+    final String prefix = normalized + CommonConstant.SLASH_SEPARATOR;
+    for (final String pathKey :
+        io.github.natswarchuan.common.constant.OpenApiConstant.DYNAMIC_OPENAPI_PATHS.keySet()) {
+      if (Objects.equals(pathKey, normalized)) {
+        matched = matched + CommonConstant.ONE;
+        continue;
+      }
+      if (pathKey.startsWith(prefix)) {
+        matched = matched + CommonConstant.ONE;
+      }
+    }
+    if (matched > CommonConstant.ZERO) {
+      return String.valueOf(matched);
+    }
+    return DevStudioI18nConstant.DEF_CARD_ENDPOINT_COUNT;
+  }
+
   /**
    * Appends the controller grid section heading displaying localized title and entity count badge.
    *
@@ -168,6 +195,8 @@ public final class DevStudioScriptAndPresetUtil {
         .append(DevStudioScriptConstant.JS_GLOBAL_EXECUTING)
         .append(DevStudioHeadUtil.escapeJsSingleQuote(DevStudioTemplateUtil.nextText(it)))
         .append(DevStudioScriptConstant.JS_GLOBAL_ERROR)
+        .append(DevStudioHeadUtil.escapeJsSingleQuote(DevStudioTemplateUtil.nextText(it)))
+        .append(DevStudioScriptConstant.JS_GLOBAL_COPIED)
         .append(DevStudioHeadUtil.escapeJsSingleQuote(DevStudioTemplateUtil.nextText(it)))
         .append(DevStudioScriptConstant.JS_GLOBAL_END);
   }

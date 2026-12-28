@@ -107,9 +107,20 @@ public final class OutboxDispatchPhaseUtil {
           record.getId(),
           ex.getMessage(),
           ex);
-      record.setErrorMessage(ex.getMessage());
+      record.setErrorMessage(truncateErrorMessage(ex.getMessage()));
       return false;
     }
+  }
+
+  /** Truncates diagnostic error messages to the database column cap preventing SQL truncation. */
+  public static String truncateErrorMessage(final String rawMessage) {
+    if (Objects.isNull(rawMessage)) {
+      return null;
+    }
+    if (rawMessage.length() <= EventConstant.MAX_ERROR_MESSAGE_LENGTH) {
+      return rawMessage;
+    }
+    return rawMessage.substring(CommonConstant.ZERO, EventConstant.MAX_ERROR_MESSAGE_LENGTH);
   }
 
   /** Updates detached {@link OutboxEvent} status, lease fields, and exponential retry backoff. */
@@ -122,7 +133,8 @@ public final class OutboxDispatchPhaseUtil {
       record.setNextRetryAt(null);
       return;
     }
-    final int retries = record.getRetryCount() + CommonConstant.ONE;
+    final int currentRetries = resolveSafeRetryCount(record.getRetryCount());
+    final int retries = currentRetries + CommonConstant.ONE;
     record.setRetryCount(retries);
     if (retries >= EventConstant.OUTBOX_MAX_RETRIES) {
       record.setStatus(EventConstant.OUTBOX_STATUS_FAILED);
@@ -134,5 +146,13 @@ public final class OutboxDispatchPhaseUtil {
     final long boundedDelay = Math.min(rawDelay, EventConstant.OUTBOX_BACKOFF_MAX_SECONDS);
     record.setNextRetryAt(Instant.now().plusSeconds(boundedDelay));
     record.setStatus(EventConstant.OUTBOX_STATUS_PENDING);
+  }
+
+  /** Returns zero when {@code retryCount} is {@code null} to prevent unboxing NPEs. */
+  public static int resolveSafeRetryCount(final Integer retryCount) {
+    if (Objects.isNull(retryCount)) {
+      return CommonConstant.ZERO;
+    }
+    return retryCount;
   }
 }

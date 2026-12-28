@@ -2,6 +2,7 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.OpenApiConstant;
+import io.github.natswarchuan.common.dto.OpenApiOperationRequestDto;
 import io.github.natswarchuan.core.annotation.AutoParam;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -116,28 +117,28 @@ public final class OpenApiParameterSchemaUtil {
   /**
    * Synthesizes a sanitized, overflow-safe, HTTP-verb-unique OpenAPI operation identifier.
    *
-   * @param tag controller group tag
-   * @param fullPath endpoint URI path
-   * @param method controller method
-   * @param httpVerb HTTP verb string
+   * @param request operation synthesis descriptor holding tag, path, method, and HTTP verb
    * @return unique sanitized operationId
    */
-  public static String buildUniqueOperationId(
-      final String tag, final String fullPath, final Method method, final String httpVerb) {
+  public static String buildUniqueOperationId(final OpenApiOperationRequestDto request) {
     final String safeTag =
-        tag.replaceAll(OpenApiConstant.REGEX_NON_ALPHANUMERIC, OpenApiConstant.UNDERSCORE_TOKEN);
-    final String unsignedHash = Integer.toUnsignedString(fullPath.hashCode());
+        request
+            .getTag()
+            .replaceAll(OpenApiConstant.REGEX_NON_ALPHANUMERIC, OpenApiConstant.UNDERSCORE_TOKEN);
+    final String unsignedHash = Integer.toUnsignedString(request.getFullPath().hashCode());
+    final String methodName = request.getMethod().getName();
+    final String httpVerb = request.getHttpVerb();
     if (Objects.isNull(httpVerb)) {
       return safeTag
           + OpenApiConstant.UNDERSCORE_TOKEN
-          + method.getName()
+          + methodName
           + OpenApiConstant.UNDERSCORE_TOKEN
           + unsignedHash;
     }
     if (httpVerb.isBlank()) {
       return safeTag
           + OpenApiConstant.UNDERSCORE_TOKEN
-          + method.getName()
+          + methodName
           + OpenApiConstant.UNDERSCORE_TOKEN
           + unsignedHash;
     }
@@ -145,7 +146,7 @@ public final class OpenApiParameterSchemaUtil {
         + OpenApiConstant.UNDERSCORE_TOKEN
         + httpVerb.toLowerCase()
         + OpenApiConstant.UNDERSCORE_TOKEN
-        + method.getName()
+        + methodName
         + OpenApiConstant.UNDERSCORE_TOKEN
         + unsignedHash;
   }

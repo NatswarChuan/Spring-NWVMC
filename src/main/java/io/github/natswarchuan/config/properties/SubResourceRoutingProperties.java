@@ -1,5 +1,9 @@
 package io.github.natswarchuan.config.properties;
 
+import io.github.natswarchuan.common.constant.BatchCopyConstant;
+import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ValidationConstant;
+import jakarta.validation.constraints.Min;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
@@ -12,7 +16,7 @@ import lombok.Setter;
  * preventing endpoint explosion and excessive routing overhead.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.5
  * @since 2026-11-07
  */
 @Getter
@@ -30,5 +34,13 @@ public final class SubResourceRoutingProperties {
    * Whitelist of entity class names or simple names allowed for nested sub-resource exploration.
    */
   private List<String> enabledEntities = new ArrayList<>();
+
+  /** Maximum traversal segment depth permitted per nested sub-resource request. */
+  @Min(value = CommonConstant.ONE, message = ValidationConstant.MSG_VALUE_POSITIVE_OR_ZERO)
+  private int maxDepth = BatchCopyConstant.MAX_SUBRESOURCE_DEPTH;
+
+  /** Maximum collection size expanded in memory during nested sub-resource traversal. */
+  @Min(value = CommonConstant.ONE, message = ValidationConstant.MSG_VALUE_POSITIVE_OR_ZERO)
+  private int maxCollectionSize = BatchCopyConstant.MAX_SUBRESOURCE_COLLECTION_SIZE;
 }
 

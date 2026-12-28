@@ -11,7 +11,6 @@ import java.lang.annotation.Target;
  *
  * <p>Replaces host {@code @CacheEvict} across pure Java core.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

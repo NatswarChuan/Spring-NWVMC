@@ -43,45 +43,52 @@ public final class RedisCacheManagerBridge {
     try {
       final Class<?> configClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_CACHE_CONFIGURATION);
-      final Method defaultMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(configClass, CommonConstant.STR_DEFAULT_CACHE_CONFIG);
-      Object config = defaultMethod.invoke(null);
-
-      final Method ttlMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          configClass, CommonConstant.STR_ENTRY_TTL, Duration.class);
-      config = ttlMethod.invoke(config, Duration.ofSeconds(properties.getTimeToLiveSeconds()));
-
-      final Method prefixMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          configClass, CommonConstant.STR_PREFIX_CACHE_NAME_WITH, String.class);
-      config = prefixMethod.invoke(config, properties.getKeyPrefix());
-
-      if (!properties.isCacheNullValues()) {
-        final Method disableNullMethod = ReflectionMetadataCacheUtil.resolveMethod(
-            configClass, CommonConstant.STR_DISABLE_CACHING_NULL_VALUES);
-        config = disableNullMethod.invoke(config);
-      }
-
-      config = applyJsonValueSerializerIfAvailable(configClass, config);
-
-      final Class<?> managerClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_CACHE_MANAGER);
-      final Class<?> factoryClass =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_CONNECTION_FACTORY);
-      final Method builderMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          managerClass, CommonConstant.STR_BUILDER, factoryClass);
-      final Object builder = builderMethod.invoke(null, connectionFactory);
-
-      final Method cacheDefaultsMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          builder.getClass(), CommonConstant.STR_CACHE_DEFAULTS, configClass);
-      cacheDefaultsMethod.invoke(builder, config);
-
-      final Method buildMethod =
-          ReflectionMetadataCacheUtil.resolveMethod(builder.getClass(), CommonConstant.STR_BUILD);
-      return buildMethod.invoke(builder);
+      final Object baseConfig = configureRedisCacheConfig(configClass, properties);
+      final Object jsonConfig = applyJsonValueSerializerIfAvailable(configClass, baseConfig);
+      return buildCacheManagerFromConfig(configClass, jsonConfig, connectionFactory);
     } catch (final Exception ex) {
       log.warn(CommonConstant.STR_UNABLE_TO_BUILD_REDIS_CACHE_MANAGER, ex.getMessage(), ex);
       return null;
     }
+  }
+
+  /** Creates and configures a {@code RedisCacheConfiguration} with TTL, prefix, and null policy. */
+  public static Object configureRedisCacheConfig(
+      final Class<?> configClass, final RedisCacheProperties properties) throws Exception {
+    final Method defaultMethod =
+        ReflectionMetadataCacheUtil.resolveMethod(configClass, CommonConstant.STR_DEFAULT_CACHE_CONFIG);
+    Object config = defaultMethod.invoke(null);
+    final Method ttlMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        configClass, CommonConstant.STR_ENTRY_TTL, Duration.class);
+    config = ttlMethod.invoke(config, Duration.ofSeconds(properties.getTimeToLiveSeconds()));
+    final Method prefixMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        configClass, CommonConstant.STR_PREFIX_CACHE_NAME_WITH, String.class);
+    config = prefixMethod.invoke(config, properties.getKeyPrefix());
+    if (!properties.isCacheNullValues()) {
+      final Method disableNullMethod = ReflectionMetadataCacheUtil.resolveMethod(
+          configClass, CommonConstant.STR_DISABLE_CACHING_NULL_VALUES);
+      config = disableNullMethod.invoke(config);
+    }
+    return config;
+  }
+
+  /** Instantiates a {@code RedisCacheManager} from the given cache configuration and factory. */
+  public static Object buildCacheManagerFromConfig(
+      final Class<?> configClass, final Object config, final Object connectionFactory)
+      throws Exception {
+    final Class<?> managerClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_CACHE_MANAGER);
+    final Class<?> factoryClass =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REDIS_CONNECTION_FACTORY);
+    final Method builderMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        managerClass, CommonConstant.STR_BUILDER, factoryClass);
+    final Object builder = builderMethod.invoke(null, connectionFactory);
+    final Method cacheDefaultsMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        builder.getClass(), CommonConstant.STR_CACHE_DEFAULTS, configClass);
+    cacheDefaultsMethod.invoke(builder, config);
+    final Method buildMethod =
+        ReflectionMetadataCacheUtil.resolveMethod(builder.getClass(), CommonConstant.STR_BUILD);
+    return buildMethod.invoke(builder);
   }
 
   /**

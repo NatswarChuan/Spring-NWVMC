@@ -17,7 +17,7 @@ import lombok.Setter;
  */
 @Getter
 @Setter
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 @Schema(description = "Structured audit trail record tracking entity lifecycle mutations")
@@ -40,5 +40,11 @@ public class EntityAuditRecordDto {
 
   @Schema(description = "List of individual field mutations captured")
   private List<EntityFieldDiffDto> fieldDiffs;
+
+  @Schema(description = "Owning tenant identifier retained for hard-delete ACL checks", example = "tenant-acme")
+  private String tenantId;
+
+  @Schema(description = "Owning principal identifier retained for hard-delete ACL checks", example = "alice@enterprise.com")
+  private String ownerId;
 }
 

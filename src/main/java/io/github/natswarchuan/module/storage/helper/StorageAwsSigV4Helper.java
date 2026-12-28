@@ -7,6 +7,7 @@ import io.github.natswarchuan.module.storage.constant.StorageConstant;
 import io.github.natswarchuan.module.storage.constant.StorageSignatureConstant;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlSigningRequestDto;
 import io.github.natswarchuan.module.storage.dto.SigV4SigningScopeDto;
+import io.github.natswarchuan.module.storage.dto.SigV4StringToSignDto;
 import io.github.natswarchuan.module.storage.exception.StorageException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -89,42 +90,27 @@ public final class StorageAwsSigV4Helper {
     final ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
     final String dateStamp = StorageSignatureConstant.DATE_STAMP_FORMATTER.format(now);
     final String amzDate = StorageSignatureConstant.AMZ_DATE_FORMATTER.format(now);
-    final SigV4SigningScopeDto scope =
-        SigV4SigningScopeDto.builder()
-            .dateStamp(dateStamp)
-            .regionName(requestDto.getRegion())
-            .serviceName(StorageConstant.AWS_S3_SERVICE)
-            .build();
-    final String credentialScope =
-        dateStamp
-            + CommonConstant.SLASH_SEPARATOR
-            + requestDto.getRegion()
-            + CommonConstant.SLASH_SEPARATOR
-            + StorageConstant.AWS_S3_SERVICE
-            + CommonConstant.SLASH_SEPARATOR
-            + StorageConstant.AWS4_REQUEST;
+    final String region = requestDto.getRegion();
+    final SigV4SigningScopeDto scope = SigV4SigningScopeDto.builder()
+        .dateStamp(dateStamp).regionName(region).serviceName(StorageConstant.AWS_S3_SERVICE).build();
+    final String credentialScope = formatCredentialScope(dateStamp, region);
     final String queryPrefix = buildQueryPrefix(requestDto, credentialScope, amzDate);
     final String canonicalUri = normalizeCanonicalUri(requestDto.getResourcePath());
-    final String stringToSign =
-        buildStringToSign(
-            requestDto.getHttpMethod(),
-            requestDto.getHost(),
-            canonicalUri,
-            queryPrefix,
-            amzDate,
-            credentialScope);
-    final byte[] signingKey = deriveSigningKey(requestDto.getSecretKey(), scope);
-    final String signature = checksumHelper.encodeHex(hmacSha256(signingKey, stringToSign));
-    final String protocol = resolveProtocolPrefixForRequest(requestDto);
-    return protocol
-        + requestDto.getHost()
-        + canonicalUri
-        + CommonConstant.STR_SYMBOL_20
-        + queryPrefix
-        + CommonConstant.STR_SYMBOL_19
-        + StorageConstant.PARAM_X_AMZ_SIGNATURE
-        + CommonConstant.STR_SYMBOL_18
-        + signature;
+    final String stringToSign = buildStringToSign(
+        SigV4StringToSignDto.builder()
+            .httpMethod(requestDto.getHttpMethod()).host(requestDto.getHost())
+            .canonicalUri(canonicalUri).queryPrefix(queryPrefix)
+            .amzDate(amzDate).credentialScope(credentialScope).build());
+    final String signature = checksumHelper.encodeHex(hmacSha256(deriveSigningKey(requestDto.getSecretKey(), scope), stringToSign));
+    return resolveProtocolPrefixForRequest(requestDto) + requestDto.getHost() + canonicalUri
+        + CommonConstant.STR_SYMBOL_20 + queryPrefix + CommonConstant.STR_SYMBOL_19
+        + StorageConstant.PARAM_X_AMZ_SIGNATURE + CommonConstant.STR_SYMBOL_18 + signature;
+  }
+
+  /** Formats AWS SigV4 credential scope string for date stamp and region. */
+  public String formatCredentialScope(final String dateStamp, final String region) {
+    return dateStamp + CommonConstant.SLASH_SEPARATOR + region + CommonConstant.SLASH_SEPARATOR
+        + StorageConstant.AWS_S3_SERVICE + CommonConstant.SLASH_SEPARATOR + StorageConstant.AWS4_REQUEST;
   }
 
   /**
@@ -135,12 +121,13 @@ public final class StorageAwsSigV4Helper {
    */
   public String resolveProtocolPrefixForRequest(final PresignedUrlSigningRequestDto requestDto) {
     final String explicitScheme = requestDto.getScheme();
-    if (Objects.nonNull(explicitScheme)) {
-      if (!explicitScheme.isBlank()) {
-        return explicitScheme.trim();
-      }
+    if (Objects.isNull(explicitScheme)) {
+      return resolveProtocolPrefix(requestDto.getHost());
     }
-    return resolveProtocolPrefix(requestDto.getHost());
+    if (explicitScheme.isBlank()) {
+      return resolveProtocolPrefix(requestDto.getHost());
+    }
+    return explicitScheme.trim();
   }
 
   /**
@@ -180,29 +167,18 @@ public final class StorageAwsSigV4Helper {
   /**
    * Constructs the canonical request hash and AWS SigV4 string-to-sign envelope.
    *
-   * @param httpMethod HTTP method verb
-   * @param host S3 target host
-   * @param canonicalUri normalized canonical URI path
-   * @param queryPrefix signed query parameters string
-   * @param amzDate ISO-8601 basic AMZ timestamp
-   * @param credentialScope SigV4 scope string
+   * @param request canonical string-to-sign inputs
    * @return complete string-to-sign payload
    */
-  public String buildStringToSign(
-      final String httpMethod,
-      final String host,
-      final String canonicalUri,
-      final String queryPrefix,
-      final String amzDate,
-      final String credentialScope) {
+  public String buildStringToSign(final SigV4StringToSignDto request) {
     final String canonicalHeaders =
-        CommonConstant.STR_HOST_2 + host.toLowerCase() + CommonConstant.NEW_LINE;
+        CommonConstant.STR_HOST_2 + request.getHost().toLowerCase() + CommonConstant.NEW_LINE;
     final String canonicalRequest =
-        httpMethod.toUpperCase()
+        request.getHttpMethod().toUpperCase()
             + CommonConstant.NEW_LINE
-            + canonicalUri
+            + request.getCanonicalUri()
             + CommonConstant.NEW_LINE
-            + queryPrefix
+            + request.getQueryPrefix()
             + CommonConstant.NEW_LINE
             + canonicalHeaders
             + CommonConstant.NEW_LINE
@@ -213,9 +189,9 @@ public final class StorageAwsSigV4Helper {
         checksumHelper.calculateSha256(canonicalRequest.getBytes(StandardCharsets.UTF_8));
     return StorageConstant.AWS_SIGV4_ALGORITHM
         + CommonConstant.NEW_LINE
-        + amzDate
+        + request.getAmzDate()
         + CommonConstant.NEW_LINE
-        + credentialScope
+        + request.getCredentialScope()
         + CommonConstant.NEW_LINE
         + canonicalRequestHash;
   }

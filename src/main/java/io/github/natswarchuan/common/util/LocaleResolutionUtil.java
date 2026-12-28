@@ -196,16 +196,21 @@ public final class LocaleResolutionUtil {
     if (Objects.nonNull(exact)) {
       return exact;
     }
-    final int hyphenIdx = normalized.indexOf(I18nContextConstant.HYPHEN_STR);
-    if (hyphenIdx > CommonConstant.ZERO) {
-      final Locale strippedMatch =
-          findSupportedLocale(
-              normalized.substring(CommonConstant.ZERO, hyphenIdx), supportedTags);
-      if (Objects.nonNull(strippedMatch)) {
-        return strippedMatch;
-      }
+    final Locale strippedMatch = resolveStrippedLocaleMatch(normalized, supportedTags);
+    if (Objects.nonNull(strippedMatch)) {
+      return strippedMatch;
     }
     return findBySupportedPrimarySubtag(normalized, supportedTags);
+  }
+
+  /** Matches the language subtag before the first hyphen when regional match is absent. */
+  public static Locale resolveStrippedLocaleMatch(
+      final String normalized, final List<String> supportedTags) {
+    final int hyphenIdx = normalized.indexOf(I18nContextConstant.HYPHEN_STR);
+    if (hyphenIdx <= CommonConstant.ZERO) {
+      return null;
+    }
+    return findSupportedLocale(normalized.substring(CommonConstant.ZERO, hyphenIdx), supportedTags);
   }
 
   /**

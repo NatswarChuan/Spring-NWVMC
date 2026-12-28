@@ -66,15 +66,16 @@ public final class AcceptLanguageQualityUtil {
       final int endIdx = resolveSegmentEnd(boundedHeader, commaIdx);
       final String segment = boundedHeader.substring(startIdx, endIdx).trim();
       final double candidateWeight = extractQualityWeight(segment);
-      if (candidateWeight > bestQuality) {
-        final Locale candidateLocale = matchSegmentLocale(segment, candidateWeight, supportedTags);
-        if (Objects.nonNull(candidateLocale)) {
-          bestQuality = candidateWeight;
-          bestLocale = candidateLocale;
-        }
-      }
       startIdx = endIdx + CommonConstant.ONE;
       scanned = scanned + CommonConstant.ONE;
+      if (candidateWeight <= bestQuality) {
+        continue;
+      }
+      final Locale candidateLocale = matchSegmentLocale(segment, candidateWeight, supportedTags);
+      if (Objects.nonNull(candidateLocale)) {
+        bestQuality = candidateWeight;
+        bestLocale = candidateLocale;
+      }
     }
     return bestLocale;
   }

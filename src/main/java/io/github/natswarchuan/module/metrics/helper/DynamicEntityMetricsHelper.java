@@ -37,6 +37,8 @@ public final class DynamicEntityMetricsHelper {
   private final AtomicBoolean realtimeGaugeRegistered = new AtomicBoolean(false);
   private final ConcurrentHashMap<String, AtomicInteger> circuitBreakerStateHolders =
       new ConcurrentHashMap<>();
+  private final java.util.Set<String> seenEntityTags = ConcurrentHashMap.newKeySet();
+  private final java.util.Set<String> seenPartitionTags = ConcurrentHashMap.newKeySet();
 
   /**
    * Records a successfully executed operation into Micrometer metrics.
@@ -83,9 +85,15 @@ public final class DynamicEntityMetricsHelper {
    */
   public Counter recordExecutionCounter(
       final String entityName, final String operationName, final String status) {
+    final String safeEntity =
+        io.github.natswarchuan.module.metrics.util.MetricTagCardinalityGuardUtil.guardTagValue(
+            entityName, seenEntityTags);
+    final String safeOperation =
+        io.github.natswarchuan.module.metrics.util.MetricTagCardinalityGuardUtil.sanitizeTagValue(
+            operationName);
     final Counter counter = Counter.builder(MetricConstant.METRIC_REQUESTS_TOTAL)
         .description(MetricConstant.DESCRIPTION_REQUESTS)
-        .tag(MetricConstant.TAG_ENTITY, entityName).tag(MetricConstant.TAG_OPERATION, operationName)
+        .tag(MetricConstant.TAG_ENTITY, safeEntity).tag(MetricConstant.TAG_OPERATION, safeOperation)
         .tag(MetricConstant.TAG_STATUS, status).register(meterRegistry);
     counter.increment();
     return counter;
@@ -278,13 +286,8 @@ public final class DynamicEntityMetricsHelper {
    * @return safe non-empty partition tag value
    */
   public String resolveSafePartitionLabel(final String partitionPolicy) {
-    if (Objects.isNull(partitionPolicy)) {
-      return MetricConstant.PARTITION_DEFAULT;
-    }
-    if (partitionPolicy.isBlank()) {
-      return MetricConstant.PARTITION_DEFAULT;
-    }
-    return partitionPolicy;
+    return io.github.natswarchuan.module.metrics.util.MetricTagCardinalityGuardUtil.guardTagValue(
+        partitionPolicy, seenPartitionTags);
   }
 }
 

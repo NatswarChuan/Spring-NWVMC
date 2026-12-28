@@ -9,7 +9,6 @@ import java.lang.annotation.Target;
 /**
  * Declares a JPA entity as the runtime database catalog of fine-grained RBAC permissions.
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */

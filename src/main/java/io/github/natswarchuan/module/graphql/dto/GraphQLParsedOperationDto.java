@@ -34,11 +34,12 @@ public class GraphQLParsedOperationDto {
 
   /** Returns alias key when present, otherwise the operation name. */
   public String resolveResponseKey() {
-    if (Objects.nonNull(alias)) {
-      if (!alias.isBlank()) {
-        return alias;
-      }
+    if (Objects.isNull(alias)) {
+      return operationName;
     }
-    return operationName;
+    if (alias.isBlank()) {
+      return operationName;
+    }
+    return alias;
   }
 }

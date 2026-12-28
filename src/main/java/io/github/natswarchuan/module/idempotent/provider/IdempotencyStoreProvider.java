@@ -28,8 +28,9 @@ public interface IdempotencyStoreProvider {
    * @param idempotencyKey unique client idempotency header token
    * @param rawPayload serialized inbound request body
    * @param ttlSeconds configured TTL window in seconds
-   * @return previously completed cached response on valid replay hit, or {@code null} when this
-   *     invocation has exclusively claimed fresh processing ownership
+   * @return existing record metadata on duplicate key conflict (triggers HTTP 409 Conflict — no
+   *     cached response body replay), or {@code null} when this invocation has exclusively claimed
+   *     fresh processing ownership
    */
   IdempotentRecordDto evaluateIdempotency(
       String idempotencyKey, String rawPayload, long ttlSeconds);

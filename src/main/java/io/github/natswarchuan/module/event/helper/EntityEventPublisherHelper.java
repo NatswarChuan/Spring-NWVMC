@@ -10,6 +10,7 @@ import io.github.natswarchuan.module.event.EntityDeletedEvent;
 import io.github.natswarchuan.module.event.EntityStateChangedEvent;
 import io.github.natswarchuan.module.event.EntityUpdatedEvent;
 import io.github.natswarchuan.module.event.annotation.PublishCloudEvent;
+import io.github.natswarchuan.module.event.dto.StateChangeEventContextDto;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
@@ -115,23 +116,20 @@ public final class EntityEventPublisherHelper {
    * Publishes event when entity lifecycle state transitions.
    *
    * @param <E> entity type
-   * @param entity entity instance
-   * @param entityClass entity class
-   * @param fromState previous state
-   * @param toState new state
+   * @param context state transition metadata descriptor
    */
-  public <E> void publishStateChanged(
-      final E entity,
-      final Class<E> entityClass,
-      final String fromState,
-      final String toState) {
-    if (Objects.isNull(entity)) {
+  public <E> void publishStateChanged(final StateChangeEventContextDto<E> context) {
+    if (Objects.isNull(context.getEntity())) {
       return;
     }
     final String traceId = resolveTraceId();
     dispatchEvent(
-        new EntityStateChangedEvent<>(entity, entityClass, fromState, toState, traceId)
-    );
+        new EntityStateChangedEvent<>(
+            context.getEntity(),
+            context.getEntityClass(),
+            context.getFromState(),
+            context.getToState(),
+            traceId));
   }
 
   /** Publishes creation domain events across all entities saved during a batch write. */

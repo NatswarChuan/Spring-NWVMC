@@ -49,6 +49,15 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
     return entityClass;
   }
 
+  /**
+   * Returns the dynamic proxy controller interface class.
+   *
+   * @return controller interface class
+   */
+  public Class<?> getControllerInterface() {
+    return controllerInterface;
+  }
+
   /** {@inheritDoc} */
   @Override
   public Object invoke(final Object proxy, final Method method, final Object[] args)
@@ -176,13 +185,17 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
       if (Objects.nonNull(defaultOverride)) {
         return (R)
             ControllerProxyEscapeUtil.dispatchDefaultOverride(
-                request.getProxy(), defaultOverride, request.getArgs(), deps);
+                io.github.natswarchuan.core.proxy.dto.ProxyRouteDispatchContextDto.builder()
+                    .proxy(request.getProxy()).method(defaultOverride)
+                    .args(request.getArgs()).deps(deps).build());
       }
       if (EscapeHatchResolutionUtil.shouldRouteAsSpecialRoute(
           controllerInterface, request.getMethod())) {
         return (R)
             ControllerProxySpecialRouteUtil.tryDispatchSpecialRoute(
-                entityClass, request.getMethod(), request.getArgs(), deps);
+                io.github.natswarchuan.core.proxy.dto.ProxyRouteDispatchContextDto.builder()
+                    .entityClass(entityClass).method(request.getMethod())
+                    .args(request.getArgs()).deps(deps).build());
       }
       if (Objects.nonNull(
           EscapeHatchResolutionUtil.resolveActiveServiceOverride(

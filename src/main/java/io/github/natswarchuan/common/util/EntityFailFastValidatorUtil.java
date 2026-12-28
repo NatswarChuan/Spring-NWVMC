@@ -7,6 +7,7 @@ import io.github.natswarchuan.core.annotation.CustomQuery;
 import io.github.natswarchuan.core.annotation.HumanPolicy;
 import io.github.natswarchuan.core.annotation.MultiTenant;
 import io.github.natswarchuan.core.annotation.StateMachine;
+import io.github.natswarchuan.core.util.ControllerEndpointTypoValidatorUtil;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.module.security.util.DatabaseRbacFailFastValidatorUtil;
 import java.lang.reflect.Field;
@@ -38,6 +39,7 @@ public final class EntityFailFastValidatorUtil {
     if (Objects.isNull(controllerInterface)) {
       return;
     }
+    ControllerEndpointTypoValidatorUtil.validateEndpointTokens(controllerInterface);
     for (final Method method : controllerInterface.getDeclaredMethods()) {
       validateCustomQueryMethod(controllerInterface, method);
     }
@@ -127,6 +129,8 @@ public final class EntityFailFastValidatorUtil {
       return;
     }
     validateMultiTenantAnnotation(entityClass);
+    EntitySecurityFieldFailFastUtil.validateEntitySecurityOwnerField(entityClass);
+    EntitySecurityFieldFailFastUtil.validateAutoSlugAndFieldSecurity(entityClass);
     validateHumanPolicyAnnotation(entityClass);
     validateStateMachineAnnotations(entityClass);
     ComputedFieldFailFastUtil.validateComputedFieldsInHierarchy(entityClass);

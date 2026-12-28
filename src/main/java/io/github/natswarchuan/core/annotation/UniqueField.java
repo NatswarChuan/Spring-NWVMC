@@ -12,7 +12,6 @@ import java.lang.annotation.Target;
  * <p>The framework automatically queries and enforces uniqueness constraints prior to executing
  * {@code POST}, {@code PUT}, and {@code PATCH} operations, returning {@code HTTP 409 Conflict} upon collisions.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-02
  */

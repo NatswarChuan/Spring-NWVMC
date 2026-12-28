@@ -53,7 +53,7 @@ class I18nConfigTest {
 
     // French
     final String frMsg = helper.getMessageForLocale("error.validation.failed", emptyArgs, Locale.FRENCH);
-    assertThat(frMsg).isEqualTo("La validation des données d'entrée a échoué");
+    assertThat(frMsg).isEqualTo("La validation des donn\u00e9es d\u2019entr\u00e9e a \u00e9chou\u00e9");
 
     // German
     final String deMsg = helper.getMessageForLocale("error.validation.failed", emptyArgs, Locale.GERMAN);

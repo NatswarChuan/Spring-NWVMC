@@ -2,6 +2,10 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.DiagnosticsFailFastConstant;
+import io.github.natswarchuan.common.constant.ReflectionCacheConstant;
+import io.github.natswarchuan.common.dto.ReflectionTypeResolutionDto;
+import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.module.lock.constant.DistributedLockConstant;
 import io.github.natswarchuan.module.lock.util.DistributedLockSpelCacheUtil;
 import java.lang.reflect.Method;
@@ -27,6 +31,16 @@ public final class SpelExpressionEvaluationUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
+  /** Enables or disables fail-fast exception throwing when {@code -parameters} metadata is absent. */
+  public static void setFailFastMissingParameters(final boolean enabled) {
+    ReflectionCacheConstant.SPEL_FAIL_FAST_MISSING_PARAMETERS.set(enabled);
+  }
+
+  /** Returns whether fail-fast missing {@code -parameters} enforcement is currently active. */
+  public static boolean isFailFastMissingParameters() {
+    return ReflectionCacheConstant.SPEL_FAIL_FAST_MISSING_PARAMETERS.get();
+  }
+
   /**
    * Evaluates a SpEL key expression against method parameter bindings using cached read-only AST.
    *
@@ -43,7 +57,9 @@ public final class SpelExpressionEvaluationUtil {
     if (!rawKey.contains(CommonConstant.HASH_SYMBOL)) {
       return rawKey;
     }
-    final String[] paramNames = resolveParameterNames(method);
+    final String[] paramNames =
+        resolveParameterNames(
+            method, rawKey, ReflectionCacheConstant.SPEL_FAIL_FAST_MISSING_PARAMETERS.get());
     return evaluateSpelExpression(rawKey, paramNames, args);
   }
 
@@ -54,6 +70,12 @@ public final class SpelExpressionEvaluationUtil {
    * @return parameter name array
    */
   public static String[] resolveParameterNames(final Method method) {
+    return resolveParameterNames(method, CommonConstant.EMPTY_STRING, false);
+  }
+
+  /** Resolves parameter names and optionally fails fast when {@code -parameters} is missing. */
+  public static String[] resolveParameterNames(
+      final Method method, final String rawKey, final boolean failFast) {
     if (Objects.isNull(method)) {
       return new String[CommonConstant.ZERO];
     }
@@ -62,14 +84,34 @@ public final class SpelExpressionEvaluationUtil {
     boolean missingNamesWarned = false;
     for (int i = CommonConstant.ZERO; i < params.length; i = i + CommonConstant.ONE) {
       if (!params[i].isNamePresent()) {
-        if (!missingNamesWarned) {
-          log.warn(BridgeConstant.LOG_SPEL_MISSING_PARAM_NAMES, method.getName());
-          missingNamesWarned = true;
-        }
+        assertFailFastParamName(method, rawKey, failFast);
+        missingNamesWarned = warnMissingParamNameOnce(method, missingNamesWarned);
       }
       names[i] = params[i].getName();
     }
     return names;
+  }
+
+  /** Throws when fail-fast mode rejects missing {@code -parameters} metadata. */
+  public static void assertFailFastParamName(
+      final Method method, final String rawKey, final boolean failFast) {
+    if (!failFast) {
+      return;
+    }
+    throw new InvalidConfigurationException(
+        DiagnosticsFailFastConstant.ERR_SPEL_MISSING_PARAMETERS,
+        String.format(
+            DiagnosticsFailFastConstant.MSG_SPEL_MISSING_PARAMETERS, method.getName(), rawKey));
+  }
+
+  /** Emits a single warning per method when parameter debug names are absent. */
+  public static boolean warnMissingParamNameOnce(
+      final Method method, final boolean alreadyWarned) {
+    if (alreadyWarned) {
+      return true;
+    }
+    log.warn(BridgeConstant.LOG_SPEL_MISSING_PARAM_NAMES, method.getName());
+    return true;
   }
 
   /**
@@ -166,25 +208,26 @@ public final class SpelExpressionEvaluationUtil {
     final Method setVariableMethod =
         ReflectionMetadataCacheUtil.resolveMethod(
             contextClass, CommonConstant.STR_SET_VARIABLE, String.class, Object.class);
-    bindContextVariables(context, setVariableMethod, paramNames, args);
+    bindContextVariables(
+        ReflectionTypeResolutionDto.builder()
+            .context(context)
+            .setVariableMethod(setVariableMethod)
+            .paramNames(paramNames)
+            .args(args)
+            .build());
     return context;
   }
 
   /**
    * Binds parameter names and values onto the evaluation context safely.
    *
-   * @param context target EvaluationContext
-   * @param setVariableMethod cached setVariable method
-   * @param paramNames parameter names array
-   * @param args invocation arguments array
+   * @param ctx binding context holding evaluation context, setter method, names, and arguments
    * @throws Exception if binding fails
    */
-  public static void bindContextVariables(
-      final Object context,
-      final Method setVariableMethod,
-      final String[] paramNames,
-      final Object[] args)
+  public static void bindContextVariables(final ReflectionTypeResolutionDto ctx)
       throws Exception {
+    final String[] paramNames = ctx.getParamNames();
+    final Object[] args = ctx.getArgs();
     if (Objects.isNull(paramNames)) {
       return;
     }
@@ -193,7 +236,7 @@ public final class SpelExpressionEvaluationUtil {
     }
     final int limit = Math.min(paramNames.length, args.length);
     for (int i = CommonConstant.ZERO; i < limit; i = i + CommonConstant.ONE) {
-      setVariableMethod.invoke(context, paramNames[i], args[i]);
+      ctx.getSetVariableMethod().invoke(ctx.getContext(), paramNames[i], args[i]);
     }
   }
 }

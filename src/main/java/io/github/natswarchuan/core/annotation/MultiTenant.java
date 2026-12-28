@@ -11,7 +11,6 @@ import java.lang.annotation.Target;
  * Marks an entity as a multi-tenant resource, enabling automatic tenant-aware query filtering
  * and injection across all dynamic controller proxies.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

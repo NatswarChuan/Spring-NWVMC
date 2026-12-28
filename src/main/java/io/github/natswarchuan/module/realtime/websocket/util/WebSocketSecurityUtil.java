@@ -123,14 +123,19 @@ public final class WebSocketSecurityUtil {
     if (SecurityRuntimeBridge.isAuthenticated()) {
       return true;
     }
-    final String token = extractHandshakeJwt(request);
-    if (Objects.isNull(token)) {
+    final String headerToken = extractBearerFromUpgradeHeaders(request);
+    if (Objects.nonNull(headerToken)) {
+      return jwtHelper.validateToken(headerToken);
+    }
+    final String queryToken = extractTokenFromUpgradeQuery(request);
+    if (Objects.isNull(queryToken)) {
       return false;
     }
-    if (Objects.isNull(jwtHelper)) {
+    if (!sec.isWebsocketAllowQueryToken()) {
+      log.warn(WebSocketStompConstant.LOG_WARN_WS_QUERY_TOKEN_REJECTED);
       return false;
     }
-    return jwtHelper.validateToken(token);
+    return jwtHelper.validateToken(queryToken);
   }
 
   /**

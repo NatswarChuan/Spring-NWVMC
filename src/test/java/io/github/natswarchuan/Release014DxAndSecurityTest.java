@@ -16,6 +16,7 @@ import io.github.natswarchuan.common.util.OriginPatternUtil;
 import io.github.natswarchuan.common.util.StringDistanceUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.bridge.FrameworkConstructorResolverBridge;
+import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.core.controller.CustomContainerErrorController;
 import io.github.natswarchuan.core.customsql.helper.CustomSqlExecutionHelper;
 import io.github.natswarchuan.filter.RateLimitingFilter;
@@ -204,13 +205,15 @@ class Release014DxAndSecurityTest {
     final Constructor<?>[] rateCtors =
         FrameworkConstructorResolverBridge.selectCandidateConstructors(RateLimitingFilter.class);
     assertThat(rateCtors).hasSize(1);
-    assertThat(rateCtors[0].getParameterCount()).isEqualTo(2);
+    assertThat(rateCtors[0].getParameterCount()).isEqualTo(3);
     assertThat(rateCtors[0].getParameterTypes()[1]).isEqualTo(ControllerToApiProperties.class);
+    assertThat(rateCtors[0].getParameterTypes()[2]).isEqualTo(MessageHelper.class);
 
     final Constructor<?>[] msgCtors =
         FrameworkConstructorResolverBridge.selectCandidateConstructors(MessageHelper.class);
     assertThat(msgCtors).hasSize(1);
-    assertThat(msgCtors[0].getParameterCount()).isEqualTo(0);
+    assertThat(msgCtors[0].getParameterCount()).isEqualTo(1);
+    assertThat(msgCtors[0].getParameterTypes()[0]).isEqualTo(RuntimeContext.class);
 
     assertThat(FrameworkConstructorResolverBridge.selectCandidateConstructors(String.class))
         .isNull();

@@ -247,17 +247,35 @@ public final class ZodAndClientGeneratorUtil {
   /** Resolves explicit custom path, annotation path, or default entity REST path. */
   public static String resolveClientBasePath(
       final Class<?> entityClass, final String customBasePath) {
-    if (Objects.nonNull(customBasePath)) {
-      if (!customBasePath.isBlank()) {
-        return customBasePath.trim();
-      }
+    final String trimmedCustom = trimIfNonBlank(customBasePath);
+    if (Objects.nonNull(trimmedCustom)) {
+      return trimmedCustom;
     }
-    final AutoRestController annotation = entityClass.getAnnotation(AutoRestController.class);
-    if (Objects.nonNull(annotation)) {
-      if (!annotation.path().isBlank()) {
-        return annotation.path().trim();
-      }
+    final String annotatedPath = resolveAnnotationBasePath(entityClass);
+    if (Objects.nonNull(annotatedPath)) {
+      return annotatedPath;
     }
     return NamingConventionUtil.buildRestEndpointPath(entityClass.getSimpleName());
+  }
+
+  /** Extracts trimmed non-blank path declared on {@link AutoRestController}, or {@code null}. */
+  public static String resolveAnnotationBasePath(final Class<?> entityClass) {
+    final AutoRestController annotation = entityClass.getAnnotation(AutoRestController.class);
+    if (Objects.isNull(annotation)) {
+      return null;
+    }
+    return trimIfNonBlank(annotation.path());
+  }
+
+  /** Returns trimmed value when non-null and non-blank, otherwise {@code null}. */
+  public static String trimIfNonBlank(final String value) {
+    if (Objects.isNull(value)) {
+      return null;
+    }
+    final String trimmed = value.trim();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    return trimmed;
   }
 }

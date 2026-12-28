@@ -13,6 +13,7 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.FileStorageProperties;
 import io.github.natswarchuan.config.resolver.AutoVariableMethodArgumentResolver;
 import io.github.natswarchuan.core.annotation.AutoRestController;
+import io.github.natswarchuan.core.bridge.dto.BridgeWiringContextDto;
 import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
 import io.github.natswarchuan.module.storage.controller.FileStorageController;
 import java.beans.Introspector;
@@ -34,7 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 public final class PureJavaWebMvcBootstrapBridge {
 
   private PureJavaWebMvcBootstrapBridge() {
-    // Utility bridge helper - prevent instantiation
+    throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
   /** Pre-pends pure Java resolvers and handlers into RequestMappingHandlerAdapter. */
@@ -103,12 +104,13 @@ public final class PureJavaWebMvcBootstrapBridge {
         .invoke(adapter, merged);
   }
 
-  /** Backward-compatible 4-arg helper delegating with default resolver properties. */
-  public static void prependAdapterArgumentResolvers(
-      final Class<?> adapterClass, final Object adapter, final ObjectMapper om, final Object val)
+  /** Backward-compatible context helper delegating with default resolver properties. */
+  public static void prependAdapterArgumentResolvers(final BridgeWiringContextDto ctx)
       throws Exception {
     prependAdapterArgumentResolversWithProps(
-        adapterClass, adapter, buildArgumentResolvers(om, val, null));
+        ctx.getPrimaryClass(),
+        ctx.getTarget(),
+        buildArgumentResolvers(ctx.getObjectMapper(), ctx.getTertiary(), null));
   }
 
   /**

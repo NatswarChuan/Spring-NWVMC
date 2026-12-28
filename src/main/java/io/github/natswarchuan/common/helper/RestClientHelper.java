@@ -109,7 +109,7 @@ public final class RestClientHelper {
    * Checks whether an HTTP status code is in the 2xx success range.
    *
    * @param statusCode HTTP status code
-   * @return true if 200 <= statusCode < 300
+   * @return true if {@code 200 <= statusCode < 300}
    */
   public boolean isSuccessStatusCode(final int statusCode) {
     if (statusCode < StandardHttpStatus.OK.value()) {

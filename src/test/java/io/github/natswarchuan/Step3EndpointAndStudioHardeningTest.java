@@ -17,6 +17,7 @@ import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import io.github.natswarchuan.exception.UnauthorizedBusinessException;
 import io.github.natswarchuan.filter.TraceIdFilter;
+import io.github.natswarchuan.fixture.SampleStep3PublicBroadcastFixture;
 import io.github.natswarchuan.fixture.SampleStep3RecordingStompTemplate;
 import io.github.natswarchuan.fixture.SampleStep3RecordingWebhookTransport;
 import io.github.natswarchuan.fixture.SampleStep3SecuredFixture;
@@ -87,27 +88,16 @@ public class Step3EndpointAndStudioHardeningTest {
     props.getStudio().setDemoTokenEndpointEnabled(false);
     SecurityContextHolderBridge.clearContext();
 
-    final TimeTravelDynamicApiController timeTravel =
-        new TimeTravelDynamicApiController(null, props);
-    assertThatThrownBy(
-            () ->
-                timeTravel.getHistoricalSnapshot(
-                    "SampleStep3SecuredFixture", UuidUtil.generateUuidV7(), null))
+    final TimeTravelDynamicApiController timeTravel = new TimeTravelDynamicApiController(null, props);
+    assertThatThrownBy(() -> timeTravel.getHistoricalSnapshot("SampleStep3SecuredFixture", UuidUtil.generateUuidV7(), null))
         .isInstanceOf(UnauthorizedBusinessException.class);
-
     final MultiDatabaseHealthCheckController dbHealth =
         new MultiDatabaseHealthCheckController(new MultiPlatformDataSourceRegistryHelper(), props);
-    assertThatThrownBy(dbHealth::getDatabaseClustersHealth)
-        .isInstanceOf(UnauthorizedBusinessException.class);
-
-    final TraceContextSystemApiController traceController =
-        new TraceContextSystemApiController(props);
-    assertThatThrownBy(traceController::getActiveTraceContext)
-        .isInstanceOf(UnauthorizedBusinessException.class);
-
+    assertThatThrownBy(dbHealth::getDatabaseClustersHealth).isInstanceOf(UnauthorizedBusinessException.class);
+    final TraceContextSystemApiController traceController = new TraceContextSystemApiController(props);
+    assertThatThrownBy(traceController::getActiveTraceContext).isInstanceOf(UnauthorizedBusinessException.class);
     final FileStorageController storageController = new FileStorageController(null, props);
-    assertThatThrownBy(() -> storageController.fileExists("sample.txt"))
-        .isInstanceOf(UnauthorizedBusinessException.class);
+    assertThatThrownBy(() -> storageController.fileExists("sample.txt")).isInstanceOf(UnauthorizedBusinessException.class);
   }
 
   @Test
@@ -151,13 +141,24 @@ public class Step3EndpointAndStudioHardeningTest {
             .build();
     listener.onEntityCreated(
         new EntityCreatedEvent<>(entity, SampleStep3SecuredFixture.class, "trace-ws-1"));
+    assertThat(stomp.payloads).isEmpty();
+
+    final SampleStep3PublicBroadcastFixture publicEntity =
+        SampleStep3PublicBroadcastFixture.builder()
+            .id(UuidUtil.generateUuidV7())
+            .plainTitle("Public Item")
+            .internalSecret("TOP_SECRET_COST")
+            .build();
+    listener.onEntityCreated(
+        new EntityCreatedEvent<>(
+            publicEntity, SampleStep3PublicBroadcastFixture.class, "trace-ws-2"));
 
     assertThat(stomp.payloads).hasSize(1);
-    final SampleStep3SecuredFixture broadcastCopy =
-        (SampleStep3SecuredFixture) stomp.payloads.get(0);
+    final SampleStep3PublicBroadcastFixture broadcastCopy =
+        (SampleStep3PublicBroadcastFixture) stomp.payloads.get(0);
     assertThat(broadcastCopy.getPlainTitle()).isEqualTo("Public Item");
     assertThat(broadcastCopy.getInternalSecret()).isEqualTo("******");
-    assertThat(entity.getInternalSecret()).isEqualTo("TOP_SECRET_COST");
+    assertThat(publicEntity.getInternalSecret()).isEqualTo("TOP_SECRET_COST");
   }
 
   @Test
@@ -286,7 +287,7 @@ public class Step3EndpointAndStudioHardeningTest {
     assertThat(html).contains("<input id=\"jwtTokenInput\" type=\"text\" dir=\"ltr\"");
     assertThat(html).contains("<input id=\"testInput\" type=\"text\" dir=\"ltr\"");
     assertThat(html).contains("<textarea id=\"testBody\" dir=\"ltr\"");
-    assertThat(html).contains("<pre id=\"testOutput\" dir=\"ltr\">");
+    assertThat(html).contains("<pre id=\"testOutput\" dir=\"auto\" aria-live=\"polite\">");
     assertThat(html).contains("code{direction:ltr;unicode-bidi:isolate;}");
   }
 }

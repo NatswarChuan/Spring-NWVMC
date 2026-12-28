@@ -46,19 +46,7 @@ public class RestClientConfig {
       final Object builder = builderFactoryMethod.invoke(null);
       final Class<?> builderClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REST_CLIENT_BUILDER);
-      final Method defaultHeaderMethod = ReflectionMetadataCacheUtil.resolveMethod(
-          builderClass, CommonConstant.STR_DEFAULT_HEADER, String.class, String[].class);
-      defaultHeaderMethod.invoke(
-          builder,
-          HttpHeaderConstant.HEADER_CONTENT_TYPE,
-          (Object) new String[]{StandardMediaTypeConstant.APPLICATION_JSON}
-      );
-      defaultHeaderMethod.invoke(
-          builder,
-          HttpHeaderConstant.HEADER_ACCEPT,
-          (Object) new String[]{StandardMediaTypeConstant.APPLICATION_JSON}
-      );
-
+      applyDefaultJsonHeaders(builderClass, builder);
       final Class<?> interceptorInterface = ReflectionMetadataCacheUtil.resolveClass(
           BridgeConstant.CLASS_CLIENT_HTTP_REQUEST_INTERCEPTOR);
       final Object interceptorProxy = Proxy.newProxyInstance(
@@ -77,6 +65,21 @@ public class RestClientConfig {
       throw new InvalidConfigurationException(
           SecurityConstant.ERR_INVALID_CONFIGURATION, ex.getMessage());
     }
+  }
+
+  /** Registers default JSON Content-Type and Accept headers on a RestClient builder. */
+  public void applyDefaultJsonHeaders(final Class<?> builderClass, final Object builder)
+      throws Exception {
+    final Method defaultHeaderMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        builderClass, CommonConstant.STR_DEFAULT_HEADER, String.class, String[].class);
+    defaultHeaderMethod.invoke(
+        builder,
+        HttpHeaderConstant.HEADER_CONTENT_TYPE,
+        (Object) new String[]{StandardMediaTypeConstant.APPLICATION_JSON});
+    defaultHeaderMethod.invoke(
+        builder,
+        HttpHeaderConstant.HEADER_ACCEPT,
+        (Object) new String[]{StandardMediaTypeConstant.APPLICATION_JSON});
   }
 
   /**
@@ -103,17 +106,17 @@ public class RestClientConfig {
       return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
           proxy, CommonConstant.STR_INTERCEPT, methodName);
     }
-    if (Objects.equals(methodName, CommonConstant.STR_INTERCEPT)) {
-      if (Objects.isNull(args)) {
-        return null;
-      }
-      if (args.length < CommonConstant.THREE) {
-        return null;
-      }
-      return interceptAndPropagateTraceId(
-          args[CommonConstant.ZERO], args[CommonConstant.ONE], args[CommonConstant.TWO]);
+    if (!Objects.equals(methodName, CommonConstant.STR_INTERCEPT)) {
+      return null;
     }
-    return null;
+    if (Objects.isNull(args)) {
+      return null;
+    }
+    if (args.length < CommonConstant.THREE) {
+      return null;
+    }
+    return interceptAndPropagateTraceId(
+        args[CommonConstant.ZERO], args[CommonConstant.ONE], args[CommonConstant.TWO]);
   }
 
   /**

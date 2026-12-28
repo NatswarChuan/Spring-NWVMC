@@ -74,7 +74,13 @@ public final class DevStudioHeadUtil {
         .replace(DevStudioHtmlMarkupConstant.RAW_NEWLINE, DevStudioHtmlMarkupConstant.ESC_NEWLINE)
         .replace(DevStudioHtmlMarkupConstant.RAW_LT, DevStudioHtmlMarkupConstant.ESC_JS_LT)
         .replace(DevStudioHtmlMarkupConstant.RAW_GT, DevStudioHtmlMarkupConstant.ESC_JS_GT)
-        .replace(DevStudioHtmlMarkupConstant.RAW_AMP, DevStudioHtmlMarkupConstant.ESC_JS_AMP);
+        .replace(DevStudioHtmlMarkupConstant.RAW_AMP, DevStudioHtmlMarkupConstant.ESC_JS_AMP)
+        .replace(
+            DevStudioHtmlMarkupConstant.RAW_LINE_SEPARATOR,
+            DevStudioHtmlMarkupConstant.ESC_LINE_SEPARATOR)
+        .replace(
+            DevStudioHtmlMarkupConstant.RAW_PARAGRAPH_SEPARATOR,
+            DevStudioHtmlMarkupConstant.ESC_PARAGRAPH_SEPARATOR);
   }
 
   /**

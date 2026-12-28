@@ -14,7 +14,6 @@ import java.lang.annotation.Target;
  * <p>Supports granular endpoint enabling/disabling via {@link #enabledEndpoints()} and
  * {@link #disabledEndpoints()} (e.g. disable "delete", "batchDelete" or "streamEvents").
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-02
  */

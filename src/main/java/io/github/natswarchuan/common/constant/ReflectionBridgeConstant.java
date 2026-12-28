@@ -117,6 +117,12 @@ public final class ReflectionBridgeConstant {
   /** Method name on BindingResult reading FieldError list. */
   public static final String METHOD_GET_FIELD_ERRORS = "getFieldErrors";
 
+  /** Method name on BindingResult reading class-level global ObjectError list. */
+  public static final String METHOD_GET_GLOBAL_ERRORS = "getGlobalErrors";
+
+  /** Method name on ObjectError reading target object name. */
+  public static final String METHOD_GET_OBJECT_NAME = "getObjectName";
+
   /** Method name on FieldError reading invalid field name. */
   public static final String METHOD_GET_FIELD = "getField";
 

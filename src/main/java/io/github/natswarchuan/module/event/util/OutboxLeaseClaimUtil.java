@@ -42,6 +42,7 @@ public final class OutboxLeaseClaimUtil {
         .setParameter(CommonConstant.STR_NOW, now)
         .setParameter(CommonConstant.STR_PROCESSING_STATUS, EventConstant.OUTBOX_STATUS_PROCESSING)
         .setParameter(CommonConstant.STR_STALE_CUTOFF, staleCutoff)
+        .setParameter(EventConstant.PARAM_PUBLISHED_STATUS, EventConstant.OUTBOX_STATUS_PUBLISHED)
         .setMaxResults(EventConstant.OUTBOX_POLL_BATCH_SIZE)
         .getResultList();
   }
@@ -109,5 +110,58 @@ public final class OutboxLeaseClaimUtil {
             .setParameter(CommonConstant.STR_STALE_CUTOFF, staleCutoff)
             .executeUpdate();
     return updated > CommonConstant.ZERO;
+  }
+
+  /** Executes a fenced Phase-3 update verifying {@code expectedWorkerId} still owns the lease. */
+  public static boolean finishWithFencedLease(
+      final EntityManager entityManager,
+      final OutboxEvent record,
+      final String expectedWorkerId) {
+    if (Objects.isNull(record)) {
+      return false;
+    }
+    if (Objects.isNull(record.getId())) {
+      entityManager.merge(record);
+      return true;
+    }
+    if (Objects.isNull(expectedWorkerId)) {
+      entityManager.merge(record);
+      return true;
+    }
+    final int updated =
+        entityManager
+            .createQuery(EventConstant.JPQL_FINISH_OUTBOX_WITH_LEASE)
+            .setParameter(CommonConstant.FIELD_STATUS, record.getStatus())
+            .setParameter(EventConstant.PARAM_RETRY_COUNT, record.getRetryCount())
+            .setParameter(EventConstant.PARAM_NEXT_RETRY_AT, record.getNextRetryAt())
+            .setParameter(EventConstant.PARAM_ERROR_MESSAGE, record.getErrorMessage())
+            .setParameter(CommonConstant.FIELD_ID, record.getId())
+            .setParameter(CommonConstant.STR_LOCKED_BY, expectedWorkerId)
+            .executeUpdate();
+    return updated > CommonConstant.ZERO;
+  }
+
+  /** Captures worker lease ownership identifiers prior to Phase-2 clearing. */
+  public static java.util.Map<java.util.UUID, String> captureLeaseOwners(
+      final List<OutboxEvent> claimedBatch) {
+    final java.util.Map<java.util.UUID, String> owners = new java.util.HashMap<>();
+    for (final OutboxEvent record : claimedBatch) {
+      if (Objects.nonNull(record.getId())) {
+        owners.put(record.getId(), record.getLockedBy());
+      }
+    }
+    return owners;
+  }
+
+  /** Reads expected lease owner ID safely when map or entity ID is absent. */
+  public static String readExpectedOwner(
+      final java.util.Map<java.util.UUID, String> leaseOwners, final OutboxEvent record) {
+    if (Objects.isNull(leaseOwners)) {
+      return null;
+    }
+    if (Objects.isNull(record.getId())) {
+      return null;
+    }
+    return leaseOwners.get(record.getId());
   }
 }

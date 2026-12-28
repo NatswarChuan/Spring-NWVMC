@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.datasource.annotation.TargetDataSource;
+import io.github.natswarchuan.module.datasource.annotation.TargetDatabasePlatform;
 import io.github.natswarchuan.module.datasource.constant.DataSourceConstant;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
@@ -54,6 +55,14 @@ public final class DataSourceRoutingResolverHelper {
     if (Objects.nonNull(methodAnnotation)) {
       return methodAnnotation.value();
     }
+    final TargetDatabasePlatform platformMethod = method.getAnnotation(TargetDatabasePlatform.class);
+    if (Objects.nonNull(platformMethod)) {
+      return platformMethod.cluster();
+    }
+    final String classCluster = resolveClassPlatformCluster(method.getDeclaringClass());
+    if (Objects.nonNull(classCluster)) {
+      return classCluster;
+    }
     for (final Annotation annotation : method.getAnnotations()) {
       final String resolved = resolveTransactionalDataSourceKey(annotation);
       if (Objects.nonNull(resolved)) {
@@ -61,6 +70,19 @@ public final class DataSourceRoutingResolverHelper {
       }
     }
     return null;
+  }
+
+  /** Resolves class-level {@link TargetDatabasePlatform#cluster()} when declared. */
+  public String resolveClassPlatformCluster(final Class<?> declaringClass) {
+    if (Objects.isNull(declaringClass)) {
+      return null;
+    }
+    final TargetDatabasePlatform platformClass =
+        declaringClass.getAnnotation(TargetDatabasePlatform.class);
+    if (Objects.isNull(platformClass)) {
+      return null;
+    }
+    return platformClass.cluster();
   }
 
   /**

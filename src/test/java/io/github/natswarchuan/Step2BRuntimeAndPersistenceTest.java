@@ -11,6 +11,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.RateLimitConstant;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
+import io.github.natswarchuan.common.dto.CriteriaOpContextDto;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.JsonPatchOperationDto;
 import io.github.natswarchuan.common.util.CriteriaExtendedTypeUtil;
@@ -83,9 +84,15 @@ public class Step2BRuntimeAndPersistenceTest {
     final SseEmitter emitterThree = new SseEmitter(CommonConstant.MILLIS_PER_SECOND);
     final ConcurrentMap<String, CopyOnWriteArrayList<Object>> map = new ConcurrentHashMap<>();
 
-    SseChannelRegistryUtil.addEmitterAtomically(map, "tenantA:Product", emitterOne, CommonConstant.TWO);
-    SseChannelRegistryUtil.addEmitterAtomically(map, "tenantA:Product", emitterTwo, CommonConstant.TWO);
-    SseChannelRegistryUtil.addEmitterAtomically(map, "tenantA:Product", emitterThree, CommonConstant.TWO);
+    SseChannelRegistryUtil.addEmitterAtomically(
+        io.github.natswarchuan.module.realtime.dto.SseEmitterRegistrationDto.builder()
+            .emitterMap(map).channelKey("tenantA:Product").emitter(emitterOne).maxPerEntity(CommonConstant.TWO).build());
+    SseChannelRegistryUtil.addEmitterAtomically(
+        io.github.natswarchuan.module.realtime.dto.SseEmitterRegistrationDto.builder()
+            .emitterMap(map).channelKey("tenantA:Product").emitter(emitterTwo).maxPerEntity(CommonConstant.TWO).build());
+    SseChannelRegistryUtil.addEmitterAtomically(
+        io.github.natswarchuan.module.realtime.dto.SseEmitterRegistrationDto.builder()
+            .emitterMap(map).channelKey("tenantA:Product").emitter(emitterThree).maxPerEntity(CommonConstant.TWO).build());
 
     assertThat(map.get("tenantA:Product")).containsExactly(emitterTwo, emitterThree);
     helper.removeEmitterByChannelKey("tenantA:Product", emitterTwo);
@@ -94,7 +101,7 @@ public class Step2BRuntimeAndPersistenceTest {
 
   @Test
   @DisplayName("Rate limit partition ignores untrusted XFF and unauthenticated X-API-Key")
-  public void rateLimitPartition_IgnoresUntrustedXffAndHonorsApiKey() {
+  public void rateLimitPartition_IgnoresUntrustedXffAndUnauthenticatedApiKey() {
     final DynamicHttpRequest request = mock(DynamicHttpRequest.class);
     when(request.getRemoteAddr()).thenReturn("10.1.2.3");
     when(request.getHeader(HttpHeaderConstant.HEADER_FORWARDED_FOR)).thenReturn("203.0.113.9");
@@ -196,7 +203,12 @@ public class Step2BRuntimeAndPersistenceTest {
     when(cb.disjunction()).thenReturn(disjunction);
     assertThat(
             CriteriaExtendedTypeUtil.buildMembershipPredicate(
-                cb, path, Collections.emptyList(), false))
+                CriteriaOpContextDto.builder()
+                    .criteriaBuilder(cb)
+                    .path(path)
+                    .values(Collections.emptyList())
+                    .negated(false)
+                    .build()))
         .isSameAs(disjunction);
   }
 
@@ -240,7 +252,13 @@ public class Step2BRuntimeAndPersistenceTest {
             .sortDirection(CommonConstant.SORT_DESC)
             .build();
     final List<Order> orders =
-        CriteriaQueryDeterministicOrderUtil.buildOrderListWithIdTieBreaker(cb, root, req, primary);
+        CriteriaQueryDeterministicOrderUtil.buildOrderListWithIdTieBreaker(
+            CriteriaOpContextDto.builder()
+                .criteriaBuilder(cb)
+                .root(root)
+                .queryRequest(req)
+                .primaryOrder(primary)
+                .build());
     assertThat(orders).containsExactly(primary, tieBreaker);
   }
 }

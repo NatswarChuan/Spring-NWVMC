@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.bridge.dto.BridgeWiringContextDto;
 import io.github.natswarchuan.core.bridge.handler.TransactionCallbackHandler;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.Constructor;
@@ -56,13 +57,19 @@ public final class TransactionRuntimeBridge {
     return executeViaTransactionTemplate(txTemplate, callback);
   }
 
+  /** Looks up an existing {@code transactionTemplate} bean if registered in context. */
+  public static Object findExistingTemplateBean(final RuntimeContext context) {
+    if (!context.containsBean(CommonConstant.STR_TRANSACTION_TEMPLATE)) {
+      return null;
+    }
+    return context.getBean(CommonConstant.STR_TRANSACTION_TEMPLATE);
+  }
+
   /** Resolves {@code transactionTemplate} or creates one from {@code PlatformTransactionManager}. */
   public static Object resolveOrCreateDefaultTemplate(final RuntimeContext context) {
-    if (context.containsBean(CommonConstant.STR_TRANSACTION_TEMPLATE)) {
-      final Object existing = context.getBean(CommonConstant.STR_TRANSACTION_TEMPLATE);
-      if (Objects.nonNull(existing)) {
-        return existing;
-      }
+    final Object existing = findExistingTemplateBean(context);
+    if (Objects.nonNull(existing)) {
+      return existing;
     }
     final Class<?> ptmClass =
         ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_PLATFORM_TRANSACTION_MANAGER);
@@ -107,9 +114,14 @@ public final class TransactionRuntimeBridge {
       final TransactionCallback<T> callback
   ) throws Throwable {
     Objects.requireNonNull(callback, CommonConstant.STR_TRANSACTION_CALLBACK_CANNOT_BE_NULL);
+    if (Objects.isNull(context)) {
+      return callback.doInTransaction();
+    }
     final Object requiresNewTemplate = createRequiresNewTemplate(context);
     if (Objects.isNull(requiresNewTemplate)) {
-      return callback.doInTransaction();
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION,
+          CommonConstant.STR_TRANSACTION_TEMPLATE_REFLECTION_FAIL);
     }
     return executeViaTransactionTemplate(requiresNewTemplate, callback);
   }
@@ -207,45 +219,48 @@ public final class TransactionRuntimeBridge {
     if (Objects.isNull(executeMethod)) {
       return callback.doInTransaction();
     }
-    return invokeTemplateWithProxy(txTemplate, executeMethod, callbackInterface, callback);
+    return invokeTemplateWithProxy(
+        BridgeWiringContextDto.builder()
+            .target(txTemplate)
+            .method(executeMethod)
+            .primaryClass(callbackInterface)
+            .callback(callback)
+            .build());
   }
 
   /**
    * Creates a dynamic {@code TransactionCallback} proxy and executes it against the host template.
    *
    * @param <T> result type
-   * @param txTemplate host transaction template
-   * @param executeMethod resolved {@code execute} method handle
-   * @param callbackInterface host {@code TransactionCallback} interface class
-   * @param callback framework transactional callback
+   * @param ctx wiring descriptor carrying template, executeMethod, callbackInterface, and callback
    * @return transaction execution result
    * @throws Throwable when underlying execution fails
    */
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
-  public static <T> T invokeTemplateWithProxy(
-      final Object txTemplate,
-      final Method executeMethod,
-      final Class<?> callbackInterface,
-      final TransactionCallback<T> callback
-  ) throws Throwable {
+  public static <T> T invokeTemplateWithProxy(final BridgeWiringContextDto ctx) throws Throwable {
+    final Class<?> callbackInterface = ctx.getPrimaryClass();
     try {
       final Object callbackProxy = Proxy.newProxyInstance(
           callbackInterface.getClassLoader(),
           new Class<?>[] {callbackInterface},
-          new TransactionCallbackHandler<>(callback)
+          new TransactionCallbackHandler<>((TransactionCallback<T>) ctx.getCallback())
       );
-      return (T) executeMethod.invoke(txTemplate, callbackProxy);
+      return (T) ctx.getMethod().invoke(ctx.getTarget(), callbackProxy);
     } catch (final InvocationTargetException invocationEx) {
       if (Objects.nonNull(invocationEx.getTargetException())) {
         throw invocationEx.getTargetException();
       }
       throw invocationEx;
+    } catch (final io.github.natswarchuan.exception.BaseBusinessException businessEx) {
+      throw businessEx;
     } catch (final Exception ex) {
-      log.debug(
+      log.error(
           CommonConstant.STR_TRANSACTION_TEMPLATE_REFLECTION_FAIL,
           SpringRuntimeBridge.extractThrowableMessage(ex)
       );
-      return callback.doInTransaction();
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION,
+          CommonConstant.STR_TRANSACTION_TEMPLATE_REFLECTION_FAIL);
     }
   }
 

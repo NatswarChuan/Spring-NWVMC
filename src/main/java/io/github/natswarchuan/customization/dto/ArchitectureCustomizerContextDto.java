@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Strongly-typed context for Group 7: Architecture & Modularity Extensions Customization.
+ * Strongly-typed context for Group 7: Architecture &amp; Modularity Extensions Customization.
  *
  * <p>Covers Spring Session, Spring Modulith, Spring HATEOAS, Spring Restdocs,
  * Spring Shell, and Spring Flo.

@@ -122,6 +122,9 @@ public final class CustomSqlResultMappingUtil {
     if (Objects.isNull(row)) {
       return null;
     }
+    if (row instanceof Tuple tuple) {
+      return mapTupleToTargetClass(objectMapper, tuple, targetClass);
+    }
     if (targetClass.isInstance(row)) {
       return row;
     }
@@ -131,11 +134,6 @@ public final class CustomSqlResultMappingUtil {
     if (targetClass.equals(Map.class)) {
       return row;
     }
-    if (row instanceof Tuple tuple) {
-      final Map<String, Object> tupleMap = extractTupleMap(tuple);
-      final Map<String, Object> normalized = normalizeMapKeys(tupleMap);
-      return objectMapper.convertValue(normalized, targetClass);
-    }
     if (row instanceof Map<?, ?> rawMap) {
       final Map<String, Object> normalizedMap = normalizeMapKeys((Map<String, Object>) rawMap);
       return objectMapper.convertValue(normalizedMap, targetClass);
@@ -143,9 +141,58 @@ public final class CustomSqlResultMappingUtil {
     return objectMapper.convertValue(row, targetClass);
   }
 
-  /** Converts a JPA {@link Tuple} into an alias-keyed map cleanly without raw casts. */
+  /** Converts a JPA {@link Tuple} to a mutable {@code LinkedHashMap}, scalar, or target DTO. */
+  public static Object mapTupleToTargetClass(
+      final ObjectMapper objectMapper, final Tuple tuple, final Class<?> targetClass) {
+    if (targetClass.equals(Map.class)) {
+      return extractTupleMap(tuple);
+    }
+    if (targetClass.equals(Object.class)) {
+      return extractTupleMap(tuple);
+    }
+    if (!isScalarTargetType(targetClass)) {
+      return objectMapper.convertValue(normalizeMapKeys(extractTupleMap(tuple)), targetClass);
+    }
+    if (tuple.getElements().size() == CommonConstant.ONE) {
+      return convertScalarValue(objectMapper, tuple.get(CommonConstant.ZERO), targetClass);
+    }
+    return objectMapper.convertValue(normalizeMapKeys(extractTupleMap(tuple)), targetClass);
+  }
+
+  /** Checks whether {@code targetClass} represents a scalar value rather than a DTO/Map. */
+  public static boolean isScalarTargetType(final Class<?> targetClass) {
+    if (targetClass.isPrimitive()) {
+      return true;
+    }
+    if (Number.class.isAssignableFrom(targetClass)) {
+      return true;
+    }
+    if (Objects.equals(targetClass, String.class)) {
+      return true;
+    }
+    if (Objects.equals(targetClass, Boolean.class)) {
+      return true;
+    }
+    return targetClass
+        .getName()
+        .startsWith(io.github.natswarchuan.core.customsql.constant.CustomSqlConstant.PREFIX_JAVA_TIME);
+  }
+
+  /** Converts a single-column scalar value cleanly without wrapping it into a map. */
+  public static Object convertScalarValue(
+      final ObjectMapper objectMapper, final Object single, final Class<?> targetClass) {
+    if (Objects.isNull(single)) {
+      return null;
+    }
+    if (targetClass.isInstance(single)) {
+      return single;
+    }
+    return objectMapper.convertValue(single, targetClass);
+  }
+
+  /** Converts a JPA {@link Tuple} into an order-preserving mutable alias-keyed map. */
   public static Map<String, Object> extractTupleMap(final Tuple tuple) {
-    final Map<String, Object> values = new HashMap<>();
+    final Map<String, Object> values = new java.util.LinkedHashMap<>();
     int idx = CommonConstant.ZERO;
     for (final TupleElement<?> element : tuple.getElements()) {
       final String alias = element.getAlias();

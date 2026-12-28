@@ -93,4 +93,67 @@ public final class ControllerDtoBindingUtil {
   public static ObjectMapper resolveMapper(final ProxyInvocationDependenciesHelper deps) {
     return ControllerReadDtoProjectionUtil.resolveMapper(deps);
   }
+
+  /**
+   * Converts raw input into {@code dtoClass} using host {@link ObjectMapper} and validates it.
+   *
+   * @param <D> DTO type
+   * @param <T> raw request payload type
+   * @param rawArg incoming request argument
+   * @param context coercion context carrying target DTO class, validator, and host ObjectMapper
+   * @return validated DTO instance or {@code null}
+   */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static <D, T> D convertToValidatedDtoWithContext(
+      final T rawArg,
+      final io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto context) {
+    if (Objects.isNull(context)) {
+      return null;
+    }
+    if (Objects.isNull(context.getTargetClass())) {
+      return null;
+    }
+    if (Objects.isNull(rawArg)) {
+      return null;
+    }
+    final ObjectMapper effectiveMapper =
+        io.github.natswarchuan.common.util.ObjectMapperFactoryUtil.resolveOrDefault(
+            context.getObjectMapper());
+    final D dtoInstance = (D) effectiveMapper.convertValue(rawArg, context.getTargetClass());
+    validateDtoPayload(dtoInstance, context.getValidator());
+    return dtoInstance;
+  }
+
+  /**
+   * Maps a validated DTO onto {@code entityClass} using host {@link ObjectMapper} when present.
+   *
+   * @param <E> entity type
+   * @param <D> DTO type
+   * @param <T> raw request payload type
+   * @param rawArg raw incoming request argument
+   * @param validatedDto validated DTO instance or {@code null}
+   * @param context coercion context carrying target entity class and host ObjectMapper
+   * @return coerced entity instance or {@code null}
+   */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static <E, D, T> E finalizeEntityCoercionWithContext(
+      final T rawArg,
+      final D validatedDto,
+      final io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto context) {
+    if (Objects.isNull(rawArg)) {
+      return null;
+    }
+    final Class<E> entityClass = (Class<E>) context.getTargetClass();
+    final ObjectMapper effectiveMapper =
+        io.github.natswarchuan.common.util.ObjectMapperFactoryUtil.resolveOrDefault(
+            context.getObjectMapper());
+    if (Objects.nonNull(validatedDto)) {
+      return effectiveMapper.convertValue(validatedDto, entityClass);
+    }
+    if (rawArg instanceof java.util.Map<?, ?> rawMap) {
+      return effectiveMapper.convertValue(rawMap, entityClass);
+    }
+    return io.github.natswarchuan.common.util.ControllerProxyWriteCoercionUtil.coerceToEntity(
+        rawArg, entityClass);
+  }
 }

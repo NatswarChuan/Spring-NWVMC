@@ -168,8 +168,8 @@ public final class TenantSecurityFilterHelper {
    * caller holds a configured bypass role.
    *
    * @param <E> entity type
-   * @param entity retrieved entity instance
-   * @param entityClass managed domain entity class
+   * @param rawEntity retrieved entity instance
+   * @param rawEntityClass managed domain entity class
    * @throws AccessDeniedBusinessException on missing tenant context or cross-tenant IDOR mismatch
    */
   public <E> void assertTenantOwnership(final E rawEntity, final Class<?> rawEntityClass) {

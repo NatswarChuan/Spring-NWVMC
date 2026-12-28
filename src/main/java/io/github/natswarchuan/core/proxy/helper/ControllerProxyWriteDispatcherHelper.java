@@ -54,7 +54,13 @@ public final class ControllerProxyWriteDispatcherHelper {
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_CREATE_BATCH)) {
       final List<E> entities =
-          ControllerProxyWriteCoercionUtil.coerceToEntityList(args[CommonConstant.ZERO], entityClass);
+          ControllerDtoContractUtil.coerceCreateListPayload(
+              args[CommonConstant.ZERO],
+              io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto.builder()
+                  .targetClass(entityClass)
+                  .validator(validator)
+                  .objectMapper(ControllerDtoContractUtil.resolveMapper(deps))
+                  .build());
       ControllerProxyContextUtil.injectTenantIdForListIfPresent(deps, entities);
       final List<E> createdBatch = deps.getCrudService().createBatch(entityClass, entities);
       ControllerProxyWriteCoercionUtil.setCurrentHttpResponseStatus(StandardHttpStatus.CREATED.value());
@@ -67,7 +73,13 @@ public final class ControllerProxyWriteDispatcherHelper {
   public <E, A> Object dispatchCreateOperation(
       final Class<E> entityClass, final A[] args, final ProxyInvocationDependenciesHelper deps) {
     final E entity =
-        ControllerDtoContractUtil.coerceCreatePayload(args[CommonConstant.ZERO], entityClass, validator);
+        ControllerDtoContractUtil.coerceCreatePayloadWithContext(
+            args[CommonConstant.ZERO],
+            io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto.builder()
+                .targetClass(entityClass)
+                .validator(validator)
+                .objectMapper(ControllerDtoContractUtil.resolveMapper(deps))
+                .build());
     injectTenantIdIfPresent(deps, entity);
     final E created = deps.getCrudService().create(entityClass, entity);
     ControllerProxyWriteCoercionUtil.setCurrentHttpResponseStatus(StandardHttpStatus.CREATED.value());
@@ -154,7 +166,13 @@ public final class ControllerProxyWriteDispatcherHelper {
       final UUID targetId = (UUID) args[CommonConstant.ZERO];
       assertExistingOwnership(entityClass, targetId, deps);
       final E entity =
-          ControllerDtoContractUtil.coerceUpdatePayload(args[CommonConstant.ONE], entityClass, validator);
+          ControllerDtoContractUtil.coerceUpdatePayloadWithContext(
+              args[CommonConstant.ONE],
+              io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto.builder()
+                  .targetClass(entityClass)
+                  .validator(validator)
+                  .objectMapper(ControllerDtoContractUtil.resolveMapper(deps))
+                  .build());
       injectTenantIdIfPresent(deps, entity);
       return ApiResponse.success(deps.getCrudService().update(entityClass, targetId, entity));
     }

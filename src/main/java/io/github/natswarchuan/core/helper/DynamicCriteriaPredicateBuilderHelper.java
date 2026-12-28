@@ -4,6 +4,8 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.constant.FilterOperatorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
+import io.github.natswarchuan.common.dto.CriteriaComparisonContextDto;
+import io.github.natswarchuan.common.dto.CriteriaOpContextDto;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.EntityMetadataDto;
 import io.github.natswarchuan.common.dto.FilterCriteriaDto;
@@ -131,9 +133,7 @@ public final class DynamicCriteriaPredicateBuilderHelper {
       predicates.add(buildGlobalSearchPredicate(cb, root, queryRequest));
     }
     if (CriteriaPredicateOperatorUtil.hasAfterCursor(queryRequest)) {
-      predicates.add(
-          CriteriaPredicateOperatorUtil.buildKeysetCursorPredicate(
-              cb, root, queryRequest.getAfterCursorId(), queryRequest.getSortDirection()));
+      predicates.add(CriteriaPredicateOperatorUtil.buildKeysetCursorPredicate(CriteriaOpContextDto.builder().criteriaBuilder(cb).root(root).afterCursorId(queryRequest.getAfterCursorId()).sortDirection(queryRequest.getSortDirection()).build()));
     }
     log.debug(
         LogConstant.FINISH_METHOD_WITH_RESULT,
@@ -160,10 +160,8 @@ public final class DynamicCriteriaPredicateBuilderHelper {
     final boolean explicitSearchFields = !queryRequest.getSearchFields().isEmpty();
     final List<Predicate> orPredicates = new ArrayList<>();
     for (final String fieldPath : targetFields) {
-      if (!explicitSearchFields) {
-        if (!joinAndSortHelper.isFieldPathReadable(root.getJavaType(), fieldPath)) {
-          continue;
-        }
+      if (shouldSkipUnreadableSearchField(root.getJavaType(), fieldPath, explicitSearchFields)) {
+        continue;
       }
       final Path<String> path = resolveAttributePath(root, fieldPath);
       if (Objects.equals(path.getJavaType(), String.class)) {
@@ -172,6 +170,15 @@ public final class DynamicCriteriaPredicateBuilderHelper {
       }
     }
     return CriteriaPredicateOperatorUtil.combineOrPredicates(cb, orPredicates);
+  }
+
+  /** Skips implicit global search fields that fail caller field-security visibility checks. */
+  public boolean shouldSkipUnreadableSearchField(
+      final Class<?> entityClass, final String fieldPath, final boolean explicitSearchFields) {
+    if (explicitSearchFields) {
+      return false;
+    }
+    return !joinAndSortHelper.isFieldPathReadable(entityClass, fieldPath);
   }
 
   /**
@@ -214,22 +221,20 @@ public final class DynamicCriteriaPredicateBuilderHelper {
       return CriteriaPredicateOperatorUtil.buildNullCheckPredicate(cb, path, filter.getRawValue());
     }
     if (Objects.equals(op, FilterOperatorConstant.OP_IN)) {
-      return CriteriaExtendedTypeUtil.buildMembershipPredicate(
-          cb,
-          path,
-          valueConverterHelper.convertCsvToComparableList(
-              filter.getFieldPath(), filter.getRawValue(), path.getJavaType()),
-          false);
+      return buildInOrNotInPredicate(cb, path, filter);
     }
     if (Objects.equals(op, FilterOperatorConstant.OP_NOT_IN)) {
-      return CriteriaExtendedTypeUtil.buildMembershipPredicate(
-          cb,
-          path,
-          valueConverterHelper.convertCsvToComparableList(
-              filter.getFieldPath(), filter.getRawValue(), path.getJavaType()),
-          true);
+      return buildInOrNotInPredicate(cb, path, filter);
     }
     return dispatchRangeOrComparison(cb, path, filter);
+  }
+
+  /** Constructs an IN or NOT IN predicate from a comma-separated raw filter value. */
+  @SuppressWarnings({CommonConstant.SUPPRESS_UNCHECKED, CommonConstant.SUPPRESS_RAWTYPES})
+  public Predicate buildInOrNotInPredicate(final CriteriaBuilder cb, final Path path, final FilterCriteriaDto filter) {
+    final List<Comparable> vals = valueConverterHelper.convertCsvToComparableList(filter.getFieldPath(), filter.getRawValue(), path.getJavaType());
+    final boolean negated = Objects.equals(filter.getOperator(), FilterOperatorConstant.OP_NOT_IN);
+    return CriteriaExtendedTypeUtil.buildMembershipPredicate(CriteriaOpContextDto.builder().criteriaBuilder(cb).path(path).values(vals).negated(negated).build());
   }
 
   /**
@@ -282,7 +287,6 @@ public final class DynamicCriteriaPredicateBuilderHelper {
       final FilterCriteriaDto filter) {
     final Y value = valueConverterHelper.convertToComparable(
         filter.getFieldPath(), filter.getRawValue(), path.getJavaType());
-    return CriteriaExtendedTypeUtil.buildComparisonPredicate(
-        cb, path, filter.getOperator(), value);
+    return CriteriaExtendedTypeUtil.buildComparisonPredicate(CriteriaComparisonContextDto.<Y>builder().criteriaBuilder(cb).path(path).operator(filter.getOperator()).value(value).build());
   }
 }

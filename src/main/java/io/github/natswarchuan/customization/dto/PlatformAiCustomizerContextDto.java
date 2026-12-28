@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Strongly-typed context for Group 2: Core Platform & Generative AI Customization.
+ * Strongly-typed context for Group 2: Core Platform &amp; Generative AI Customization.
  *
  * <p>Covers Spring Boot and Spring AI.
  *

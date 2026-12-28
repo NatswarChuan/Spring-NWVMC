@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.bridge.dto.BridgeProxyInvocationDto;
 import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import io.github.natswarchuan.exception.handler.GlobalExceptionHandler;
@@ -56,7 +57,9 @@ public final class WebMvcExceptionResolverBridge {
           new Class<?>[] {resolverInterface, orderedInterface},
           (proxy, method, args) ->
               invokeHandlerExceptionResolverProxy(
-                  exceptionHandler, objectMapper, mavClass, proxy, method, args));
+                  BridgeProxyInvocationDto.builder()
+                      .exceptionHandler(exceptionHandler).objectMapper(objectMapper)
+                      .targetClass(mavClass).proxy(proxy).method(method).args(args).build()));
     } catch (final Exception ex) {
       log.error(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_EXCEPTION_R, ex.getMessage(), ex);
       throw new InvalidConfigurationException(
@@ -99,36 +102,30 @@ public final class WebMvcExceptionResolverBridge {
   /**
    * Dispatches method invocations on the dynamic HandlerExceptionResolver proxy.
    *
-   * @param exceptionHandler GlobalExceptionHandler instance
-   * @param objectMapper Jackson ObjectMapper
-   * @param mavClass ModelAndView class
-   * @param proxy dynamic proxy instance
-   * @param method invoked method
-   * @param args invocation arguments
+   * @param req proxy invocation descriptor
    * @return invocation result
    */
-  public static Object invokeHandlerExceptionResolverProxy(
-      final GlobalExceptionHandler exceptionHandler,
-      final ObjectMapper objectMapper,
-      final Class<?> mavClass,
-      final Object proxy,
-      final Method method,
-      final Object[] args) {
-    final String methodName = method.getName();
+  public static Object invokeHandlerExceptionResolverProxy(final BridgeProxyInvocationDto req) {
+    final String methodName = req.getMethod().getName();
     if (Objects.equals(methodName, CommonConstant.STR_GET_ORDER)) {
       return BridgeConstant.LOWEST_PRECEDENCE_MINUS_TEN;
     }
     if (Objects.equals(methodName, CommonConstant.STR_RESOLVE_EXCEPTION)) {
-      final HttpServletResponse response = (HttpServletResponse) args[CommonConstant.ONE];
-      final Throwable ex = (Throwable) args[CommonConstant.THREE];
-      return handleAndWriteExceptionResponse(exceptionHandler, objectMapper, response, ex, mavClass);
+      return handleAndWriteExceptionResponse(
+          BridgeProxyInvocationDto.builder()
+              .exceptionHandler(req.getExceptionHandler())
+              .objectMapper(req.getObjectMapper())
+              .response((HttpServletResponse) req.getArgs()[CommonConstant.ONE])
+              .throwable((Throwable) req.getArgs()[CommonConstant.THREE])
+              .targetClass(req.getTargetClass())
+              .build());
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+      return ControllerProxyObjectUtil.invokeProxyEquals(req.getProxy(), req.getArgs());
     }
     if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
       return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
-          proxy, CommonConstant.STR_DYNAMIC_GLOBAL_HANDLER_EXCEPTION_RES, methodName);
+          req.getProxy(), CommonConstant.STR_DYNAMIC_GLOBAL_HANDLER_EXCEPTION_RES, methodName);
     }
     return null;
   }
@@ -137,29 +134,18 @@ public final class WebMvcExceptionResolverBridge {
    * Invokes GlobalExceptionHandler, writes status, headers, and JSON body into HttpServletResponse,
    * and returns an empty ModelAndView to signal exception resolution completion.
    *
-   * @param exceptionHandler GlobalExceptionHandler instance
-   * @param objectMapper Jackson ObjectMapper
-   * @param response HttpServletResponse
-   * @param ex thrown exception
-   * @param mavClass ModelAndView class
+   * @param req invocation descriptor carrying handler, mapper, response, throwable, and ModelAndView class
    * @return empty ModelAndView instance
    */
-  public static Object handleAndWriteExceptionResponse(
-      final GlobalExceptionHandler exceptionHandler,
-      final ObjectMapper objectMapper,
-      final HttpServletResponse response,
-      final Throwable ex,
-      final Class<?> mavClass) {
+  public static Object handleAndWriteExceptionResponse(final BridgeProxyInvocationDto req) {
     try {
-      if (Objects.nonNull(response)) {
-        if (response.isCommitted()) {
-          return null;
-        }
+      if (isResponseAlreadyCommitted(req.getResponse())) {
+        return null;
       }
-      final Throwable targetEx = unwrapExceptionCauseIfPresent(ex);
-      final Object responseEntity = exceptionHandler.handleAnyException(targetEx);
-      writeResponseEntityIfPresent(responseEntity, response, objectMapper);
-      final Constructor<?> mavCtor = ReflectionMetadataCacheUtil.resolveConstructor(mavClass);
+      final Throwable targetEx = unwrapExceptionCauseIfPresent(req.getThrowable());
+      final Object responseEntity = req.getExceptionHandler().handleAnyException(targetEx);
+      writeResponseEntityIfPresent(responseEntity, req.getResponse(), req.getObjectMapper());
+      final Constructor<?> mavCtor = ReflectionMetadataCacheUtil.resolveConstructor(req.getTargetClass());
       if (Objects.nonNull(mavCtor)) {
         return mavCtor.newInstance();
       }
@@ -168,6 +154,14 @@ public final class WebMvcExceptionResolverBridge {
       log.warn(CommonConstant.STR_EXCEPTION_RESPONSE_SERIALIZATION_FAI, writeEx.getMessage(), writeEx);
       return null;
     }
+  }
+
+  /** Returns {@code true} when {@code response} is non-null and already committed. */
+  public static boolean isResponseAlreadyCommitted(final HttpServletResponse response) {
+    if (Objects.isNull(response)) {
+      return false;
+    }
+    return response.isCommitted();
   }
 
   /**
@@ -222,16 +216,7 @@ public final class WebMvcExceptionResolverBridge {
     final Method valueMethod =
         ReflectionMetadataCacheUtil.resolveMethod(statusObj.getClass(), CommonConstant.STR_VALUE);
     response.setStatus((int) valueMethod.invoke(statusObj));
-
-    final Method getHeadersMethod = ReflectionMetadataCacheUtil.resolveMethod(
-        responseEntity.getClass(), CommonConstant.STR_GET_HEADERS);
-    final Object headersObj = getHeadersMethod.invoke(responseEntity);
-    if (headersObj instanceof Map<?, ?> headerMap) {
-      for (final Map.Entry<?, ?> entry : headerMap.entrySet()) {
-        writeSingleHeaderEntry(response, entry);
-      }
-    }
-
+    copyResponseHeaders(responseEntity, response);
     final Method getBodyMethod = ReflectionMetadataCacheUtil.resolveMethod(
         responseEntity.getClass(), CommonConstant.STR_GET_BODY);
     final Object body = getBodyMethod.invoke(responseEntity);
@@ -246,6 +231,20 @@ public final class WebMvcExceptionResolverBridge {
     final OutputStream out = response.getOutputStream();
     objectMapper.writeValue(out, body);
     out.flush();
+  }
+
+  /** Copies reflective {@code ResponseEntity} headers onto the active servlet response. */
+  public static void copyResponseHeaders(
+      final Object responseEntity, final HttpServletResponse response) throws Exception {
+    final Method getHeadersMethod = ReflectionMetadataCacheUtil.resolveMethod(
+        responseEntity.getClass(), CommonConstant.STR_GET_HEADERS);
+    final Object headersObj = getHeadersMethod.invoke(responseEntity);
+    if (!(headersObj instanceof Map<?, ?> headerMap)) {
+      return;
+    }
+    for (final Map.Entry<?, ?> entry : headerMap.entrySet()) {
+      writeSingleHeaderEntry(response, entry);
+    }
   }
 
   /**

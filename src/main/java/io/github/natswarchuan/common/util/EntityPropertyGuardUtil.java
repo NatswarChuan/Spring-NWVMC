@@ -139,20 +139,32 @@ public final class EntityPropertyGuardUtil {
    */
   public static boolean matchesTypeSecurityField(
       final Class<?> candidateClass, final String propertyName) {
-    final MultiTenant multiTenant = candidateClass.getAnnotation(MultiTenant.class);
-    if (Objects.nonNull(multiTenant)) {
-      if (Objects.equals(propertyName, multiTenant.tenantField())) {
-        return true;
-      }
+    if (matchesMultiTenantField(candidateClass.getAnnotation(MultiTenant.class), propertyName)) {
+      return true;
     }
-    final EntitySecurity entitySecurity = candidateClass.getAnnotation(EntitySecurity.class);
-    if (Objects.nonNull(entitySecurity)) {
-      final String ownerField = entitySecurity.ownerField();
-      if (EntityAutoValueFormulaUtil.isNotBlankString(ownerField)) {
-        return Objects.equals(propertyName, ownerField);
-      }
+    return matchesOwnerField(candidateClass.getAnnotation(EntitySecurity.class), propertyName);
+  }
+
+  /** Checks whether {@code propertyName} equals {@link MultiTenant#tenantField()}. */
+  public static boolean matchesMultiTenantField(
+      final MultiTenant multiTenant, final String propertyName) {
+    if (Objects.isNull(multiTenant)) {
+      return false;
     }
-    return false;
+    return Objects.equals(propertyName, multiTenant.tenantField());
+  }
+
+  /** Checks whether {@code propertyName} equals non-blank {@link EntitySecurity#ownerField()}. */
+  public static boolean matchesOwnerField(
+      final EntitySecurity entitySecurity, final String propertyName) {
+    if (Objects.isNull(entitySecurity)) {
+      return false;
+    }
+    final String ownerField = entitySecurity.ownerField();
+    if (!EntityAutoValueFormulaUtil.isNotBlankString(ownerField)) {
+      return false;
+    }
+    return Objects.equals(propertyName, ownerField);
   }
 
   /**

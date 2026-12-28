@@ -69,18 +69,24 @@ public final class JpaProxyUnwrapUtil {
     if (!isProxyClass(rawClass)) {
       return rawClass;
     }
-    final Object initializer = invokeLazyInitializer(candidate);
-    if (Objects.nonNull(initializer)) {
-      final Class<?> persistent = invokePersistentClass(initializer);
-      if (Objects.nonNull(persistent)) {
-        return persistent;
-      }
+    final Class<?> persistent = resolvePersistentClassFromProxy(candidate);
+    if (Objects.nonNull(persistent)) {
+      return persistent;
     }
     final Class<?> superClass = rawClass.getSuperclass();
     if (Objects.nonNull(superClass)) {
       return superClass;
     }
     return rawClass;
+  }
+
+  /** Reads persistent entity class from Hibernate lazy initializer when available. */
+  public static Class<?> resolvePersistentClassFromProxy(final Object candidate) {
+    final Object initializer = invokeLazyInitializer(candidate);
+    if (Objects.isNull(initializer)) {
+      return null;
+    }
+    return invokePersistentClass(initializer);
   }
 
   /**

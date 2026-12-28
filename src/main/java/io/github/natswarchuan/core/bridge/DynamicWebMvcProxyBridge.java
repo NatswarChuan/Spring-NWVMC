@@ -3,6 +3,7 @@ package io.github.natswarchuan.core.bridge;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.bridge.dto.BridgeProxyInvocationDto;
 import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -40,7 +41,10 @@ public final class DynamicWebMvcProxyBridge {
       return Proxy.newProxyInstance(
           targetInterface.getClassLoader(),
           new Class<?>[] {targetInterface},
-          (proxy, method, args) -> invokeArgumentResolverProxy(resolverInstance, proxy, method, args));
+          (proxy, method, args) ->
+              invokeArgumentResolverProxy(
+                  BridgeProxyInvocationDto.builder()
+                      .target(resolverInstance).proxy(proxy).method(method).args(args).build()));
     } catch (final Exception ex) {
       log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_METHOD_ARGU, ex.getMessage(), ex);
       return resolverInstance;
@@ -51,20 +55,15 @@ public final class DynamicWebMvcProxyBridge {
    * Dispatches method invocations on a dynamic HandlerMethodArgumentResolver proxy via cached
    * reflection lookups.
    *
-   * @param resolverInstance pure Java resolver instance
-   * @param proxy dynamic proxy instance
-   * @param method invoked method
-   * @param args invocation arguments
+   * @param req proxy invocation descriptor
    * @return invocation result
    * @throws Exception if reflective invocation fails
    */
-  public static Object invokeArgumentResolverProxy(
-      final Object resolverInstance,
-      final Object proxy,
-      final Method method,
-      final Object[] args)
+  public static Object invokeArgumentResolverProxy(final BridgeProxyInvocationDto req)
       throws Exception {
-    final String methodName = method.getName();
+    final Object resolverInstance = req.getTarget();
+    final Object[] args = req.getArgs();
+    final String methodName = req.getMethod().getName();
     if (Objects.equals(methodName, CommonConstant.STR_SUPPORTS_PARAMETER)) {
       final Method targetMethod = ReflectionMetadataCacheUtil.resolveMethod(
           resolverInstance.getClass(), CommonConstant.STR_SUPPORTS_PARAMETER, Object.class);
@@ -74,25 +73,20 @@ public final class DynamicWebMvcProxyBridge {
       final Method targetMethod = ReflectionMetadataCacheUtil.resolveMethod(
           resolverInstance.getClass(),
           CommonConstant.STR_RESOLVE_ARGUMENT,
-          Object.class,
-          Object.class,
-          Object.class,
-          Object.class);
+          Object.class, Object.class, Object.class, Object.class);
       return targetMethod.invoke(
           resolverInstance,
-          args[CommonConstant.ZERO],
-          args[CommonConstant.ONE],
-          args[CommonConstant.TWO],
-          args[CommonConstant.THREE]);
+          args[CommonConstant.ZERO], args[CommonConstant.ONE],
+          args[CommonConstant.TWO], args[CommonConstant.THREE]);
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+      return ControllerProxyObjectUtil.invokeProxyEquals(req.getProxy(), args);
     }
     if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
       return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
-          proxy, resolverInstance.getClass().getSimpleName(), methodName);
+          req.getProxy(), resolverInstance.getClass().getSimpleName(), methodName);
     }
-    return method.invoke(resolverInstance, args);
+    return req.getMethod().invoke(resolverInstance, args);
   }
 
   /**
@@ -111,7 +105,10 @@ public final class DynamicWebMvcProxyBridge {
       return Proxy.newProxyInstance(
           targetInterface.getClassLoader(),
           new Class<?>[] {targetInterface},
-          (proxy, method, args) -> invokeReturnValueHandlerProxy(handlerInstance, proxy, method, args));
+          (proxy, method, args) ->
+              invokeReturnValueHandlerProxy(
+                  BridgeProxyInvocationDto.builder()
+                      .target(handlerInstance).proxy(proxy).method(method).args(args).build()));
     } catch (final Exception ex) {
       log.warn(CommonConstant.STR_FAILED_TO_CREATE_HANDLER_METHOD_RETU, ex.getMessage(), ex);
       return handlerInstance;
@@ -122,20 +119,15 @@ public final class DynamicWebMvcProxyBridge {
    * Dispatches method invocations on a dynamic HandlerMethodReturnValueHandler proxy via cached
    * reflection lookups.
    *
-   * @param handlerInstance pure Java handler instance
-   * @param proxy dynamic proxy instance
-   * @param method invoked method
-   * @param args invocation arguments
+   * @param req proxy invocation descriptor
    * @return invocation result
    * @throws Exception if reflective invocation fails
    */
-  public static Object invokeReturnValueHandlerProxy(
-      final Object handlerInstance,
-      final Object proxy,
-      final Method method,
-      final Object[] args)
+  public static Object invokeReturnValueHandlerProxy(final BridgeProxyInvocationDto req)
       throws Exception {
-    final String methodName = method.getName();
+    final Object handlerInstance = req.getTarget();
+    final Object[] args = req.getArgs();
+    final String methodName = req.getMethod().getName();
     if (Objects.equals(methodName, CommonConstant.STR_SUPPORTS_RETURN_TYPE)) {
       final Method targetMethod = ReflectionMetadataCacheUtil.resolveMethod(
           handlerInstance.getClass(), CommonConstant.STR_SUPPORTS_RETURN_TYPE, Object.class);
@@ -145,25 +137,20 @@ public final class DynamicWebMvcProxyBridge {
       final Method targetMethod = ReflectionMetadataCacheUtil.resolveMethod(
           handlerInstance.getClass(),
           CommonConstant.STR_HANDLE_RETURN_VALUE,
-          Object.class,
-          Object.class,
-          Object.class,
-          Object.class);
+          Object.class, Object.class, Object.class, Object.class);
       return targetMethod.invoke(
           handlerInstance,
-          args[CommonConstant.ZERO],
-          args[CommonConstant.ONE],
-          args[CommonConstant.TWO],
-          args[CommonConstant.THREE]);
+          args[CommonConstant.ZERO], args[CommonConstant.ONE],
+          args[CommonConstant.TWO], args[CommonConstant.THREE]);
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+      return ControllerProxyObjectUtil.invokeProxyEquals(req.getProxy(), args);
     }
     if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
       return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
-          proxy, handlerInstance.getClass().getSimpleName(), methodName);
+          req.getProxy(), handlerInstance.getClass().getSimpleName(), methodName);
     }
-    return method.invoke(handlerInstance, args);
+    return req.getMethod().invoke(handlerInstance, args);
   }
 }
 

@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.constant.PolicyConstant;
 import io.github.natswarchuan.common.dto.HumanFieldMaskPolicyDto;
 import io.github.natswarchuan.common.dto.HumanPolicyDefinitionDto;
 import io.github.natswarchuan.common.dto.HumanPolicySummaryDto;
+import io.github.natswarchuan.common.dto.TextAndScannerContextDto;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -127,16 +128,12 @@ public final class HumanLanguagePolicyTextUtil {
   /**
    * Extracts role identifiers from a sentence matching a security keyword or fallback keyword.
    *
-   * @param sentence raw sentence text
-   * @param keyword primary security phrase
-   * @param altKeyword fallback security phrase
-   * @param roles destination normalized role set
+   * @param ctx text scanning context holding sentence, keywords, and target role set
    */
-  public static void collectRolesFromSentence(
-      final String sentence,
-      final String keyword,
-      final String altKeyword,
-      final Set<String> roles) {
+  public static void collectRolesFromSentence(final TextAndScannerContextDto ctx) {
+    final String sentence = ctx.getText();
+    final String keyword = ctx.getKeyword();
+    final String altKeyword = ctx.getAltKeyword();
     final String lower = sentence.toLowerCase(Locale.ROOT).trim();
     int index = lower.indexOf(keyword);
     int length = keyword.length();
@@ -151,7 +148,7 @@ public final class HumanLanguagePolicyTextUtil {
     for (final String token : rolePart.split(PolicyConstant.REGEX_TOKEN_DELIMITER)) {
       final String cleaned = cleanToken(token);
       if (isValidRoleToken(cleaned)) {
-        roles.add(normalizeRoleName(cleaned));
+        ctx.getRoles().add(normalizeRoleName(cleaned));
       }
     }
   }

@@ -1,35 +1,44 @@
 {
   "properties": [
     {
-      "name": "app.framework.base-path-prefix",
-      "defaultValue": "/api/v1"
-    },
-    {
-      "name": "app.framework.default-page-size",
-      "defaultValue": 20,
-      "description": "Default page size applied when REST list endpoints omit the size parameter."
-    },
-    {
-      "name": "app.framework.max-page-size",
-      "defaultValue": 200,
-      "deprecation": {
-        "level": "warning",
-        "reason": "Use app.framework.query-guardrails.max-page-size as the canonical page-size ceiling.",
-        "replacement": "app.framework.query-guardrails.max-page-size"
-      }
-    },
-    {
-      "name": "app.framework.eager-fetch-singular-relations",
+      "name": "app.framework.ai.enabled",
+      "type": "java.lang.Boolean",
       "defaultValue": true,
-      "deprecation": {
-        "level": "warning",
-        "reason": "Use app.framework.query-guardrails.eager-fetch-singular-relations.",
-        "replacement": "app.framework.query-guardrails.eager-fetch-singular-relations"
-      }
+      "description": "Master toggle enabling Spring AI assistant features."
+    },
+    {
+      "name": "app.framework.ai.natural-language-query-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables natural-language query translation on /ai-query endpoints."
     },
     {
       "name": "app.framework.ai.system-prompt-prefix",
       "defaultValue": "You are an enterprise AI database query assistant. Map user natural language queries into dynamic filters."
+    },
+    {
+      "name": "app.framework.aop.audit-trail-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables EntityAuditTrailAspect mutation recording for @AuditTrail entities."
+    },
+    {
+      "name": "app.framework.aop.execution-profiling-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables execution latency profiling aspect."
+    },
+    {
+      "name": "app.framework.aop.fail-fast-missing-parameters-flag",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Fails fast when javac -parameters flag metadata is absent during SpEL binding."
+    },
+    {
+      "name": "app.framework.aop.idempotency-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables @Idempotent request deduplication aspect."
     },
     {
       "name": "app.framework.aop.idempotency-ttl-seconds",
@@ -40,8 +49,12 @@
       "defaultValue": 500
     },
     {
-      "name": "app.framework.cache.type",
-      "defaultValue": "CAFFEINE"
+      "name": "app.framework.base-path-prefix",
+      "defaultValue": "/api/v1"
+    },
+    {
+      "name": "app.framework.cache.caffeine.expire-after-write-minutes",
+      "defaultValue": 30
     },
     {
       "name": "app.framework.cache.caffeine.initial-capacity",
@@ -52,8 +65,10 @@
       "defaultValue": 5000
     },
     {
-      "name": "app.framework.cache.caffeine.expire-after-write-minutes",
-      "defaultValue": 30
+      "name": "app.framework.cache.redis.cache-null-values",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Allows caching null query results in Redis."
     },
     {
       "name": "app.framework.cache.redis.key-prefix",
@@ -64,8 +79,18 @@
       "defaultValue": 3600
     },
     {
+      "name": "app.framework.cache.type",
+      "defaultValue": "CAFFEINE"
+    },
+    {
       "name": "app.framework.date-time.default-timezone",
       "defaultValue": "UTC"
+    },
+    {
+      "name": "app.framework.date-time.enable-header-timezone",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Honors inbound X-Timezone header in RequestTimeZoneFilter."
     },
     {
       "name": "app.framework.date-time.local-date-pattern",
@@ -100,6 +125,26 @@
       "defaultValue": "yyyy"
     },
     {
+      "name": "app.framework.default-page-size",
+      "defaultValue": 20,
+      "description": "Default page size applied when REST list endpoints omit the size parameter."
+    },
+    {
+      "name": "app.framework.eager-fetch-singular-relations",
+      "defaultValue": true,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Use app.framework.query-guardrails.eager-fetch-singular-relations.",
+        "replacement": "app.framework.query-guardrails.eager-fetch-singular-relations"
+      }
+    },
+    {
+      "name": "app.framework.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Master switch enabling or disabling Spring-NWVMC auto-configuration."
+    },
+    {
       "name": "app.framework.i18n.cache-seconds",
       "defaultValue": 3600
     },
@@ -109,7 +154,37 @@
     },
     {
       "name": "app.framework.i18n.supported-locales",
-      "defaultValue": ["en", "zh", "hi", "es", "fr", "ar", "bn", "pt", "ru", "ur", "id", "de", "ja", "vi", "ko", "tr", "it", "th", "fa", "pl"]
+      "defaultValue": [
+        "en",
+        "zh",
+        "hi",
+        "es",
+        "fr",
+        "ar",
+        "bn",
+        "pt",
+        "ru",
+        "ur",
+        "id",
+        "de",
+        "ja",
+        "vi",
+        "ko",
+        "tr",
+        "it",
+        "th",
+        "fa",
+        "pl"
+      ]
+    },
+    {
+      "name": "app.framework.max-page-size",
+      "defaultValue": 200,
+      "deprecation": {
+        "level": "warning",
+        "reason": "Use app.framework.query-guardrails.max-page-size as the canonical page-size ceiling.",
+        "replacement": "app.framework.query-guardrails.max-page-size"
+      }
     },
     {
       "name": "app.framework.query-guardrails.allowed-filter-fields",
@@ -118,6 +193,12 @@
     {
       "name": "app.framework.query-guardrails.allowed-sort-fields",
       "defaultValue": []
+    },
+    {
+      "name": "app.framework.query-guardrails.eager-fetch-singular-relations",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables proactive JOIN FETCH of singular JPA relations to avoid N+1 queries."
     },
     {
       "name": "app.framework.query-guardrails.max-filter-criteria",
@@ -136,6 +217,35 @@
       "defaultValue": 5000
     },
     {
+      "name": "app.framework.realtime.heartbeat-seconds",
+      "type": "java.lang.Long",
+      "defaultValue": 15,
+      "description": "SSE heartbeat ping interval in seconds."
+    },
+    {
+      "name": "app.framework.realtime.max-emitters-per-entity",
+      "type": "java.lang.Integer",
+      "defaultValue": 1000,
+      "description": "Maximum concurrent SSE emitters retained per entity topic."
+    },
+    {
+      "name": "app.framework.realtime.sse-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables real-time Server-Sent Events streaming endpoints."
+    },
+    {
+      "name": "app.framework.security.cors-allowed-origin-patterns",
+      "defaultValue": "*",
+      "description": "Comma-separated allowed Origin patterns for REST CORS requests; restrict to explicit origins in production profiles."
+    },
+    {
+      "name": "app.framework.security.data-masking-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables @FieldSecurity detached-copy response masking."
+    },
+    {
       "name": "app.framework.security.database-rbac-cache-ttl-seconds",
       "defaultValue": 60
     },
@@ -145,14 +255,28 @@
       "description": "Fail-closed grace window (seconds) after DB-RBAC cache TTL expiry before throwing DatabaseRbacUnavailableException."
     },
     {
-      "name": "app.framework.security.require-jwt-tenant-claim",
+      "name": "app.framework.security.default-deny-unannotated-entities",
+      "type": "java.lang.Boolean",
       "defaultValue": false,
-      "description": "When true, rejects JWT tokens missing a non-blank tenantId claim whenever MultiTenant entities exist."
+      "description": "Denies access to entities lacking explicit @EntitySecurity or DB-RBAC policies."
     },
     {
-      "name": "app.framework.security.trust-forwarded-headers",
-      "defaultValue": false,
-      "description": "Whether client IP rate limiters and HTTPS HSTS detection trust X-Forwarded-For / X-Forwarded-Proto headers from reverse proxies."
+      "name": "app.framework.security.dynamic-database-rbac-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables database-backed RBAC snapshot resolution."
+    },
+    {
+      "name": "app.framework.security.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Master toggle for Spring-NWVMC security enforcement."
+    },
+    {
+      "name": "app.framework.security.fail-fast-weak-jwt-secret",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Aborts startup when JWT_SECRET is blank, repetitive, or shorter than 32 bytes."
     },
     {
       "name": "app.framework.security.graphql-introspection-enabled",
@@ -160,24 +284,14 @@
       "description": "Controls exposure of GraphQL SDL introspection (/graphql/schema) and __schema/__type queries in production."
     },
     {
-      "name": "app.framework.security.graphql-max-query-depth",
-      "defaultValue": 6,
-      "description": "Maximum allowed nested selection set depth enforced before executing GraphQL queries."
-    },
-    {
       "name": "app.framework.security.graphql-max-query-complexity",
       "defaultValue": 128,
       "description": "Maximum allowed query selection complexity score enforced before executing GraphQL queries."
     },
     {
-      "name": "app.framework.security.cors-allowed-origin-patterns",
-      "defaultValue": "*",
-      "description": "Comma-separated allowed Origin patterns for REST CORS requests; restrict to explicit origins in production profiles."
-    },
-    {
-      "name": "app.framework.security.websocket-allowed-origin-patterns",
-      "defaultValue": "",
-      "description": "Comma-separated allowed Origin patterns for STOMP WebSocket handshakes; defaults to strict loopback patterns when blank."
+      "name": "app.framework.security.graphql-max-query-depth",
+      "defaultValue": 6,
+      "description": "Maximum allowed nested selection set depth enforced before executing GraphQL queries."
     },
     {
       "name": "app.framework.security.jwt-expiration-seconds",
@@ -188,56 +302,97 @@
       "defaultValue": "<ephemeral-csprng-generated-at-boot>"
     },
     {
-      "name": "app.framework.storage.provider",
-      "defaultValue": "LOCAL"
+      "name": "app.framework.security.rate-limit.auth-path-prefixes",
+      "type": "java.util.List<java.lang.String>",
+      "defaultValue": [
+        "/api/v1/auth"
+      ],
+      "description": "Normalized URI prefixes routed into the strict auth rate-limit bucket."
     },
     {
-      "name": "app.framework.storage.max-file-size",
-      "defaultValue": 52428800
+      "name": "app.framework.security.rate-limit.auth-per-second",
+      "type": "java.lang.Integer",
+      "defaultValue": 20,
+      "description": "Maximum requests per second permitted on authentication endpoints per IP."
+    },
+    {
+      "name": "app.framework.security.rate-limit.cache-max-size",
+      "type": "java.lang.Long",
+      "defaultValue": 10000,
+      "description": "Maximum entries retained in the global RateLimitingFilter Caffeine cache."
+    },
+    {
+      "name": "app.framework.security.rate-limit.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables the global RateLimitingFilter servlet filter."
+    },
+    {
+      "name": "app.framework.security.rate-limit.excluded-paths",
+      "type": "java.util.List<java.lang.String>",
+      "defaultValue": [
+        "/actuator/health"
+      ],
+      "description": "Normalized URI prefixes excluded from global rate limiting."
+    },
+    {
+      "name": "app.framework.security.rate-limit.general-per-second",
+      "type": "java.lang.Integer",
+      "defaultValue": 1000,
+      "description": "Maximum requests per second permitted on general API endpoints per caller."
+    },
+    {
+      "name": "app.framework.security.require-authenticated-api-paths",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Requires authenticated SecurityContext on all non-public /api/** routes."
+    },
+    {
+      "name": "app.framework.security.require-jwt-tenant-claim",
+      "defaultValue": false,
+      "description": "When true, rejects JWT tokens missing a non-blank tenantId claim whenever MultiTenant entities exist."
+    },
+    {
+      "name": "app.framework.security.row-level-security-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables ownerField Row-Level Security enforcement."
+    },
+    {
+      "name": "app.framework.security.trust-forwarded-headers",
+      "defaultValue": false,
+      "description": "Whether client IP rate limiters and HTTPS HSTS detection trust X-Forwarded-For / X-Forwarded-Proto headers from reverse proxies."
+    },
+    {
+      "name": "app.framework.security.websocket-allow-query-token",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Opt-in flag allowing legacy ?token= query JWT during WebSocket handshake (dev only)."
+    },
+    {
+      "name": "app.framework.security.websocket-allowed-origin-patterns",
+      "defaultValue": "",
+      "description": "Comma-separated allowed Origin patterns for STOMP WebSocket handshakes; defaults to strict loopback patterns when blank."
     },
     {
       "name": "app.framework.storage.allowed-extensions",
       "defaultValue": []
     },
     {
-      "name": "app.framework.storage.local.base-dir",
-      "defaultValue": "uploads"
+      "name": "app.framework.storage.blocked-extensions",
+      "type": "java.util.List<java.lang.String>",
+      "defaultValue": ["html", "htm", "svg", "js", "mjs", "xhtml", "xml"],
+      "description": "File extensions rejected on upload across all storage providers."
     },
     {
-      "name": "app.framework.storage.local.url-prefix",
-      "defaultValue": "/api/v1/storage/download/"
-    },
-    {
-      "name": "app.framework.storage.s3.bucket-name",
-      "defaultValue": "default-storage-bucket"
-    },
-    {
-      "name": "app.framework.storage.s3.region",
-      "defaultValue": "us-east-1"
-    },
-    {
-      "name": "app.framework.storage.s3.access-key",
-      "defaultValue": ""
-    },
-    {
-      "name": "app.framework.storage.s3.secret-key",
-      "defaultValue": ""
-    },
-    {
-      "name": "app.framework.storage.s3.endpoint",
-      "defaultValue": ""
-    },
-    {
-      "name": "app.framework.storage.s3.presigned-url-ttl-seconds",
-      "defaultValue": 900
+      "name": "app.framework.storage.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables the multi-provider file storage subsystem."
     },
     {
       "name": "app.framework.storage.gcs.bucket-name",
       "defaultValue": "default-storage-bucket"
-    },
-    {
-      "name": "app.framework.storage.gcs.project-id",
-      "defaultValue": ""
     },
     {
       "name": "app.framework.storage.gcs.credentials-path",
@@ -248,8 +403,112 @@
       "defaultValue": 900
     },
     {
+      "name": "app.framework.storage.gcs.project-id",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.local.base-dir",
+      "defaultValue": "uploads"
+    },
+    {
+      "name": "app.framework.storage.local.create-dir-if-missing",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Automatically creates the local storage base directory on first write."
+    },
+    {
+      "name": "app.framework.storage.local.url-prefix",
+      "defaultValue": "/api/v1/storage/download/"
+    },
+    {
+      "name": "app.framework.storage.max-file-size",
+      "defaultValue": 52428800
+    },
+    {
+      "name": "app.framework.storage.provider",
+      "defaultValue": "LOCAL"
+    },
+    {
+      "name": "app.framework.storage.s3.access-key",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.s3.bucket-name",
+      "defaultValue": "default-storage-bucket"
+    },
+    {
+      "name": "app.framework.storage.s3.endpoint",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.s3.path-style-access",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Enables S3 path-style addressing for MinIO/S3-compatible endpoints."
+    },
+    {
+      "name": "app.framework.storage.s3.presigned-url-ttl-seconds",
+      "defaultValue": 900
+    },
+    {
+      "name": "app.framework.storage.s3.region",
+      "defaultValue": "us-east-1"
+    },
+    {
+      "name": "app.framework.storage.s3.secret-key",
+      "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.tenant-namespaced-keys",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Prefixes stored object keys with the active tenant identifier."
+    },
+    {
+      "name": "app.framework.studio.demo-token-endpoint-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Exposes demo JWT issuance endpoint for local Developer Studio testing (never prod)."
+    },
+    {
+      "name": "app.framework.studio.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Enables /system/studio Developer Live Studio UI (false by default)."
+    },
+    {
+      "name": "app.framework.studio.hide-framework-fingerprint",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Omits framework version/fingerprint headers and banners when enabled."
+    },
+    {
+      "name": "app.framework.studio.show-i18n-diagnostics",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Displays missing i18n key diagnostics inside Developer Live Studio."
+    },
+    {
+      "name": "app.framework.sub-resource.enabled-by-default",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Enables nested sub-resource traversal globally across all entities."
+    },
+    {
       "name": "app.framework.sub-resource.enabled-entities",
       "defaultValue": []
+    },
+    {
+      "name": "app.framework.sub-resource.max-collection-size",
+      "type": "java.lang.Integer",
+      "defaultValue": 1000,
+      "description": "Maximum collection elements expanded during nested sub-resource traversal."
+    },
+    {
+      "name": "app.framework.sub-resource.max-depth",
+      "type": "java.lang.Integer",
+      "defaultValue": 6,
+      "description": "Maximum traversal depth segments permitted on nested sub-resource requests."
     },
     {
       "name": "spring-nwvmc.human-policies",
@@ -302,26 +561,86 @@
     {
       "name": "app.framework.i18n.default-locale",
       "values": [
-        { "value": "en", "description": "English (Default)" },
-        { "value": "zh", "description": "Chinese" },
-        { "value": "hi", "description": "Hindi" },
-        { "value": "es", "description": "Spanish" },
-        { "value": "fr", "description": "French" },
-        { "value": "ar", "description": "Arabic (RTL)" },
-        { "value": "bn", "description": "Bengali" },
-        { "value": "pt", "description": "Portuguese" },
-        { "value": "ru", "description": "Russian" },
-        { "value": "ur", "description": "Urdu (RTL)" },
-        { "value": "id", "description": "Indonesian" },
-        { "value": "de", "description": "German" },
-        { "value": "ja", "description": "Japanese" },
-        { "value": "vi", "description": "Vietnamese" },
-        { "value": "ko", "description": "Korean" },
-        { "value": "tr", "description": "Turkish" },
-        { "value": "it", "description": "Italian" },
-        { "value": "th", "description": "Thai" },
-        { "value": "fa", "description": "Persian (RTL)" },
-        { "value": "pl", "description": "Polish" }
+        {
+          "value": "en",
+          "description": "English (Default)"
+        },
+        {
+          "value": "zh",
+          "description": "Chinese"
+        },
+        {
+          "value": "hi",
+          "description": "Hindi"
+        },
+        {
+          "value": "es",
+          "description": "Spanish"
+        },
+        {
+          "value": "fr",
+          "description": "French"
+        },
+        {
+          "value": "ar",
+          "description": "Arabic (RTL)"
+        },
+        {
+          "value": "bn",
+          "description": "Bengali"
+        },
+        {
+          "value": "pt",
+          "description": "Portuguese"
+        },
+        {
+          "value": "ru",
+          "description": "Russian"
+        },
+        {
+          "value": "ur",
+          "description": "Urdu (RTL)"
+        },
+        {
+          "value": "id",
+          "description": "Indonesian"
+        },
+        {
+          "value": "de",
+          "description": "German"
+        },
+        {
+          "value": "ja",
+          "description": "Japanese"
+        },
+        {
+          "value": "vi",
+          "description": "Vietnamese"
+        },
+        {
+          "value": "ko",
+          "description": "Korean"
+        },
+        {
+          "value": "tr",
+          "description": "Turkish"
+        },
+        {
+          "value": "it",
+          "description": "Italian"
+        },
+        {
+          "value": "th",
+          "description": "Thai"
+        },
+        {
+          "value": "fa",
+          "description": "Persian (RTL)"
+        },
+        {
+          "value": "pl",
+          "description": "Polish"
+        }
       ]
     }
   ]

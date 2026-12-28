@@ -77,24 +77,19 @@ public final class EscapeHatchResolutionUtil {
    * Executes fallback {@link InvocationHandler#invokeDefault} and wraps return payload cleanly when
    * no Escape Hatch helper is wired in isolated unit tests.
    *
-   * @param proxy dynamic proxy instance
-   * @param defaultMethod resolved default method
-   * @param args invocation arguments
-   * @param customInvoker optional custom endpoint invoker helper
+   * @param ctx route dispatch context holding proxy, default method, arguments, and optional invoker
    * @return packaged controller response
    * @throws Throwable propagated from underlying default method
    */
   public static Object invokeFallbackDefault(
-      final Object proxy,
-      final Method defaultMethod,
-      final Object[] args,
-      final CustomEndpointInvokerHelper customInvoker)
+      final io.github.natswarchuan.core.proxy.dto.ProxyRouteDispatchContextDto ctx)
       throws Throwable {
-    final Object rawResult = InvocationHandler.invokeDefault(proxy, defaultMethod, args);
-    if (Objects.nonNull(customInvoker)) {
-      return customInvoker.packageInvocationResult(rawResult);
+    final Object rawResult =
+        InvocationHandler.invokeDefault(ctx.getProxy(), ctx.getMethod(), ctx.getArgs());
+    if (Objects.nonNull(ctx.getCustomInvoker())) {
+      return ctx.getCustomInvoker().packageInvocationResult(rawResult);
     }
-    return DynamicResponseUtil.packageResponse(defaultMethod, rawResult);
+    return DynamicResponseUtil.packageResponse(ctx.getMethod(), rawResult);
   }
 
   /**

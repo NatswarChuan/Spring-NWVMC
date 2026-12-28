@@ -11,6 +11,7 @@ import io.github.natswarchuan.core.annotation.AutoService;
 import io.github.natswarchuan.core.provider.RateLimiterProvider;
 import io.github.natswarchuan.module.idempotent.provider.IdempotencyStoreProvider;
 import io.github.natswarchuan.module.lock.provider.DistributedLockProvider;
+import io.github.natswarchuan.module.timetravel.provider.AuditTrailStoreProvider;
 import io.github.natswarchuan.module.webhook.provider.WebhookHttpTransportProvider;
 import java.beans.Introspector;
 import java.lang.reflect.Field;
@@ -153,6 +154,9 @@ public final class PureJavaBeanRegistrarBridge {
       return true;
     }
     if (isSpiSuperseded(beanFactory, candidate, WebhookHttpTransportProvider.class)) {
+      return true;
+    }
+    if (isSpiSuperseded(beanFactory, candidate, AuditTrailStoreProvider.class)) {
       return true;
     }
     return isSpiSuperseded(beanFactory, candidate, RateLimiterProvider.class);

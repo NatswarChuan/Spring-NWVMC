@@ -109,5 +109,17 @@ public class SecurityPolicyProperties {
   /** Comma-separated allowed CORS origin patterns for WebSocket STOMP handshake endpoints. */
   private String websocketAllowedOriginPatterns =
       io.github.natswarchuan.common.constant.CommonConstant.EMPTY_STRING;
+
+  /**
+   * When {@code true}, permits {@code ?token=<jwt>} query parameters during WebSocket HTTP upgrade
+   * handshakes (default: {@code false}; prefer STOMP {@code CONNECT} {@code Authorization} header).
+   */
+  private boolean websocketAllowQueryToken = false;
+
+  /**
+   * Servlet-level HTTP rate-limiting policy properties bound under {@code
+   * app.framework.security.rate-limit.*}.
+   */
+  private RateLimitPolicyProperties rateLimit = new RateLimitPolicyProperties();
 }
 

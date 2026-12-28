@@ -9,6 +9,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Pure static DTO code synthesis helper extracting entity hierarchy fields, compilable getter/
@@ -42,26 +43,29 @@ public final class ControllerEjectionDtoUtil {
         String.format(
             EscapeHatchTemplateConstant.TEMPLATE_DTO_HEADER, dtoPkg, entityPkg, entityName));
     final List<Field> fields = ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass);
-    appendDtoFields(sb, fields);
-    appendFromEntityMapper(sb, entityClass, entityName, fields);
-    appendToEntityMapper(sb, entityClass, entityName, fields);
-    appendApplyMutableFieldsMapper(sb, entityClass, entityName, fields);
+    appendDtoFields(sb, entityClass, fields);
+    final io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto context =
+        io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto.builder()
+            .entityClass(entityClass).entityName(entityName).fields(fields).build();
+    appendFromEntityMapper(sb, context);
+    appendToEntityMapper(sb, context);
+    appendApplyMutableFieldsMapper(sb, context);
     return sb.toString();
   }
 
-  /**
-   * Appends eligible entity fields to generated DTO body using compilable Java type names.
-   *
-   * @param sb target buffer
-   * @param fields entity hierarchy fields
-   */
+  /** Appends eligible entity fields (audit/tenant/owner read-only, Jakarta annotations kept). */
   public static void appendDtoFields(final StringBuilder sb, final List<Field> fields) {
+    appendDtoFields(sb, null, fields);
+  }
+
+  /** Appends eligible entity fields marking audit/tenant/owner fields {@code READ_ONLY}. */
+  public static void appendDtoFields(
+      final StringBuilder sb, final Class<?> entityClass, final List<Field> fields) {
+    final Set<String> protectedFields =
+        ControllerEjectionValidationUtil.resolveProtectedFieldNames(entityClass);
     for (final Field field : fields) {
       if (isEligibleDtoField(field)) {
-        final String typeName = resolveFieldTypeName(field);
-        sb.append(
-            String.format(
-                EscapeHatchTemplateConstant.TEMPLATE_DTO_FIELD, typeName, field.getName()));
+        ControllerEjectionValidationUtil.appendSingleDtoField(sb, field, protectedFields);
       }
     }
   }
@@ -85,15 +89,14 @@ public final class ControllerEjectionDtoUtil {
    * Appends Builder-based {@code fromEntity} mapper lines using verified getter methods.
    *
    * @param sb target buffer
-   * @param entityClass target entity class
-   * @param entityName entity simple name
-   * @param fields entity hierarchy fields
+   * @param context ejection template context carrying entity class, name, and fields
    */
   public static void appendFromEntityMapper(
       final StringBuilder sb,
-      final Class<?> entityClass,
-      final String entityName,
-      final List<Field> fields) {
+      final io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto context) {
+    final Class<?> entityClass = context.getEntityClass();
+    final String entityName = context.getEntityName();
+    final List<Field> fields = context.getFields();
     sb.append(String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_MAPPERS_HEADER, entityName));
     for (final Field field : fields) {
       if (!isEligibleDtoField(field)) {
@@ -140,53 +143,66 @@ public final class ControllerEjectionDtoUtil {
    * actual methods declared by {@code entityClass}.
    *
    * @param sb target buffer
-   * @param entityClass entity class
-   * @param entityName entity simple name
-   * @param fields entity hierarchy fields
+   * @param context ejection template context carrying entity class, name, and fields
    */
   public static void appendToEntityMapper(
       final StringBuilder sb,
-      final Class<?> entityClass,
-      final String entityName,
-      final List<Field> fields) {
+      final io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto context) {
+    final Class<?> entityClass = context.getEntityClass();
+    final String entityName = context.getEntityName();
+    final List<Field> fields = context.getFields();
+    final Set<String> protectedFields =
+        ControllerEjectionValidationUtil.resolveProtectedFieldNames(entityClass);
     if (hasCompatibleBuilder(entityClass, fields)) {
-      appendBuilderToEntity(sb, entityName, fields);
+      appendBuilderToEntity(sb, context, protectedFields);
       return;
     }
     sb.append(
         String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_SETTER_HEADER, entityName));
     for (final Field field : fields) {
-      appendSetterLineIfPresent(sb, entityClass, field);
+      appendSetterLineIfPresent(sb, context, field);
     }
     sb.append(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_SETTER_FOOTER);
   }
 
-  /**
-   * Appends Builder-based {@code toEntity()} lines cleanly without nested conditionals.
-   *
-   * @param sb target source buffer
-   * @param entityName entity simple name
-   * @param fields entity hierarchy fields
-   */
+  /** Appends Builder-based {@code toEntity()} excluding protected audit/tenant/owner fields. */
   public static void appendBuilderToEntity(
       final StringBuilder sb, final String entityName, final List<Field> fields) {
-    sb.append(String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_HEADER, entityName));
-    for (final Field field : fields) {
-      if (isEligibleDtoField(field)) {
+    final io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto ctx =
+        io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto.builder()
+            .entityName(entityName).fields(fields).build();
+    appendBuilderToEntity(sb, ctx, EscapeHatchTemplateConstant.PROTECTED_AUDIT_FIELDS);
+  }
+
+  /** Appends Builder-based {@code toEntity()} lines cleanly without nested conditionals. */
+  public static void appendBuilderToEntity(
+      final StringBuilder sb,
+      final io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto context,
+      final Set<String> protectedFields) {
+    sb.append(
+        String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_HEADER, context.getEntityName()));
+    for (final Field field : context.getFields()) {
+      if (isCreateWritableField(field, protectedFields)) {
         sb.append(String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_LINE, field.getName()));
       }
     }
     sb.append(EscapeHatchTemplateConstant.TEMPLATE_DTO_BUILDER_CLOSE);
   }
 
+  /** Returns {@code true} when {@code field} is DTO-eligible and not protected from create. */
+  public static boolean isCreateWritableField(
+      final Field field, final Set<String> protectedFields) {
+    if (!isEligibleDtoField(field)) {
+      return false;
+    }
+    return !protectedFields.contains(field.getName());
+  }
+
   /** Appends {@code applyMutableFields(existing)} preserving audit/version/deleted/ID state. */
   public static void appendApplyMutableFieldsMapper(
       final StringBuilder sb,
-      final Class<?> entityClass,
-      final String entityName,
-      final List<Field> fields) {
-    ControllerEjectionMergeUtil.appendApplyMutableFieldsMapper(
-        sb, entityClass, entityName, fields);
+      final io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto context) {
+    ControllerEjectionMergeUtil.appendApplyMutableFieldsMapper(sb, context);
   }
 
   /** Checks whether {@code entityClass} declares an instance {@code toBuilder()} method. */
@@ -199,28 +215,33 @@ public final class ControllerEjectionDtoUtil {
     return ControllerEjectionMergeUtil.isMutableDtoField(field);
   }
 
-  /**
-   * Appends a single setter assignment line if {@code entityClass} declares the matching setter.
-   *
-   * @param sb target source buffer
-   * @param entityClass entity class
-   * @param field candidate field
-   */
+  /** Appends a single setter assignment line if {@code entityClass} declares the matching setter. */
   public static void appendSetterLineIfPresent(
       final StringBuilder sb, final Class<?> entityClass, final Field field) {
-    if (!isEligibleDtoField(field)) {
+    appendSetterLineIfPresent(
+        sb,
+        io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto.builder()
+            .entityClass(entityClass).build(),
+        field);
+  }
+
+  /** Appends one setter line for a create-writable field if declared on {@code context}. */
+  public static void appendSetterLineIfPresent(
+      final StringBuilder sb,
+      final io.github.natswarchuan.module.studio.dto.EjectionTemplateContextDto context,
+      final Field field) {
+    final Class<?> entityClass = context.getEntityClass();
+    final Set<String> protectedFields =
+        ControllerEjectionValidationUtil.resolveProtectedFieldNames(entityClass);
+    if (!isCreateWritableField(field, protectedFields)) {
       return;
     }
     final String capitalized = LambdaAccessorUtil.capitalizePropertyName(field.getName());
-    final Method setter =
-        ReflectionMetadataCacheUtil.resolveMethod(
-            entityClass, CommonConstant.SETTER_PREFIX + capitalized, field.getType());
+    final Method setter = ReflectionMetadataCacheUtil.resolveMethod(
+        entityClass, CommonConstant.SETTER_PREFIX + capitalized, field.getType());
     if (Objects.nonNull(setter)) {
-      sb.append(
-          String.format(
-              EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_SETTER_LINE,
-              capitalized,
-              field.getName()));
+      sb.append(String.format(
+          EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_SETTER_LINE, capitalized, field.getName()));
     }
   }
 

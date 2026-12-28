@@ -9,20 +9,15 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.security.constant.DatabaseRbacConstant;
-import io.github.natswarchuan.module.security.dto.DatabasePermissionDefinitionDto;
-import io.github.natswarchuan.module.security.dto.DatabasePolicyRuleDto;
 import io.github.natswarchuan.module.security.dto.DatabaseRbacEntityDescriptorDto;
 import io.github.natswarchuan.module.security.dto.DatabaseRbacSnapshotDto;
-import io.github.natswarchuan.module.security.dto.DatabaseUserRoleAssignmentDto;
 import io.github.natswarchuan.module.security.exception.DatabaseRbacUnavailableException;
 import io.github.natswarchuan.module.security.util.DatabaseRbacMetadataUtil;
+import io.github.natswarchuan.module.security.util.DatabaseRbacSnapshotBuilderUtil;
 import jakarta.persistence.EntityManager;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -42,6 +37,7 @@ public final class DatabaseRbacSnapshotLoaderHelper {
   private final Cache<String, DatabaseRbacSnapshotDto> snapshotCache;
   private final AtomicReference<DatabaseRbacEntityDescriptorDto> cachedDescriptor;
   private final AtomicReference<DatabaseRbacSnapshotDto> lastKnownGoodSnapshot;
+  private final ReentrantLock snapshotLoadLock = new ReentrantLock();
 
   /**
    * Constructs loader helper with container EntityManager, properties, and row mapper.
@@ -167,7 +163,17 @@ public final class DatabaseRbacSnapshotLoaderHelper {
     if (isValidCachedSnapshot(cached)) {
       return cached;
     }
-    return loadFreshSnapshot(descriptor);
+    this.snapshotLoadLock.lock();
+    try {
+      final DatabaseRbacSnapshotDto doubleChecked =
+          this.snapshotCache.getIfPresent(DatabaseRbacConstant.CACHE_KEY_SNAPSHOT);
+      if (isValidCachedSnapshot(doubleChecked)) {
+        return doubleChecked;
+      }
+      return loadFreshSnapshot(descriptor);
+    } finally {
+      this.snapshotLoadLock.unlock();
+    }
   }
 
   /**
@@ -196,34 +202,23 @@ public final class DatabaseRbacSnapshotLoaderHelper {
     if (Objects.isNull(this.entityManager)) {
       return DatabaseRbacSnapshotDto.builder().build();
     }
+    this.snapshotLoadLock.lock();
     log.debug(LogConstant.START_METHOD, DatabaseRbacConstant.OP_RELOAD_DB_RBAC);
     try {
-      final Map<String, Set<String>> rolePerms =
-          this.rowMapperHelper.queryRolePermissions(this.entityManager, descriptor);
-      final List<DatabasePermissionDefinitionDto> perms =
-          this.rowMapperHelper.queryPermissions(this.entityManager, descriptor);
-      final Map<String, List<DatabaseUserRoleAssignmentDto>> assignments =
-          this.rowMapperHelper.queryUserRoleAssignments(this.entityManager, descriptor);
-      final List<DatabasePolicyRuleDto> policies =
-          this.rowMapperHelper.queryPolicyRules(this.entityManager, descriptor);
       final DatabaseRbacSnapshotDto snapshot =
-          DatabaseRbacSnapshotDto.builder()
-              .loadedAtEpochMillis(System.currentTimeMillis())
+          DatabaseRbacSnapshotBuilderUtil.queryAndBuildSnapshot(
+                  this.entityManager, this.rowMapperHelper, descriptor)
+              .toBuilder()
               .ttlSeconds(resolveTtlSeconds())
-              .roleToPermissions(Collections.unmodifiableMap(rolePerms))
-              .permissions(Collections.unmodifiableList(perms))
-              .subjectAssignments(Collections.unmodifiableMap(assignments))
-              .policies(Collections.unmodifiableList(policies))
-              .trackedClasses(descriptor.getTrackedClasses())
               .build();
       this.snapshotCache.put(DatabaseRbacConstant.CACHE_KEY_SNAPSHOT, snapshot);
       this.lastKnownGoodSnapshot.set(snapshot);
       log.debug(
           DatabaseRbacConstant.LOG_SNAPSHOT_LOADED,
-          rolePerms.size(),
-          perms.size(),
-          assignments.size(),
-          policies.size());
+          snapshot.getRoleToPermissions().size(),
+          snapshot.getPermissions().size(),
+          snapshot.getSubjectAssignments().size(),
+          snapshot.getPolicies().size());
       return snapshot;
     } catch (final Exception ex) {
       log.error(DatabaseRbacConstant.LOG_LOAD_FAILED, ex.getMessage(), ex);
@@ -232,6 +227,8 @@ public final class DatabaseRbacSnapshotLoaderHelper {
         return fallback;
       }
       throw new DatabaseRbacUnavailableException();
+    } finally {
+      this.snapshotLoadLock.unlock();
     }
   }
 

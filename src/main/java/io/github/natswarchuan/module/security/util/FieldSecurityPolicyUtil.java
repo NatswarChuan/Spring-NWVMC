@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.dto.HumanFieldMaskPolicyDto;
 import io.github.natswarchuan.common.util.AnnotationReflectionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.FieldSecurity;
+import io.github.natswarchuan.module.security.dto.FieldPolicyCheckDto;
 import io.github.natswarchuan.module.security.helper.FieldMaskingExecutionHelper;
 import java.lang.reflect.Field;
 import java.util.Objects;
@@ -87,32 +88,32 @@ public final class FieldSecurityPolicyUtil {
     if (!dbPerms.isEmpty()) {
       return executionHelper.hasAnyAuthorityInSet(userRoles, dbPerms);
     }
-    return isPermittedByHumanPolicy(declaringClass, field.getName(), userRoles, executionHelper);
+    return isPermittedByHumanPolicy(
+        FieldPolicyCheckDto.builder()
+            .targetClass(declaringClass)
+            .fieldName(field.getName())
+            .userRoles(userRoles)
+            .executionHelper(executionHelper)
+            .build());
   }
 
   /**
    * Checks optional human-policy field mask roles when no annotation or DB rule overrides visibility.
    *
-   * @param targetClass field declaring class
-   * @param fieldName attribute name
-   * @param userRoles active caller roles
-   * @param executionHelper field masking execution helper
+   * @param check field policy evaluation context
    * @return {@code true} when permitted
    */
-  public static boolean isPermittedByHumanPolicy(
-      final Class<?> targetClass,
-      final String fieldName,
-      final Set<String> userRoles,
-      final FieldMaskingExecutionHelper executionHelper) {
-    if (!executionHelper.hasHumanPolicyForClass(targetClass)) {
+  public static boolean isPermittedByHumanPolicy(final FieldPolicyCheckDto check) {
+    final FieldMaskingExecutionHelper executionHelper = check.getExecutionHelper();
+    if (!executionHelper.hasHumanPolicyForClass(check.getTargetClass())) {
       return true;
     }
     final Optional<HumanFieldMaskPolicyDto> maskOpt =
-        executionHelper.resolveHumanPolicyFieldMask(targetClass, fieldName);
+        executionHelper.resolveHumanPolicyFieldMask(check.getTargetClass(), check.getFieldName());
     if (maskOpt.isEmpty()) {
       return true;
     }
     return executionHelper.hasAnyRole(
-        userRoles, maskOpt.get().getViewRoles().toArray(new String[CommonConstant.ZERO]));
+        check.getUserRoles(), maskOpt.get().getViewRoles().toArray(new String[CommonConstant.ZERO]));
   }
 }

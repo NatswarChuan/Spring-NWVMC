@@ -13,7 +13,6 @@ import java.lang.annotation.Target;
  * <p>Supports multi-database architectures including Primary/Replica sharding, isolated financial
  * database clusters, high-throughput analytics clusters, and multi-tenant database pools.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

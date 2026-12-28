@@ -25,7 +25,6 @@ import java.lang.annotation.Target;
  * private String orderStatus;
  * </pre>
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-02
  */

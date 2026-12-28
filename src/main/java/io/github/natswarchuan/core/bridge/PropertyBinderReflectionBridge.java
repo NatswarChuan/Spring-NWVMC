@@ -3,6 +3,7 @@ package io.github.natswarchuan.core.bridge;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.bridge.dto.BridgeWiringContextDto;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -46,7 +47,13 @@ public final class PropertyBinderReflectionBridge {
     if (Objects.isNull(binderClass)) {
       return instantiateQuietly(targetClass);
     }
-    return invokeSpringBinderOrFailFast(environment, binderClass, prefix, targetClass);
+    return invokeSpringBinderOrFailFast(
+        BridgeWiringContextDto.builder()
+            .target(environment)
+            .primaryClass(binderClass)
+            .name(prefix)
+            .secondaryClass(targetClass)
+            .build());
   }
 
   /**
@@ -54,24 +61,20 @@ public final class PropertyBinderReflectionBridge {
    * {@link InvalidConfigurationException} when property coercion or validation rejects config.
    *
    * @param <T> properties type
-   * @param environment host Environment instance
-   * @param binderClass resolved Binder class
-   * @param prefix property prefix
-   * @param targetClass target properties class
+   * @param ctx wiring descriptor carrying environment, binderClass, prefix, and targetClass
    * @return bound or default properties instance
    */
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
-  public static <T> T invokeSpringBinderOrFailFast(
-      final Object environment,
-      final Class<?> binderClass,
-      final String prefix,
-      final Class<T> targetClass) {
+  public static <T> T invokeSpringBinderOrFailFast(final BridgeWiringContextDto ctx) {
+    final String prefix = ctx.getName();
+    final Class<T> targetClass = (Class<T>) ctx.getSecondaryClass();
+    final Class<?> binderClass = ctx.getPrimaryClass();
     try {
       final Class<?> envClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_ENVIRONMENT);
       final Object binder =
           ReflectionMetadataCacheUtil.resolveMethod(binderClass, CommonConstant.GETTER_PREFIX, envClass)
-              .invoke(null, environment);
+              .invoke(null, ctx.getTarget());
       final Object bound =
           ReflectionMetadataCacheUtil.resolveMethod(
                   binderClass, CommonConstant.STR_BIND_OR_CREATE, String.class, Class.class)

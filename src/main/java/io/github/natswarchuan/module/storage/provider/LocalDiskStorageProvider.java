@@ -11,6 +11,8 @@ import io.github.natswarchuan.module.storage.dto.FileDownloadDto;
 import io.github.natswarchuan.module.storage.dto.FileMetadataDto;
 import io.github.natswarchuan.module.storage.dto.FileUploadRequestDto;
 import io.github.natswarchuan.module.storage.dto.FileUploadResultDto;
+import io.github.natswarchuan.module.storage.dto.LocalPresignedRequestDto;
+import io.github.natswarchuan.module.storage.dto.LocalTenantAclCheckDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlRequestDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto;
 import io.github.natswarchuan.module.storage.exception.StorageException;
@@ -20,6 +22,7 @@ import io.github.natswarchuan.module.storage.helper.StorageMimeTypeHelper;
 import io.github.natswarchuan.module.storage.helper.StoragePathSanitizerHelper;
 import io.github.natswarchuan.module.storage.util.LocalDiskFileUtil;
 import io.github.natswarchuan.module.storage.util.StorageTenantAclUtil;
+import io.github.natswarchuan.module.storage.util.StorageUploadSupportUtil;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -70,39 +73,27 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
         StorageTenantAclUtil.applyTenantFolderPrefix(
             properties, resolveSubFolder(requestDto.getFolderPath()));
 
-    final Path baseDirectory = LocalDiskFileUtil.resolveBaseDirectory(properties);
-    final Path targetDirectory = pathSanitizerHelper.resolveConfinedPath(baseDirectory, subFolder);
-    LocalDiskFileUtil.ensureDirectoryExists(targetDirectory);
-    if (!LocalDiskFileUtil.isPathConfinedWithinBase(baseDirectory, targetDirectory)) {
-      throw new StorageException(
-          CommonConstant.STR_UPLOAD, subFolder, StorageConstant.ERR_LOCAL_PATH_OUTSIDE_ROOT);
-    }
-
+    final Path targetDirectory =
+        StorageUploadSupportUtil.resolveConfinedUploadDirectory(
+            properties, pathSanitizerHelper, subFolder);
     final Path targetFilePath =
         pathSanitizerHelper.resolveConfinedPath(targetDirectory, storedFileName);
-    if (Files.isSymbolicLink(targetFilePath)) {
-      throw new StorageException(
-          CommonConstant.STR_UPLOAD, storedFileName, StorageConstant.ERR_LOCAL_PATH_OUTSIDE_ROOT);
-    }
-    final byte[] fileBytes = LocalDiskFileUtil.resolveFileBytes(requestDto);
+    StorageUploadSupportUtil.assertNonSymlinkUploadTarget(targetFilePath, storedFileName);
+    final byte[] fileBytes =
+        LocalDiskFileUtil.resolveFileBytes(requestDto, properties.getMaxFileSize());
     log.debug(StorageConstant.LOG_STARTING_FILE_UPLOAD, sanitizedName, fileBytes.length);
     writeFileBytes(targetFilePath, fileBytes);
-
     final String storageRelativePath =
         LocalDiskFileUtil.resolveStorageRelativePath(subFolder, storedFileName);
     log.debug(StorageConstant.LOG_FINISHED_FILE_UPLOAD, fileId, storageRelativePath);
-    return FileUploadResultDto.builder()
+    return StorageUploadSupportUtil.prepareUploadResultBuilder(
+            requestDto, StorageConstant.PROVIDER_LOCAL, storageRelativePath)
         .fileId(fileId)
         .storedFileName(storedFileName)
-        .originalFileName(requestDto.getOriginalFileName())
         .downloadUrl(properties.getLocal().getUrlPrefix() + fileId)
-        .storagePath(storageRelativePath)
-        .provider(StorageConstant.PROVIDER_LOCAL)
         .contentType(mimeTypeHelper.resolveContentType(sanitizedName, requestDto.getContentType()))
         .sizeBytes(fileBytes.length)
         .checksumSha256(checksumHelper.calculateSha256(fileBytes))
-        .metadata(requestDto.getMetadata())
-        .uploadedAt(LocalDateTime.now())
         .build();
   }
 
@@ -167,7 +158,8 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     if (Objects.isNull(filePath)) {
       return LocalDiskFileUtil.buildNotDeletedResult(fileIdentifier);
     }
-    StorageTenantAclUtil.assertLocalPathInTenantNamespace(properties, baseDir, filePath, fileIdentifier);
+    StorageTenantAclUtil.assertLocalPathInTenantNamespace(
+        LocalTenantAclCheckDto.builder().properties(properties).baseDirectory(baseDir).resolvedFilePath(filePath).fileIdentifier(fileIdentifier).build());
     try {
       final boolean deleted = Files.deleteIfExists(filePath);
       log.debug(StorageConstant.LOG_FINISHED_FILE_DELETE, deleted, fileIdentifier);
@@ -192,7 +184,8 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     if (Objects.isNull(filePath)) {
       return false;
     }
-    StorageTenantAclUtil.assertLocalPathInTenantNamespace(properties, baseDir, filePath, fileIdentifier);
+    StorageTenantAclUtil.assertLocalPathInTenantNamespace(
+        LocalTenantAclCheckDto.builder().properties(properties).baseDirectory(baseDir).resolvedFilePath(filePath).fileIdentifier(fileIdentifier).build());
     return Files.exists(filePath);
   }
 
@@ -206,11 +199,13 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
       final FileTime modifiedTime = Files.getLastModifiedTime(filePath);
       final LocalDateTime lastModified =
           LocalDateTime.ofInstant(modifiedTime.toInstant(), ZoneId.systemDefault());
+      final Path baseDir = LocalDiskFileUtil.resolveBaseDirectory(properties);
+      final String relativePath = LocalDiskFileUtil.toNormalizedRelativePath(baseDir, filePath);
       return FileMetadataDto.builder()
           .fileId(fileIdentifier)
           .fileName(cleanName)
           .provider(StorageConstant.PROVIDER_LOCAL)
-          .storagePath(filePath.toString())
+          .storagePath(relativePath)
           .contentType(mimeTypeHelper.resolveContentType(cleanName, null))
           .sizeBytes(size)
           .lastModified(lastModified)
@@ -228,28 +223,21 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
           CommonConstant.STR_REQUEST_DTO,
           CommonConstant.STR_REQUEST_DESCRIPTOR_MUST_NOT_BE_NULL);
     }
-    final long ttl = LocalDiskFileUtil.resolveEffectiveTtlSeconds(requestDto.getExpirationSeconds());
-    final String method = LocalDiskFileUtil.resolveEffectiveHttpMethod(requestDto.getHttpMethod());
-    log.debug(StorageConstant.LOG_GENERATING_PRESIGNED_URL, requestDto.getFileIdentifier(), method);
-    final String token = UuidUtil.generateUuidV7String();
-    final String url =
-        properties.getLocal().getUrlPrefix()
-            + requestDto.getFileIdentifier()
-            + CommonConstant.STR_SYMBOL_20
-            + StorageConstant.PARAM_TOKEN
-            + CommonConstant.STR_SYMBOL_18
-            + token
-            + CommonConstant.STR_SYMBOL_19
-            + StorageConstant.PARAM_EXPIRES
-            + CommonConstant.STR_SYMBOL_18
-            + ttl;
-    return PresignedUrlResponseDto.builder()
-        .presignedUrl(url)
-        .fileIdentifier(requestDto.getFileIdentifier())
-        .httpMethod(method)
-        .expiresAt(LocalDateTime.now().plusSeconds(ttl))
-        .expirationSeconds(ttl)
-        .build();
+    final String fileIdentifier = requestDto.getFileIdentifier();
+    pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
+    final Path baseDir = LocalDiskFileUtil.resolveBaseDirectory(properties);
+    final Path candidate = LocalDiskFileUtil.findFileByIdentifier(baseDir, fileIdentifier);
+    if (Objects.nonNull(candidate)) {
+      StorageTenantAclUtil.assertLocalPathInTenantNamespace(
+          LocalTenantAclCheckDto.builder().properties(properties).baseDirectory(baseDir).resolvedFilePath(candidate).fileIdentifier(fileIdentifier).build());
+    }
+    return LocalDiskFileUtil.buildLocalPresignedResponse(
+        LocalPresignedRequestDto.builder()
+            .properties(properties)
+            .fileIdentifier(fileIdentifier)
+            .requestedTtlSeconds(requestDto.getExpirationSeconds())
+            .requestedMethod(requestDto.getHttpMethod())
+            .build());
   }
 
   /**
@@ -289,7 +277,8 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     if (!Files.exists(filePath)) {
       throw new StorageFileNotFoundException(fileIdentifier);
     }
-    StorageTenantAclUtil.assertLocalPathInTenantNamespace(properties, baseDir, filePath, fileIdentifier);
+    StorageTenantAclUtil.assertLocalPathInTenantNamespace(
+        LocalTenantAclCheckDto.builder().properties(properties).baseDirectory(baseDir).resolvedFilePath(filePath).fileIdentifier(fileIdentifier).build());
     return filePath;
   }
 }

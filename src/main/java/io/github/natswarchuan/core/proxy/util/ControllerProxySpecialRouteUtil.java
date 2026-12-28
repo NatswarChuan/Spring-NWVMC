@@ -8,6 +8,7 @@ import io.github.natswarchuan.common.response.ApiResponse;
 import io.github.natswarchuan.common.util.DynamicResponseUtil;
 import io.github.natswarchuan.core.annotation.CustomEndpoint;
 import io.github.natswarchuan.core.annotation.CustomQuery;
+import io.github.natswarchuan.core.proxy.dto.ProxyRouteDispatchContextDto;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import java.lang.reflect.Method;
@@ -15,7 +16,7 @@ import java.util.Objects;
 
 /**
  * Pure Java stateless utility supporting special endpoint routing, field masking, datasource
- * context restoration, and telemetry recording for {@link ControllerProxyInvocationHandler}.
+ * context restoration, and telemetry recording for {@code ControllerProxyInvocationHandler}.
  *
  * @author NatswarChuan
  * @version 0.0.1
@@ -31,61 +32,48 @@ public final class ControllerProxySpecialRouteUtil {
    * Attempts to dispatch specialized proxy routes (SSE stream, AI context/query, policy summary,
    * custom SQL, and custom endpoint methods).
    *
-   * @param entityClass target entity class
-   * @param method invoked method descriptor
-   * @param args invocation arguments
-   * @param deps bundled runtime dependencies
+   * @param ctx route dispatch descriptor carrying entity, method, args, and dependencies
    * @return invocation response object or {@code null} when standard CRUD dispatch applies
    */
-  public static Object tryDispatchSpecialRoute(
-      final Class<?> entityClass,
-      final Method method,
-      final Object[] args,
-      final ProxyInvocationDependenciesHelper deps) {
-    final String methodName = method.getName();
+  public static Object tryDispatchSpecialRoute(final ProxyRouteDispatchContextDto ctx) {
+    final String methodName = ctx.getMethod().getName();
     if (Objects.equals(methodName, AiConstant.METHOD_STREAM_EVENTS)) {
-      return deps.getSseEmitterRegistryHelper().createEmitter(entityClass.getSimpleName());
+      return ctx.getDeps().getSseEmitterRegistryHelper().createEmitter(ctx.getEntityClass().getSimpleName());
     }
     if (Objects.equals(methodName, AiConstant.METHOD_GET_AI_CONTEXT)) {
-      return packageAiContext(entityClass, method, deps);
+      return packageAiContext(ctx.getEntityClass(), ctx.getMethod(), ctx.getDeps());
     }
     if (Objects.equals(methodName, CommonConstant.STR_GET_AI_CONTEXT)) {
-      return packageAiContext(entityClass, method, deps);
+      return packageAiContext(ctx.getEntityClass(), ctx.getMethod(), ctx.getDeps());
     }
     if (Objects.equals(methodName, AiConstant.METHOD_AI_QUERY)) {
-      return executeAiQuery(entityClass, method, args, deps);
+      return executeAiQuery(ctx);
     }
     if (Objects.equals(methodName, CommonConstant.STR_QUERY_AI)) {
-      return executeAiQuery(entityClass, method, args, deps);
+      return executeAiQuery(ctx);
     }
-    return tryDispatchPolicyAndCustomRoute(entityClass, method, args, deps);
+    return tryDispatchPolicyAndCustomRoute(ctx);
   }
 
   /**
    * Attempts to dispatch policy summary, {@link CustomQuery}, and {@link CustomEndpoint} routes.
    *
-   * @param entityClass target entity class
-   * @param method invoked method descriptor
-   * @param args invocation arguments
-   * @param deps bundled runtime dependencies
+   * @param ctx route dispatch descriptor carrying entity, method, args, and dependencies
    * @return response object or {@code null} when unhandled
    */
-  public static Object tryDispatchPolicyAndCustomRoute(
-      final Class<?> entityClass,
-      final Method method,
-      final Object[] args,
-      final ProxyInvocationDependenciesHelper deps) {
+  public static Object tryDispatchPolicyAndCustomRoute(final ProxyRouteDispatchContextDto ctx) {
+    final Method method = ctx.getMethod();
     if (Objects.equals(method.getName(), PolicyConstant.METHOD_GET_POLICY_SUMMARY)) {
       return DynamicResponseUtil.packageResponse(
-          method, deps.getHumanPolicyRegistryHelper().getPolicySummary(entityClass));
+          method, ctx.getDeps().getHumanPolicyRegistryHelper().getPolicySummary(ctx.getEntityClass()));
     }
     if (method.isAnnotationPresent(CustomQuery.class)) {
       final Object customResult =
-          deps.getCustomSqlExecutionHelper().executeCustomQuery(method, args);
+          ctx.getDeps().getCustomSqlExecutionHelper().executeCustomQuery(method, ctx.getArgs());
       return DynamicResponseUtil.packageResponse(method, customResult);
     }
     if (method.isAnnotationPresent(CustomEndpoint.class)) {
-      return deps.getCustomEndpointInvokerHelper().invokeCustomEndpoint(method, args);
+      return ctx.getDeps().getCustomEndpointInvokerHelper().invokeCustomEndpoint(method, ctx.getArgs());
     }
     return null;
   }
@@ -114,28 +102,24 @@ public final class ControllerProxySpecialRouteUtil {
    */
   public static Object executeAiQuery(
       final Class<?> entityClass, final Object[] args, final ProxyInvocationDependenciesHelper deps) {
-    return executeAiQuery(entityClass, null, args, deps);
+    return executeAiQuery(
+        ProxyRouteDispatchContextDto.builder()
+            .entityClass(entityClass).args(args).deps(deps).build());
   }
 
   /**
    * Executes natural language AI query against entity data respecting declared return type.
    *
-   * @param entityClass target entity class
-   * @param method invoked controller method descriptor (nullable)
-   * @param args method arguments
-   * @param deps bundled runtime dependencies
+   * @param ctx route dispatch descriptor carrying entity class, optional method, args, and deps
    * @return wrapped AI query response
    */
-  public static Object executeAiQuery(
-      final Class<?> entityClass,
-      final Method method,
-      final Object[] args,
-      final ProxyInvocationDependenciesHelper deps) {
-    final AiQueryRequestDto requestDto = extractAiQueryRequest(args);
+  public static Object executeAiQuery(final ProxyRouteDispatchContextDto ctx) {
+    final AiQueryRequestDto requestDto = extractAiQueryRequest(ctx.getArgs());
     final Object result =
-        deps.getAiNaturalLanguageQueryParserHelper()
-            .executeNaturalLanguageQuery(entityClass, requestDto);
-    return DynamicResponseUtil.packageResponse(method, result);
+        ctx.getDeps()
+            .getAiNaturalLanguageQueryParserHelper()
+            .executeNaturalLanguageQuery(ctx.getEntityClass(), requestDto);
+    return DynamicResponseUtil.packageResponse(ctx.getMethod(), result);
   }
 
   /**

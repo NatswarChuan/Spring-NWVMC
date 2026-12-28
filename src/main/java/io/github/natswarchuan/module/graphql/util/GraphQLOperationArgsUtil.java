@@ -45,25 +45,20 @@ public final class GraphQLOperationArgsUtil {
     final String filter =
         GraphQLQueryParserUtil.extractStringArg(argsString, GraphQLConstant.ARG_FILTER);
     final List<FilterCriteriaDto> filters = new ArrayList<>();
-    if (Objects.nonNull(filter)) {
-      if (!filter.isBlank()) {
-        return DynamicQueryRequestDto.builder()
+    final DynamicQueryRequestDto.DynamicQueryRequestDtoBuilder builder =
+        DynamicQueryRequestDto.builder()
             .page(page)
             .size(size)
             .sortField(sort)
             .sortDirection(dir)
-            .searchKeyword(filter)
-            .filters(filters)
-            .build();
-      }
+            .filters(filters);
+    if (Objects.isNull(filter)) {
+      return builder.build();
     }
-    return DynamicQueryRequestDto.builder()
-        .page(page)
-        .size(size)
-        .sortField(sort)
-        .sortDirection(dir)
-        .filters(filters)
-        .build();
+    if (!filter.isBlank()) {
+      builder.searchKeyword(filter);
+    }
+    return builder.build();
   }
 
   /** Returns {@code candidate} when non-null and non-blank, otherwise {@code fallback}. */

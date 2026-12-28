@@ -4,6 +4,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.FieldSecurity;
+import io.github.natswarchuan.module.security.dto.FieldCopyContextDto;
 import io.github.natswarchuan.module.security.dto.FieldMaskingTraversalDto;
 import io.github.natswarchuan.module.security.helper.FieldMaskingExecutionHelper;
 import java.lang.reflect.Field;
@@ -86,7 +87,13 @@ public final class FieldMaskingGraphUtil {
     }
     executionHelper.evaluateDynamicHierarchyMasks(target, state.getUserRoles());
     for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(targetClass)) {
-      maskNestedFieldValue(executionHelper, target, field, state);
+      maskNestedFieldValue(
+          executionHelper,
+          FieldCopyContextDto.builder()
+              .source(target)
+              .field(field)
+              .maskingState(state)
+              .build());
     }
   }
 
@@ -94,31 +101,27 @@ public final class FieldMaskingGraphUtil {
    * Recursively masks complex values held by a single non-static loaded field.
    *
    * @param executionHelper field masking evaluator
-   * @param target owner object
-   * @param field candidate field descriptor
-   * @param state active roles and visited identity set
+   * @param ctx owner object, field descriptor, and traversal state
    */
   public static void maskNestedFieldValue(
-      final FieldMaskingExecutionHelper executionHelper,
-      final Object target,
-      final Field field,
-      final FieldMaskingTraversalDto state) {
+      final FieldMaskingExecutionHelper executionHelper, final FieldCopyContextDto ctx) {
+    final Field field = ctx.getField();
     if (Modifier.isStatic(field.getModifiers())) {
       return;
     }
-    if (!JpaProxyUnwrapUtil.isLoaded(target, field.getName())) {
+    if (!JpaProxyUnwrapUtil.isLoaded(ctx.getSource(), field.getName())) {
       return;
     }
     try {
       field.trySetAccessible();
-      final Object value = field.get(target);
+      final Object value = field.get(ctx.getSource());
       if (Objects.isNull(value)) {
         return;
       }
       if (FieldDetachedCopyUtil.isImmutableOrScalar(value)) {
         return;
       }
-      maskObjectGraph(executionHelper, value, state);
+      maskObjectGraph(executionHelper, value, ctx.getMaskingState());
     } catch (final IllegalAccessException ex) {
       return;
     }

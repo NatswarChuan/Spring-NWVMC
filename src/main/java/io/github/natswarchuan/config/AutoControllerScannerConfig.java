@@ -73,9 +73,12 @@ public class AutoControllerScannerConfig {
     }
     final List<String> resolved = lookupAutoConfigPackages(rawContext);
     if (Objects.nonNull(resolved)) {
-      return resolved;
+      return io.github.natswarchuan.common.util.HostScanPackagesResolverUtil
+          .mergeHostScanAnnotations(rawContext, resolved);
     }
-    return List.of(CommonConstant.BASE_SCAN_PACKAGE, CommonConstant.STR_COM_EXAMPLE);
+    return io.github.natswarchuan.common.util.HostScanPackagesResolverUtil
+        .mergeHostScanAnnotations(
+            rawContext, List.of(CommonConstant.BASE_SCAN_PACKAGE, CommonConstant.STR_COM_EXAMPLE));
   }
 
   /**

@@ -18,7 +18,6 @@ import java.lang.annotation.Target;
  *   <li>Appends {@code ETag} and {@code Cache-Control} headers on fresh responses.</li>
  * </ul>
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

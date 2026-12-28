@@ -22,6 +22,9 @@ public final class PropertySuggestionConstant {
   /** Dot-suffixed prefix identifying properties under {@code app.framework}. */
   public static final String PREFIX_APP_FRAMEWORK_DOT = "app.framework.";
 
+  /** Dot-suffixed prefix identifying properties under {@code spring-nwvmc}. */
+  public static final String PREFIX_SPRING_NWVMC_DOT = "spring-nwvmc.";
+
   /** Dot-suffixed prefix identifying properties under {@code app.framework.storage}. */
   public static final String PREFIX_APP_STORAGE_DOT = "app.framework.storage.";
 
@@ -42,9 +45,7 @@ public final class PropertySuggestionConstant {
 
   /** Map and dynamic sub-key prefixes whose child keys are arbitrary user identifiers. */
   public static final Set<String> DYNAMIC_MAP_PREFIXES =
-      Set.of(
-          "app.framework.human-policies.",
-          "spring-nwvmc.human-policies.");
+      Set.of("spring-nwvmc.human-policies.");
 
   /** Reflective Environment method returning MutablePropertySources. */
   public static final String METHOD_GET_PROPERTY_SOURCES = "getPropertySources";

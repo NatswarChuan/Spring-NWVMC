@@ -24,7 +24,9 @@ import io.github.natswarchuan.module.security.util.FieldDetachedCopyUtil;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import lombok.RequiredArgsConstructor;
@@ -52,12 +54,16 @@ public final class TransactionalOutboxHelper {
   private final RuntimeContext frameworkContext;
   private final ReentrantLock outboxDispatchLock = new ReentrantLock();
   private final AtomicBoolean drainRequested = new AtomicBoolean(false);
+  private final AtomicBoolean shuttingDown = new AtomicBoolean(false);
+
+  /** Requests graceful shutdown so new post-commit outbox drain cycles do not begin. */
+  public void shutdown() {
+    shuttingDown.set(true);
+  }
 
   /**
    * Automatically enqueues entity domain events into the transactional outbox table
    * before the business transaction commits.
-   *
-   * @param event domain event
    */
   public void onDomainEvent(final BaseEntityEvent<?> event) {
     if (Objects.isNull(event)) {
@@ -68,46 +74,32 @@ public final class TransactionalOutboxHelper {
     }
     enqueueOutboxEvent(event);
   }
-
-  /**
-   * Persists outbox record atomically in the active transaction and schedules delivery after commit.
-   *
-   * @param event domain event
-   */
+  /** Persists outbox record atomically in active tx and schedules delivery after commit. */
   public void enqueueOutboxEvent(final BaseEntityEvent<?> event) {
     final String aggregateType = event.getEntityClass().getSimpleName();
     final String aggregateId = resolveAggregateId(event.getEntity());
     final String eventType = resolveEventType(event);
     final Object detachedSnapshot = FieldDetachedCopyUtil.createDetachedCopy(event.getEntity());
     final String payloadJson = serializeDetachedPayload(detachedSnapshot, aggregateType);
-
-    final OutboxEvent outboxRecord =
-        OutboxEvent.builder()
-            .aggregateType(aggregateType)
-            .aggregateId(aggregateId)
-            .eventType(eventType)
-            .status(EventConstant.OUTBOX_STATUS_PENDING)
-            .retryCount(CommonConstant.ZERO)
-            .payload(payloadJson)
-            .traceId(event.getTraceId())
-            .build();
-
+    final OutboxEvent outboxRecord = OutboxEvent.builder()
+        .aggregateType(aggregateType).aggregateId(aggregateId).eventType(eventType)
+        .status(EventConstant.OUTBOX_STATUS_PENDING).retryCount(CommonConstant.ZERO)
+        .payload(payloadJson).traceId(event.getTraceId()).build();
     entityManager.persist(outboxRecord);
     recordPendingMetricIncrement();
     log.debug(CommonConstant.STR_ENQUEUED_TRANSACTIONAL_OUTBOX_EVENT, aggregateType, eventType);
-    TransactionRuntimeBridge.executeAfterCommit(() -> dispatchPendingOutboxEvents(event));
+    TransactionRuntimeBridge.executeAfterCommit(() -> dispatchPendingAfterCommitSafely(event));
   }
-
-  /**
-   * Serializes a detached outbox snapshot into JSON, propagating failures so Tx1 rolls back
-   * atomically instead of dropping events silently.
-   *
-   * @param detachedSnapshot proxy-unwrapped detached snapshot
-   * @param aggregateType aggregate simple name
-   * @return serialized JSON string
-   */
-  public String serializeDetachedPayload(
-      final Object detachedSnapshot, final String aggregateType) {
+  /** Isolates post-commit outbox dispatch errors so committed business transactions never fail. */
+  public void dispatchPendingAfterCommitSafely(final BaseEntityEvent<?> event) {
+    try {
+      dispatchPendingOutboxEvents(event);
+    } catch (final Exception ex) {
+      log.error(EventConstant.LOG_OUTBOX_AFTER_COMMIT_ERROR, ex.getMessage(), ex);
+    }
+  }
+  /** Serializes a detached outbox snapshot into JSON, propagating failures so Tx1 rolls back. */
+  public String serializeDetachedPayload(final Object detachedSnapshot, final String aggregateType) {
     try {
       return objectMapper.writeValueAsString(detachedSnapshot);
     } catch (final Exception ex) {
@@ -115,13 +107,7 @@ public final class TransactionalOutboxHelper {
       throw new ProxyInvocationException(aggregateType, ex);
     }
   }
-
-  /**
-   * Resolves the primary key or identifier string from an entity instance.
-   *
-   * @param entity target entity
-   * @return identifier string or empty string
-   */
+  /** Resolves the primary key or identifier string from an entity instance. */
   public String resolveAggregateId(final Object entity) {
     if (Objects.isNull(entity)) {
       return CommonConstant.EMPTY_STRING;
@@ -139,12 +125,7 @@ public final class TransactionalOutboxHelper {
     return CommonConstant.EMPTY_STRING;
   }
 
-  /**
-   * Determines semantic event type string from event class.
-   *
-   * @param event domain event
-   * @return event type string
-   */
+  /** Determines semantic event type string from event class. */
   public String resolveEventType(final BaseEntityEvent<?> event) {
     if (event instanceof EntityCreatedEvent<?>) {
       return EventConstant.EVENT_TYPE_CREATED;
@@ -160,16 +141,20 @@ public final class TransactionalOutboxHelper {
     }
     return event.getClass().getSimpleName();
   }
-
-  /**
-   * Signals the outbox drainer after transaction commit and processes queued {@code PENDING}
-   * events in an isolated transaction without stranding concurrent commits.
-   *
-   * @param event domain event trigger
-   */
+  /** Signals the outbox drainer after commit and drains bounded cycles in isolated tx. */
   public void dispatchPendingOutboxEvents(final BaseEntityEvent<?> event) {
+    if (shuttingDown.get()) {
+      return;
+    }
     drainRequested.set(true);
+    int cycles = CommonConstant.ZERO;
     while (drainRequested.get()) {
+      if (shuttingDown.get()) {
+        return;
+      }
+      if (cycles >= EventConstant.MAX_DRAIN_CYCLES_PER_TRIGGER) {
+        return;
+      }
       if (!outboxDispatchLock.tryLock()) {
         return;
       }
@@ -177,6 +162,10 @@ public final class TransactionalOutboxHelper {
       try {
         while (drainRequested.getAndSet(false)) {
           executeSingleOutboxDrainCycle();
+          cycles = cycles + CommonConstant.ONE;
+          if (cycles >= EventConstant.MAX_DRAIN_CYCLES_PER_TRIGGER) {
+            break;
+          }
         }
         recordOutboxDurationMetric(System.nanoTime() - startNanos);
       } catch (final RuntimeException runtimeEx) {
@@ -189,10 +178,7 @@ public final class TransactionalOutboxHelper {
     }
   }
 
-  /**
-   * Executes strict 2-phase outbox drain: Tx1 claims pending rows as {@code PROCESSING}, external
-   * I/O runs outside database locks/transactions, and Tx2 persists final statuses and metrics.
-   */
+  /** Executes strict 3-phase fenced outbox drain with external I/O strictly outside DB tx. */
   public void executeSingleOutboxDrainCycle() throws Throwable {
     final List<OutboxEvent> claimedBatch =
         TransactionRuntimeBridge.executeInNewTransaction(
@@ -203,9 +189,15 @@ public final class TransactionalOutboxHelper {
     if (claimedBatch.isEmpty()) {
       return;
     }
+    final Map<UUID, String> leaseOwners = captureLeaseOwners(claimedBatch);
     OutboxDispatchPhaseUtil.dispatchClaimedOutsideTransaction(claimedBatch, dispatchers);
     TransactionRuntimeBridge.executeInNewTransaction(
-        frameworkContext, () -> persistClaimedOutcomes(claimedBatch));
+        frameworkContext, () -> persistClaimedOutcomes(claimedBatch, leaseOwners));
+  }
+
+  /** Captures worker lease ownership identifiers prior to Phase-2 clearing. */
+  public Map<UUID, String> captureLeaseOwners(final List<OutboxEvent> claimedBatch) {
+    return OutboxLeaseClaimUtil.captureLeaseOwners(claimedBatch);
   }
 
   /** Tx1: Queries eligible pending/expired-lease rows with head-of-line aggregate ordering. */
@@ -216,10 +208,20 @@ public final class TransactionalOutboxHelper {
     return OutboxLeaseClaimUtil.claimAndDetachBatch(entityManager, pendingEvents, now);
   }
 
-  /** Tx2: Persists delivery outcomes and retry counters after external dispatch completes. */
+  /** Backward-compatible Phase-3 persistence delegating with an empty lease-owner map. */
   public Void persistClaimedOutcomes(final List<OutboxEvent> claimedBatch) {
+    return persistClaimedOutcomes(claimedBatch, java.util.Collections.emptyMap());
+  }
+
+  /** Tx2: Persists delivery outcomes via fenced UPDATE verifying lease ownership. */
+  public Void persistClaimedOutcomes(
+      final List<OutboxEvent> claimedBatch, final Map<UUID, String> leaseOwners) {
     for (final OutboxEvent record : claimedBatch) {
-      entityManager.merge(record);
+      final String expectedOwner = OutboxLeaseClaimUtil.readExpectedOwner(leaseOwners, record);
+      if (!OutboxLeaseClaimUtil.finishWithFencedLease(entityManager, record, expectedOwner)) {
+        log.warn(EventConstant.LOG_OUTBOX_FENCED_MISS, record.getId(), expectedOwner);
+        continue;
+      }
       if (Objects.equals(record.getStatus(), EventConstant.OUTBOX_STATUS_PUBLISHED)) {
         recordOutboxMetric(record.getEventType(), EventConstant.OUTBOX_STATUS_PUBLISHED);
       }
@@ -230,23 +232,12 @@ public final class TransactionalOutboxHelper {
     return null;
   }
 
-  /**
-   * Atomically transitions a {@code PENDING} (or stale-lease {@code PROCESSING}) outbox row to
-   * {@code PROCESSING} to prevent duplicate dispatch across competing cluster nodes.
-   *
-   * @param record candidate outbox event row
-   * @return {@code true} when this worker claimed ownership cleanly
-   */
+  /** Atomically transitions a pending or expired-lease outbox row to {@code PROCESSING}. */
   public boolean claimOutboxEventForDispatch(final OutboxEvent record) {
     return OutboxLeaseClaimUtil.claimWithLease(
         entityManager, record, UuidUtil.generateUuidV7().toString());
   }
-
-  /**
-   * Dispatches a single outbox event directly and merges its status for standalone unit tests.
-   *
-   * @param record outbox record
-   */
+  /** Dispatches a single outbox event directly and merges its status for standalone unit tests. */
   public void dispatchSingleEvent(final OutboxEvent record) {
     OutboxDispatchPhaseUtil.dispatchSingleDetached(record, dispatchers);
     if (Objects.equals(record.getStatus(), EventConstant.OUTBOX_STATUS_PUBLISHED)) {

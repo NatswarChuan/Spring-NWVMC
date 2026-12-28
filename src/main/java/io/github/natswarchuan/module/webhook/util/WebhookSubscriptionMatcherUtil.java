@@ -4,12 +4,12 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.module.webhook.constant.WebhookConstant;
 import io.github.natswarchuan.module.webhook.dto.WebhookDeliveryReceiptDto;
+import io.github.natswarchuan.module.webhook.dto.WebhookFailureContextDto;
 import io.github.natswarchuan.module.webhook.dto.WebhookSubscriptionDto;
 import io.github.natswarchuan.module.webhook.exception.WebhookDeliveryException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 
 /**
  * Pure Java utility matching incoming entity names and event actions against webhook subscription
@@ -94,28 +94,21 @@ public final class WebhookSubscriptionMatcherUtil {
   /**
    * Constructs a failed delivery receipt object with latency calculation.
    *
-   * @param deliveryId unique delivery ID
-   * @param endpointUrl destination URL
-   * @param attempt attempt count
-   * @param errorMessage error diagnostic
-   * @param startTime dispatch start timestamp millis
+   * @param context failed delivery context descriptor
    * @return failed delivery receipt
    */
   public static WebhookDeliveryReceiptDto buildFailedReceipt(
-      final UUID deliveryId,
-      final String endpointUrl,
-      final int attempt,
-      final String errorMessage,
-      final long startTime) {
-    final long latency = Math.max(CommonConstant.ZERO_LONG, System.currentTimeMillis() - startTime);
+      final WebhookFailureContextDto context) {
+    final long latency =
+        Math.max(CommonConstant.ZERO_LONG, System.currentTimeMillis() - context.getStartTime());
     return WebhookDeliveryReceiptDto.builder()
-        .deliveryId(deliveryId)
-        .endpointUrl(endpointUrl)
+        .deliveryId(context.getDeliveryId())
+        .endpointUrl(context.getEndpointUrl())
         .status(WebhookConstant.DELIVERY_STATUS_FAILED)
         .httpStatusCode(StandardHttpStatus.INTERNAL_SERVER_ERROR.value())
         .latencyMs(latency)
-        .attemptCount(attempt)
-        .errorMessage(errorMessage)
+        .attemptCount(context.getAttempt())
+        .errorMessage(context.getErrorMessage())
         .completedAt(Instant.now())
         .build();
   }

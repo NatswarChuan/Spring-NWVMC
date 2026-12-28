@@ -60,64 +60,51 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
     log.info(LogConstant.START_ENTITY_OPERATION,
         LogConstant.OP_FIND_PAGE, entityClass.getSimpleName(), queryRequest.getPage());
     final PageResponse<E> result = jpaExecutionHelper.executePagedQuery(entityClass, queryRequest);
-    log.info(LogConstant.FINISH_ENTITY_OPERATION,
-        LogConstant.OP_FIND_PAGE, entityClass.getSimpleName());
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_FIND_PAGE, entityClass.getSimpleName());
     return result;
   }
-
   /** {@inheritDoc} */
   @Override
   public <E> PageResponse<E> findKeysetPage(
       final Class<E> entityClass, final DynamicQueryRequestDto queryRequest) {
     Objects.requireNonNull(entityClass);
     Objects.requireNonNull(queryRequest);
-    log.info(LogConstant.START_ENTITY_OPERATION,
-        LogConstant.OP_FIND_KEYSET_PAGE, entityClass.getSimpleName(), queryRequest.getAfterCursorId());
+    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_FIND_KEYSET_PAGE, entityClass.getSimpleName(), queryRequest.getAfterCursorId());
     final PageResponse<E> result = jpaExecutionHelper.executeKeysetQuery(entityClass, queryRequest);
-    log.info(LogConstant.FINISH_ENTITY_OPERATION,
-        LogConstant.OP_FIND_KEYSET_PAGE, entityClass.getSimpleName());
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_FIND_KEYSET_PAGE, entityClass.getSimpleName());
     return result;
   }
-
   /** {@inheritDoc} */
   @Override
   public <E> List<E> findAllMatching(
       final Class<E> entityClass, final DynamicQueryRequestDto queryRequest) {
     Objects.requireNonNull(entityClass);
     Objects.requireNonNull(queryRequest);
-    log.info(LogConstant.START_ENTITY_OPERATION,
-        LogConstant.OP_FIND_ALL_MATCHING, entityClass.getSimpleName(), queryRequest.getSortField());
+    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_FIND_ALL_MATCHING, entityClass.getSimpleName(), queryRequest.getSortField());
     final List<E> results = jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
-    log.info(LogConstant.FINISH_ENTITY_OPERATION,
-        LogConstant.OP_FIND_ALL_MATCHING, entityClass.getSimpleName());
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_FIND_ALL_MATCHING, entityClass.getSimpleName());
     return results;
   }
-
   /** {@inheritDoc} */
   @Override
   public <E> long countMatching(
       final Class<E> entityClass, final DynamicQueryRequestDto queryRequest) {
     Objects.requireNonNull(entityClass);
     Objects.requireNonNull(queryRequest);
-    log.info(LogConstant.START_ENTITY_OPERATION,
-        LogConstant.OP_COUNT_MATCHING, entityClass.getSimpleName(), queryRequest.getFilters().size());
+    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_COUNT_MATCHING, entityClass.getSimpleName(), queryRequest.getFilters().size());
     final long total = jpaExecutionHelper.executeCountQuery(entityClass, queryRequest);
-    log.info(LogConstant.FINISH_ENTITY_OPERATION,
-        LogConstant.OP_COUNT_MATCHING, entityClass.getSimpleName());
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_COUNT_MATCHING, entityClass.getSimpleName());
     return total;
   }
-
   /** {@inheritDoc} */
   @Override
   public <E> boolean existsMatching(
       final Class<E> entityClass, final DynamicQueryRequestDto queryRequest) {
     Objects.requireNonNull(entityClass);
     Objects.requireNonNull(queryRequest);
-    log.info(LogConstant.START_ENTITY_OPERATION,
-        LogConstant.OP_EXISTS_MATCHING, entityClass.getSimpleName(), queryRequest.getFilters().size());
+    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_EXISTS_MATCHING, entityClass.getSimpleName(), queryRequest.getFilters().size());
     final boolean exists = enterpriseOperationsHelper.executeExistsQuery(entityClass, queryRequest);
-    log.info(LogConstant.FINISH_ENTITY_OPERATION,
-        LogConstant.OP_EXISTS_MATCHING, entityClass.getSimpleName());
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_EXISTS_MATCHING, entityClass.getSimpleName());
     return exists;
   }
 
@@ -130,22 +117,20 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
     log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_FIND_BY_ID, entityClass.getSimpleName(), id);
     final E found = jpaExecutionHelper.findByIdWithEagerRelations(entityClass, id)
         .orElseThrow(() -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString()));
-    final E detached = FieldDetachedCopyUtil.createDetachedCopy(found);
     log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_FIND_BY_ID, entityClass.getSimpleName());
-    return detached;
+    return FieldDetachedCopyUtil.createDetachedCopy(found);
   }
 
   /** {@inheritDoc} */
   @Override
-  public <E> E findById(
-      final Class<E> entityClass, final UUID id, final List<String> expandRelations) {
+  public <E> E findById(final Class<E> entityClass, final UUID id, final List<String> expandRelations) {
     Objects.requireNonNull(entityClass);
     Objects.requireNonNull(id);
     log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_FIND_BY_ID, entityClass.getSimpleName(), id);
     final E found = jpaExecutionHelper.findByIdWithEagerRelations(entityClass, id, expandRelations)
         .orElseThrow(() -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString()));
     log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_FIND_BY_ID, entityClass.getSimpleName());
-    return found;
+    return FieldDetachedCopyUtil.createDetachedCopy(found);
   }
 
   /** {@inheritDoc} */
@@ -246,10 +231,15 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
   @AutoCacheEvict(value = CacheConstant.CACHE_ENTITY_BY_ID, key = CacheConstant.SPEL_KEY_ENTITY_BY_ID, allEntries = false)
   public <E> E applyJsonPatch(
       final Class<E> entityClass, final UUID id, final List<JsonPatchOperationDto> operations) {
+    Objects.requireNonNull(entityClass);
+    Objects.requireNonNull(id);
+    Objects.requireNonNull(operations);
+    log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_UPDATE, entityClass.getSimpleName(), id);
     final E patched = jpaPatchHelper.executeAtomicJsonPatch(entityClass, id, operations);
     if (Objects.nonNull(eventPublisherHelper)) {
       eventPublisherHelper.publishUpdated(patched, entityClass);
     }
+    log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_UPDATE, entityClass.getSimpleName());
     return patched;
   }
 
@@ -281,7 +271,15 @@ public class DynamicEntityCrudServiceImpl implements DynamicEntityCrudService {
     Objects.requireNonNull(entityClass);
     Objects.requireNonNull(ids);
     log.info(LogConstant.START_ENTITY_OPERATION, LogConstant.OP_DELETE_BATCH, entityClass.getSimpleName(), ids.size());
-    enterpriseOperationsHelper.executeBatchDelete(entityClass, ids);
+    enterpriseOperationsHelper.executeBatchDeleteWithHooks(
+        entityClass,
+        ids,
+        io.github.natswarchuan.core.dto.DynamicBatchDeleteContextDto.builder()
+            .jpaExecutionHelper(jpaExecutionHelper)
+            .enterpriseOperationsHelper(enterpriseOperationsHelper)
+            .hooks(lifecycleHookRegistryHelper)
+            .publisher(eventPublisherHelper)
+            .build());
     log.info(LogConstant.FINISH_ENTITY_OPERATION, LogConstant.OP_DELETE_BATCH, entityClass.getSimpleName());
   }
 

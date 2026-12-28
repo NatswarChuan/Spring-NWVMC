@@ -3,6 +3,7 @@ package io.github.natswarchuan.core.bridge;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.bridge.dto.BridgeWiringContextDto;
 import io.github.natswarchuan.filter.TraceIdFilter;
 import jakarta.servlet.Filter;
 import java.lang.reflect.Array;
@@ -25,6 +26,24 @@ public final class SecurityContainerWiringBridge {
 
   private SecurityContainerWiringBridge() {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
+  }
+
+  /**
+   * Wires the stateless proxy across registration bean, embedded Tomcat container, and MockMvc.
+   *
+   * @param applicationContext host ApplicationContext
+   * @param newFilterChainProxy stateless FilterChainProxy instance
+   * @param customChain stateless SecurityFilterChain
+   */
+  public static void wireAllSecurityDelegates(
+      final Object applicationContext,
+      final Object newFilterChainProxy,
+      final Object customChain) {
+    PureJavaSecurityFilterBridge.wireSecurityRegistrationBeanDelegate(
+        applicationContext, newFilterChainProxy);
+    wireServletContainerSecurityFilterDelegate(
+        applicationContext, newFilterChainProxy, customChain);
+    wireMockMvcEmbeddedFilterChainProxy(applicationContext, newFilterChainProxy, customChain);
   }
 
   /**
@@ -196,7 +215,13 @@ public final class SecurityContainerWiringBridge {
         return;
       }
       current =
-          advanceOrInjectFilterDelegate(unwrapped, delegateField, className, newFilterChainProxy);
+          advanceOrInjectFilterDelegate(
+              BridgeWiringContextDto.builder()
+                  .target(unwrapped)
+                  .field(delegateField)
+                  .name(className)
+                  .secondary(newFilterChainProxy)
+                  .build());
     }
   }
 
@@ -204,23 +229,16 @@ public final class SecurityContainerWiringBridge {
    * Injects newFilterChainProxy if the target is a DelegatingFilterProxy, or returns the next
    * nested delegate.
    *
-   * @param unwrapped current unwrapped filter
-   * @param delegateField delegate field descriptor
-   * @param className current class name
-   * @param newFilterChainProxy stateless FilterChainProxy instance
+   * @param ctx wiring descriptor carrying unwrapped filter, delegateField, className, and proxy
    * @return next delegate object or {@code null} if terminal
    */
-  public static Object advanceOrInjectFilterDelegate(
-      final Object unwrapped,
-      final Field delegateField,
-      final String className,
-      final Object newFilterChainProxy) {
+  public static Object advanceOrInjectFilterDelegate(final BridgeWiringContextDto ctx) {
     try {
-      if (className.contains(CommonConstant.STR_DELEGATING_FILTER_PROXY)) {
-        delegateField.set(unwrapped, newFilterChainProxy);
+      if (ctx.getName().contains(CommonConstant.STR_DELEGATING_FILTER_PROXY)) {
+        ctx.getField().set(ctx.getTarget(), ctx.getSecondary());
         return null;
       }
-      return delegateField.get(unwrapped);
+      return ctx.getField().get(ctx.getTarget());
     } catch (final Exception ex) {
       return null;
     }

@@ -14,7 +14,6 @@ import java.lang.annotation.Target;
  * analytics, custom aggregation) without writing procedural controller classes. Requests are
  * dynamically routed to a designated Spring bean method or default interface method.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

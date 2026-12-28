@@ -45,6 +45,55 @@ public final class WebSocketStompConstant {
   /** Log message completing WebSocket broadcast. */
   public static final String LOG_FINISH_WS_BROADCAST = "Finished real-time STOMP broadcast: topic={}";
 
+  /** Debug log emitted when owner-scoped RLS entity broadcasts are suppressed from shared topics. */
+  public static final String LOG_OWNER_BROADCAST_SUPPRESSED =
+      "Suppressed shared STOMP broadcast for owner-scoped entity={}, event={} to prevent cross-user leakage";
+
+  /** Error message emitted when STOMP channel interceptor proxy cannot be registered. */
+  public static final String MSG_STOMP_INTERCEPTOR_FAILED =
+      "Failed to register STOMP ChannelInterceptor security proxy";
+
+  /** Error message emitted when a client attempts to SEND directly to a broker /topic destination. */
+  public static final String MSG_STOMP_CLIENT_SEND_FORBIDDEN =
+      "Direct client SEND to /topic/** broker destinations is forbidden";
+
+  /** Error message emitted when a STOMP subscription lacks required entity role or tenant binding. */
+  public static final String MSG_STOMP_SUBSCRIBE_FORBIDDEN =
+      "STOMP SUBSCRIBE access denied for destination";
+
+  /** Error code emitted on forbidden STOMP operations. */
+  public static final String ERR_STOMP_FORBIDDEN = "error.security.forbidden";
+
+  /** Method name setting authenticated principal on {@code StompHeaderAccessor}. */
+  public static final String METHOD_SET_USER = "setUser";
+
+  /** Error log emitted when WebSocket ChannelInterceptor proxy registration fails closed. */
+  public static final String LOG_ERROR_STOMP_INTERCEPTOR =
+      "Fail-closed WebSocket security error: unable to register ChannelInterceptor proxy: {}";
+
+  /** Warning hint directing browser clients to STOMP CONNECT auth when ?token= is disabled. */
+  public static final String LOG_WARN_WS_QUERY_TOKEN_REJECTED =
+      "Rejected WebSocket handshake ?token= query parameter because websocket-allow-query-token=false; send Authorization Bearer in STOMP CONNECT frame or enable opt-in flag in dev.";
+
+  /** Allowed safe tenant identifier pattern blocking STOMP wildcards and traversal characters. */
+  public static final String REGEX_SAFE_TENANT_SEGMENT = "^[A-Za-z0-9._-]+$";
+
+  /** Pre-compiled tenant identifier allowlist pattern for STOMP destination validation. */
+  public static final java.util.regex.Pattern PATTERN_SAFE_TENANT_SEGMENT =
+      java.util.regex.Pattern.compile(REGEX_SAFE_TENANT_SEGMENT);
+
+  /** Disallowed STOMP destination wildcard/traversal tokens. */
+  public static final java.util.List<String> DISALLOWED_DESTINATION_TOKENS =
+      java.util.List.of("*", "#", "?", "[", "..", "%2e", "//");
+
+  /** Error message when STOMP subscription lacks owning entity read permission. */
+  public static final String MSG_STOMP_ENTITY_ROLE_DENIED =
+      "STOMP SUBSCRIBE denied: missing required entity read role";
+
+  /** Error message when multi-tenant STOMP subscription lacks a bound tenant context. */
+  public static final String MSG_STOMP_UNBOUND_TENANT_DENIED =
+      "STOMP SUBSCRIBE denied: bound tenant is required for @MultiTenant entity topic";
+
   /** Default localhost CORS origin pattern when WebSocket allowed origins are unset. */
   public static final String DEFAULT_LOCALHOST_ORIGIN = "http://localhost:*";
 

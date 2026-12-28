@@ -36,4 +36,7 @@ public class EjectedCodeBundleDto {
 
   @Schema(description = EscapeHatchConstant.SCHEMA_FILES_MAP_DESC)
   private Map<String, String> generatedFiles;
+
+  @Schema(description = EscapeHatchConstant.SCHEMA_MIGRATION_CHECKLIST_DESC)
+  private String migrationChecklist;
 }

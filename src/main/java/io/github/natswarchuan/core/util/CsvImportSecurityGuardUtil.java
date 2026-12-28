@@ -10,6 +10,7 @@ import io.github.natswarchuan.core.annotation.EntitySecurity;
 import io.github.natswarchuan.core.annotation.FieldSecurity;
 import io.github.natswarchuan.core.annotation.MultiTenant;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
+import io.github.natswarchuan.core.dto.BulkImportRowContextDto;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
 import io.github.natswarchuan.exception.AccessDeniedBusinessException;
 import io.github.natswarchuan.exception.InvalidParameterException;
@@ -49,6 +50,7 @@ public final class CsvImportSecurityGuardUtil {
   }
 
   /** Rejects CSV column mappings using explicit optional {@code ownerField} metadata. */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static void assertImportableTargetFields(
       final Class<?> entityClass, final List<Field> targetFields, final String ownerField) {
     final String tenantFieldName = resolveTenantFieldName(entityClass);
@@ -56,11 +58,15 @@ public final class CsvImportSecurityGuardUtil {
       if (Objects.isNull(field)) {
         continue;
       }
-      assertSingleFieldAllowed(entityClass, field, tenantFieldName, ownerField);
+      assertSingleFieldAllowed(
+          BulkImportRowContextDto.<Object>builder()
+              .entityClass((Class<Object>) entityClass).field(field)
+              .tenantFieldName(tenantFieldName).ownerField(ownerField).build());
     }
   }
 
   /** Validates every JSON object property name in a JSONL row against mass-assignment rules. */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public static void assertJsonlPayloadAllowed(
       final Class<?> entityClass, final JsonNode payloadNode) {
     if (Objects.isNull(payloadNode)) {
@@ -75,39 +81,39 @@ public final class CsvImportSecurityGuardUtil {
     while (fieldNames.hasNext()) {
       final String fieldName = fieldNames.next();
       final Field resolved = ReflectionMetadataCacheUtil.resolveFieldByName(entityClass, fieldName);
-      assertSingleFieldNameAllowed(entityClass, fieldName, resolved, tenantField, ownerField);
+      assertSingleFieldNameAllowed(
+          BulkImportRowContextDto.<Object>builder()
+              .entityClass((Class<Object>) entityClass).fieldName(fieldName).field(resolved)
+              .tenantFieldName(tenantField).ownerField(ownerField).build());
     }
   }
 
   /** Checks one mapped column field against system, tenant, owner, and field-security guards. */
-  public static void assertSingleFieldAllowed(
-      final Class<?> entityClass,
-      final Field field,
-      final String tenantFieldName,
-      final String ownerField) {
-    assertSingleFieldNameAllowed(entityClass, field.getName(), field, tenantFieldName, ownerField);
+  public static <E> void assertSingleFieldAllowed(final BulkImportRowContextDto<E> guardCtx) {
+    assertSingleFieldNameAllowed(
+        BulkImportRowContextDto.<E>builder()
+            .entityClass(guardCtx.getEntityClass())
+            .fieldName(guardCtx.getField().getName()).field(guardCtx.getField())
+            .tenantFieldName(guardCtx.getTenantFieldName()).ownerField(guardCtx.getOwnerField()).build());
   }
 
   /** Checks a raw property name and optional reflected field against mass-assignment rules. */
-  public static void assertSingleFieldNameAllowed(
-      final Class<?> entityClass,
-      final String fieldName,
-      final Field field,
-      final String tenantFieldName,
-      final String ownerField) {
+  public static void assertSingleFieldNameAllowed(final BulkImportRowContextDto<?> guardCtx) {
+    final Class<?> entityClass = guardCtx.getEntityClass();
+    final String fieldName = guardCtx.getFieldName();
     if (EntityPropertyGuardUtil.isImmutableSystemProperty(fieldName)) {
       throw new AccessDeniedBusinessException(entityClass.getSimpleName(), fieldName);
     }
-    if (Objects.equals(fieldName, tenantFieldName)) {
+    if (Objects.equals(fieldName, guardCtx.getTenantFieldName())) {
       throw new AccessDeniedBusinessException(entityClass.getSimpleName(), fieldName);
     }
-    if (isNonBlankMatch(fieldName, ownerField)) {
+    if (isNonBlankMatch(fieldName, guardCtx.getOwnerField())) {
       throw new AccessDeniedBusinessException(entityClass.getSimpleName(), fieldName);
     }
-    if (Objects.isNull(field)) {
+    if (Objects.isNull(guardCtx.getField())) {
       return;
     }
-    if (Objects.nonNull(AnnotationReflectionUtil.findAnnotation(field, FieldSecurity.class))) {
+    if (Objects.nonNull(AnnotationReflectionUtil.findAnnotation(guardCtx.getField(), FieldSecurity.class))) {
       throw new AccessDeniedBusinessException(entityClass.getSimpleName(), fieldName);
     }
   }
@@ -121,6 +127,16 @@ public final class CsvImportSecurityGuardUtil {
       return false;
     }
     return Objects.equals(fieldName, expected);
+  }
+
+  /** Injects tenant and owner metadata onto imported rows prior to chunked persistence. */
+  public static <E> void injectSecurityScopesForImport(
+      final Class<E> entityClass,
+      final ProxyInvocationDependenciesHelper deps,
+      final List<E> entities) {
+    io.github.natswarchuan.common.util.ControllerProxyContextUtil.injectTenantIdForListIfPresent(
+        deps, entities);
+    injectOwnerFieldForListIfActive(entityClass, deps, entities);
   }
 
   /** Injects the active authenticated principal into {@code @EntitySecurity#ownerField()}. */

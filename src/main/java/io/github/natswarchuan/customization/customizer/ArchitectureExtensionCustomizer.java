@@ -3,7 +3,7 @@ package io.github.natswarchuan.customization.customizer;
 import io.github.natswarchuan.customization.dto.ArchitectureCustomizerContextDto;
 
 /**
- * SPI Customizer for Group 7: Architecture & Modularity Extensions.
+ * SPI Customizer for Group 7: Architecture &amp; Modularity Extensions.
  *
  * <p>Provides deep interception and configuration hooks for:
  * <ul>

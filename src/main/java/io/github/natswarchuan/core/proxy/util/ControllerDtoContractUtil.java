@@ -124,99 +124,95 @@ public final class ControllerDtoContractUtil {
     return null;
   }
 
-  /**
-   * Converts and validates an inbound create payload via {@code createDto} when configured.
-   *
-   * @param <E> entity type
-   * @param <T> raw request payload type
-   * @param rawArg incoming request argument
-   * @param entityClass target domain entity class
-   * @param validator active Jakarta validator or {@code null}
-   * @return coerced domain entity
-   */
+  /** Converts and validates an inbound create payload via {@code createDto} when configured. */
   public static <E, T> E coerceCreatePayload(
       final T rawArg, final Class<E> entityClass, final Validator validator) {
-    final Class<?> dtoClass = resolveDtoClassForMode(CommonConstant.DTO_MODE_CREATE);
-    return finalizeEntityCoercion(rawArg, convertToValidatedDto(rawArg, dtoClass, validator), entityClass);
+    return coerceCreatePayloadWithContext(
+        rawArg,
+        io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto.builder()
+            .targetClass(entityClass)
+            .validator(validator)
+            .build());
   }
 
-  /**
-   * Converts and validates an inbound update/patch payload via {@code updateDto} when configured.
-   *
-   * @param <E> entity type
-   * @param <T> raw request payload type
-   * @param rawArg incoming request argument
-   * @param entityClass target domain entity class
-   * @param validator active Jakarta validator or {@code null}
-   * @return coerced domain entity
-   */
+  /** Converts and validates an inbound create payload using host {@link ObjectMapper} modules. */
+  public static <E, T> E coerceCreatePayloadWithContext(
+      final T rawArg,
+      final io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto context) {
+    final Class<?> dtoClass = resolveDtoClassForMode(CommonConstant.DTO_MODE_CREATE);
+    final Object validated =
+        ControllerDtoBindingUtil.convertToValidatedDtoWithContext(
+            rawArg, context.toBuilder().targetClass(dtoClass).build());
+    return ControllerDtoBindingUtil.finalizeEntityCoercionWithContext(rawArg, validated, context);
+  }
+
+  /** Converts and validates a batch list of create payloads via {@code createDto} when configured. */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static <E> java.util.List<E> coerceCreateListPayload(
+      final Object rawList,
+      final io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto context) {
+    if (Objects.isNull(rawList)) {
+      return java.util.Collections.emptyList();
+    }
+    final Class<E> entityClass = (Class<E>) context.getTargetClass();
+    if (!(rawList instanceof java.util.List<?> items)) {
+      return ControllerProxyWriteCoercionUtil.coerceToEntityList(rawList, entityClass);
+    }
+    final java.util.List<E> result = new java.util.ArrayList<>(items.size());
+    for (final Object item : items) {
+      result.add(coerceCreatePayloadWithContext(item, context));
+    }
+    return result;
+  }
+
+  /** Converts and validates an inbound update/patch payload via {@code updateDto} when configured. */
   public static <E, T> E coerceUpdatePayload(
       final T rawArg, final Class<E> entityClass, final Validator validator) {
-    final Class<?> dtoClass = resolveDtoClassForMode(CommonConstant.DTO_MODE_UPDATE);
-    return finalizeEntityCoercion(rawArg, convertToValidatedDto(rawArg, dtoClass, validator), entityClass);
+    return coerceUpdatePayloadWithContext(
+        rawArg,
+        io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto.builder()
+            .targetClass(entityClass)
+            .validator(validator)
+            .build());
   }
 
-  /**
-   * Executes inbound DTO conversion and Bean Validation before mapping onto {@code entityClass}.
-   *
-   * @param <E> entity type
-   * @param <D> DTO type
-   * @param <T> raw request payload type
-   * @param rawArg incoming request argument
-   * @param entityClass target domain entity class
-   * @param dtoClass explicit inbound DTO class
-   * @return coerced domain entity
-   */
+  /** Converts and validates an inbound update/patch payload using host {@link ObjectMapper} modules. */
+  public static <E, T> E coerceUpdatePayloadWithContext(
+      final T rawArg,
+      final io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto context) {
+    final Class<?> dtoClass = resolveDtoClassForMode(CommonConstant.DTO_MODE_UPDATE);
+    final Object validated =
+        ControllerDtoBindingUtil.convertToValidatedDtoWithContext(
+            rawArg, context.toBuilder().targetClass(dtoClass).build());
+    return ControllerDtoBindingUtil.finalizeEntityCoercionWithContext(rawArg, validated, context);
+  }
+
+  /** Executes inbound DTO conversion and Bean Validation before mapping onto {@code entityClass}. */
   public static <E, D, T> E coerceInboundWithDto(
       final T rawArg, final Class<E> entityClass, final Class<D> dtoClass) {
     return finalizeEntityCoercion(rawArg, convertToValidatedDto(rawArg, dtoClass, null), entityClass);
   }
 
-  /**
-   * Converts raw input into {@code dtoClass} and enforces Jakarta Bean Validation.
-   *
-   * @param <D> DTO type
-   * @param <T> raw request payload type
-   * @param rawArg incoming request argument
-   * @param dtoClass target validation DTO class
-   * @param validator Jakarta validator or {@code null}
-   * @return validated DTO instance or {@code null} when unconfigured
-   */
+  /** Converts raw input into {@code dtoClass} and enforces Jakarta Bean Validation. */
   public static <D, T> D convertToValidatedDto(
       final T rawArg, final Class<D> dtoClass, final Validator validator) {
-    if (Objects.isNull(dtoClass)) {
-      return null;
-    }
-    if (Objects.isNull(rawArg)) {
-      return null;
-    }
-    log.debug(LogConstant.START_METHOD, dtoClass.getSimpleName());
-    final D dtoInstance = ObjectMapperFactoryUtil.resolveOrDefault(null).convertValue(rawArg, dtoClass);
-    validateDtoPayload(dtoInstance, validator);
-    log.debug(LogConstant.FINISH_METHOD, dtoClass.getSimpleName());
-    return dtoInstance;
+    return ControllerDtoBindingUtil.convertToValidatedDtoWithContext(
+        rawArg,
+        io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto.builder()
+            .targetClass(dtoClass)
+            .validator(validator)
+            .build());
   }
 
-  /**
-   * Maps a validated DTO onto {@code entityClass}, or coerces raw input directly when unset.
-   *
-   * @param <E> entity type
-   * @param <D> DTO type
-   * @param <T> raw request payload type
-   * @param rawArg raw incoming request argument
-   * @param validatedDto validated DTO instance or {@code null}
-   * @param entityClass target entity class
-   * @return coerced entity instance or {@code null}
-   */
+  /** Maps a validated DTO onto {@code entityClass}, or coerces raw input directly when unset. */
   public static <E, D, T> E finalizeEntityCoercion(
       final T rawArg, final D validatedDto, final Class<E> entityClass) {
-    if (Objects.isNull(rawArg)) {
-      return null;
-    }
-    if (Objects.isNull(validatedDto)) {
-      return ControllerProxyWriteCoercionUtil.coerceToEntity(rawArg, entityClass);
-    }
-    return ObjectMapperFactoryUtil.resolveOrDefault(null).convertValue(validatedDto, entityClass);
+    return ControllerDtoBindingUtil.finalizeEntityCoercionWithContext(
+        rawArg,
+        validatedDto,
+        io.github.natswarchuan.core.proxy.dto.DtoCoercionContextDto.builder()
+            .targetClass(entityClass)
+            .build());
   }
 
   /**

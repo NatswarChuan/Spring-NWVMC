@@ -23,7 +23,6 @@ import java.lang.annotation.Target;
  * public class CustomerOrder extends BaseAuditEntity { ... }
  * </pre>
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-06
  */
@@ -36,7 +35,6 @@ public @interface HumanPolicy {
    * Plain English statement describing the finite state machine lifecycle.
    *
    * @return natural language lifecycle policy
-   * @author NatswarChuan
    */
   String lifecycle() default CommonConstant.EMPTY_STRING;
 
@@ -44,7 +42,6 @@ public @interface HumanPolicy {
    * Plain English statement describing role-based authorization for read, write, and delete operations.
    *
    * @return natural language security policy
-   * @author NatswarChuan
    */
   String security() default CommonConstant.EMPTY_STRING;
 
@@ -52,7 +49,6 @@ public @interface HumanPolicy {
    * Plain English statement describing attribute-level data masking and privacy protection.
    *
    * @return natural language masking policy
-   * @author NatswarChuan
    */
   String masking() default CommonConstant.EMPTY_STRING;
 
@@ -61,7 +57,6 @@ public @interface HumanPolicy {
    * If left blank, the framework automatically searches for fields named "status" or annotated with state machine.
    *
    * @return target status field name
-   * @author NatswarChuan
    */
   String stateField() default CommonConstant.EMPTY_STRING;
 }

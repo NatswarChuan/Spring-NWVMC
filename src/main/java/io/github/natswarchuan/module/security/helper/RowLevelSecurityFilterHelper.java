@@ -179,16 +179,21 @@ public final class RowLevelSecurityFilterHelper {
     if (!SecurityRuntimeBridge.isAuthenticated()) {
       throw new UnauthorizedBusinessException(SecurityConstant.MSG_UNAUTHORIZED);
     }
-    if (Objects.nonNull(currentUsername)) {
-      if (!currentUsername.isBlank()) {
-        if (!BridgeConstant.ANONYMOUS_PRINCIPAL.equalsIgnoreCase(currentUsername)) {
-          return;
-        }
-      }
+    if (Objects.isNull(currentUsername)) {
+      throw new AccessDeniedBusinessException(
+          SecurityConstant.ERR_ROW_LEVEL_ACCESS_DENIED,
+          SecurityConstant.MSG_ROW_LEVEL_ACCESS_DENIED);
     }
-    throw new AccessDeniedBusinessException(
-        SecurityConstant.ERR_ROW_LEVEL_ACCESS_DENIED,
-        SecurityConstant.MSG_ROW_LEVEL_ACCESS_DENIED);
+    if (currentUsername.isBlank()) {
+      throw new AccessDeniedBusinessException(
+          SecurityConstant.ERR_ROW_LEVEL_ACCESS_DENIED,
+          SecurityConstant.MSG_ROW_LEVEL_ACCESS_DENIED);
+    }
+    if (BridgeConstant.ANONYMOUS_PRINCIPAL.equalsIgnoreCase(currentUsername)) {
+      throw new AccessDeniedBusinessException(
+          SecurityConstant.ERR_ROW_LEVEL_ACCESS_DENIED,
+          SecurityConstant.MSG_ROW_LEVEL_ACCESS_DENIED);
+    }
   }
 
   /**

@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.realtime.websocket.dto;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.module.security.helper.JwtTokenProviderHelper;
 import java.lang.reflect.Method;
+import java.util.function.Function;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -31,4 +32,7 @@ public final class WebSocketHandshakeProxyRequestDto {
 
   /** Optional JWT token validation helper. */
   private final JwtTokenProviderHelper jwtHelper;
+
+  /** Optional entity class resolver enforcing STOMP SUBSCRIBE topic RBAC. */
+  private final Function<String, Class<?>> entityResolver;
 }

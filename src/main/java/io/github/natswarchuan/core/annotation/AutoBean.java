@@ -12,7 +12,6 @@ import java.lang.annotation.Target;
  * <p>Marks methods inside {@link AutoConfigurationBean} classes that produce managed runtime beans
  * with zero compile-time dependency on external IoC container annotations.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

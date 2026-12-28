@@ -10,6 +10,7 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.helper.DynamicQueryParameterParserHelper;
 import io.github.natswarchuan.exception.ResourceNotFoundException;
 import io.github.natswarchuan.exception.SubResourceNotFoundException;
+import io.github.natswarchuan.subresource.dto.SubResourceTraversalRequestDto;
 import io.github.natswarchuan.subresource.dto.SubResourceTraversalResultDto;
 import io.github.natswarchuan.subresource.dto.SubResourceTraversalStateDto;
 import io.github.natswarchuan.subresource.util.SubResourcePathParserUtil;
@@ -69,44 +70,32 @@ public final class NestedSubResourceTraversalHelper {
    * Traverses and resolves arbitrary-depth nested sub-resources starting from a root entity.
    *
    * @param <E> root entity type
-   * @param rootEntityClass class of the root entity
-   * @param rootId UUIDv7 primary key of the root entity
-   * @param request current HTTP request to extract wildcard traversal path
-   * @param queryParams query parameters for pagination and filtering
+   * @param requestDto traversal request descriptor carrying root entity, ID, request, and params
    * @return {@link SubResourceTraversalResultDto} wrapping resolved data and breadcrumb metadata
    */
   public <E> SubResourceTraversalResultDto traverseSubResources(
-      final Class<E> rootEntityClass,
-      final UUID rootId,
-      final HttpServletRequest request,
-      final Map<String, String> queryParams) {
-    Objects.requireNonNull(rootEntityClass);
-    Objects.requireNonNull(rootId);
+      final SubResourceTraversalRequestDto<E> requestDto) {
+    Objects.requireNonNull(requestDto.getRootEntityClass());
+    Objects.requireNonNull(requestDto.getRootId());
     if (Objects.nonNull(this.securityGuardHelper)) {
       return this.securityGuardHelper.executeInsideTransaction(
-          () -> executeTraversalCore(rootEntityClass, rootId, request, queryParams));
+          () -> executeTraversalCore(requestDto));
     }
-    return executeTraversalCore(rootEntityClass, rootId, request, queryParams);
+    return executeTraversalCore(requestDto);
   }
 
   /** Executes core root lookup, security validation, segment traversal, and detached masking. */
   public <E> SubResourceTraversalResultDto executeTraversalCore(
-      final Class<E> rootEntityClass,
-      final UUID rootId,
-      final HttpServletRequest request,
-      final Map<String, String> queryParams) {
-    log.info(
-        LogConstant.START_METHOD_WITH_PARAM,
-        LogConstant.OP_NAVIGATE_SUB_RESOURCES,
-        rootEntityClass.getSimpleName());
-
+      final SubResourceTraversalRequestDto<E> requestDto) {
+    final Class<E> rootEntityClass = requestDto.getRootEntityClass();
+    final UUID rootId = requestDto.getRootId();
+    log.info(LogConstant.START_METHOD_WITH_PARAM, LogConstant.OP_NAVIGATE_SUB_RESOURCES, rootEntityClass.getSimpleName());
     final E rootEntity = entityManager.find(rootEntityClass, rootId);
     if (Objects.isNull(rootEntity)) {
       throw new ResourceNotFoundException(rootEntityClass.getSimpleName(), String.valueOf(rootId));
     }
     assertRootEntityGuard(rootEntityClass, rootEntity, String.valueOf(rootId));
-
-    final String rawSubPath = SubResourcePathParserUtil.extractWildcardPath(request, rootId);
+    final String rawSubPath = SubResourcePathParserUtil.extractWildcardPath(requestDto.getRequest(), rootId);
     final List<String> segments = SubResourcePathParserUtil.parsePathSegments(rawSubPath);
     if (segments.isEmpty()) {
       final SubResourceTraversalResultDto rootDto =
@@ -114,25 +103,16 @@ public final class NestedSubResourceTraversalHelper {
       rootDto.setData(applyMaskingIfWired(rootDto.getData()));
       return rootDto;
     }
-
-    SubResourceSegmentMatcherUtil.validateNoCyclicSubResource(
-        rootEntityClass, segments, rawSubPath);
+    SubResourceSecurityGuardUtil.assertDepthWithinLimit(segments.size());
+    SubResourceSegmentMatcherUtil.validateNoCyclicSubResource(rootEntityClass, segments, rawSubPath);
     final SubResourceTraversalStateDto state = resolvePathSegments(rootEntity, segments);
-    applyCollectionFilteringIfApplicable(state, queryParams);
-
-    log.info(
-        LogConstant.FINISH_METHOD_WITH_RESULT, LogConstant.OP_NAVIGATE_SUB_RESOURCES, rawSubPath);
-    return SubResourceTraversalResultDto.builder()
-        .rootEntityId(String.valueOf(rootId))
-        .rootEntityName(rootEntityClass.getSimpleName())
-        .subResourcePath(rawSubPath)
-        .traversalDepth(segments.size())
-        .collection(state.isCollection())
-        .totalElements(state.getTotalElements())
-        .data(applyMaskingIfWired(state.getCurrentTarget()))
-        .breadcrumbs(SubResourcePathParserUtil.buildBreadcrumbs(rootEntityClass, segments))
-        .evaluatedAt(Instant.now())
-        .build();
+    applyCollectionFilteringIfApplicable(state, requestDto.getQueryParams());
+    final SubResourceTraversalResultDto metadata = SubResourceTraversalResultDto.builder()
+        .rootEntityId(String.valueOf(rootId)).rootEntityName(rootEntityClass.getSimpleName())
+        .subResourcePath(rawSubPath).traversalDepth(segments.size())
+        .breadcrumbs(SubResourcePathParserUtil.buildBreadcrumbs(rootEntityClass, segments)).build();
+    log.info(LogConstant.FINISH_METHOD_WITH_RESULT, LogConstant.OP_NAVIGATE_SUB_RESOURCES, rawSubPath);
+    return SubResourcePathParserUtil.buildCompletedTraversalResult(metadata, state, applyMaskingIfWired(state.getCurrentTarget()));
   }
 
   /**
@@ -208,13 +188,7 @@ public final class NestedSubResourceTraversalHelper {
     final Object resolvedField =
         resolveEntityFieldOrAssociation(state.getCurrentTarget(), segment);
     if (resolvedField instanceof Collection<?> col) {
-      final List<Object> activeItems = SubResourceSecurityGuardUtil.filterActiveElements(col);
-      assertChildGuardIfWired(activeItems, segment);
-      return SubResourceTraversalStateDto.builder()
-          .currentTarget(activeItems)
-          .collection(true)
-          .totalElements(activeItems.size())
-          .build();
+      return buildCollectionSegmentState(state.getCurrentTarget(), col, segment);
     }
     assertChildGuardIfWired(resolvedField, segment);
     return SubResourceTraversalStateDto.builder()
@@ -224,9 +198,24 @@ public final class NestedSubResourceTraversalHelper {
         .build();
   }
 
+  /** Builds traversal state for a collection segment after active-filtering and ACL checks. */
+  public SubResourceTraversalStateDto buildCollectionSegmentState(
+      final Object parent, final Collection<?> col, final String segment) {
+    final List<Object> activeItems = SubResourceSecurityGuardUtil.filterActiveElements(col);
+    SubResourceSecurityGuardUtil.assertCollectionSizeWithinLimit(activeItems.size());
+    if (activeItems.isEmpty()) {
+      assertEmptyCollectionGuardIfWired(parent, segment);
+    }
+    assertChildGuardIfWired(activeItems, segment);
+    return SubResourceTraversalStateDto.builder()
+        .currentTarget(activeItems)
+        .collection(true)
+        .totalElements(activeItems.size())
+        .build();
+  }
+
   /** Evaluates root soft-delete and RBAC/tenancy/RLS guards. */
-  public void assertRootEntityGuard(
-      final Class<?> rootClass, final Object rootEntity, final String idText) {
+  public void assertRootEntityGuard(final Class<?> rootClass, final Object rootEntity, final String idText) {
     if (Objects.nonNull(this.securityGuardHelper)) {
       this.securityGuardHelper.assertRootEntityAccess(rootClass, rootEntity, idText);
       return;
@@ -235,14 +224,18 @@ public final class NestedSubResourceTraversalHelper {
       throw new ResourceNotFoundException(rootClass.getSimpleName(), idText);
     }
   }
-
   /** Evaluates child entity security when {@link SubResourceSecurityGuardHelper} is active. */
   public void assertChildGuardIfWired(final Object candidate, final String segment) {
     if (Objects.nonNull(this.securityGuardHelper)) {
       this.securityGuardHelper.assertChildAccessIfApplicable(candidate, segment);
     }
   }
-
+  /** Evaluates generic collection element security even when the resolved list is empty. */
+  public void assertEmptyCollectionGuardIfWired(final Object parent, final String segment) {
+    if (Objects.nonNull(this.securityGuardHelper)) {
+      this.securityGuardHelper.assertEmptyCollectionReadable(parent, segment);
+    }
+  }
   /** Applies detached {@code @FieldSecurity} response masking when security guard is wired. */
   public Object applyMaskingIfWired(final Object payload) {
     if (Objects.isNull(this.securityGuardHelper)) {
@@ -250,14 +243,7 @@ public final class NestedSubResourceTraversalHelper {
     }
     return this.securityGuardHelper.applyDetachedMasking(payload);
   }
-
-  /**
-   * Resolves an association field on a single entity instance while rejecting scalar attributes.
-   *
-   * @param target entity instance
-   * @param segment association relation name segment
-   * @return resolved association value
-   */
+  /** Resolves an association field on a single entity while rejecting scalar attributes. */
   public Object resolveEntityFieldOrAssociation(final Object target, final String segment) {
     if (Objects.isNull(target)) {
       throw new SubResourceNotFoundException(CommonConstant.LITERAL_NULL_TARGET, segment);
@@ -271,15 +257,8 @@ public final class NestedSubResourceTraversalHelper {
     return PureJavaBeanAccessorUtil.getPropertyValue(target, matchedProperty);
   }
 
-  /**
-   * Resolves a single element inside a collection matching the given identifier string.
-   *
-   * @param collectionTarget collection object
-   * @param identifier ID string (UUID or code)
-   * @return matched element entity
-   */
-  public Object resolveCollectionItemById(
-      final Object collectionTarget, final String identifier) {
+  /** Resolves a single element inside a collection matching the given identifier string. */
+  public Object resolveCollectionItemById(final Object collectionTarget, final String identifier) {
     if (Objects.isNull(collectionTarget)) {
       throw new SubResourceNotFoundException(CommonConstant.LITERAL_NULL_TARGET, identifier);
     }

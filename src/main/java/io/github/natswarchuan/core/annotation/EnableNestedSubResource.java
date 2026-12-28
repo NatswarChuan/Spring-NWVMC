@@ -13,7 +13,6 @@ import java.lang.annotation.Target;
  * by default to eliminate redundant wildcard routes and avoid routing overhead.
  * Applying this annotation selectively activates {@code /{id}/**} navigation.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

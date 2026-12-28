@@ -14,7 +14,6 @@ import java.lang.annotation.Target;
  * <p>Protects critical business transactions (e.g. inventory decrements, account balance transfers,
  * loan underwriting disbursements) against concurrent race conditions across multiple server instances.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-07
  */

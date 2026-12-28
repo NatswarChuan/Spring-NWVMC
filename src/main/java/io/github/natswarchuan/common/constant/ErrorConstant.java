@@ -188,7 +188,7 @@ public final class ErrorConstant {
 
   /** FailureAnalysis remediation for missing DB_PRIMARY_URL environment variable. */
   public static final String ACTION_MISSING_DB_PRIMARY_URL =
-      "Run with -Dspring-boot.run.profiles=dev for H2 in-memory defaults, or export DB_PRIMARY_URL, DB_PRIMARY_USERNAME, and DB_PRIMARY_PASSWORD.";
+      "Run with -Dspring-boot.run.profiles=dev for H2 in-memory defaults, or export DB_PRIMARY_URL, DB_USERNAME, and DB_PASSWORD.";
 
   /** FailureAnalysis description prefix for CGLIB final-class AOP failures. */
   public static final String DESC_CGLIB_FINAL_CLASS =
@@ -257,5 +257,38 @@ public final class ErrorConstant {
 
   /** Error code suffix key prefix when synthesizing generic {@code ResponseStatusException} bodies. */
   public static final String ERR_HTTP_STATUS_PREFIX = "error.http.status.";
+
+  /** Token-to-diagnosis lookup map powering {@code StartupFailureAnalysisUtil}. */
+  public static final java.util.Map<String, String[]> FAILURE_ANALYZER_HINTS =
+      java.util.Map.of(
+          TOKEN_JWT_SECRET_PLACEHOLDER,
+          new String[] {DESC_MISSING_JWT_SECRET, ACTION_MISSING_JWT_SECRET},
+          TOKEN_DB_PRIMARY_URL_PLACEHOLDER,
+          new String[] {DESC_MISSING_DB_PRIMARY_URL, ACTION_MISSING_DB_PRIMARY_URL},
+          "DB_USERNAME",
+          new String[] {
+            "Missing DB_USERNAME environment variable placeholder.",
+            "Export DB_USERNAME or run with -Dspring-boot.run.profiles=dev."
+          },
+          "DB_PASSWORD",
+          new String[] {
+            "Missing DB_PASSWORD environment variable placeholder.",
+            "Export DB_PASSWORD or run with -Dspring-boot.run.profiles=dev."
+          },
+          "DB_REPLICA_URL",
+          new String[] {
+            "Missing DB_REPLICA_URL environment variable placeholder.",
+            "Export DB_REPLICA_URL or disable replica routing in application.yml."
+          },
+          "BeanCurrentlyInCreationException",
+          new String[] {
+            "Circular Spring bean dependency detected during startup.",
+            "Break the cycle using a stateless *Util class, lazy RuntimeContext lookup, or events."
+          },
+          "EntityResolutionException",
+          new String[] {
+            "Unable to resolve managed JPA entity during startup.",
+            "Verify @EntityScan includes your @Entity packages and extends BaseAuditEntity."
+          });
 }
 

@@ -12,7 +12,6 @@ import java.lang.annotation.Target;
  * <p>Annotated entities are scanned automatically via {@code MethodHandle} and cached in bounded L1
  * memory with automatic invalidation on write mutations.
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */

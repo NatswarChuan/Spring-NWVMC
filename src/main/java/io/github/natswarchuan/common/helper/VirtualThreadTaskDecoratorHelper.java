@@ -1,7 +1,9 @@
 package io.github.natswarchuan.common.helper;
 
+import io.github.natswarchuan.common.dto.RuntimeDispatchContextDto;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
+import io.github.natswarchuan.module.datasource.context.DataSourceContextHolder;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import java.util.Map;
 import java.util.Objects;
@@ -33,13 +35,17 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
     final Map<String, String> capturedMdc = MDC.getCopyOfContextMap();
     final Object capturedSecurityContext = SecurityRuntimeBridge.getContext();
     final String capturedTenantId = captureBoundTenantId();
+    final String capturedDataSource = DataSourceContextHolder.peekDataSourceKey();
 
-    return () -> executeWithPropagatedContext(
-        runnable,
-        capturedMdc,
-        capturedSecurityContext,
-        capturedTenantId
-    );
+    return () ->
+        executeWithPropagatedContext(
+            RuntimeDispatchContextDto.builder()
+                .runnable(runnable)
+                .mdcContext(capturedMdc)
+                .securityContext(capturedSecurityContext)
+                .tenantId(capturedTenantId)
+                .dataSourceKey(capturedDataSource)
+                .build());
   }
 
   /**
@@ -63,24 +69,23 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
     return decorate(runnable);
   }
 
-  /**
-   * Executes the target runnable with restored context and cleans up in a finally block.
-   *
-   * @param runnable target task
-   * @param mdcContext captured MDC map
-   * @param securityContext captured security context
-   * @param tenantId captured tenant identifier
-   */
-  public void executeWithPropagatedContext(
-      final Runnable runnable,
-      final Map<String, String> mdcContext,
-      final Object securityContext,
-      final String tenantId) {
-    applyContext(mdcContext, securityContext, tenantId);
+  /** Executes runnable with restored MDC, Security, Tenant, and DataSource routing contexts. */
+  public void executeWithPropagatedContext(final RuntimeDispatchContextDto ctx) {
+    applyContext(ctx.getMdcContext(), ctx.getSecurityContext(), ctx.getTenantId());
+    applyDataSourceContext(ctx.getDataSourceKey());
     try {
-      runnable.run();
+      ctx.getRunnable().run();
     } finally {
       cleanupContext();
+    }
+  }
+
+  /** Restores or clears the routed datasource key on the executing virtual thread. */
+  public void applyDataSourceContext(final String dataSourceKey) {
+    if (Objects.nonNull(dataSourceKey)) {
+      DataSourceContextHolder.setDataSourceKey(dataSourceKey);
+    } else {
+      DataSourceContextHolder.clear();
     }
   }
 
@@ -119,6 +124,7 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
     MDC.clear();
     SecurityRuntimeBridge.clearContext();
     TenantContextHolder.clear();
+    DataSourceContextHolder.clear();
   }
 }
 

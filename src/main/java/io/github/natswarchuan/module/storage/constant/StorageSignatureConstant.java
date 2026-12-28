@@ -36,6 +36,7 @@ public final class StorageSignatureConstant {
   /** Shared thread-safe HTTP/1.1 client reused across all S3 presigned HTTP operations. */
   public static final HttpClient SHARED_HTTP_CLIENT =
       HttpClient.newBuilder()
+          .followRedirects(HttpClient.Redirect.NEVER)
           .connectTimeout(Duration.ofSeconds(S3_CONNECT_TIMEOUT_SECONDS))
           .build();
 }

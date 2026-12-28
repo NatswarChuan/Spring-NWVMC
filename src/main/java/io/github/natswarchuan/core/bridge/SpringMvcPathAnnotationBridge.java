@@ -208,15 +208,15 @@ public final class SpringMvcPathAnnotationBridge {
     return methods;
   }
 
-  /**
-   * Dynamically constructs a RequestMappingInfo instance using cached reflection lookups.
-   *
-   * @param path full URL path
-   * @param httpMethod HTTP method verb
-   * @return RequestMappingInfo instance or {@code null}
-   */
-  @SuppressWarnings({CommonConstant.SUPPRESS_UNCHECKED, CommonConstant.SUPPRESS_RAWTYPES})
+  /** Backward-compatible 2-arg {@code RequestMappingInfo} builder without handler mapping options. */
   public static Object createRequestMappingInfo(final String path, final String httpMethod) {
+    return createRequestMappingInfo(path, httpMethod, null);
+  }
+
+  /** Dynamically constructs a {@code RequestMappingInfo} applying host builder options if present. */
+  @SuppressWarnings({CommonConstant.SUPPRESS_UNCHECKED, CommonConstant.SUPPRESS_RAWTYPES})
+  public static Object createRequestMappingInfo(
+      final String path, final String httpMethod, final Object handlerMapping) {
     try {
       final Class<?> infoClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REQUEST_MAPPING_INFO);
@@ -238,6 +238,7 @@ public final class SpringMvcPathAnnotationBridge {
       Array.set(arrayInstance, CommonConstant.ZERO, requestMethodEnum);
 
       final Object methodBuilder = methodsMethod.invoke(pathsBuilder, arrayInstance);
+      applyHandlerMappingBuilderOptions(methodBuilder, builderInterface, handlerMapping);
       final Method buildMethod =
           ReflectionMetadataCacheUtil.resolveMethod(builderInterface, CommonConstant.STR_BUILD);
       return buildMethod.invoke(methodBuilder);
@@ -249,6 +250,37 @@ public final class SpringMvcPathAnnotationBridge {
           ex.getMessage(),
           ex);
       return null;
+    }
+  }
+
+  /** Applies {@code handlerMapping.getBuilderConfiguration()} when available for Boot 3.4/3.5+. */
+  public static void applyHandlerMappingBuilderOptions(
+      final Object methodBuilder, final Class<?> builderInterface, final Object handlerMapping) {
+    if (Objects.isNull(handlerMapping)) {
+      return;
+    }
+    try {
+      final Method getCfg =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              handlerMapping.getClass(),
+              io.github.natswarchuan.common.constant.BatchCopyConstant.METHOD_GET_BUILDER_CONFIGURATION);
+      if (Objects.isNull(getCfg)) {
+        return;
+      }
+      final Object builderConfig = getCfg.invoke(handlerMapping);
+      if (Objects.isNull(builderConfig)) {
+        return;
+      }
+      final Method optionsMethod =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              builderInterface,
+              io.github.natswarchuan.common.constant.BatchCopyConstant.METHOD_OPTIONS,
+              builderConfig.getClass());
+      if (Objects.nonNull(optionsMethod)) {
+        optionsMethod.invoke(methodBuilder, builderConfig);
+      }
+    } catch (final Exception ignored) {
+      // Optional builder configuration unavailable on older Spring MVC runtimes
     }
   }
 }

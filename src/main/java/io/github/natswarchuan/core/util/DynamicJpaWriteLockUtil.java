@@ -57,10 +57,11 @@ public final class DynamicJpaWriteLockUtil {
   /** Rejects soft-deleted entities loaded during write-lock transitions. */
   public static <E> void assertNotSoftDeleted(
       final Class<E> entityClass, final UUID id, final E entity) {
-    if (entity instanceof BaseAuditEntity auditEntity) {
-      if (Boolean.TRUE.equals(auditEntity.getDeleted())) {
-        throw new ResourceNotFoundException(entityClass.getSimpleName(), id.toString());
-      }
+    if (!(entity instanceof BaseAuditEntity auditEntity)) {
+      return;
+    }
+    if (Boolean.TRUE.equals(auditEntity.getDeleted())) {
+      throw new ResourceNotFoundException(entityClass.getSimpleName(), id.toString());
     }
   }
 }

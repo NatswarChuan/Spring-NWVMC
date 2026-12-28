@@ -9,6 +9,8 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.RealtimeStreamingProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
+import io.github.natswarchuan.module.realtime.dto.SseEmitterRegistrationDto;
+import io.github.natswarchuan.module.realtime.dto.SseTenantBroadcastDto;
 import io.github.natswarchuan.module.realtime.util.SseChannelRegistryUtil;
 import io.github.natswarchuan.module.realtime.util.SseEmitterReflectionUtil;
 import java.util.List;
@@ -134,7 +136,9 @@ public final class SseEmitterRegistryHelper {
       return null;
     }
     SseChannelRegistryUtil.addEmitterAtomically(
-        emitterMap, channelKey, emitter, resolveMaxEmittersLimit());
+        SseEmitterRegistrationDto.builder()
+            .emitterMap(emitterMap).channelKey(channelKey)
+            .emitter(emitter).maxPerEntity(resolveMaxEmittersLimit()).build());
     registerCallbacks(channelKey, emitter);
     sendHeartbeat(channelKey, emitter);
     syncRealtimeConnectionMetric();
@@ -186,32 +190,26 @@ public final class SseEmitterRegistryHelper {
    */
   public void broadcast(final String entityName, final String eventType, final Object data) {
     broadcastToTenant(
-        entityName, SseEmitterReflectionUtil.captureActiveTenantId(), eventType, data);
+        SseTenantBroadcastDto.builder()
+            .entityName(entityName).tenantId(SseEmitterReflectionUtil.captureActiveTenantId())
+            .eventType(eventType).data(data).build());
   }
 
   /**
    * Broadcasts entity change event exclusively to subscribers matching the target tenant channel.
    *
-   * @param entityName entity class name
-   * @param tenantId target tenant identifier (nullable when global)
-   * @param eventType lifecycle event action identifier
-   * @param data sanitized event payload data
+   * @param request tenant-scoped broadcast payload descriptor
    */
-  public void broadcastToTenant(
-      final String entityName,
-      final String tenantId,
-      final String eventType,
-      final Object data) {
+  public void broadcastToTenant(final SseTenantBroadcastDto request) {
     final String channelKey =
-        SseEmitterReflectionUtil.resolveScopedChannelKey(entityName, tenantId);
-    log.debug(
-        LogConstant.START_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, channelKey, eventType);
+        SseEmitterReflectionUtil.resolveScopedChannelKey(request.getEntityName(), request.getTenantId());
+    log.debug(LogConstant.START_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, channelKey, request.getEventType());
     final List<Object> list = emitterMap.get(channelKey);
     if (Objects.isNull(list)) {
       log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_BROADCAST, channelKey);
       return;
     }
-    final Object eventObj = buildSseEvent(EventConstant.SSE_EVENT_NAME_CHANGE, eventType, data);
+    final Object eventObj = buildSseEvent(EventConstant.SSE_EVENT_NAME_CHANGE, request.getEventType(), request.getData());
     for (final Object emitter : list) {
       if (!SseEmitterReflectionUtil.sendEventObject(channelKey, emitter, eventObj)) {
         removeEmitterByChannelKey(channelKey, emitter);

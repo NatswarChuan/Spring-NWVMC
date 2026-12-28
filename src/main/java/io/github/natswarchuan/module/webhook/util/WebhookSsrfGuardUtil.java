@@ -128,6 +128,9 @@ public final class WebhookSsrfGuardUtil {
     if (host.endsWith(WebhookConstant.HOST_DOT_LOCAL)) {
       throw ssrfBlockedException(endpointUrl);
     }
+    if (host.endsWith(WebhookConstant.HOST_DOT_INTERNAL)) {
+      throw ssrfBlockedException(endpointUrl);
+    }
   }
 
   /**
@@ -224,6 +227,9 @@ public final class WebhookSsrfGuardUtil {
     return new WebhookDeliveryException(
         StandardHttpStatus.BAD_REQUEST,
         WebhookConstant.ERR_INVALID_ENDPOINT_URL,
-        WebhookConstant.ERR_SSRF_BLOCKED + WebhookConstant.COLON_SPACE_DELIMITER + target);
+        WebhookConstant.ERR_SSRF_BLOCKED
+            + WebhookConstant.COLON_SPACE_DELIMITER
+            + target
+            + WebhookConstant.ERR_SSRF_DEV_HINT);
   }
 }

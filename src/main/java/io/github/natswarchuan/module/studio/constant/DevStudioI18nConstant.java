@@ -124,6 +124,9 @@ public final class DevStudioI18nConstant {
   /** Message key for JS error prefix. */
   public static final String KEY_JS_ERROR = "studio.js.error";
 
+  /** Message key for JS clipboard copy confirmation. */
+  public static final String KEY_JS_COPIED = "studio.js.copied";
+
   /** Message key for diagnostics bar locale label. */
   public static final String KEY_DIAG_LOCALE = "studio.diag.locale";
 
@@ -290,6 +293,9 @@ public final class DevStudioI18nConstant {
 
   /** Default English JS error message prefix. */
   public static final String DEF_JS_ERROR = "Error:";
+
+  /** Default English JS clipboard copy confirmation message. */
+  public static final String DEF_JS_COPIED = "Copied!";
 
   /** Ordered preset message keys matching HTML preset buttons. */
   public static final List<String> PRESET_KEYS =

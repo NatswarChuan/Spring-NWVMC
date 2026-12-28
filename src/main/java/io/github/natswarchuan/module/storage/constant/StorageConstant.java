@@ -63,7 +63,46 @@ public final class StorageConstant {
 
   /** Default active web extensions blocked unless explicitly overridden by configuration. */
   public static final List<String> DEFAULT_BLOCKED_EXTENSIONS =
-      List.of("html", "htm", "svg", "js", "mjs", "xhtml");
+      List.of("html", "htm", "svg", "js", "mjs", "xhtml", "xml");
+
+  /** Maximum allowed presigned URL lifetime in seconds (1 hour). */
+  public static final long MAX_PRESIGNED_TTL_SECONDS = 3600L;
+
+  /** Allowed HTTP verbs for generated presigned storage URLs. */
+  public static final java.util.Set<String> ALLOWED_PRESIGNED_METHODS =
+      java.util.Set.of("GET", "PUT");
+
+  /** Response header preventing MIME sniffing on downloaded files. */
+  public static final String HEADER_X_CONTENT_TYPE_OPTIONS = "X-Content-Type-Options";
+
+  /** Header value forcing strict MIME adherence. */
+  public static final String HEADER_VALUE_NOSNIFF = "nosniff";
+
+  /** Response header applying sandbox Content-Security-Policy on downloads. */
+  public static final String HEADER_CONTENT_SECURITY_POLICY = "Content-Security-Policy";
+
+  /** Strict sandbox CSP directive neutralizing active scripts inside downloaded objects. */
+  public static final String HEADER_VALUE_CSP_SANDBOX = "sandbox";
+
+  /** Blocked MIME type token for XHTML documents. */
+  public static final String TOKEN_MIME_XHTML = "application/xhtml+xml";
+
+  /** Blocked MIME type token for XML documents. */
+  public static final String TOKEN_MIME_XML = "xml";
+
+  /** Actionable suffix pointing operators to the blocked-extensions override property. */
+  public static final String ERR_BLOCKED_EXTENSION_OVERRIDE_HINT =
+      " (override via app.framework.storage.blocked-extensions if explicitly required)";
+
+  /** Redacted replacement query string token preventing signed URL leakage in errors/logs. */
+  public static final String REDACTED_QUERY_MARKER = "?[REDACTED]";
+
+  /** Regex matching any URL query string segment inside exception messages or logs. */
+  public static final java.util.regex.Pattern PATTERN_URL_QUERY_SEGMENT =
+      java.util.regex.Pattern.compile("\\?[^\\s\"']+");
+
+  /** Default S3 HTTP transport timeout in seconds. */
+  public static final int DEFAULT_STORAGE_HTTP_TIMEOUT_SECONDS = 30;
 
   /** Relative parent directory token rejected inside S3 object keys. */
   public static final String KEY_TRAVERSAL_DOUBLE_DOT = "..";

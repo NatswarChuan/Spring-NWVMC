@@ -2,6 +2,7 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
+import io.github.natswarchuan.core.annotation.AutoCacheEvict;
 import io.github.natswarchuan.core.annotation.AutoCacheable;
 import io.github.natswarchuan.core.annotation.Idempotent;
 import io.github.natswarchuan.module.datasource.annotation.TargetDataSource;
@@ -98,6 +99,9 @@ public final class AopTargetProxyabilityValidatorUtil {
     if (AnnotationReflectionUtil.hasAnnotation(beanClass, AutoCacheable.class.getSimpleName())) {
       return true;
     }
+    if (AnnotationReflectionUtil.hasAnnotation(beanClass, AutoCacheEvict.class.getSimpleName())) {
+      return true;
+    }
     if (AnnotationReflectionUtil.hasAnnotation(beanClass, DistributedLock.class.getSimpleName())) {
       return true;
     }
@@ -111,6 +115,9 @@ public final class AopTargetProxyabilityValidatorUtil {
   /** Checks whether a method carries any CGLIB-woven Spring-NWVMC aspect annotation. */
   public static boolean hasNwvmcAopAnnotation(final Method method) {
     if (method.isAnnotationPresent(AutoCacheable.class)) {
+      return true;
+    }
+    if (method.isAnnotationPresent(AutoCacheEvict.class)) {
       return true;
     }
     if (method.isAnnotationPresent(DistributedLock.class)) {

@@ -10,7 +10,6 @@ import java.lang.annotation.Target;
  * Declares a JPA entity representing dynamic database authorization policy rows ({@code ALLOW} /
  * {@code DENY} per resource and action).
  *
- * @author NatswarChuan
  * @version 0.0.3
  * @since 2026-11-15
  */

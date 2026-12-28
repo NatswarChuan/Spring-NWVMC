@@ -3,7 +3,7 @@ package io.github.natswarchuan.customization.customizer;
 import io.github.natswarchuan.customization.dto.DataCustomizerContextDto;
 
 /**
- * SPI Customizer for Group 4: Data Access & Persistence.
+ * SPI Customizer for Group 4: Data Access &amp; Persistence.
  *
  * <p>Provides deep interception and configuration hooks for:
  * <ul>

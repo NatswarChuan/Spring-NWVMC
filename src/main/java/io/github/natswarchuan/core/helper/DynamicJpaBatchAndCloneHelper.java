@@ -88,23 +88,33 @@ public final class DynamicJpaBatchAndCloneHelper {
     jpaExecutionHelper.resolveSingularEntityReferences(entityClass, payload);
     final Optional<E> existingOpt =
         businessRuleEngineHelper.findExistingByUniqueFields(entityClass, payload);
-    if (existingOpt.isPresent()) {
-      final E existing = existingOpt.get();
-      businessRuleEngineHelper.prepareAndValidateBeforeUpdate(entityClass, existing, payload);
-      final E saved = entityManager.merge(existing);
+    if (!existingOpt.isPresent()) {
+      businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, payload);
+      entityManager.persist(payload);
       entityManager.flush();
-      if (Objects.nonNull(eventPublisherHelper)) {
-        eventPublisherHelper.publishUpdated(saved, entityClass);
-      }
-      return saved;
+      publishCreatedIfWired(payload, entityClass);
+      return payload;
     }
-    businessRuleEngineHelper.prepareAndValidateBeforeCreate(entityClass, payload);
-    entityManager.persist(payload);
+    final E existing = existingOpt.get();
+    businessRuleEngineHelper.prepareAndValidateBeforeUpdate(entityClass, existing, payload);
+    final E saved = entityManager.merge(existing);
     entityManager.flush();
+    publishUpdatedIfWired(saved, entityClass);
+    return saved;
+  }
+
+  /** Publishes a created entity event when {@link EntityEventPublisherHelper} is wired. */
+  public <E> void publishCreatedIfWired(final E entity, final Class<E> entityClass) {
     if (Objects.nonNull(eventPublisherHelper)) {
-      eventPublisherHelper.publishCreated(payload, entityClass);
+      eventPublisherHelper.publishCreated(entity, entityClass);
     }
-    return payload;
+  }
+
+  /** Publishes an updated entity event when {@link EntityEventPublisherHelper} is wired. */
+  public <E> void publishUpdatedIfWired(final E entity, final Class<E> entityClass) {
+    if (Objects.nonNull(eventPublisherHelper)) {
+      eventPublisherHelper.publishUpdated(entity, entityClass);
+    }
   }
 
   /** Executes a bulk upsert operation for a list of entities within a single transaction. */

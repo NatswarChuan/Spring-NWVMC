@@ -8,6 +8,7 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.exception.InvalidParameterException;
 import io.github.natswarchuan.module.timetravel.constant.TimeTravelConstant;
 import io.github.natswarchuan.module.timetravel.dto.HistoricalEntitySnapshotDto;
+import io.github.natswarchuan.module.timetravel.dto.TimeTravelReconstructionRequestDto;
 import io.github.natswarchuan.module.timetravel.exception.TimeTravelReconstructionException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -34,30 +35,47 @@ public final class EntityTimeTravelReconstructionHelper {
 
   /** Reconstructs historical field state from live state and chronological audit diffs. */
   public HistoricalEntitySnapshotDto reconstructStateAtTimestamp(
-      final UUID entityId,
-      final String entityName,
-      final Map<String, String> currentState,
-      final List<EntityAuditRecordDto> auditRecords,
-      final Instant asOf) {
+      final TimeTravelReconstructionRequestDto request) {
+    final UUID entityId = request.getEntityId();
+    final String entityName = request.getEntityName();
+    final Instant asOf = request.getAsOf();
     log.info(TimeTravelConstant.LOG_RECONSTRUCTION_START, entityName, entityId, asOf);
     validateReconstructionInputs(entityId, asOf);
 
     final Map<String, String> reconstructed = new HashMap<>();
-    if (Objects.nonNull(currentState)) {
-      reconstructed.putAll(currentState);
+    if (Objects.nonNull(request.getCurrentState())) {
+      reconstructed.putAll(request.getCurrentState());
     }
-    final List<EntityAuditRecordDto> safeAudits = sortDescendingByTimestamp(auditRecords);
+    final List<EntityAuditRecordDto> safeAudits =
+        sortDescendingByTimestamp(request.getAuditRecords());
+    final int[] resultStats =
+        invertAuditTimeline(reconstructed, safeAudits, asOf);
+    final int inverseAppliedCount = resultStats[CommonConstant.ZERO];
+    final boolean existedAtTimestamp = resultStats[CommonConstant.ONE] == CommonConstant.ONE;
 
+    log.info(
+        TimeTravelConstant.LOG_RECONSTRUCTION_COMPLETE, entityName, entityId, inverseAppliedCount);
+    return HistoricalEntitySnapshotDto.builder()
+        .entityId(entityId)
+        .entityName(entityName)
+        .asOfTimestamp(asOf)
+        .reconstructedFields(reconstructed)
+        .appliedInverseDiffCount(inverseAppliedCount)
+        .existedAtTimestamp(existedAtTimestamp)
+        .build();
+  }
+
+  /** Walks descending audit records and inverts diffs newer than {@code asOf}. */
+  public int[] invertAuditTimeline(
+      final Map<String, String> reconstructed,
+      final List<EntityAuditRecordDto> safeAudits,
+      final Instant asOf) {
     int inverseAppliedCount = CommonConstant.ZERO;
     boolean existedAtTimestamp = !reconstructed.isEmpty();
-
     for (final EntityAuditRecordDto record : safeAudits) {
       final Instant recordTime = parseInstantSafe(record.getTimestamp());
       if (!recordTime.isAfter(asOf)) {
-        if (isDeleteAction(record.getAction())) {
-          existedAtTimestamp = false;
-          reconstructed.clear();
-        }
+        existedAtTimestamp = applyBoundaryTombstoneIfDelete(reconstructed, record, existedAtTimestamp);
         break;
       }
       if (isCreateAction(record.getAction())) {
@@ -72,17 +90,23 @@ public final class EntityTimeTravelReconstructionHelper {
       inverseAppliedCount =
           inverseAppliedCount + applyInverseDiffs(reconstructed, record.getFieldDiffs());
     }
+    int existedFlag = CommonConstant.ZERO;
+    if (existedAtTimestamp) {
+      existedFlag = CommonConstant.ONE;
+    }
+    return new int[] {inverseAppliedCount, existedFlag};
+  }
 
-    log.info(
-        TimeTravelConstant.LOG_RECONSTRUCTION_COMPLETE, entityName, entityId, inverseAppliedCount);
-    return HistoricalEntitySnapshotDto.builder()
-        .entityId(entityId)
-        .entityName(entityName)
-        .asOfTimestamp(asOf)
-        .reconstructedFields(reconstructed)
-        .appliedInverseDiffCount(inverseAppliedCount)
-        .existedAtTimestamp(existedAtTimestamp)
-        .build();
+  /** Clears reconstructed state when an inclusive boundary audit record is a DELETE tombstone. */
+  public boolean applyBoundaryTombstoneIfDelete(
+      final Map<String, String> reconstructed,
+      final EntityAuditRecordDto record,
+      final boolean currentExistence) {
+    if (!isDeleteAction(record.getAction())) {
+      return currentExistence;
+    }
+    reconstructed.clear();
+    return false;
   }
 
   /** Validates entity identifier, non-null timestamp, and non-future target time. */
@@ -141,14 +165,15 @@ public final class EntityTimeTravelReconstructionHelper {
     int count = CommonConstant.ZERO;
     for (final EntityFieldDiffDto diff : diffs) {
       final String fieldName = diff.getFieldName();
-      if (Objects.nonNull(fieldName)) {
-        if (Objects.isNull(diff.getOldValue())) {
-          reconstructed.remove(fieldName);
-        } else {
-          reconstructed.put(fieldName, diff.getOldValue());
-        }
-        count = count + CommonConstant.ONE;
+      if (Objects.isNull(fieldName)) {
+        continue;
       }
+      if (Objects.isNull(diff.getOldValue())) {
+        reconstructed.remove(fieldName);
+      } else {
+        reconstructed.put(fieldName, diff.getOldValue());
+      }
+      count = count + CommonConstant.ONE;
     }
     return count;
   }

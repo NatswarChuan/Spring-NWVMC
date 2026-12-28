@@ -99,7 +99,13 @@ public final class DynamicJpaWorkflowHelper {
     businessRuleEngineHelper.writeFieldValue(stateField, existing, targetState);
     final E saved = triggerBeforeUpdateAndMerge(existing);
     if (Objects.nonNull(eventPublisherHelper)) {
-      eventPublisherHelper.publishStateChanged(saved, entityClass, currentState, targetState);
+      eventPublisherHelper.publishStateChanged(
+          io.github.natswarchuan.module.event.dto.StateChangeEventContextDto.<E>builder()
+              .entity(saved)
+              .entityClass(entityClass)
+              .fromState(currentState)
+              .toState(targetState)
+              .build());
     }
     return saved;
   }
@@ -175,7 +181,7 @@ public final class DynamicJpaWorkflowHelper {
   }
 
   /**
-   * Loads an active entity under {@link LockModeType#PESSIMISTIC_WRITE}, rejecting soft-deleted
+   * Loads an active entity under {@link jakarta.persistence.LockModeType#PESSIMISTIC_WRITE}, rejecting soft-deleted
    * records ({@code 404}) and translating lock contention into {@code 409 Conflict}.
    */
   public <E> E loadEntityWithWriteLock(final Class<E> entityClass, final UUID id) {

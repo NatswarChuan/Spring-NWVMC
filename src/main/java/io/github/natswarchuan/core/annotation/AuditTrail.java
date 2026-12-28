@@ -12,7 +12,6 @@ import java.lang.annotation.Target;
  * <p>Enables automatic tracking of state transitions, field mutations, and diff calculations
  * between old and new snapshots on persistence modifications.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-06
  */
@@ -25,7 +24,6 @@ public @interface AuditTrail {
    * Logical audit event topic or category name. Defaults to the entity class simple name.
    *
    * @return audit category name
-   * @author NatswarChuan
    */
   String category() default "";
 
@@ -33,7 +31,6 @@ public @interface AuditTrail {
    * Whether to record complete field mutation diffs (old value to new value).
    *
    * @return {@code true} if field-level diffs should be captured
-   * @author NatswarChuan
    */
   boolean recordFieldDiffs() default true;
 }

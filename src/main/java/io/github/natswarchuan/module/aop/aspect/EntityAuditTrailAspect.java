@@ -2,9 +2,10 @@ package io.github.natswarchuan.module.aop.aspect;
 
 import io.github.natswarchuan.common.constant.AopConstant;
 import io.github.natswarchuan.common.constant.AspectOrderConstant;
+import io.github.natswarchuan.common.constant.BatchCopyConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
-import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
+import io.github.natswarchuan.common.dto.AuditRecordBuildRequestDto;
 import io.github.natswarchuan.common.entity.BaseAuditEntity;
 import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
@@ -13,12 +14,16 @@ import io.github.natswarchuan.core.annotation.AuditTrail;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
+import io.github.natswarchuan.module.aop.dto.AuditDispatchContextDto;
 import io.github.natswarchuan.module.event.EntityAuditTrailEvent;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.github.natswarchuan.module.timetravel.provider.AuditTrailStoreProvider;
 import io.github.natswarchuan.module.timetravel.util.AuditFieldDiffUtil;
 import jakarta.annotation.Priority;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Persistence;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -71,7 +76,12 @@ public class EntityAuditTrailAspect {
   @Around(
       "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.create(..)) || "
           + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.update(..)) || "
-          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.deleteById(..))")
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.upsert(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.applyJsonPatch(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.deleteById(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.restoreById(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService.transitionState(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService.adjustNumericField(..))")
   public Object interceptEntityMutation(final ProceedingJoinPoint joinPoint) throws Throwable {
     if (!isAuditTrailActive()) {
       return joinPoint.proceed();
@@ -87,7 +97,14 @@ public class EntityAuditTrailAspect {
     final String methodName = joinPoint.getSignature().getName();
     final Map<String, String> beforeState = capturePreMutationState(entityClass, methodName, args);
     final Object result = joinPoint.proceed();
-    dispatchAuditEvent(entityClass, methodName, result, args, beforeState);
+    dispatchAuditEvent(
+        AuditDispatchContextDto.builder()
+            .entityClass(entityClass)
+            .methodName(methodName)
+            .result(result)
+            .args(args)
+            .beforeState(beforeState)
+            .build());
     return result;
   }
 
@@ -112,61 +129,81 @@ public class EntityAuditTrailAspect {
     return before;
   }
 
-  /** Backward-compatible 4-arg dispatcher delegating with an empty pre-mutation map. */
-  public void dispatchAuditEvent(
-      final Class<?> entityClass,
-      final String methodName,
-      final Object result,
-      final Object[] args) {
-    dispatchAuditEvent(entityClass, methodName, result, args, new HashMap<>());
-  }
-
   /** Publishes domain event and stores real field diffs/tombstones for time-travel replay. */
-  public void dispatchAuditEvent(
-      final Class<?> entityClass,
-      final String methodName,
-      final Object result,
-      final Object[] args,
-      final Map<String, String> beforeState) {
+  public void dispatchAuditEvent(final AuditDispatchContextDto context) {
+    final Class<?> entityClass = context.getEntityClass();
+    final String methodName = context.getMethodName();
+    final Object result = context.getResult();
+    final Map<String, String> beforeState = Objects.requireNonNullElse(context.getBeforeState(), new HashMap<>());
     log.info(LogConstant.START_METHOD_WITH_PARAM, AopConstant.OP_AUDIT_TRAIL, methodName);
     final String currentUsername = resolveCurrentUsername();
     final String action = mapMethodToAction(methodName);
-    final UUID entityId = resolveEntityId(result, args);
-
+    final UUID entityId = resolveEntityId(result, context.getArgs());
     final Map<String, String> afterState = new HashMap<>();
     if (Objects.nonNull(result)) {
       captureFieldSnapshots(JpaProxyUnwrapUtil.unwrapIfProxy(result), afterState);
     }
-    final EntityAuditTrailEvent event =
-        EntityAuditTrailEvent.builder()
-            .entityName(entityClass.getSimpleName())
-            .entityId(entityId)
-            .action(action)
-            .changedBy(currentUsername)
-            .changedFields(afterState)
-            .timestamp(LocalDateTime.now())
-            .build();
-    if (Objects.nonNull(auditTrailStoreProvider)) {
-      final EntityAuditRecordDto record =
-          AuditFieldDiffUtil.buildAuditRecord(
-              entityClass.getSimpleName(),
-              entityId,
-              action,
-              currentUsername,
-              beforeState,
-              afterState);
-      auditTrailStoreProvider.recordAudit(record);
-    }
+    final EntityAuditTrailEvent event = EntityAuditTrailEvent.builder()
+        .entityName(entityClass.getSimpleName()).entityId(entityId).action(action)
+        .changedBy(currentUsername).changedFields(afterState).timestamp(LocalDateTime.now()).build();
+    final Map<String, String> scopeMeta = new HashMap<>();
+    scopeMeta.put(BatchCopyConstant.FIELD_TENANT_ID, resolveAuditScopeValue(afterState, beforeState, BatchCopyConstant.METHOD_GET_TENANT_ID));
+    scopeMeta.put(BatchCopyConstant.FIELD_OWNER_ID, resolveAuditScopeValue(afterState, beforeState, BatchCopyConstant.METHOD_GET_OWNER_ID));
+    AuditFieldDiffUtil.recordScopedAudit(
+        auditTrailStoreProvider,
+        AuditFieldDiffUtil.buildAuditRecord(
+            AuditRecordBuildRequestDto.builder()
+                .entityName(entityClass.getSimpleName()).entityId(entityId).action(action)
+                .performedBy(currentUsername).beforeState(beforeState).afterState(afterState).build()),
+        scopeMeta);
     if (Objects.nonNull(frameworkContext)) {
       frameworkContext.publishEvent(event);
     }
     log.info(LogConstant.FINISH_METHOD, AopConstant.OP_AUDIT_TRAIL);
   }
 
-  /** Inspects object fields and populates snapshot representation into diff map. */
+  /** Resolves persisted tenant/owner metadata for hard-delete ACL verification. */
+  public String resolveAuditScopeValue(
+      final Map<String, String> afterState,
+      final Map<String, String> beforeState,
+      final String getterName) {
+    final String key = resolveScopeFieldKey(getterName);
+    final String afterVal = afterState.get(key);
+    if (Objects.nonNull(afterVal)) {
+      return afterVal;
+    }
+    final String beforeVal = beforeState.get(key);
+    if (Objects.nonNull(beforeVal)) {
+      return beforeVal;
+    }
+    if (!Objects.equals(getterName, BatchCopyConstant.METHOD_GET_TENANT_ID)) {
+      return null;
+    }
+    if (TenantContextHolder.isTenantBound()) {
+      return TenantContextHolder.getTenantId();
+    }
+    return null;
+  }
+
+  /** Maps reflective getter name to corresponding entity field key. */
+  public String resolveScopeFieldKey(final String getterName) {
+    if (Objects.equals(getterName, BatchCopyConstant.METHOD_GET_TENANT_ID)) {
+      return BatchCopyConstant.FIELD_TENANT_ID;
+    }
+    return BatchCopyConstant.FIELD_OWNER_ID;
+  }
+
+  /** Inspects loaded non-static fields and populates snapshot values without lazy loading. */
   public void captureFieldSnapshots(final Object target, final Map<String, String> diffMap) {
     final Class<?> targetClass = target.getClass();
+    final jakarta.persistence.PersistenceUtil persistenceUtil = Persistence.getPersistenceUtil();
     for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(targetClass)) {
+      if (Modifier.isStatic(field.getModifiers())) {
+        continue;
+      }
+      if (!persistenceUtil.isLoaded(target, field.getName())) {
+        continue;
+      }
       try {
         field.trySetAccessible();
         final Object val = field.get(target);
@@ -179,7 +216,7 @@ public class EntityAuditTrailAspect {
     }
   }
 
-  /** Resolves primary key UUID from either result object or input arguments. */
+  /** Resolves primary key UUID from result object, UUID argument, or payload entity on upsert. */
   public UUID resolveEntityId(final Object result, final Object[] args) {
     if (result instanceof BaseAuditEntity baseEntity) {
       return baseEntity.getId();
@@ -192,6 +229,9 @@ public class EntityAuditTrailAspect {
     }
     if (args[CommonConstant.ONE] instanceof UUID uuid) {
       return uuid;
+    }
+    if (args[CommonConstant.ONE] instanceof BaseAuditEntity payloadEntity) {
+      return payloadEntity.getId();
     }
     return null;
   }

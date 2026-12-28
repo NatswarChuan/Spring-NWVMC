@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.LocaleContextUtil;
+import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.module.studio.constant.DevStudioI18nConstant;
 import java.util.Locale;
 import java.util.Map;
@@ -48,7 +49,7 @@ class DevStudioHtmlBuilderHelperTest {
     assertThat(html).isNotNull();
     assertThat(html).contains("<!DOCTYPE html><html lang=\"en\" dir=\"ltr\">");
     assertThat(html).contains("Spring-NWVMC Developer Live Studio");
-    assertThat(html).contains("v" + CommonConstant.FRAMEWORK_VERSION + " (Java 21 LTS)");
+    assertThat(html).doesNotContain("v" + CommonConstant.FRAMEWORK_VERSION + " (Java 21 LTS)");
     assertThat(html).contains("ONLINE - READY");
     assertThat(html).contains("id=\"langSelector\"");
     assertThat(html).contains("/swagger-ui/index.html");
@@ -122,5 +123,17 @@ class DevStudioHtmlBuilderHelperTest {
     assertThat(xssHtml).doesNotContain("<img src=x");
     assertThat(xssHtml).doesNotContain("'onmouseover='");
     assertThat(xssHtml).contains("&lt;img src=x").contains("&#39;onmouseover=&#39;");
+  }
+
+  @Test
+  @DisplayName("Should display framework version badge when hideFrameworkFingerprint is false")
+  void shouldDisplayVersionBadgeWhenFingerprintVisible() {
+    final ControllerToApiProperties props = new ControllerToApiProperties();
+    props.getStudio().setHideFrameworkFingerprint(false);
+    final DevStudioHtmlBuilderHelper visibleHelper = new DevStudioHtmlBuilderHelper(props);
+
+    final String html = visibleHelper.buildStudioHtml(Map.of("/api/v1/products", "Product"));
+
+    assertThat(html).contains("v" + CommonConstant.FRAMEWORK_VERSION + " (Java 21 LTS)");
   }
 }

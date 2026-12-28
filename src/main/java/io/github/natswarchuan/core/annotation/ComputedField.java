@@ -21,7 +21,6 @@ import java.lang.annotation.Target;
  *       ({@code addField}) (e.g., {@code totalAmount = sum(items.subTotal) - discountAmount + shippingFee}).</li>
  * </ul>
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-02
  */

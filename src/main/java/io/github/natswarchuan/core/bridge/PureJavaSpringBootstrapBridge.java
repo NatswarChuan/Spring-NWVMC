@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.OpenApiDynamicPathsUtil;
 import io.github.natswarchuan.common.util.PureJavaContextTrackerUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
+import io.github.natswarchuan.core.bridge.dto.BridgeProxyInvocationDto;
 import io.github.natswarchuan.core.proxy.util.ControllerProxyObjectUtil;
 import io.github.natswarchuan.config.AutoControllerScannerConfig;
 import io.github.natswarchuan.exception.BaseBusinessException;
@@ -137,7 +138,10 @@ public final class PureJavaSpringBootstrapBridge {
       final Object listenerProxy = Proxy.newProxyInstance(
           listenerInterface.getClassLoader(),
           new Class<?>[] {listenerInterface},
-          (proxy, method, args) -> invokeListenerMethod(applicationContext, proxy, method, args));
+          (proxy, method, args) ->
+              invokeListenerMethod(
+                  BridgeProxyInvocationDto.builder()
+                      .target(applicationContext).proxy(proxy).method(method).args(args).build()));
       final Method addListener = ReflectionMetadataCacheUtil.resolveMethod(
           applicationContext.getClass(),
           CommonConstant.STR_ADD_APPLICATION_LISTENER,
@@ -153,42 +157,41 @@ public final class PureJavaSpringBootstrapBridge {
   /**
    * Dispatches method invocations on the dynamic ApplicationListener proxy.
    *
-   * @param applicationContext host ApplicationContext
-   * @param proxy dynamic proxy instance
-   * @param method invoked method
-   * @param args method arguments
+   * @param req proxy invocation descriptor
    * @return invocation result
    */
-  public static Object invokeListenerMethod(
-      final Object applicationContext,
-      final Object proxy,
-      final Method method,
-      final Object[] args) {
-    if (Objects.isNull(method)) {
+  public static Object invokeListenerMethod(final BridgeProxyInvocationDto req) {
+    if (Objects.isNull(req.getMethod())) {
       return null;
     }
-    final String methodName = method.getName();
+    final String methodName = req.getMethod().getName();
     if (Objects.equals(methodName, CommonConstant.STR_ON_APPLICATION_EVENT)) {
-      if (Objects.isNull(args)) {
-        return null;
-      }
-      if (args.length < CommonConstant.ONE) {
-        return null;
-      }
-      handleApplicationEvent(applicationContext, args[CommonConstant.ZERO]);
+      dispatchApplicationEventIfPresent(req.getTarget(), req.getArgs());
       return null;
     }
     if (Objects.equals(methodName, CommonConstant.STR_SUPPORTS_ASYNC_EXECUTION)) {
       return Boolean.TRUE;
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
-      return ControllerProxyObjectUtil.invokeProxyEquals(proxy, args);
+      return ControllerProxyObjectUtil.invokeProxyEquals(req.getProxy(), req.getArgs());
     }
     if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
       return ControllerProxyObjectUtil.invokeStandardDescriptorMethod(
-          proxy, PureJavaSpringBootstrapBridge.class.getSimpleName(), methodName);
+          req.getProxy(), PureJavaSpringBootstrapBridge.class.getSimpleName(), methodName);
     }
     return null;
+  }
+
+  /** Invokes {@link #handleApplicationEvent} when a non-empty event argument array is provided. */
+  public static void dispatchApplicationEventIfPresent(
+      final Object applicationContext, final Object[] args) {
+    if (Objects.isNull(args)) {
+      return;
+    }
+    if (args.length < CommonConstant.ONE) {
+      return;
+    }
+    handleApplicationEvent(applicationContext, args[CommonConstant.ZERO]);
   }
 
   /**

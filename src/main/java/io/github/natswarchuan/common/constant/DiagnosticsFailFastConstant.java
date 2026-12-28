@@ -111,4 +111,45 @@ public final class DiagnosticsFailFastConstant {
   /** DX remediation guide when entity lacks a public/protected no-arg constructor. */
   public static final String MSG_DX_MISSING_CTOR =
       "[Root Cause: Missing no-arg constructor] -> [Class: %s] -> [Sample Fix: @NoArgsConstructor]";
+
+  /** Error code when {@code @EntitySecurity.ownerField} does not exist on the entity. */
+  public static final String ERR_OWNER_FIELD_CONFIG = "error.configuration.invalid.owner.field";
+
+  /** Message when {@code @EntitySecurity.ownerField} references a missing field. */
+  public static final String MSG_OWNER_FIELD_NOT_FOUND =
+      "Fail-Fast Configuration Error: @EntitySecurity on '%s' references ownerField '%s', which does not exist in the entity hierarchy.";
+
+  /** Error code when {@code @AutoSlug.sourceField} does not exist on the entity. */
+  public static final String ERR_AUTO_SLUG_CONFIG = "error.configuration.invalid.auto.slug";
+
+  /** Message when {@code @AutoSlug.sourceField} references a missing field. */
+  public static final String MSG_AUTO_SLUG_FIELD_NOT_FOUND =
+      "Fail-Fast Configuration Error: @AutoSlug on '%s.%s' references sourceField '%s', which does not exist in the entity hierarchy.";
+
+  /** Error code when {@code @AutoRestController} lists an unknown endpoint token. */
+  public static final String ERR_ENDPOINT_TOKEN_INVALID =
+      "error.configuration.invalid.endpoint.token";
+
+  /** Message when an endpoint name typo is detected without a close Levenshtein match. */
+  public static final String MSG_ENDPOINT_TOKEN_UNKNOWN =
+      "Fail-Fast Configuration Error: @AutoRestController on '%s' declares unknown endpoint token '%s'.";
+
+  /** Message when an endpoint name typo has a close suggested match. */
+  public static final String MSG_ENDPOINT_TOKEN_DID_YOU_MEAN =
+      "Fail-Fast Configuration Error: @AutoRestController on '%s' declares unknown endpoint token '%s'. Did you mean '%s'?";
+
+  /** Warning log when {@code @FieldSecurity} declares an empty {@code viewRoles} array. */
+  public static final String LOG_FIELD_SECURITY_EMPTY_ROLES =
+      "Security Warning: @FieldSecurity on '{}.{}' declares empty viewRoles(); field will be masked for all non-privileged callers.";
+
+  /** Error code when SpEL expression runs without javac {@code -parameters} metadata in fail-fast mode. */
+  public static final String ERR_SPEL_MISSING_PARAMETERS =
+      "error.configuration.invalid.spel.parameters";
+
+  /** Message when fail-fast SpEL parameter metadata check fails. */
+  public static final String MSG_SPEL_MISSING_PARAMETERS =
+      "Fail-Fast Configuration Error: Method '%s' lacks '-parameters' debug metadata required for SpEL key '%s'.";
+
+  /** Maximum edit distance used when suggesting closest endpoint names. */
+  public static final int MAX_ENDPOINT_SUGGESTION_DISTANCE = 3;
 }

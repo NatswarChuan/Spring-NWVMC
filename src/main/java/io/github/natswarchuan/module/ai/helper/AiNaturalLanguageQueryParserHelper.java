@@ -50,45 +50,23 @@ public final class AiNaturalLanguageQueryParserHelper {
 
   /** Backward-compatible constructor for tests without security filter helpers. */
   public AiNaturalLanguageQueryParserHelper(
-      final DynamicEntityCrudService crudService,
-      final EntityMetadataIntrospectorHelper metadataHelper,
+      final DynamicEntityCrudService crudService, final EntityMetadataIntrospectorHelper metadataHelper,
       final ControllerToApiProperties frameworkProperties) {
     this(crudService, metadataHelper, frameworkProperties, null, null, null, null);
   }
-
   /** Backward-compatible constructor wiring tenant and RLS filters without field guard. */
   public AiNaturalLanguageQueryParserHelper(
-      final DynamicEntityCrudService crudService,
-      final EntityMetadataIntrospectorHelper metadataHelper,
-      final ControllerToApiProperties frameworkProperties,
-      final TenantSecurityFilterHelper tenantSecurityFilterHelper,
+      final DynamicEntityCrudService crudService, final EntityMetadataIntrospectorHelper metadataHelper,
+      final ControllerToApiProperties frameworkProperties, final TenantSecurityFilterHelper tenantSecurityFilterHelper,
       final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper) {
-    this(
-        crudService,
-        metadataHelper,
-        frameworkProperties,
-        tenantSecurityFilterHelper,
-        rowLevelSecurityFilterHelper,
-        null,
-        null);
+    this(crudService, metadataHelper, frameworkProperties, tenantSecurityFilterHelper, rowLevelSecurityFilterHelper, null, null);
   }
-
   /** Backward-compatible constructor enforcing tenant, RLS, and {@code @FieldSecurity}. */
   public AiNaturalLanguageQueryParserHelper(
-      final DynamicEntityCrudService crudService,
-      final EntityMetadataIntrospectorHelper metadataHelper,
-      final ControllerToApiProperties frameworkProperties,
-      final TenantSecurityFilterHelper tenantSecurityFilterHelper,
-      final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper,
-      final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
-    this(
-        crudService,
-        metadataHelper,
-        frameworkProperties,
-        tenantSecurityFilterHelper,
-        rowLevelSecurityFilterHelper,
-        fieldSecurityMaskingHelper,
-        null);
+      final DynamicEntityCrudService crudService, final EntityMetadataIntrospectorHelper metadataHelper,
+      final ControllerToApiProperties frameworkProperties, final TenantSecurityFilterHelper tenantSecurityFilterHelper,
+      final RowLevelSecurityFilterHelper rowLevelSecurityFilterHelper, final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
+    this(crudService, metadataHelper, frameworkProperties, tenantSecurityFilterHelper, rowLevelSecurityFilterHelper, fieldSecurityMaskingHelper, null);
   }
 
   /** Primary DI constructor enforcing RBAC, tenant, RLS, masking, and AI feature flags. */
@@ -204,6 +182,7 @@ public final class AiNaturalLanguageQueryParserHelper {
     }
 
     final String sortField = resolveSortField(requestDto.getSort());
+    assertSortFieldAllowed(entityClass, metadata, sortField);
     FieldSecurityQueryGuardUtil.assertFieldPathReadable(
         this.fieldSecurityMaskingHelper, entityClass, sortField);
     final String sortDirection = resolveSortDirection(requestDto.getDir());
@@ -232,7 +211,34 @@ public final class AiNaturalLanguageQueryParserHelper {
     if (!AiRegexPatternCacheUtil.containsWholeFieldToken(prompt, lowerField)) {
       return;
     }
-    AiRegexPatternCacheUtil.detectFieldOperators(prompt, lowerField, field, filters);
+    AiRegexPatternCacheUtil.detectFieldOperators(
+        io.github.natswarchuan.module.ai.dto.AiOperatorDetectionContextDto.builder()
+            .prompt(prompt)
+            .lowerField(lowerField)
+            .field(field)
+            .filters(filters)
+            .build());
+  }
+
+  /** Rejects sort fields outside entity metadata basic fields and primary key. */
+  public void assertSortFieldAllowed(
+      final Class<?> entityClass, final EntityMetadataDto metadata, final String sortField) {
+    if (Objects.equals(sortField, CommonConstant.FIELD_ID)) {
+      return;
+    }
+    if (containsBasicField(metadata, sortField)) {
+      return;
+    }
+    throw new io.github.natswarchuan.exception.InvalidParameterException(
+        entityClass.getSimpleName(), sortField);
+  }
+
+  /** Returns {@code true} when metadata lists {@code sortField} as a basic field. */
+  public boolean containsBasicField(final EntityMetadataDto metadata, final String sortField) {
+    if (Objects.isNull(metadata.getBasicFields())) {
+      return false;
+    }
+    return metadata.getBasicFields().contains(sortField);
   }
 
   /**

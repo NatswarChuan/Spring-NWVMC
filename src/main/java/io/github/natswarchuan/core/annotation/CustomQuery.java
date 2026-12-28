@@ -16,7 +16,6 @@ import java.lang.annotation.Target;
  * SQL (CTE, Window functions, aggregations, joins), automatic DTO projection mapping, and
  * dynamic SQL evaluation.
  *
- * @author NatswarChuan
  * @version 0.0.1
  * @since 2026-11-06
  */
