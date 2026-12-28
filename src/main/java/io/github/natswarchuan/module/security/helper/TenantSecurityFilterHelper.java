@@ -129,7 +129,7 @@ public final class TenantSecurityFilterHelper {
     if (Objects.isNull(entity)) {
       return;
     }
-    final Class<?> entityClass = entity.getClass();
+    final Class<?> entityClass = JpaProxyUnwrapUtil.resolveRealEntityClass(entity);
     final MultiTenant multiTenant = entityClass.getAnnotation(MultiTenant.class);
     if (Objects.isNull(multiTenant)) {
       return;
@@ -138,12 +138,13 @@ public final class TenantSecurityFilterHelper {
     if (Objects.isNull(field)) {
       return;
     }
+    final Object targetEntity = JpaProxyUnwrapUtil.unwrapIfProxy(entity);
     if (isBypassTenantAllowed(multiTenant)) {
-      injectTenantForBypassPrincipal(entity, field);
+      injectTenantForBypassPrincipal(targetEntity, field);
       return;
     }
     final String activeTenant = requireActiveTenantOrThrow(entityClass);
-    writeTenantFieldSafely(entity, field, activeTenant);
+    writeTenantFieldSafely(targetEntity, field, activeTenant);
   }
 
   /**
@@ -237,7 +238,8 @@ public final class TenantSecurityFilterHelper {
   }
 
   /**
-   * Writes the tenant value into the entity field safely.
+   * Writes the tenant value into the entity field, failing closed on reflection/type mismatch so
+   * attacker-supplied tenant identifiers can never remain intact silently.
    *
    * @param <E> entity type
    * @param entity target entity instance
@@ -255,6 +257,8 @@ public final class TenantSecurityFilterHelper {
           entity.getClass().getSimpleName(),
           ex.getMessage(),
           ex);
+      throw new AccessDeniedBusinessException(
+          entity.getClass().getSimpleName(), LogConstant.OP_TENANT_SECURITY);
     }
   }
 

@@ -133,6 +133,7 @@ public final class DynamicCriteriaPredicateBuilderHelper {
       predicates.add(buildGlobalSearchPredicate(cb, root, queryRequest));
     }
     if (CriteriaPredicateOperatorUtil.hasAfterCursor(queryRequest)) {
+      assertKeysetSortIsId(queryRequest.getSortField());
       predicates.add(CriteriaPredicateOperatorUtil.buildKeysetCursorPredicate(CriteriaOpContextDto.builder().criteriaBuilder(cb).root(root).afterCursorId(queryRequest.getAfterCursorId()).sortDirection(queryRequest.getSortDirection()).build()));
     }
     log.debug(
@@ -140,6 +141,11 @@ public final class DynamicCriteriaPredicateBuilderHelper {
         LogConstant.OP_BUILD_ALL_PREDICATES,
         predicates.size());
     return predicates;
+  }
+
+  /** Rejects {@code afterCursorId} queries when {@code sort} is not the UUIDv7 {@code id} column. */
+  public void assertKeysetSortIsId(final String sortField) {
+    io.github.natswarchuan.core.util.CriteriaJoinedPaginationUtil.assertKeysetSortIsId(sortField);
   }
 
   /**

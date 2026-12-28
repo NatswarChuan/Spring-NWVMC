@@ -70,9 +70,9 @@ public final class DynamicJpaBatchAndCloneHelper {
       final Class<E> entityClass, final DynamicQueryRequestDto queryRequest, final E patchPayload) {
     final List<E> targets =
         jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
+    jpaExecutionHelper.resolveSingularEntityReferences(entityClass, patchPayload);
     final List<E> updatedList = new ArrayList<>();
     for (final E entityItem : targets) {
-      jpaExecutionHelper.resolveSingularEntityReferences(entityClass, patchPayload);
       businessRuleEngineHelper.prepareAndValidateBeforeUpdate(entityClass, entityItem, patchPayload);
       updatedList.add(entityManager.merge(entityItem));
     }
@@ -137,7 +137,7 @@ public final class DynamicJpaBatchAndCloneHelper {
     EntityCloneFieldUtil.preserveMultiTenantValue(entityClass, source, clone);
     if (clone instanceof BaseAuditEntity auditClone) {
       auditClone.setId(UuidUtil.generateUuidV7());
-      auditClone.setCreatedAt(LocalDateTime.now());
+      auditClone.setCreatedAt(LocalDateTime.now(java.time.ZoneOffset.UTC));
       auditClone.setUpdatedAt(null);
       auditClone.setCreatedBy(null);
       auditClone.setUpdatedBy(null);

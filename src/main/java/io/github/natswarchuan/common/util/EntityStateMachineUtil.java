@@ -43,7 +43,18 @@ public final class EntityStateMachineUtil {
       return;
     }
     final String currentState = EntityAutoValueFormulaUtil.readFieldAsString(field, existing);
-    if (!Arrays.asList(deletableStates).contains(currentState)) {
+    final String trimmedCurrent = Objects.requireNonNullElse(currentState, CommonConstant.EMPTY_STRING).trim();
+    boolean allowed = false;
+    for (final String candidate : deletableStates) {
+      if (Objects.isNull(candidate)) {
+        continue;
+      }
+      if (Objects.equals(candidate.trim(), trimmedCurrent)) {
+        allowed = true;
+        break;
+      }
+    }
+    if (!allowed) {
       throw new BusinessRuleViolationException(
           field.getName(), ErrorConstant.MSG_BUSINESS_RULE_VIOLATION);
     }

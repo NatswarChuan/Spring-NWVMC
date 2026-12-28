@@ -97,8 +97,11 @@ public final class WebSocketHandshakeInterceptorUtil {
       Array.set(typedArray, CommonConstant.ZERO, proxy);
       addInterceptors.invoke(registration, typedArray);
       return true;
-    } catch (final Exception ignored) {
-      return false;
+    } catch (final Exception ex) {
+      log.error(WebSocketStompConstant.LOG_ERROR_STOMP_INTERCEPTOR, ex.getMessage(), ex);
+      throw new io.github.natswarchuan.exception.InvalidConfigurationException(
+          io.github.natswarchuan.common.constant.SecurityConstant.ERR_INVALID_CONFIGURATION,
+          WebSocketStompConstant.MSG_STOMP_INTERCEPTOR_FAILED);
     }
   }
 

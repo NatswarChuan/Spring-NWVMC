@@ -248,8 +248,7 @@ public final class BeanDefinitionReflectionBridge {
       }
       return names;
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_FAILED_TO_CLEAR_EXISTING_PRIMARY_BEA,
-          targetBeanClass.getSimpleName(), ex.getMessage(), ex);
+      log.debug(CommonConstant.STR_REFLECTIVE_BINDER_FALLBACK_FOR, targetBeanClass.getSimpleName(), ex.getMessage(), ex);
       return new String[CommonConstant.ZERO];
     }
   }

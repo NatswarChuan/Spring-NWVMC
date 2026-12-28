@@ -168,7 +168,6 @@ public final class EntityNumericWorkflowUtil {
     }
     return Objects.equals(type, long.class);
   }
-
   /** Checks boxed or primitive integer type. */
   public static boolean isIntegerOrPrimitive(final Class<?> type) {
     if (Objects.equals(type, Integer.class)) {
@@ -176,7 +175,6 @@ public final class EntityNumericWorkflowUtil {
     }
     return Objects.equals(type, int.class);
   }
-
   /** Checks boxed or primitive double type. */
   public static boolean isDoubleOrPrimitive(final Class<?> type) {
     if (Objects.equals(type, Double.class)) {
@@ -184,7 +182,6 @@ public final class EntityNumericWorkflowUtil {
     }
     return Objects.equals(type, double.class);
   }
-
   /** Converts {@link BigDecimal} to exact {@code long}, failing fast on overflow/fraction. */
   public static long toExactLong(final String fieldName, final BigDecimal value) {
     try {
@@ -193,7 +190,6 @@ public final class EntityNumericWorkflowUtil {
       throw new InvalidParameterException(fieldName, value.toPlainString());
     }
   }
-
   /** Converts {@link BigDecimal} to exact {@code int}, failing fast on overflow/fraction. */
   public static int toExactInteger(final String fieldName, final BigDecimal value) {
     try {
@@ -202,15 +198,7 @@ public final class EntityNumericWorkflowUtil {
       throw new InvalidParameterException(fieldName, value.toPlainString());
     }
   }
-
-  /**
-   * Executes a parameterless domain method declared via {@link BusinessAction#entityMethod()} on
-   * the target managed entity.
-   *
-   * @param <E> entity type
-   * @param existing managed entity instance
-   * @param action declarative {@link BusinessAction} annotation
-   */
+  /** Executes a parameterless domain method declared via {@link BusinessAction#entityMethod()}. */
   public static <E> void invokeDeclarativeEntityMethod(
       final E existing, final BusinessAction action) {
     if (Objects.isNull(action)) {
@@ -250,6 +238,54 @@ public final class EntityNumericWorkflowUtil {
     }
     log.error(LogConstant.LOG_UNEXPECTED_EXCEPTION, methodName, ex);
     throw new ProxyInvocationException(entityName, methodName);
+  }
+
+  /** Extracts and validates UUID argument 0 for declarative {@link BusinessAction} routes. */
+  public static <A> java.util.UUID extractActionEntityId(final A[] args) {
+    if (Objects.isNull(args)) {
+      throw new InvalidParameterException(
+          CommonConstant.FIELD_ID, CommonConstant.MSG_FIELD_NAME_REQUIRED);
+    }
+    if (args.length == CommonConstant.ZERO) {
+      throw new InvalidParameterException(
+          CommonConstant.FIELD_ID, CommonConstant.MSG_FIELD_NAME_REQUIRED);
+    }
+    if (args[CommonConstant.ZERO] instanceof java.util.UUID uuid) {
+      return uuid;
+    }
+    throw new InvalidParameterException(
+        CommonConstant.FIELD_ID, CommonConstant.MSG_FIELD_NAME_REQUIRED);
+  }
+
+  /** Reads pre-action state string when {@link BusinessAction#targetStateField()} is declared. */
+  public static <E> String readOptionalActionState(
+      final Class<E> entityClass, final E existing, final BusinessAction action) {
+    if (!EntityAutoValueFormulaUtil.isNotBlankString(action.targetStateField())) {
+      return null;
+    }
+    final Field stateField =
+        PureJavaBeanAccessorUtil.findField(entityClass, action.targetStateField().trim());
+    if (Objects.isNull(stateField)) {
+      return null;
+    }
+    return EntityAutoValueFormulaUtil.readFieldAsString(stateField, existing);
+  }
+
+  /** Emits {@code EntityStateChangedEvent} when a business action mutated the state field. */
+  public static <E> void publishActionStateChangeIfNeeded(
+      final io.github.natswarchuan.module.event.helper.EntityEventPublisherHelper publisher,
+      final io.github.natswarchuan.module.event.dto.StateChangeEventContextDto<E> ctx,
+      final BusinessAction action) {
+    if (Objects.isNull(publisher)) {
+      return;
+    }
+    if (!EntityAutoValueFormulaUtil.isNotBlankString(action.targetStateField())) {
+      return;
+    }
+    if (Objects.equals(ctx.getFromState(), ctx.getToState())) {
+      return;
+    }
+    publisher.publishStateChanged(ctx);
   }
 }
 

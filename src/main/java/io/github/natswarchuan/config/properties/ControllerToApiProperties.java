@@ -126,4 +126,10 @@ public class ControllerToApiProperties {
    */
   @NestedConfigurationProperty
   private QueryGuardrailProperties queryGuardrails = new QueryGuardrailProperties();
+
+  /**
+   * CloudEvent commit-timing and Transactional Outbox aggregate blocking policies.
+   */
+  @NestedConfigurationProperty
+  private EventDispatchProperties event = new EventDispatchProperties();
 }

@@ -120,11 +120,22 @@ public final class IdempotencyKeyResolutionUtil {
       tenantToken = TenantContextHolder.getTenantId();
     }
     final String safeScope = resolveSafeScope(operationScope);
-    return tenantToken
+    final String safeTenant = escapeScopeSegment(tenantToken);
+    final String safeScopeToken = escapeScopeSegment(safeScope);
+    return safeTenant.length()
         + CommonConstant.COLON_SEPARATOR
-        + safeScope
+        + safeTenant
+        + CommonConstant.COLON_SEPARATOR
+        + safeScopeToken.length()
+        + CommonConstant.COLON_SEPARATOR
+        + safeScopeToken
         + CommonConstant.COLON_SEPARATOR
         + rawClientKey;
+  }
+
+  /** Escapes colon delimiters inside tenant/scope segments preventing collision attacks. */
+  public static String escapeScopeSegment(final String rawSegment) {
+    return rawSegment.replace(CommonConstant.COLON_SEPARATOR, AopConstant.ENCODED_COLON_TOKEN);
   }
 
   /**

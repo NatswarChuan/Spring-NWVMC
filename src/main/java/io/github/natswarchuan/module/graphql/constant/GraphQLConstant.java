@@ -198,6 +198,9 @@ public final class GraphQLConstant {
   /** Single-character colon separating alias from operation field name. */
   public static final char CHAR_COLON = ':';
 
+  /** Formatted non-PII diagnostic summary for incoming GraphQL queries. */
+  public static final String FORMAT_QUERY_SUMMARY = "%s [len=%d,hash=%s]";
+
   /** Error message returned when a document exceeds maximum permitted operations. */
   public static final String MSG_TOO_MANY_OPERATIONS =
       "GraphQL request exceeds maximum allowed operations";

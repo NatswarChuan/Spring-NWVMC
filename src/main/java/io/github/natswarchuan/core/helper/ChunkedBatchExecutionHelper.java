@@ -89,18 +89,70 @@ public final class ChunkedBatchExecutionHelper {
         .build();
   }
 
-  /** Catches persistence failures strictly outside {@code REQUIRES_NEW} so later chunks proceed. */
+  /** Catches persistence/Spring-data failures strictly outside {@code REQUIRES_NEW} with cause walk. */
   public <E> List<E> executeChunkWithRollbackCapture(final ChunkedBatchContextDto<E> chunkCtx) {
     try {
       return executeSingleChunkTx(chunkCtx);
-    } catch (final PersistenceException persistenceEx) {
+    } catch (final io.github.natswarchuan.exception.BaseBusinessException businessEx) {
+      throw businessEx;
+    } catch (final NullPointerException npe) {
+      throw npe;
+    } catch (final IllegalStateException ise) {
+      throw ise;
+    } catch (final RuntimeException runtimeEx) {
+      if (!isPersistenceOrDataAccessFailure(runtimeEx)) {
+        throw runtimeEx;
+      }
+      final int endIndex = chunkCtx.getOffset() + chunkCtx.getSlice().size() - CommonConstant.ONE;
+      final String formattedMsg =
+          String.format(
+              BatchCopyConstant.FORMAT_CHUNK_ERROR_RANGE,
+              chunkCtx.getOffset(),
+              endIndex,
+              runtimeEx.getMessage());
       chunkCtx.getErrors().add(
           BatchRowErrorDto.builder()
               .rowIndex(chunkCtx.getOffset())
-              .errorMessage(persistenceEx.getMessage())
+              .errorMessage(formattedMsg)
               .build());
       return Collections.emptyList();
     }
+  }
+
+  /** Classifies {@code PersistenceException} or Spring Data/Tx exceptions with zero Spring imports. */
+  public boolean isPersistenceOrDataAccessFailure(final Throwable root) {
+    Throwable current = root;
+    int depth = CommonConstant.ZERO;
+    while (Objects.nonNull(current)) {
+      if (depth >= BatchCopyConstant.MAX_CAUSE_WALK_DEPTH) {
+        return false;
+      }
+      if (current instanceof PersistenceException) {
+        return true;
+      }
+      if (hasSpringDataAccessOrTxSuperclass(current.getClass())) {
+        return true;
+      }
+      current = current.getCause();
+      depth = depth + CommonConstant.ONE;
+    }
+    return false;
+  }
+
+  /** Walks class hierarchy by FQCN matching Spring {@code DataAccessException}/{@code TransactionException}. */
+  public boolean hasSpringDataAccessOrTxSuperclass(final Class<?> type) {
+    Class<?> cursor = type;
+    while (Objects.nonNull(cursor)) {
+      final String name = cursor.getName();
+      if (Objects.equals(name, BatchCopyConstant.CLASS_SPRING_DATA_ACCESS_EXCEPTION)) {
+        return true;
+      }
+      if (Objects.equals(name, BatchCopyConstant.CLASS_SPRING_TRANSACTION_EXCEPTION)) {
+        return true;
+      }
+      cursor = cursor.getSuperclass();
+    }
+    return false;
   }
 
   /** Persists one validated chunk slice inside a dedicated transaction boundary. */

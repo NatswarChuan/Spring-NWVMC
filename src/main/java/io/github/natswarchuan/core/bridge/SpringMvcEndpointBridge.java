@@ -48,7 +48,7 @@ public final class SpringMvcEndpointBridge {
     }
     final Class<?> beanClass = controllerBean.getClass();
     final String basePath = resolveConcreteControllerBasePath(beanClass);
-    for (final Method method : beanClass.getDeclaredMethods()) {
+    for (final Method method : beanClass.getMethods()) {
       final List<String> httpMethods = resolveAllHttpMethods(method);
       if (!httpMethods.isEmpty()) {
         registerEndpoint(
@@ -145,9 +145,12 @@ public final class SpringMvcEndpointBridge {
     }
   }
 
-  /** Normalizes an alias subpath and binds the endpoint mapping. */
+  /** Normalizes an alias subpath, records OpenAPI alias metadata, and binds the mapping. */
   public static void bindAlias(final MvcEndpointBindingDto binding, final String aliasSubPath) {
-    final String normalized = SpringMvcPathAnnotationBridge.normalizeFullPath(binding.getBasePath(), aliasSubPath);
+    final String normalized =
+        SpringMvcPathAnnotationBridge.normalizeFullPath(binding.getBasePath(), aliasSubPath);
+    OpenApiDynamicPathsUtil.recordDynamicEndpoint(
+        binding.getProxyInstance(), normalized, binding.getMethod());
     bindMapping(binding.toBuilder().fullPath(normalized).build());
   }
 

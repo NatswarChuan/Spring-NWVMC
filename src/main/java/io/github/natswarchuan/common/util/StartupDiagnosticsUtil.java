@@ -45,13 +45,41 @@ public final class StartupDiagnosticsUtil {
     if (Objects.isNull(properties)) {
       return;
     }
-    if (properties.getDefaultPageSize() > properties.getMaxPageSize()) {
-      throw new InvalidConfigurationException(
-          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
-    }
+    validateBasePathAndPageBounds(properties);
     validateQueryGuardrails(properties.getQueryGuardrails());
     validateRateLimitProperties(properties.getSecurity());
     validateAndHardenSecurity(properties.getSecurity(), properties.getStudio());
+  }
+
+  /** Rejects blank {@code basePathPrefix} and out-of-range page-size settings fail-fast. */
+  public static void validateBasePathAndPageBounds(final ControllerToApiProperties properties) {
+    final String basePath = properties.getBasePathPrefix();
+    if (Objects.isNull(basePath)) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
+    }
+    if (basePath.isBlank()) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
+    }
+    final int defaultSize = properties.getDefaultPageSize();
+    final int maxSize = properties.getMaxPageSize();
+    if (defaultSize < CommonConstant.ONE) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
+    }
+    if (maxSize < CommonConstant.ONE) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
+    }
+    if (maxSize > CommonConstant.MAX_PAGE_SIZE) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
+    }
+    if (defaultSize > maxSize) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION, SecurityConstant.MSG_INVALID_PAGE_SIZE);
+    }
   }
 
   /**

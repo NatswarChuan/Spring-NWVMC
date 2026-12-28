@@ -123,13 +123,32 @@ public final class EscapeHatchHandleUtil {
 
   /**
    * Scans public methods on {@code targetClass} for the first non-static, non-bridge signature
-   * matching {@code targetMethodName} and {@code arity}.
+   * compatible with {@code targetMethodName} and {@code invokedParams}.
    *
    * @param targetClass override bean class
    * @param targetMethodName expected method name
-   * @param arity expected parameter count
+   * @param invokedParams invoked controller method parameter types
    * @return resolved {@link MethodHandle}, or {@code null} if not found
    */
+  public static MethodHandle findCompatibleOverrideHandle(
+      final Class<?> targetClass,
+      final String targetMethodName,
+      final Class<?>[] invokedParams) {
+    for (final Method candidate : targetClass.getMethods()) {
+      if (EscapeHatchResolutionUtil.isCompatibleOverrideCandidate(
+          candidate, targetMethodName, invokedParams)) {
+        return MethodHandleCacheUtil.createUnreflectedMethodHandle(candidate);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Legacy arity-only overload retained for binary compatibility.
+   *
+   * @deprecated prefer {@link #findCompatibleOverrideHandle(Class, String, Class[])}
+   */
+  @Deprecated(since = "0.1.6", forRemoval = true)
   public static MethodHandle findCompatibleOverrideHandle(
       final Class<?> targetClass, final String targetMethodName, final int arity) {
     for (final Method candidate : targetClass.getMethods()) {

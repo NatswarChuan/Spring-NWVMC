@@ -112,10 +112,7 @@ public final class WebSocketStompChannelAuthUtil {
     if (!isSecurityEnabled(context.getProperties())) {
       return;
     }
-    final Object accessor = wrapStompHeaderAccessor(message);
-    if (Objects.isNull(accessor)) {
-      return;
-    }
+    final Object accessor = WebSocketStompAccessorFailClosedUtil.wrapOrDeny(message);
     final String command = readAccessorCommand(accessor);
     if (!isProtectedStompCommand(command)) {
       return;
@@ -233,29 +230,7 @@ public final class WebSocketStompChannelAuthUtil {
 
   /** Wraps a raw Spring {@code Message} into a {@code StompHeaderAccessor} reflectively. */
   public static Object wrapStompHeaderAccessor(final Object message) {
-    try {
-      final Class<?> accessorClass =
-          ReflectionMetadataCacheUtil.resolveClass(
-              WebSocketStompConstant.CLASS_STOMP_HEADER_ACCESSOR);
-    if (Objects.isNull(accessorClass)) {
-      return null;
-    }
-    final Class<?> messageClass = message.getClass();
-    for (final Method method : accessorClass.getMethods()) {
-      if (!Objects.equals(method.getName(), WebSocketStompConstant.METHOD_WRAP)) {
-        continue;
-      }
-      if (method.getParameterCount() != CommonConstant.ONE) {
-        continue;
-      }
-      if (method.getParameterTypes()[CommonConstant.ZERO].isAssignableFrom(messageClass)) {
-        return method.invoke(null, message);
-      }
-    }
-    return null;
-    } catch (final Exception ignored) {
-      return null;
-    }
+    return WebSocketStompAccessorFailClosedUtil.wrapNullable(message);
   }
 
   /** Reads string command name from {@code StompHeaderAccessor#getCommand()}. */

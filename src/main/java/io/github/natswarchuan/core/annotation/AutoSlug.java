@@ -21,5 +21,12 @@ public @interface AutoSlug {
    * @return field name source
    */
   String sourceField();
+
+  /**
+   * Optional flag requesting deterministic suffix deduplication when colliding slugs exist.
+   *
+   * @return {@code true} to append numeric suffixes on collision (default {@code false})
+   */
+  boolean unique() default false;
 }
 

@@ -24,8 +24,12 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>Enforces exponential backoff and transparent recovery on Java 21 Virtual Threads.
  *
+ * <p><strong>Warning:</strong> Avoid placing {@link EntityRetry} on non-idempotent mutating
+ * operations (e.g., unguarded {@code POST} creations or payments) without {@code @Idempotent} or
+ * upstream idempotency keys, as transient timeouts may duplicate side effects.
+ *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.6
  * @since 2026-11-07
  */
 @Slf4j
@@ -37,6 +41,7 @@ public final class DeclarativeRetryHelper {
 
   /**
    * Executes a supplier under the configured Retry policy if active, or directly if unannotated.
+   * Restores the thread interrupt flag when an {@link InterruptedException} cause is encountered.
    *
    * @param <T> result type
    * @param retry active Resilience4j Retry instance (can be null)
@@ -52,12 +57,27 @@ public final class DeclarativeRetryHelper {
     try {
       return Retry.decorateSupplier(retry, operation).get();
     } catch (final Throwable ex) {
+      restoreInterruptIfNeeded(ex);
       if (CircuitBreakerErrorFilterUtil.isClientBusinessError(ex)) {
         throw ExceptionCauseUnwrapperUtil.unwrapReflectiveWrapper(ex);
       }
       log.error(
           RetryConstant.LOG_RETRY_EXHAUSTED, retry.getRetryConfig().getMaxAttempts(), retry.getName());
       throw new RetryExhaustedException(RetryConstant.MSG_RETRY_EXHAUSTED, ex);
+    }
+  }
+
+  /** Restores current thread interrupt flag if {@code throwable} or its direct cause was interrupted. */
+  public void restoreInterruptIfNeeded(final Throwable throwable) {
+    if (throwable instanceof InterruptedException) {
+      Thread.currentThread().interrupt();
+      return;
+    }
+    if (Objects.isNull(throwable)) {
+      return;
+    }
+    if (throwable.getCause() instanceof InterruptedException) {
+      Thread.currentThread().interrupt();
     }
   }
 

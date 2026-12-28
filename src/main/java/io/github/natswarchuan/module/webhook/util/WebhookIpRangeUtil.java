@@ -43,7 +43,7 @@ public final class WebhookIpRangeUtil {
     if (isIpv4SpecialPurposeRange(address)) {
       return true;
     }
-    if (isIpv6SpecialPurposeRange(address)) {
+    if (isIpv6SpecialPurposeRange(address, allowLoopback)) {
       return true;
     }
     return isIpv4MappedIpv6Restricted(address, allowLoopback);
@@ -101,8 +101,14 @@ public final class WebhookIpRangeUtil {
     return o2 == CommonConstant.ZERO;
   }
 
-  /** Detects restricted IPv6 ranges: ULA, NAT64, 6to4, Teredo, and documentation prefix. */
+  /** Detects restricted IPv6 ranges: ULA, NAT64, local-use NAT64, ::/96, 6to4, Teredo, DOC. */
   public static boolean isIpv6SpecialPurposeRange(final InetAddress address) {
+    return isIpv6SpecialPurposeRange(address, false);
+  }
+
+  /** Detects restricted IPv6 ranges honoring loopback allowance on deprecated {@code ::/96}. */
+  public static boolean isIpv6SpecialPurposeRange(
+      final InetAddress address, final boolean allowLoopback) {
     if (isIpv6UniqueLocalAddress(address)) {
       return true;
     }
@@ -113,10 +119,58 @@ public final class WebhookIpRangeUtil {
     if (isIpv6Nat64(raw)) {
       return true;
     }
+    if (isIpv6LocalNat64OrDeprecatedCompat(raw, allowLoopback)) {
+      return true;
+    }
     if (isIpv6TransitionPrefix(raw)) {
       return true;
     }
     return isIpv6Documentation(raw);
+  }
+
+  /** Checks RFC 8215 local-use NAT64 ({@code 64:ff9b:1::/48}) and deprecated {@code ::/96}. */
+  public static boolean isIpv6LocalNat64OrDeprecatedCompat(
+      final byte[] raw, final boolean allowLoopback) {
+    if (isIpv6Nat64LocalUse(raw)) {
+      return true;
+    }
+    return isIpv6DeprecatedIpv4Compatible(raw, allowLoopback);
+  }
+
+  /** Checks RFC 8215 local-use NAT64 prefix ({@code 64:ff9b:1::/48}). */
+  public static boolean isIpv6Nat64LocalUse(final byte[] raw) {
+    if (!isIpv6Nat64(raw)) {
+      return false;
+    }
+    if ((raw[WebhookConstant.IPV6_BYTE_FOUR] & WebhookConstant.BYTE_UNSIGNED_MASK) != CommonConstant.ZERO) {
+      return false;
+    }
+    return (raw[WebhookConstant.IPV6_BYTE_FIVE] & WebhookConstant.BYTE_UNSIGNED_MASK)
+        == CommonConstant.ONE;
+  }
+
+  /** Checks deprecated RFC 4291 IPv4-compatible IPv6 addresses ({@code ::/96}). */
+  public static boolean isIpv6DeprecatedIpv4Compatible(
+      final byte[] raw, final boolean allowLoopback) {
+    for (int i = CommonConstant.ZERO; i < WebhookConstant.IPV6_COMPAT_ZERO_BYTES; i++) {
+      if (raw[i] != CommonConstant.ZERO) {
+        return false;
+      }
+    }
+    if (allowLoopback) {
+      return !isIpv6LoopbackBytes(raw);
+    }
+    return true;
+  }
+
+  /** Returns {@code true} strictly for IPv6 loopback {@code ::1}. */
+  public static boolean isIpv6LoopbackBytes(final byte[] raw) {
+    for (int i = CommonConstant.ZERO; i < WebhookConstant.IPV6_BYTE_LENGTH - CommonConstant.ONE; i++) {
+      if (raw[i] != CommonConstant.ZERO) {
+        return false;
+      }
+    }
+    return raw[WebhookConstant.IPV6_BYTE_LENGTH - CommonConstant.ONE] == CommonConstant.ONE;
   }
 
   /** Checks NAT64 well-known prefix ({@code 64:ff9b::/96}). */

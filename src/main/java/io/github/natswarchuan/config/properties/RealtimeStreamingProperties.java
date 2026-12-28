@@ -28,5 +28,10 @@ public class RealtimeStreamingProperties {
    * Maximum allowed active emitters per entity topic to safeguard heap memory.
    */
   private int maxEmittersPerEntity = 1000;
+
+  /**
+   * Global ceiling across all entity and tenant SSE channels to bound server memory.
+   */
+  private int maxTotalEmitters = 10000;
 }
 

@@ -9,7 +9,6 @@ import io.github.natswarchuan.module.event.EntityCreatedEvent;
 import io.github.natswarchuan.module.event.EntityDeletedEvent;
 import io.github.natswarchuan.module.event.EntityStateChangedEvent;
 import io.github.natswarchuan.module.event.EntityUpdatedEvent;
-import io.github.natswarchuan.module.realtime.helper.SseEmitterRegistryHelper;
 import io.github.natswarchuan.module.realtime.util.SseEmitterReflectionUtil;
 import io.github.natswarchuan.module.security.helper.FieldSecurityMaskingHelper;
 import java.util.Objects;
@@ -145,6 +144,10 @@ public class EntityEventSseBroadcasterListener {
     Object candidate = rawEntity;
     if (Objects.nonNull(entityCloneSnapshotHelper)) {
       candidate = entityCloneSnapshotHelper.createDetachedShallowCopy(rawEntity);
+    } else {
+      candidate =
+          io.github.natswarchuan.module.security.util.FieldDetachedCopyUtil.createDetachedCopy(
+              rawEntity);
     }
     if (Objects.nonNull(fieldSecurityMaskingHelper)) {
       candidate = fieldSecurityMaskingHelper.applyBroadcastMasking(candidate);

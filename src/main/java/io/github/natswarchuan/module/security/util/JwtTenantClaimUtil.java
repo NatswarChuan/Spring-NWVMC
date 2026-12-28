@@ -89,7 +89,11 @@ public final class JwtTenantClaimUtil {
     if (Objects.isNull(request)) {
       return null;
     }
-    return normalizeNonBlank(request.getHeader(TenantConstant.HEADER_TENANT_ID));
+    final String header = normalizeNonBlank(request.getHeader(TenantConstant.HEADER_TENANT_ID));
+    if (Objects.isNull(header)) {
+      return null;
+    }
+    return TenantIdentifierValidatorUtil.assertValidTenantId(header);
   }
 
   /**
@@ -144,6 +148,10 @@ public final class JwtTenantClaimUtil {
     if (Objects.isNull(jwtTenant)) {
       bindTenantIfMissing(alreadyBound, headerTenant);
       return;
+    }
+    TenantIdentifierValidatorUtil.assertValidTenantId(jwtTenant);
+    if (Objects.nonNull(headerTenant)) {
+      TenantIdentifierValidatorUtil.assertValidTenantId(headerTenant);
     }
     if (hasSuperAdminRole(principal)) {
       bindSuperAdminTenant(jwtTenant, headerTenant);

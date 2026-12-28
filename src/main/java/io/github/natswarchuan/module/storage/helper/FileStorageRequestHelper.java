@@ -23,15 +23,35 @@ import java.util.Objects;
 @AutoComponent
 public final class FileStorageRequestHelper {
 
-  /** Builds a {@link FileUploadRequestDto} from a raw multipart object or byte array. */
+  /** Builds a {@link FileUploadRequestDto} validating extension pre-read and bounding bytes. */
   public FileUploadRequestDto buildUploadRequest(
       final Object file, final long sizeBytes, final String folder) throws Exception {
+    return buildUploadRequest(file, folder, null);
+  }
+
+  /** Builds a {@link FileUploadRequestDto} honoring storage limits before reading bytes. */
+  public FileUploadRequestDto buildUploadRequest(
+      final Object file,
+      final String folder,
+      final io.github.natswarchuan.config.properties.FileStorageProperties storageProperties)
+      throws Exception {
+    final String filename = extractOriginalFilename(file);
+    io.github.natswarchuan.module.storage.util.FileStorageUploadGuardUtil
+        .assertExtensionAllowedBeforeRead(filename, storageProperties);
+    long maxBytes =
+        io.github.natswarchuan.module.storage.constant.StorageConstant.DEFAULT_MAX_FILE_SIZE_BYTES;
+    if (Objects.nonNull(storageProperties)) {
+      maxBytes = storageProperties.getMaxFileSize();
+    }
+    final byte[] boundedBytes =
+        io.github.natswarchuan.module.storage.util.FileStorageUploadGuardUtil
+            .readBoundedUploadBytes(file, maxBytes, filename);
     return FileUploadRequestDto.builder()
-        .originalFileName(extractOriginalFilename(file))
+        .originalFileName(filename)
         .contentType(MultipartFileReflectionUtil.resolveContentType(file))
-        .sizeBytes(sizeBytes)
+        .sizeBytes(boundedBytes.length)
         .folderPath(folder)
-        .contentBytes(extractFileBytes(file))
+        .contentBytes(boundedBytes)
         .build();
   }
 

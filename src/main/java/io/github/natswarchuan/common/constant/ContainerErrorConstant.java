@@ -63,5 +63,23 @@ public final class ContainerErrorConstant {
 
   /** Message when upstream service or dependency is temporarily unavailable (503). */
   public static final String MSG_503 = "Service is temporarily unavailable. Please retry shortly";
+
+  /** Message when requested response representation is not acceptable (406). */
+  public static final String MSG_406 = "Requested response media type is not acceptable";
+
+  /** Message when request conflicts with current resource state (409). */
+  public static final String MSG_409 = "Request conflicts with the current state of the resource";
+
+  /** Message when request precondition headers fail (412). */
+  public static final String MSG_412 = "Request precondition failed";
+
+  /** Message when request content is syntactically valid but unprocessable (422). */
+  public static final String MSG_422 = "Request payload could not be processed";
+
+  /** Message when upstream gateway returned an invalid response (502). */
+  public static final String MSG_502 = "Bad gateway response received from upstream service";
+
+  /** Message when upstream gateway timed out (504). */
+  public static final String MSG_504 = "Upstream gateway timed out while processing request";
 }
 

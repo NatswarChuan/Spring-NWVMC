@@ -43,6 +43,16 @@ public final class EventConstant {
   /** Default maximum active SSE emitters allowed per entity topic. */
   public static final int DEFAULT_MAX_SSE_EMITTERS_PER_ENTITY = 1000;
 
+  /** Default global ceiling on total active SSE emitters across all entities and tenants. */
+  public static final int DEFAULT_MAX_TOTAL_SSE_EMITTERS = 10_000;
+
+  /** Daemon thread name assigned to the SSE half-open connection heartbeat sweeper. */
+  public static final String SSE_SWEEPER_THREAD_NAME = "nwvmc-sse-sweeper";
+
+  /** Debug log emitted when the SSE sweeper shuts down after its registry is collected. */
+  public static final String LOG_SSE_SWEEPER_GC_SHUTDOWN =
+      "Shutting down SSE heartbeat sweeper because owning SseEmitterRegistryHelper was collected";
+
   /** URI sub-path identifying real-time Server-Sent Events streaming endpoints. */
   public static final String SUBPATH_STREAM = "/stream";
 
@@ -133,9 +143,38 @@ public final class EventConstant {
   public static final String LOG_OUTBOX_FENCED_MISS =
       "Skipped Phase-3 outbox update for id={} because lease owner {} was superseded";
 
+  /** Outbox status when an operator explicitly skips a FAILED row to unblock FIFO ordering. */
+  public static final String OUTBOX_STATUS_SKIPPED = "SKIPPED";
+
+  /** Minimum interval in seconds between periodic SSE heartbeat sweeps. */
+  public static final long MIN_SSE_SWEEP_INTERVAL_SECONDS = 1L;
+
+  /** Default interval in seconds between periodic SSE heartbeat sweeps. */
+  public static final long DEFAULT_SSE_HEARTBEAT_SECONDS = 15L;
+
+  /** Debug log emitted when a background outbox poll tick catches an exception. */
+  public static final String LOG_OUTBOX_POLL_TICK_FAILED =
+      "Background outbox poll tick failed: {}";
+
+  /** Debug log emitted when the daemon outbox poller shuts down after helper GC collection. */
+  public static final String LOG_OUTBOX_POLLER_GC_SHUTDOWN =
+      "Shutting down daemon outbox poller because its TransactionalOutboxHelper was reclaimed";
+
+  /** Weak registry mapping active ApplicationContexts to their daemon outbox executors. */
+  public static final java.util.WeakHashMap<Object, java.util.concurrent.ScheduledExecutorService>
+      ACTIVE_OUTBOX_POLLERS = new java.util.WeakHashMap<>();
+
+  /** Weak registry mapping active ApplicationContexts to weakly held outbox helpers. */
+  public static final java.util.WeakHashMap<
+          Object, java.lang.ref.WeakReference<io.github.natswarchuan.module.event.helper.TransactionalOutboxHelper>>
+      ACTIVE_OUTBOX_HELPERS = new java.util.WeakHashMap<>();
+
+  /** JPQL named parameter key for terminal SKIPPED status. */
+  public static final String PARAM_SKIPPED_STATUS = "skippedStatus";
+
   /** JPQL query selecting eligible PENDING or zombie/expired-lease PROCESSING rows with UUIDv7 HoL ordering. */
   public static final String JPQL_SELECT_ELIGIBLE_OUTBOX =
-      "SELECT o FROM OutboxEvent o WHERE ((o.status = :status AND (o.nextRetryAt IS NULL OR o.nextRetryAt <= :now)) OR (o.status = :processingStatus AND (o.lockedAt IS NULL OR o.lockedAt < :staleCutoff))) AND NOT EXISTS (SELECT older.id FROM OutboxEvent older WHERE older.aggregateType = o.aggregateType AND older.aggregateId = o.aggregateId AND older.status <> :publishedStatus AND older.id < o.id) ORDER BY o.id ASC";
+      "SELECT o FROM OutboxEvent o WHERE ((o.status = :status AND (o.nextRetryAt IS NULL OR o.nextRetryAt <= :now)) OR (o.status = :processingStatus AND (o.lockedAt IS NULL OR o.lockedAt < :staleCutoff))) AND NOT EXISTS (SELECT older.id FROM OutboxEvent older WHERE older.aggregateType = o.aggregateType AND older.aggregateId = o.aggregateId AND older.status NOT IN (:publishedStatus, :skippedStatus) AND older.id < o.id) ORDER BY o.id ASC";
 
   /** JPQL atomic claim update setting PROCESSING status, lease holder, and lease timestamp. */
   public static final String JPQL_CLAIM_OUTBOX_WITH_LEASE =

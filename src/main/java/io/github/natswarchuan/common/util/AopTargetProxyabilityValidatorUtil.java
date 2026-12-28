@@ -2,10 +2,18 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.ErrorConstant;
+import io.github.natswarchuan.core.annotation.AuditTrail;
 import io.github.natswarchuan.core.annotation.AutoCacheEvict;
 import io.github.natswarchuan.core.annotation.AutoCacheable;
+import io.github.natswarchuan.core.annotation.EntityCircuitBreaker;
+import io.github.natswarchuan.core.annotation.EntityRetry;
+import io.github.natswarchuan.module.cache.http.annotation.HttpCacheable;
 import io.github.natswarchuan.core.annotation.Idempotent;
+import io.github.natswarchuan.module.event.annotation.PublishCloudEvent;
+import io.github.natswarchuan.core.annotation.RateLimit;
+import io.github.natswarchuan.core.annotation.TrackExecutionTime;
 import io.github.natswarchuan.module.datasource.annotation.TargetDataSource;
+import io.github.natswarchuan.module.datasource.annotation.TargetDatabasePlatform;
 import io.github.natswarchuan.module.lock.annotation.DistributedLock;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.Method;
@@ -87,7 +95,7 @@ public final class AopTargetProxyabilityValidatorUtil {
       return;
     }
     throw new InvalidConfigurationException(
-        ErrorConstant.ERR_STATE_MACHINE_CONFIG,
+        ErrorConstant.ERR_INVALID_CONFIGURATION,
         String.format(
             ErrorConstant.MSG_FINAL_AOP_TARGET_UNSUPPORTED,
             beanClass.getName(),
@@ -96,6 +104,11 @@ public final class AopTargetProxyabilityValidatorUtil {
 
   /** Checks whether a class carries any CGLIB-woven Spring-NWVMC aspect annotation. */
   public static boolean hasNwvmcAopAnnotation(final Class<?> beanClass) {
+    return hasCoreAopAnnotation(beanClass) || hasResilienceOrEventAopAnnotation(beanClass);
+  }
+
+  /** Checks core cache, lock, idempotency, datasource, audit, and profiling class annotations. */
+  public static boolean hasCoreAopAnnotation(final Class<?> beanClass) {
     if (AnnotationReflectionUtil.hasAnnotation(beanClass, AutoCacheable.class.getSimpleName())) {
       return true;
     }
@@ -108,12 +121,47 @@ public final class AopTargetProxyabilityValidatorUtil {
     if (AnnotationReflectionUtil.hasAnnotation(beanClass, Idempotent.class.getSimpleName())) {
       return true;
     }
+    if (AnnotationReflectionUtil.hasAnnotation(
+        beanClass, TargetDataSource.class.getSimpleName())) {
+      return true;
+    }
+    if (AnnotationReflectionUtil.hasAnnotation(
+        beanClass, TargetDatabasePlatform.class.getSimpleName())) {
+      return true;
+    }
+    if (AnnotationReflectionUtil.hasAnnotation(beanClass, AuditTrail.class.getSimpleName())) {
+      return true;
+    }
     return AnnotationReflectionUtil.hasAnnotation(
-        beanClass, TargetDataSource.class.getSimpleName());
+        beanClass, TrackExecutionTime.class.getSimpleName());
+  }
+
+  /** Checks resilience, rate-limit, HTTP cache, and cloud-event class annotations. */
+  public static boolean hasResilienceOrEventAopAnnotation(final Class<?> beanClass) {
+    if (AnnotationReflectionUtil.hasAnnotation(
+        beanClass, EntityCircuitBreaker.class.getSimpleName())) {
+      return true;
+    }
+    if (AnnotationReflectionUtil.hasAnnotation(beanClass, EntityRetry.class.getSimpleName())) {
+      return true;
+    }
+    if (AnnotationReflectionUtil.hasAnnotation(beanClass, HttpCacheable.class.getSimpleName())) {
+      return true;
+    }
+    if (AnnotationReflectionUtil.hasAnnotation(
+        beanClass, PublishCloudEvent.class.getSimpleName())) {
+      return true;
+    }
+    return AnnotationReflectionUtil.hasAnnotation(beanClass, RateLimit.class.getSimpleName());
   }
 
   /** Checks whether a method carries any CGLIB-woven Spring-NWVMC aspect annotation. */
   public static boolean hasNwvmcAopAnnotation(final Method method) {
+    return hasCoreAopAnnotation(method) || hasResilienceOrEventAopAnnotation(method);
+  }
+
+  /** Checks core cache, lock, idempotency, datasource, audit, and profiling method annotations. */
+  public static boolean hasCoreAopAnnotation(final Method method) {
     if (method.isAnnotationPresent(AutoCacheable.class)) {
       return true;
     }
@@ -126,6 +174,32 @@ public final class AopTargetProxyabilityValidatorUtil {
     if (method.isAnnotationPresent(Idempotent.class)) {
       return true;
     }
-    return method.isAnnotationPresent(TargetDataSource.class);
+    if (method.isAnnotationPresent(TargetDataSource.class)) {
+      return true;
+    }
+    if (method.isAnnotationPresent(TargetDatabasePlatform.class)) {
+      return true;
+    }
+    if (method.isAnnotationPresent(AuditTrail.class)) {
+      return true;
+    }
+    return method.isAnnotationPresent(TrackExecutionTime.class);
+  }
+
+  /** Checks resilience, rate-limit, HTTP cache, and cloud-event method annotations. */
+  public static boolean hasResilienceOrEventAopAnnotation(final Method method) {
+    if (method.isAnnotationPresent(EntityCircuitBreaker.class)) {
+      return true;
+    }
+    if (method.isAnnotationPresent(EntityRetry.class)) {
+      return true;
+    }
+    if (method.isAnnotationPresent(HttpCacheable.class)) {
+      return true;
+    }
+    if (method.isAnnotationPresent(PublishCloudEvent.class)) {
+      return true;
+    }
+    return method.isAnnotationPresent(RateLimit.class);
   }
 }

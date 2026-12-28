@@ -88,7 +88,7 @@ public class RateLimitPartitionUtilTest {
   }
 
   @Test
-  @DisplayName("Resolves client IP from forwarded header, remote address, or null")
+  @DisplayName("Resolves client IP via rightmost trusted hops, zero-DNS literal validation, and fallback")
   public void resolveClientIp_HandlesAllGuardClauses() {
     assertThat(RateLimitPartitionUtil.resolveClientIp(null)).isNull();
     assertThat(RateLimitPartitionUtil.isPresentText(null)).isFalse();
@@ -96,16 +96,34 @@ public class RateLimitPartitionUtilTest {
     assertThat(RateLimitPartitionUtil.isPresentText("ok")).isTrue();
 
     final DynamicHttpRequest forwardedReq = Mockito.mock(DynamicHttpRequest.class);
+    Mockito.when(forwardedReq.getRemoteAddr()).thenReturn("127.0.0.1");
     Mockito.when(forwardedReq.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR))
-        .thenReturn("198.51.100.10, 10.0.0.1");
-    assertThat(RateLimitPartitionUtil.resolveClientIp(forwardedReq)).isNull();
-    assertThat(RateLimitPartitionUtil.resolveClientIp(forwardedReq, true))
+        .thenReturn("203.0.113.99, 198.51.100.10, 10.0.0.1");
+    assertThat(RateLimitPartitionUtil.resolveClientIp(forwardedReq)).isEqualTo("127.0.0.1");
+    assertThat(RateLimitPartitionUtil.resolveClientIp(forwardedReq, true)).isEqualTo("10.0.0.1");
+    assertThat(RateLimitPartitionUtil.resolveClientIp(forwardedReq, true, 2))
         .isEqualTo("198.51.100.10");
+    assertThat(RateLimitPartitionUtil.resolveClientIp(forwardedReq, true, 5))
+        .isEqualTo("127.0.0.1");
 
-    final DynamicHttpRequest directReq = Mockito.mock(DynamicHttpRequest.class);
-    Mockito.when(directReq.getRemoteAddr()).thenReturn("127.0.0.1");
-    assertThat(RateLimitPartitionUtil.resolveClientIp(directReq)).isEqualTo("127.0.0.1");
-    assertThat(RateLimitPartitionUtil.extractFirstForwardedIp("203.0.113.7"))
+    final DynamicHttpRequest spoofReq = Mockito.mock(DynamicHttpRequest.class);
+    Mockito.when(spoofReq.getRemoteAddr()).thenReturn("127.0.0.1");
+    Mockito.when(spoofReq.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR))
+        .thenReturn("spoof.evil.local");
+    assertThat(RateLimitPartitionUtil.resolveClientIp(spoofReq, true, 1)).isEqualTo("127.0.0.1");
+
+    assertThat(RateLimitPartitionUtil.extractTrustedForwardedIp("2001:db8::1, ::1", 2, "127.0.0.1"))
+        .isEqualTo("2001:db8::1");
+    assertThat(LiteralIpAddressUtil.isLiteralIpAddress("[2001:db8::1%eth0]")).isTrue();
+    assertThat(LiteralIpAddressUtil.isLiteralIpAddress("999.0.0.1")).isFalse();
+    assertThat(LiteralIpAddressUtil.isLiteralIpAddress("2001:::1")).isFalse();
+  }
+
+  @Test
+  @DisplayName("Legacy extractFirstForwardedIp remains available while deprecated")
+  @SuppressWarnings("removal")
+  public void extractFirstForwardedIp_LegacyCompat() {
+    assertThat(RateLimitPartitionUtil.extractFirstForwardedIp("203.0.113.7, 10.0.0.1"))
         .isEqualTo("203.0.113.7");
   }
 }

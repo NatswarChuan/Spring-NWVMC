@@ -15,8 +15,8 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.security.util.FieldDetachedCopyUtil;
 
 /**
- * Enterprise bulk data egestion helper providing high-performance JSON Lines (JSONL / NDJSON)
- * streaming serialization from dynamic JPA entities with O(1) memory overhead.
+ * Bulk JSON Lines (JSONL / NDJSON) export helper offering both bounded {@code String} HTTP
+ * responses and keyset-streamed {@link Writer} overloads (flushing/clearing each persistence page).
  *
  * <p>Strictly conforms to Zero Hard-Code, Zero Private Method, and Flat Guard Clause rules.
  *
@@ -113,9 +113,29 @@ public final class JsonlDataExportHelper {
         LogConstant.OP_EXPORT_JSONL,
         entityClass.getSimpleName(),
         queryRequest.getSortField());
-    final List<E> records = jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
-    writeRecordsToJsonlWriter(records, writer);
-    writer.flush();
+    final int pageSize =
+        Math.max(CommonConstant.ONE, Math.min(CommonConstant.DEFAULT_CHUNK_SIZE, CommonConstant.MAX_PAGE_SIZE));
+    String cursor = null;
+    boolean hasMore = true;
+    while (hasMore) {
+      final DynamicQueryRequestDto pageReq =
+          queryRequest.toBuilder()
+              .sortField(CommonConstant.FIELD_ID)
+              .sortDirection(CommonConstant.SORT_ASC)
+              .size(pageSize)
+              .afterCursorId(cursor)
+              .build();
+      final io.github.natswarchuan.common.response.PageResponse<E> slice =
+          jpaExecutionHelper.executeKeysetQuery(entityClass, pageReq);
+      writeRecordsToJsonlWriter(slice.getContent(), writer);
+      writer.flush();
+      jpaExecutionHelper.clearPersistenceContext();
+      hasMore = slice.isHasNext();
+      cursor = slice.getNextCursorId();
+      if (Objects.isNull(cursor)) {
+        hasMore = false;
+      }
+    }
     log.info(
         LogConstant.FINISH_ENTITY_OPERATION,
         LogConstant.OP_EXPORT_JSONL,
@@ -220,7 +240,8 @@ public final class JsonlDataExportHelper {
       return objectMapper.writeValueAsString(target);
     } catch (final JsonProcessingException ex) {
       log.warn(LogConstant.LOG_WARN_SERIALIZE_RECORD, ex.getMessage(), ex);
-      return CommonConstant.EMPTY_STRING;
+      throw new io.github.natswarchuan.exception.ProxyInvocationException(
+          target.getClass().getSimpleName(), ex);
     }
   }
 }

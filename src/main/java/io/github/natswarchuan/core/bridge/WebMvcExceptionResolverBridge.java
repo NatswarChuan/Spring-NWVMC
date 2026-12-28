@@ -86,17 +86,23 @@ public final class WebMvcExceptionResolverBridge {
     int insertIndex = CommonConstant.ZERO;
     for (int i = CommonConstant.ZERO; i < current.size(); i++) {
       final Object candidate = current.get(i);
-      if (Objects.nonNull(candidate)) {
-        if (Objects.equals(
-            candidate.getClass().getName(),
-            BridgeConstant.CLASS_EXCEPTION_HANDLER_EXCEPTION_RESOLVER)) {
-          insertIndex = i + CommonConstant.ONE;
-        }
+      if (isExceptionHandlerResolver(candidate)) {
+        insertIndex = i + CommonConstant.ONE;
       }
       updated.add(candidate);
     }
     updated.add(insertIndex, resolverProxy);
     return updated;
+  }
+
+  /** Returns {@code true} when {@code candidate} is Spring's ExceptionHandlerExceptionResolver. */
+  public static boolean isExceptionHandlerResolver(final Object candidate) {
+    if (Objects.isNull(candidate)) {
+      return false;
+    }
+    return Objects.equals(
+        candidate.getClass().getName(),
+        BridgeConstant.CLASS_EXCEPTION_HANDLER_EXCEPTION_RESOLVER);
   }
 
   /**

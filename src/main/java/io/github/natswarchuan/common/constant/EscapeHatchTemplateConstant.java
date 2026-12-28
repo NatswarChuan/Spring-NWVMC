@@ -180,7 +180,9 @@ public final class EscapeHatchTemplateConstant {
           + "2. Re-apply `@MultiTenant` tenant scoping and row-level ownership filters in `%1$sEjectedServiceImpl`.\n"
           + "3. Verify `Page<%1$sEjectedDto>` pagination limits before exposing `GET %2$s` publicly.\n"
           + "4. Confirm Jakarta validation annotations (`@NotNull`, `@NotBlank`, `@Size`) match domain rules.\n"
-          + "5. Remove unused `@AutoRestController` interface once cutover tests pass.\n";
+          + "5. Replace hard `repository.deleteById(id)` with soft-delete (`deleted = true`) if using `BaseAuditEntity`.\n"
+          + "6. Preserve `@Version` optimistic locking checks and add `@EntityGraph` / `JOIN FETCH` to avoid N+1 queries.\n"
+          + "7. Remove unused `@AutoRestController` interface once cutover tests pass.\n";
 
   /** Line template declaring a typed field inside an ejected DTO. */
   public static final String TEMPLATE_DTO_FIELD = "  private %s %s;\n";

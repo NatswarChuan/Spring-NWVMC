@@ -20,10 +20,11 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>Uses {@link ConcurrentHashMap#compute} reference counting around fair {@link ReentrantLock}
  * leases so active waiters and holders can never be evicted concurrently by background timers or
- * capacity sweeps.
+ * capacity sweeps. Note: {@code leaseMs} is advisory for idle-entry eviction on this JVM-local
+ * provider; use a clustered Redis/JDBC {@link DistributedLockProvider} bean for hard TTL leases.
  *
  * @author NatswarChuan
- * @version 0.1.1
+ * @version 0.1.6
  * @since 2026-11-07
  */
 @Slf4j
@@ -49,7 +50,11 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
   /** {@inheritDoc} */
   @Override
   public boolean tryAcquireLock(final String lockKey, final long waitMs, final long leaseMs) {
-    Objects.requireNonNull(lockKey);
+    if (Objects.isNull(lockKey)) {
+      throw new io.github.natswarchuan.exception.InvalidParameterException(
+          DistributedLockConstant.ERR_LOCK_ACQUISITION_FAILED,
+          DistributedLockConstant.MSG_LOCK_KEY_REQUIRED);
+    }
     if (localWarningLogged.compareAndSet(false, true)) {
       log.warn(DistributedLockConstant.LOG_JVM_LOCAL_LOCK_WARNING);
     }
@@ -66,24 +71,11 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
     return true;
   }
 
-  /**
-   * Atomically reserves or creates a lease entry under the bucket lock so concurrent cleanup cannot
-   * remove it while this caller awaits acquisition.
-   *
-   * @param lockKey unique lock key
-   * @return reserved {@link DistributedLockLeaseDto} with incremented active reference count
-   */
+  /** Atomically reserves or creates a lease entry under the bucket lock. */
   public DistributedLockLeaseDto reserveLeaseByKey(final String lockKey) {
     return lockRegistry.compute(lockKey, this::allocateOrIncrementLease);
   }
-
-  /**
-   * Allocates a new active lease or atomically increments active reference count on a valid entry.
-   *
-   * @param lockKey unique lock key
-   * @param existing current registered lease or {@code null}
-   * @return retained or newly allocated {@link DistributedLockLeaseDto}
-   */
+  /** Allocates a new active lease or atomically increments active reference count. */
   public DistributedLockLeaseDto allocateOrIncrementLease(
       final String lockKey, final DistributedLockLeaseDto existing) {
     if (Objects.isNull(existing)) {
@@ -100,13 +92,7 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
     existing.getActiveReferences().incrementAndGet();
     return existing;
   }
-
-  /**
-   * Evaluates whether an unreferenced lease entry has surpassed its lease deadline.
-   *
-   * @param existing registered lease entry
-   * @return {@code true} only when unheld, unqueued, unreferenced, and expired
-   */
+  /** Evaluates whether an unreferenced lease entry has surpassed its lease deadline. */
   public boolean isIdleAndExpired(final DistributedLockLeaseDto existing) {
     if (existing.getActiveReferences().get() > CommonConstant.ZERO) {
       return false;
@@ -123,26 +109,13 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
     }
     return System.currentTimeMillis() > expiry;
   }
-
-  /**
-   * Decrements active reservation count on a failed acquisition attempt and evicts when idle.
-   *
-   * @param lockKey unique lock key
-   * @param expected reserved lease instance
-   */
+  /** Decrements active reservation count on a failed acquisition attempt and evicts when idle. */
   public void releaseLeaseReservation(
       final String lockKey, final DistributedLockLeaseDto expected) {
     lockRegistry.computeIfPresent(
         lockKey, (key, current) -> decrementAndEvictIfIdle(current, expected));
   }
-
-  /**
-   * Retains active or waiter-queued leases during map cleanup to preserve wait-queue exclusivity.
-   *
-   * @param current currently mapped lease entry
-   * @param expected expected reserved lease entry
-   * @return {@code current} if still active or held; {@code null} when completely idle
-   */
+  /** Retains active or waiter-queued leases during map cleanup. */
   public DistributedLockLeaseDto decrementAndEvictIfIdle(
       final DistributedLockLeaseDto current, final DistributedLockLeaseDto expected) {
     if (!Objects.equals(current, expected)) {
@@ -272,6 +245,17 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
     }
     mutex.unlock();
     releaseLeaseReservation(lockKey, lease);
+  }
+
+  @Override
+  public boolean tryAcquireLockWithToken(
+      final io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto request) {
+    if (Objects.isNull(request)) {
+      throw new io.github.natswarchuan.exception.InvalidParameterException(
+          DistributedLockConstant.ERR_LOCK_ACQUISITION_FAILED,
+          DistributedLockConstant.MSG_LOCK_KEY_REQUIRED);
+    }
+    return tryAcquireLock(request.getLockKey(), request.getWaitMs(), request.getLeaseMs());
   }
 
   /** {@inheritDoc} */

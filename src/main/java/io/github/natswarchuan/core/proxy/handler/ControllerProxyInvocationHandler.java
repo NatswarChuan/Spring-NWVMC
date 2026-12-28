@@ -65,7 +65,7 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
     log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_INVOKE);
     try {
       final String methodName = method.getName();
-      if (ControllerProxyObjectUtil.isObjectStandardMethod(methodName)) {
+      if (ControllerProxyObjectUtil.isObjectStandardMethod(method)) {
         return handleObjectStandardMethod(proxy, methodName, args);
       }
       return invokeProtectedOperation(

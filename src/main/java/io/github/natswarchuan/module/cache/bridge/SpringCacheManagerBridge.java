@@ -173,13 +173,20 @@ public final class SpringCacheManagerBridge {
     return null;
   }
 
-  /** Executes a cacheable invocation via Spring {@code CacheManager} tiers cleanly. */
+  /**
+   * Executes a cacheable invocation via Spring {@code CacheManager} tiers cleanly.
+   * Note: multi-tier {@code CompositeCacheManager} L1-only eviction does not broadcast invalidation
+   * across sibling pods; register Redis Pub/Sub invalidation listeners for multi-pod L1 coherence.
+   */
   public static Object proceedViaSpringCache(
       final org.aspectj.lang.ProceedingJoinPoint joinPoint,
       final Object springCacheMgr,
       final String cacheKeyComposite)
       throws Throwable {
     final int sepIdx = cacheKeyComposite.indexOf(CommonConstant.PIPE_SEPARATOR);
+    if (sepIdx < CommonConstant.ZERO) {
+      return joinPoint.proceed();
+    }
     final String regionName = cacheKeyComposite.substring(CommonConstant.ZERO, sepIdx);
     final String key = cacheKeyComposite.substring(sepIdx + CommonConstant.ONE);
     final List<Object> caches = resolveRegionCaches(springCacheMgr, regionName);
@@ -197,6 +204,29 @@ public final class SpringCacheManagerBridge {
     return computed;
   }
 
+  /** Executes typed cache eviction without fragile pipe-delimited strings. */
+  public static void evictViaSpringCache(
+      final Object springCacheMgr,
+      final io.github.natswarchuan.module.cache.dto.CacheEvictRequestDto request) {
+    if (Objects.isNull(request)) {
+      return;
+    }
+    final List<Object> caches = resolveRegionCaches(springCacheMgr, request.getRegionName());
+    if (caches.isEmpty()) {
+      return;
+    }
+    if (request.isAllEntries()) {
+      SpringCacheTierOpsUtil.evictPrefixOrClearTiers(
+          caches, toNullableString(request.getEntityPrefix()));
+      return;
+    }
+    if (Objects.nonNull(request.getKey())) {
+      if (!request.getKey().isEmpty()) {
+        SpringCacheTierOpsUtil.evictKeyAcrossTiers(caches, request.getKey());
+      }
+    }
+  }
+
   /**
    * Executes cache eviction against active Spring {@code CacheManager} tiers for one
    * {@code @AutoCacheEvict} pointcut invocation.
@@ -209,22 +239,14 @@ public final class SpringCacheManagerBridge {
     if (parts.length < CommonConstant.THREE) {
       return;
     }
-    final boolean allEntries = Boolean.parseBoolean(parts[CommonConstant.ZERO]);
-    final String regionName = parts[CommonConstant.ONE];
-    final String entityPrefix = parts[CommonConstant.TWO];
-    final String key = resolveOptionalFourthToken(parts);
-    final List<Object> caches = resolveRegionCaches(springCacheMgr, regionName);
-    if (caches.isEmpty()) {
-      return;
-    }
-    if (allEntries) {
-      final String effectivePrefix = toNullableString(entityPrefix);
-      SpringCacheTierOpsUtil.evictPrefixOrClearTiers(caches, effectivePrefix);
-      return;
-    }
-    if (!key.isEmpty()) {
-      SpringCacheTierOpsUtil.evictKeyAcrossTiers(caches, key);
-    }
+    evictViaSpringCache(
+        springCacheMgr,
+        io.github.natswarchuan.module.cache.dto.CacheEvictRequestDto.builder()
+            .allEntries(Boolean.parseBoolean(parts[CommonConstant.ZERO]))
+            .regionName(parts[CommonConstant.ONE])
+            .entityPrefix(parts[CommonConstant.TWO])
+            .key(resolveOptionalFourthToken(parts))
+            .build());
   }
 
   /** Resolves optional key token from 4-part composite cache spec. */

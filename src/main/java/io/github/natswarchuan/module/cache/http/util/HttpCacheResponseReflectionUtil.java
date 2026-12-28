@@ -214,8 +214,9 @@ public final class HttpCacheResponseReflectionUtil {
       setHandle.invoke(headers, HttpCacheConstant.HEADER_ETAG, eTag);
     }
     setHandle.invoke(headers, HttpCacheConstant.HEADER_CACHE_CONTROL, cacheControl);
-    setHandle.invoke(
-        headers, HttpCacheConstant.HEADER_VARY, HttpCacheConstant.VALUE_VARY_AUTH_TENANT);
+    final String mergedVary =
+        HttpVaryHeaderUtil.mergeVaryHeaderPreservingExisting(headersClass, headers);
+    setHandle.invoke(headers, HttpCacheConstant.HEADER_VARY, mergedVary);
     return headers;
   }
 

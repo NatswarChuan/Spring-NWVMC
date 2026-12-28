@@ -119,4 +119,32 @@ public final class AnalyticsExportSecurityUtil {
       }
     }
   }
+
+  /** Rejects non-numeric {@code valueField} targets for SUM/AVG/MIN/MAX analytics with 400. */
+  public static void assertNumericAnalyticsField(
+      final jakarta.persistence.criteria.Path<?> valuePath, final String valueField) {
+    final Class<?> type = valuePath.getJavaType();
+    if (Number.class.isAssignableFrom(type)) {
+      return;
+    }
+    if (!type.isPrimitive()) {
+      throw new io.github.natswarchuan.exception.InvalidParameterException(
+          valueField, type.getSimpleName());
+    }
+    if (Objects.equals(type, boolean.class)) {
+      throw new io.github.natswarchuan.exception.InvalidParameterException(
+          valueField, type.getSimpleName());
+    }
+    if (Objects.equals(type, char.class)) {
+      throw new io.github.natswarchuan.exception.InvalidParameterException(
+          valueField, type.getSimpleName());
+    }
+  }
+
+  /** Resolves safe bounded keyset page size for streaming CSV/JSONL exports. */
+  public static int resolveExportSliceSize() {
+    return Math.max(
+        CommonConstant.ONE,
+        Math.min(CommonConstant.DEFAULT_CHUNK_SIZE, CommonConstant.MAX_PAGE_SIZE));
+  }
 }

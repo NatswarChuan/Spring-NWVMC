@@ -91,11 +91,42 @@ public final class SpringCacheRedisEvictionUtil {
     }
     final String cacheName = String.valueOf(getName.invoke(targetCache));
     final String keyPrefix = resolveRedisKeyPrefix(targetCache, cacheName);
+    final String escapedEntityPrefix = escapeRedisGlob(entityPrefix);
     final byte[] pattern =
-        (keyPrefix + entityPrefix + BridgeConstant.REDIS_WILDCARD)
+        (keyPrefix + escapedEntityPrefix + BridgeConstant.REDIS_WILDCARD)
             .getBytes(StandardCharsets.UTF_8);
     cleanMethod.invoke(nativeWriter, cacheName, pattern);
     return true;
+  }
+
+  /** Escapes Redis glob metacharacters ({@code \ * ? [ ]}) inside a literal prefix. */
+  public static String escapeRedisGlob(final String raw) {
+    final StringBuilder escaped = new StringBuilder(raw.length());
+    for (int i = CommonConstant.ZERO; i < raw.length(); i++) {
+      final char ch = raw.charAt(i);
+      if (isRedisGlobMeta(ch)) {
+        escaped.append('\\');
+      }
+      escaped.append(ch);
+    }
+    return escaped.toString();
+  }
+
+  /** Returns {@code true} when {@code ch} is a Redis GLOB pattern metacharacter. */
+  public static boolean isRedisGlobMeta(final char ch) {
+    if (ch == '\\') {
+      return true;
+    }
+    if (ch == '*') {
+      return true;
+    }
+    if (ch == '?') {
+      return true;
+    }
+    if (ch == '[') {
+      return true;
+    }
+    return ch == ']';
   }
 
   /**

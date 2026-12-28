@@ -15,6 +15,7 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.module.aop.dto.AuditDispatchContextDto;
+import io.github.natswarchuan.module.aop.util.AuditSnapshotMaskingUtil;
 import io.github.natswarchuan.module.event.EntityAuditTrailEvent;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.github.natswarchuan.module.timetravel.provider.AuditTrailStoreProvider;
@@ -25,6 +26,7 @@ import jakarta.persistence.Persistence;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -73,15 +75,7 @@ public class EntityAuditTrailAspect {
     this.entityManager = entityManager;
   }
 
-  @Around(
-      "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.create(..)) || "
-          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.update(..)) || "
-          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.upsert(..)) || "
-          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.applyJsonPatch(..)) || "
-          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.deleteById(..)) || "
-          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.restoreById(..)) || "
-          + "execution(* io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService.transitionState(..)) || "
-          + "execution(* io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService.adjustNumericField(..))")
+  @Around(AopConstant.POINTCUT_AUDIT_TRAIL)
   public Object interceptEntityMutation(final ProceedingJoinPoint joinPoint) throws Throwable {
     if (!isAuditTrailActive()) {
       return joinPoint.proceed();
@@ -115,6 +109,9 @@ public class EntityAuditTrailAspect {
     if (Objects.equals(methodName, CommonConstant.METHOD_CREATE)) {
       return before;
     }
+    if (Objects.equals(methodName, CommonConstant.METHOD_CLONE_ENTITY)) {
+      return before;
+    }
     if (Objects.isNull(entityManager)) {
       return before;
     }
@@ -131,12 +128,34 @@ public class EntityAuditTrailAspect {
 
   /** Publishes domain event and stores real field diffs/tombstones for time-travel replay. */
   public void dispatchAuditEvent(final AuditDispatchContextDto context) {
+    final Object result = context.getResult();
+    if (result instanceof Collection<?> batchItems) {
+      dispatchAuditBatch(context, batchItems);
+      return;
+    }
+    dispatchSingleAuditRecord(context);
+  }
+
+  /** Emits an individual audit record for each element returned by a batch mutation method. */
+  public void dispatchAuditBatch(final AuditDispatchContextDto context, final Collection<?> items) {
+    for (final Object item : items) {
+      if (Objects.nonNull(item)) {
+        dispatchSingleAuditRecord(
+            AuditDispatchContextDto.builder().entityClass(context.getEntityClass())
+                .methodName(context.getMethodName()).result(item).beforeState(new HashMap<>())
+                .build());
+      }
+    }
+  }
+
+  /** Emits one domain event and time-travel audit entry for a single mutated entity result. */
+  public void dispatchSingleAuditRecord(final AuditDispatchContextDto context) {
     final Class<?> entityClass = context.getEntityClass();
     final String methodName = context.getMethodName();
     final Object result = context.getResult();
     final Map<String, String> beforeState = Objects.requireNonNullElse(context.getBeforeState(), new HashMap<>());
     log.info(LogConstant.START_METHOD_WITH_PARAM, AopConstant.OP_AUDIT_TRAIL, methodName);
-    final String currentUsername = resolveCurrentUsername();
+    final String actor = resolveCurrentUsername();
     final String action = mapMethodToAction(methodName);
     final UUID entityId = resolveEntityId(result, context.getArgs());
     final Map<String, String> afterState = new HashMap<>();
@@ -145,17 +164,14 @@ public class EntityAuditTrailAspect {
     }
     final EntityAuditTrailEvent event = EntityAuditTrailEvent.builder()
         .entityName(entityClass.getSimpleName()).entityId(entityId).action(action)
-        .changedBy(currentUsername).changedFields(afterState).timestamp(LocalDateTime.now()).build();
+        .changedBy(actor).changedFields(afterState).timestamp(LocalDateTime.now()).build();
     final Map<String, String> scopeMeta = new HashMap<>();
     scopeMeta.put(BatchCopyConstant.FIELD_TENANT_ID, resolveAuditScopeValue(afterState, beforeState, BatchCopyConstant.METHOD_GET_TENANT_ID));
     scopeMeta.put(BatchCopyConstant.FIELD_OWNER_ID, resolveAuditScopeValue(afterState, beforeState, BatchCopyConstant.METHOD_GET_OWNER_ID));
-    AuditFieldDiffUtil.recordScopedAudit(
-        auditTrailStoreProvider,
-        AuditFieldDiffUtil.buildAuditRecord(
-            AuditRecordBuildRequestDto.builder()
-                .entityName(entityClass.getSimpleName()).entityId(entityId).action(action)
-                .performedBy(currentUsername).beforeState(beforeState).afterState(afterState).build()),
-        scopeMeta);
+    AuditFieldDiffUtil.recordScopedAudit(auditTrailStoreProvider,
+        AuditFieldDiffUtil.buildAuditRecord(AuditRecordBuildRequestDto.builder()
+            .entityName(entityClass.getSimpleName()).entityId(entityId).action(action)
+            .performedBy(actor).beforeState(beforeState).afterState(afterState).build()), scopeMeta);
     if (Objects.nonNull(frameworkContext)) {
       frameworkContext.publishEvent(event);
     }
@@ -208,7 +224,7 @@ public class EntityAuditTrailAspect {
         field.trySetAccessible();
         final Object val = field.get(target);
         if (Objects.nonNull(val)) {
-          diffMap.put(field.getName(), val.toString());
+          diffMap.put(field.getName(), AuditSnapshotMaskingUtil.formatSafeAuditValue(field, val));
         }
       } catch (final IllegalAccessException ex) {
         log.warn(LogConstant.LOG_UNEXPECTED_EXCEPTION, ex.getMessage(), ex);
@@ -239,6 +255,9 @@ public class EntityAuditTrailAspect {
   /** Maps service method name to standard audit action verb. */
   public String mapMethodToAction(final String methodName) {
     if (Objects.equals(methodName, CommonConstant.METHOD_CREATE)) {
+      return AopConstant.AUDIT_ACTION_CREATE;
+    }
+    if (Objects.equals(methodName, CommonConstant.METHOD_CLONE_ENTITY)) {
       return AopConstant.AUDIT_ACTION_CREATE;
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_DELETE_BY_ID)) {

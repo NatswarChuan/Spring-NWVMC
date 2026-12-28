@@ -57,7 +57,7 @@ public final class CacheEngineFactoryHelper {
       return createCaffeineCacheManager(properties.getCaffeine());
     }
 
-    final String normalizedType = cacheType.trim().toUpperCase();
+    final String normalizedType = cacheType.trim().toUpperCase(java.util.Locale.ROOT);
 
     if (Objects.equals(normalizedType, CacheConstant.CACHE_TYPE_NONE)) {
       return createNoOpCacheManager();

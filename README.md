@@ -1,12 +1,12 @@
-# `spring-nwvmc` (`0.1.5`)
+# `spring-nwvmc` (`0.1.6`)
 
 [![Java 21](https://img.shields.io/badge/Java-21%20LTS-orange.svg)](https://openjdk.org/projects/jdk/21/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.13%20%7C%203.4.x%20%7C%203.5.x-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Maven Central](https://img.shields.io/badge/Maven%20Central-io.github.natswarchuan%3Aspring--nwvmc%3A0.1.5-blue.svg)](https://central.sonatype.com/artifact/io.github.natswarchuan/spring-nwvmc)
+[![Maven Central](https://img.shields.io/badge/Maven%20Central-io.github.natswarchuan%3Aspring--nwvmc%3A0.1.6-blue.svg)](https://central.sonatype.com/artifact/io.github.natswarchuan/spring-nwvmc)
 [![Official Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-teal.svg)](https://natswarchuan.github.io/Spring-NWVMC-document/)
 [![License](https://img.shields.io/badge/License-Apache--2.0-lightgrey.svg)](LICENSE)
 
-Core starter artifact **`io.github.natswarchuan:spring-nwvmc:0.1.5`** (`spring-boot-dependencies` BOM `3.3.13`, optional `spring-boot-starter-websocket`, `spring-boot-starter-data-redis`, and `springdoc-openapi-starter-webmvc-ui`, `60` annotations; Apache 2.0 `META-INF/LICENSE` and `META-INF/NOTICE` bundled across all **3 JARs**: binary `.jar`, `-sources.jar`, and `-javadoc.jar`) turning empty `@AutoRestController` interfaces extending `AutoApiController<E>` into standardized Spring MVC, GraphQL, streaming, AI schema, and security endpoints via JDK Dynamic Proxies and `MethodHandle` dispatch.
+Core starter artifact **`io.github.natswarchuan:spring-nwvmc:0.1.6`** (`spring-boot-dependencies` BOM `3.3.13`, aligned `swagger-core` `2.2.22` matching `springdoc:2.6.0`, optional `spring-boot-starter-websocket`, `spring-boot-starter-data-redis`, and `springdoc-openapi-starter-webmvc-ui`, `60` annotations; Apache 2.0 `META-INF/LICENSE` and `META-INF/NOTICE` bundled across all **3 JARs**: binary `.jar`, `-sources.jar`, and `-javadoc.jar`) turning empty `@AutoRestController` interfaces extending `AutoApiController<E>` into standardized Spring MVC, GraphQL, streaming, AI schema, and security endpoints via JDK Dynamic Proxies and `MethodHandle` dispatch.
 
 > **Official Documentation & AI-Agent Kit:** [https://natswarchuan.github.io/Spring-NWVMC-document/](https://natswarchuan.github.io/Spring-NWVMC-document/) ([`llms.txt`](https://natswarchuan.github.io/Spring-NWVMC-document/llms.txt) · [`ai-agent-kit/`](https://github.com/NatswarChuan/Spring-NWVMC-document/tree/main/ai-agent-kit))  
 > **Governance:** [CHANGELOG.md](CHANGELOG.md) · [MIGRATION.md](MIGRATION.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [LICENSE](LICENSE)
@@ -19,7 +19,7 @@ Core starter artifact **`io.github.natswarchuan:spring-nwvmc:0.1.5`** (`spring-b
 <dependency>
   <groupId>io.github.natswarchuan</groupId>
   <artifactId>spring-nwvmc</artifactId>
-  <version>0.1.5</version>
+  <version>0.1.6</version>
 </dependency>
 ```
 
@@ -41,7 +41,7 @@ Enable `<parameters>true</parameters>` (required for SpEL keys and Spring MVC pa
 
 ```kotlin
 dependencies {
-  implementation("io.github.natswarchuan:spring-nwvmc:0.1.5")
+  implementation("io.github.natswarchuan:spring-nwvmc:0.1.6")
 }
 ```
 
@@ -51,7 +51,7 @@ Optional Swagger UI (matched to your Spring Boot 3.x minor version, e.g., `2.6.0
 <dependency>
   <groupId>org.springdoc</groupId>
   <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-  <version>2.8.9</version> <!-- Use 2.6.0 on Spring Boot 3.3.x -->
+  <version>2.6.0</version> <!-- Use 2.8.9 on Spring Boot 3.4+/3.5+ -->
 </dependency>
 ```
 
@@ -69,7 +69,7 @@ Optional GitHub mirror via [JitPack](https://jitpack.io):
   <dependency>
     <groupId>com.github.NatswarChuan</groupId>
     <artifactId>Spring-NWVMC</artifactId>
-    <version>v0.1.5</version>
+    <version>v0.1.6</version>
   </dependency>
 </dependencies>
 ```

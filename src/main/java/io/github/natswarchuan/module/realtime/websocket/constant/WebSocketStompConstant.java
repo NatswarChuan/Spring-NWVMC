@@ -84,7 +84,7 @@ public final class WebSocketStompConstant {
 
   /** Disallowed STOMP destination wildcard/traversal tokens. */
   public static final java.util.List<String> DISALLOWED_DESTINATION_TOKENS =
-      java.util.List.of("*", "#", "?", "[", "..", "%2e", "//");
+      java.util.List.of("*", "#", "?", "[", "..", "%2e", "//", "%2f", "%5c", "%2a", "%23", "\\");
 
   /** Error message when STOMP subscription lacks owning entity read permission. */
   public static final String MSG_STOMP_ENTITY_ROLE_DENIED =

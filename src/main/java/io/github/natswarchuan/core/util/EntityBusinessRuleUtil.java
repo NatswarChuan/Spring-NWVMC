@@ -207,4 +207,60 @@ public final class EntityBusinessRuleUtil {
     }
     return Optional.of(results.get(CommonConstant.ZERO));
   }
+
+  /** Deduplicates {@code @AutoSlug(unique = true)} fields against active tenant-scoped DB rows. */
+  public static <E> void deduplicateUniqueAutoSlugs(
+      final DynamicJpaExecutionHelper jpaExecutionHelper,
+      final Class<E> entityClass,
+      final E payload) {
+    for (final Field field :
+        io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil.resolveAnnotatedFields(
+            entityClass, io.github.natswarchuan.core.annotation.AutoSlug.class)) {
+      deduplicateSingleSlugField(
+          io.github.natswarchuan.core.dto.EntityRuleCheckContextDto.builder()
+              .jpaExecutionHelper(jpaExecutionHelper)
+              .entityClass(entityClass)
+              .field(field)
+              .source(payload)
+              .build());
+    }
+  }
+
+  /** Resolves numeric collision suffix for one {@code @AutoSlug(unique = true)} field. */
+  public static void deduplicateSingleSlugField(
+      final io.github.natswarchuan.core.dto.EntityRuleCheckContextDto ctx) {
+    final Field field = ctx.getField();
+    final io.github.natswarchuan.core.annotation.AutoSlug slugAnn =
+        field.getAnnotation(io.github.natswarchuan.core.annotation.AutoSlug.class);
+    if (Objects.isNull(slugAnn)) {
+      return;
+    }
+    if (!slugAnn.unique()) {
+      return;
+    }
+    final String currentSlug = readFieldStringValue(field, ctx.getSource());
+    if (Objects.isNull(currentSlug)) {
+      return;
+    }
+    if (currentSlug.isBlank()) {
+      return;
+    }
+    final String resolved =
+        io.github.natswarchuan.common.util.EntityAutoValueFormulaUtil.resolveUniqueSlugCandidate(
+            currentSlug, candidate -> hasRecordWithFieldValue(ctx, candidate));
+    io.github.natswarchuan.common.util.EntityAutoValueFormulaUtil.writeFieldValue(
+        field, ctx.getSource(), resolved);
+  }
+
+  /** Checks whether another active record (scoped by tenant) already holds {@code candidate}. */
+  public static boolean hasRecordWithFieldValue(
+      final io.github.natswarchuan.core.dto.EntityRuleCheckContextDto ctx,
+      final String candidate) {
+    final DynamicQueryRequestDto base =
+        ChildCollectionSyncUtil.buildSingleFieldEqualsQuery(ctx.getField().getName(), candidate);
+    final DynamicQueryRequestDto scoped = appendTenantScopeIfPresent(ctx.getSource(), base);
+    return !ctx.getJpaExecutionHelper()
+        .fetchMatchingRecords(ctx.getEntityClass(), scoped, false)
+        .isEmpty();
+  }
 }

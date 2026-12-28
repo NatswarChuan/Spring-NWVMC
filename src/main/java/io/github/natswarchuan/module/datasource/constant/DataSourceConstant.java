@@ -25,6 +25,10 @@ public final class DataSourceConstant {
   /** Default pool name suffix for replica datasource. */
   public static final String SUFFIX_REPLICA_POOL = "-ReplicaPool";
 
+  /** Warning emitted when datasource routing changes inside an already active transaction. */
+  public static final String LOG_WARN_SWITCH_INSIDE_ACTIVE_TX =
+      "Datasource switch to '{}' occurred inside an active transaction; connection may already be bound.";
+
   private DataSourceConstant() {
     throw new UnsupportedOperationException(
         io.github.natswarchuan.common.constant.CommonConstant.MSG_UTILITY_CLASS);

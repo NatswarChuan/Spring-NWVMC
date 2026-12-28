@@ -167,7 +167,7 @@ public final class SubResourceFilterPredicateUtil {
     if (Objects.isNull(rawVal)) {
       return false;
     }
-    return String.valueOf(propertyValue).toLowerCase().contains(rawVal.toLowerCase());
+    return String.valueOf(propertyValue).toLowerCase(java.util.Locale.ROOT).contains(rawVal.toLowerCase(java.util.Locale.ROOT));
   }
 
   /**
@@ -245,7 +245,7 @@ public final class SubResourceFilterPredicateUtil {
     if (Objects.isNull(rawVal)) {
       return false;
     }
-    return String.valueOf(propertyValue).toLowerCase().startsWith(rawVal.toLowerCase());
+    return String.valueOf(propertyValue).toLowerCase(java.util.Locale.ROOT).startsWith(rawVal.toLowerCase(java.util.Locale.ROOT));
   }
 
   /**
@@ -262,6 +262,6 @@ public final class SubResourceFilterPredicateUtil {
     if (Objects.isNull(rawVal)) {
       return false;
     }
-    return String.valueOf(propertyValue).toLowerCase().endsWith(rawVal.toLowerCase());
+    return String.valueOf(propertyValue).toLowerCase(java.util.Locale.ROOT).endsWith(rawVal.toLowerCase(java.util.Locale.ROOT));
   }
 }

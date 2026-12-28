@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.RoleConstant;
 import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.config.properties.SecurityPolicyProperties;
+import io.github.natswarchuan.module.security.dto.JwtSigningKeySnapshotDto;
 import io.github.natswarchuan.module.security.model.EnterpriseUserPrincipal;
 import io.github.natswarchuan.module.security.model.SecurityGrantedAuthority;
 import io.github.natswarchuan.module.security.util.JwtClaimsUtil;
@@ -19,6 +20,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.crypto.SecretKey;
 import lombok.extern.slf4j.Slf4j;
 import io.github.natswarchuan.core.annotation.AutoComponent;
@@ -35,8 +37,7 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 public final class JwtTokenProviderHelper {
 
   private final ControllerToApiProperties frameworkProperties;
-  private volatile String cachedSecret;
-  private volatile SecretKey cachedSigningKey;
+  private final AtomicReference<JwtSigningKeySnapshotDto> signingKeySnapshot = new AtomicReference<>();
 
   /** Initializes helper with default framework security properties. */
   public JwtTokenProviderHelper() {
@@ -94,25 +95,22 @@ public final class JwtTokenProviderHelper {
   }
 
   /**
-   * Initializes and caches HMAC signing key derived from active security secret.
+   * Initializes and caches HMAC signing key atomically as an immutable snapshot for safe rotation.
    *
    * @return {@link SecretKey} derived from configured or ephemeral CSPRNG secret
    */
   public SecretKey getSigningKey() {
     final String activeSecret = resolveActiveJwtSecret();
-    if (Objects.isNull(this.cachedSigningKey)) {
-      final SecretKey newKey = Keys.hmacShaKeyFor(activeSecret.getBytes(StandardCharsets.UTF_8));
-      this.cachedSecret = activeSecret;
-      this.cachedSigningKey = newKey;
-      return newKey;
+    final JwtSigningKeySnapshotDto current = this.signingKeySnapshot.get();
+    if (Objects.nonNull(current)) {
+      if (Objects.equals(current.getSecret(), activeSecret)) {
+        return current.getSigningKey();
+      }
     }
-    if (!Objects.equals(this.cachedSecret, activeSecret)) {
-      final SecretKey rotatedKey = Keys.hmacShaKeyFor(activeSecret.getBytes(StandardCharsets.UTF_8));
-      this.cachedSecret = activeSecret;
-      this.cachedSigningKey = rotatedKey;
-      return rotatedKey;
-    }
-    return this.cachedSigningKey;
+    final SecretKey derivedKey = Keys.hmacShaKeyFor(activeSecret.getBytes(StandardCharsets.UTF_8));
+    this.signingKeySnapshot.set(
+        JwtSigningKeySnapshotDto.builder().secret(activeSecret).signingKey(derivedKey).build());
+    return derivedKey;
   }
 
   /**

@@ -18,11 +18,17 @@ public final class IdempotentConstant {
 
   /**
    * Default HTTP request header carrying the idempotency key.
+   *
+   * @deprecated Prefer RFC-style {@code Idempotency-Key} via {@code @Idempotent(headerName = ...)}
+   *     (legacy default remains {@code X-Idempotency-Key} until {@code 0.2.0}).
    */
+  @Deprecated(since = "0.1.6")
   public static final String HEADER_IDEMPOTENCY_KEY = "X-Idempotency-Key";
 
   /**
-   * HTTP response header indicating whether cached idempotent response was returned.
+   * HTTP response header indicating whether cached idempotent response was returned for HTTP
+   * {@link io.github.natswarchuan.module.idempotent.helper.IdempotencyManagerHelper} callers.
+   * Note: AOP {@code @Idempotent} performs 409 in-flight/TTL key locking rather than replay.
    */
   public static final String HEADER_IDEMPOTENT_STATUS = "X-Idempotency-Status";
 

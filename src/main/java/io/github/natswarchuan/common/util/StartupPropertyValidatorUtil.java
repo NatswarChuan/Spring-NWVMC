@@ -50,11 +50,12 @@ public final class StartupPropertyValidatorUtil {
     }
   }
 
-  /** Validates positive rate-limit thresholds and warns when HTTP throttling is disabled. */
+  /** Validates positive rate-limit thresholds, proxy hop bounds, and warns on permissive flags. */
   public static void validateRateLimitProperties(final SecurityPolicyProperties security) {
     if (Objects.isNull(security)) {
       return;
     }
+    validateTrustedProxyHops(security);
     final RateLimitPolicyProperties rateLimit = security.getRateLimit();
     if (Objects.isNull(rateLimit)) {
       return;
@@ -66,6 +67,18 @@ public final class StartupPropertyValidatorUtil {
     assertRateLimitPositive(rateLimit.getGeneralPerSecond());
     assertRateLimitPositive(rateLimit.getAuthPerSecond());
     assertRateLimitPositive(rateLimit.getCacheMaxSize());
+  }
+
+  /** Rejects {@code trustedProxyHops < 1} at startup and warns when forwarded headers are trusted. */
+  public static void validateTrustedProxyHops(final SecurityPolicyProperties security) {
+    if (security.getTrustedProxyHops() < CommonConstant.ONE) {
+      throw new InvalidConfigurationException(
+          SecurityConstant.ERR_INVALID_CONFIGURATION,
+          SecurityConstant.MSG_INVALID_TRUSTED_PROXY_HOPS);
+    }
+    if (security.isTrustForwardedHeaders()) {
+      log.warn(SecurityConstant.LOG_WARN_TRUST_FORWARDED_HEADERS, security.getTrustedProxyHops());
+    }
   }
 
   /** Rejects non-positive rate-limit policy numbers fail-fast. */

@@ -26,6 +26,12 @@ public final class SecurityConstant {
   /** Minimal public Actuator liveness probe endpoint permitted in production mode. */
   public static final String PATH_ACTUATOR_HEALTH = "/actuator/health";
 
+  /** Public Kubernetes liveness probe endpoint permitted in production mode. */
+  public static final String PATH_ACTUATOR_HEALTH_LIVENESS = "/actuator/health/liveness";
+
+  /** Public Kubernetes readiness probe endpoint permitted in production mode. */
+  public static final String PATH_ACTUATOR_HEALTH_READINESS = "/actuator/health/readiness";
+
   /** Path pattern matching Swagger UI assets. */
   public static final String PATH_SWAGGER_UI = "/swagger-ui/**";
 
@@ -55,6 +61,10 @@ public final class SecurityConstant {
       "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
           + "img-src 'self' data: https:; connect-src 'self' ws: wss:; "
           + "frame-ancestors 'none'; object-src 'none'; base-uri 'self';";
+
+  /** Strict CSP header value intended for JSON API-only routes without HTML/Swagger UI assets. */
+  public static final String CSP_POLICY_API_STRICT =
+      "default-src 'none'; frame-ancestors 'none'; base-uri 'none';";
 
   /** Permissions-Policy header value restricting sensitive browser APIs. */
   public static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
@@ -207,7 +217,12 @@ public final class SecurityConstant {
   /** Default operational and documentation paths excluded from servlet HTTP rate limiting. */
   public static final java.util.List<String> DEFAULT_RATE_LIMIT_EXCLUDED_PATHS =
       java.util.List.of(
-          "/actuator/health", "/swagger-ui/**", "/v3/api-docs/**", "/system/studio/**");
+          "/actuator/health",
+          "/actuator/health/liveness",
+          "/actuator/health/readiness",
+          "/swagger-ui/**",
+          "/v3/api-docs/**",
+          "/system/studio/**");
 
   /** Warning log emitted when servlet HTTP rate limiting is explicitly disabled. */
   public static final String LOG_WARN_RATE_LIMIT_DISABLED =
@@ -409,4 +424,19 @@ public final class SecurityConstant {
 
   /** Configuration flag key label for graphql-introspection-enabled. */
   public static final String STR_GRAPHQL_INTROSPECTION_ENABLED = "graphql-introspection-enabled";
+
+  /** Default number of trusted reverse-proxy hops stripped from the right of X-Forwarded-For. */
+  public static final int DEFAULT_TRUSTED_PROXY_HOPS = 1;
+
+  /** Validation message emitted when trustedProxyHops is less than 1. */
+  public static final String MSG_INVALID_TRUSTED_PROXY_HOPS =
+      "app.framework.security.trusted-proxy-hops must be >= 1 when configured.";
+
+  /** Startup warning logged when trustForwardedHeaders is enabled. */
+  public static final String LOG_WARN_TRUST_FORWARDED_HEADERS =
+      "Security hardening notice: app.framework.security.trust-forwarded-headers=true using trustedProxyHops={}. Verify this matches the exact count of trusted reverse proxies (e.g. Cloudflare -> ALB = 2) so clients cannot spoof X-Forwarded-For.";
+
+  /** Warning logged when co-declared @HumanPolicy adds a role not present in @EntitySecurity. */
+  public static final String LOG_WARN_POLICY_WIDENS_ROLES =
+      "Security policy merge notice: @HumanPolicy introduces role '{}' not declared in @EntitySecurity (role intersection changes are deferred to 0.2.0).";
 }

@@ -1,17 +1,17 @@
 package io.github.natswarchuan.module.studio.helper;
 
-import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.helper.MessageHelper;
-import io.github.natswarchuan.common.util.FrameworkVersionUtil;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.annotation.AutoComponent;
-import io.github.natswarchuan.module.devex.util.DevExBannerUtil;
+import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.module.studio.constant.DevStudioConstant;
 import io.github.natswarchuan.module.studio.constant.DevStudioHtmlMarkupConstant;
 import io.github.natswarchuan.module.studio.constant.DevStudioI18nConstant;
+import io.github.natswarchuan.module.studio.dto.DevStudioNavbarContextDto;
 import io.github.natswarchuan.module.studio.util.DevStudioDiagnosticsUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioHeadUtil;
+import io.github.natswarchuan.module.studio.util.DevStudioNavbarUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioScriptAndPresetUtil;
 import io.github.natswarchuan.module.studio.util.DevStudioTemplateUtil;
 import java.util.ArrayList;
@@ -32,10 +32,11 @@ public final class DevStudioHtmlBuilderHelper {
 
   private final MessageHelper messageHelper;
   private final ControllerToApiProperties frameworkProperties;
+  private final RuntimeContext runtimeContext;
 
   /** Initializes Studio HTML builder helper with default dependencies. */
   public DevStudioHtmlBuilderHelper() {
-    this(null, null);
+    this(null, null, null);
   }
 
   /**
@@ -44,20 +45,36 @@ public final class DevStudioHtmlBuilderHelper {
    * @param frameworkProperties bound framework configuration properties
    */
   public DevStudioHtmlBuilderHelper(final ControllerToApiProperties frameworkProperties) {
-    this(null, frameworkProperties);
+    this(null, frameworkProperties, null);
   }
 
   /**
-   * Primary constructor injecting shared i18n {@link MessageHelper} and runtime configuration.
+   * Constructor injecting shared i18n {@link MessageHelper} and runtime configuration.
    *
    * @param messageHelper active message helper
    * @param frameworkProperties bound framework configuration properties
    */
   public DevStudioHtmlBuilderHelper(
       final MessageHelper messageHelper, final ControllerToApiProperties frameworkProperties) {
+    this(messageHelper, frameworkProperties, null);
+  }
+
+  /**
+   * Primary constructor injecting i18n {@link MessageHelper}, properties, and owning {@link
+   * RuntimeContext}.
+   *
+   * @param messageHelper active message helper
+   * @param frameworkProperties bound framework configuration properties
+   * @param runtimeContext owning pure Java runtime context (nullable fallback)
+   */
+  public DevStudioHtmlBuilderHelper(
+      final MessageHelper messageHelper,
+      final ControllerToApiProperties frameworkProperties,
+      final RuntimeContext runtimeContext) {
     this.messageHelper = Objects.requireNonNullElseGet(messageHelper, MessageHelper::new);
     this.frameworkProperties =
         Objects.requireNonNullElseGet(frameworkProperties, ControllerToApiProperties::new);
+    this.runtimeContext = runtimeContext;
   }
 
   /**
@@ -91,79 +108,28 @@ public final class DevStudioHtmlBuilderHelper {
     DevStudioHeadUtil.appendDocumentHead(sb, activeLang, title);
   }
 
-  /**
-   * Appends localized top navigation bar including interactive 20-language selector dropdown.
-   *
-   * @param sb destination HTML buffer
-   */
+  /** Builds the navbar context bound to this helper's owning {@link RuntimeContext}. */
+  public DevStudioNavbarContextDto buildNavbarContext() {
+    return DevStudioNavbarContextDto.builder()
+        .messageHelper(this.messageHelper)
+        .frameworkProperties(this.frameworkProperties)
+        .swaggerUiEnabled(DevStudioNavbarUtil.resolveSwaggerUiEnabled(this.runtimeContext))
+        .build();
+  }
+
+  /** Appends localized top navigation bar including interactive 20-language selector dropdown. */
   public void appendNavbar(final StringBuilder sb) {
-    final String activeLang = DevStudioTemplateUtil.resolveActiveLanguageTag(this.messageHelper);
-    final String title = msgText(DevStudioI18nConstant.KEY_TITLE, DevStudioConstant.STUDIO_TITLE);
-    final String tagline =
-        msgText(DevStudioI18nConstant.KEY_TAGLINE, DevStudioConstant.STUDIO_TAGLINE);
-    sb.append(
-            CommonConstant.STR_DIV_CLASS_NAVBAR.replace(
-                DevStudioHtmlMarkupConstant.TAG_DIV_OPEN_SPACE,
-                DevStudioHtmlMarkupConstant.TAG_HEADER_OPEN_SPACE))
-        .append(CommonConstant.STR_DIV_CLASS_BRAND);
-    sb.append(CommonConstant.STR_SPAN_CLASS_LOGO_NWVMC_SPAN);
-    DevStudioHeadUtil.appendNavbarTitle(sb, title, tagline);
-    appendNavbarActions(sb, activeLang);
-    sb.append(DevStudioHtmlMarkupConstant.TAG_HEADER_CLOSE);
+    DevStudioNavbarUtil.appendNavbar(sb, buildNavbarContext());
   }
 
-  /**
-   * Appends navbar online status badge, language switcher, Swagger link, and Telemetry link.
-   *
-   * @param sb destination HTML buffer
-   * @param activeLang active BCP-47 short language code
-   */
+  /** Appends navbar online status badge, language switcher, Swagger link, and Telemetry link. */
   public void appendNavbarActions(final StringBuilder sb, final String activeLang) {
-    final String status =
-        msgText(DevStudioI18nConstant.KEY_STATUS_ONLINE, DevStudioConstant.STUDIO_STATUS_ONLINE);
-    final String langLabel =
-        msgText(DevStudioI18nConstant.KEY_LANG_LABEL, DevStudioI18nConstant.DEF_LANG_LABEL);
-    final String swagger =
-        msgText(DevStudioI18nConstant.KEY_NAV_SWAGGER, DevStudioConstant.BTN_OPEN_SWAGGER);
-    final String telemetry =
-        msgText(DevStudioI18nConstant.KEY_NAV_TELEMETRY, DevStudioConstant.BTN_OPEN_TELEMETRY);
-    sb.append(CommonConstant.STR_DIV_STYLE_DISPLAY_FLEX_ALIGN_ITEMS_C);
-    if (!this.frameworkProperties.getStudio().isHideFrameworkFingerprint()) {
-      final String versionBadge =
-          DevStudioConstant.STUDIO_VERSION_PREFIX
-              + FrameworkVersionUtil.resolveVersion()
-              + DevStudioConstant.STUDIO_VERSION_SUFFIX;
-      sb.append(DevStudioHtmlMarkupConstant.CARD_BADGE_OPEN)
-          .append(DevStudioHeadUtil.escapeHtml(versionBadge))
-          .append(DevStudioHtmlMarkupConstant.SPAN_CLOSE);
-    }
-    sb.append(CommonConstant.STR_SPAN_CLASS_BADGE_ONLINE)
-        .append(DevStudioHeadUtil.escapeHtml(status))
-        .append(CommonConstant.STR_SPAN);
-    DevStudioHeadUtil.appendLanguageSelector(sb, activeLang, langLabel);
-    if (DevExBannerUtil.isSwaggerUiEnabled(BridgeConstant.ACTIVE_ENVIRONMENT.get())) {
-      appendNavButton(sb, DevStudioConstant.URL_SWAGGER_UI, swagger);
-    }
-    appendNavButton(sb, DevStudioConstant.URL_TELEMETRY, telemetry);
-    sb.append(CommonConstant.STR_DIV_2);
+    DevStudioNavbarUtil.appendNavbarActions(sb, buildNavbarContext());
   }
 
-  /**
-   * Appends a secondary target-blank navigation button in the header.
-   *
-   * @param sb destination HTML buffer
-   * @param href target URL
-   * @param label localized button label
-   */
+  /** Appends a secondary target-blank navigation button in the header. */
   public void appendNavButton(final StringBuilder sb, final String href, final String label) {
-    sb.append(CommonConstant.STR_A_HREF)
-        .append(DevStudioHeadUtil.escapeHtml(href))
-        .append(
-            CommonConstant.STR_CLASS_BTN_BTN_SECONDARY_TARGET_BLANK.replace(
-                DevStudioHtmlMarkupConstant.ATTR_TARGET_BLANK,
-                DevStudioHtmlMarkupConstant.ATTR_TARGET_BLANK_SAFE))
-        .append(DevStudioHeadUtil.escapeHtml(label))
-        .append(CommonConstant.STR_A);
+    DevStudioNavbarUtil.appendNavButton(sb, href, label);
   }
 
   /**

@@ -523,7 +523,12 @@ public final class BridgeConstant {
   /** Fully qualified class name of Jakarta {@code ServletException}. */
   public static final String CLASS_SERVLET_EXCEPTION = "jakarta.servlet.ServletException";
 
-  /** Active host Environment reference captured during reflective properties binding. */
+  /**
+   * Active host Environment fallback captured during reflective properties binding.
+   *
+   * @deprecated pass the owning {@code Environment} instance directly whenever available
+   */
+  @Deprecated(since = "0.1.6")
   public static final java.util.concurrent.atomic.AtomicReference<Object> ACTIVE_ENVIRONMENT =
       new java.util.concurrent.atomic.AtomicReference<>();
 
@@ -837,6 +842,18 @@ public final class BridgeConstant {
   /** Debug log when reflective LocalValidatorFactoryBean wiring is unavailable. */
   public static final String LOG_VALIDATOR_BRIDGE_SKIPPED =
       "Skipped reflective LocalValidatorFactoryBean MessageSource binding: {}";
+
+  /** Standard Spring Environment bean name. */
+  public static final String BEAN_ENVIRONMENT = "environment";
+
+  /** Reflective Environment#getProperty(String, Class, Object) method name. */
+  public static final String METHOD_GET_PROPERTY = "getProperty";
+
+  /** Standard Spring PlatformTransactionManager bean name. */
+  public static final String STR_TRANSACTION_MANAGER = "transactionManager";
+
+  /** Reflective TransactionSynchronizationManager#isActualTransactionActive method name. */
+  public static final String METHOD_IS_ACTUAL_TRANSACTION_ACTIVE = "isActualTransactionActive";
 
   private BridgeConstant() {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);

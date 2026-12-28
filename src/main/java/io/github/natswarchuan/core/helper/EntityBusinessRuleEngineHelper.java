@@ -71,7 +71,7 @@ public final class EntityBusinessRuleEngineHelper {
     }
   }
 
-  /** Step 3: DB duplicate explicit ID and {@code @UniqueField} checks. */
+  /** Step 3: DB duplicate explicit ID, unique slug suffixing, and {@code @UniqueField} checks. */
   public <E> void validateDbConstraintsBeforeCreate(final Class<E> entityClass, final E payload) {
     final Optional<E> existingById = findExistingByExplicitId(entityClass, payload);
     if (existingById.isPresent()) {
@@ -79,6 +79,7 @@ public final class EntityBusinessRuleEngineHelper {
       throw new ConflictBusinessException(
           CommonConstant.FIELD_ID, String.valueOf(extractEntityId(payload)));
     }
+    EntityBusinessRuleUtil.deduplicateUniqueAutoSlugs(jpaExecutionHelper, entityClass, payload);
     validateUniqueConstraints(entityClass, payload);
   }
 
@@ -197,7 +198,8 @@ public final class EntityBusinessRuleEngineHelper {
       return Optional.empty();
     }
     final DynamicQueryRequestDto queryDto =
-        ChildCollectionSyncUtil.buildSingleFieldEqualsQuery(field.getName(), val);
+        io.github.natswarchuan.core.util.EntityBusinessRuleUtil.appendTenantScopeIfPresent(
+            payload, ChildCollectionSyncUtil.buildSingleFieldEqualsQuery(field.getName(), val));
     return ChildCollectionSyncUtil.firstElementOrEmpty(
         jpaExecutionHelper.fetchMatchingRecords(entityClass, queryDto, false));
   }
@@ -259,6 +261,12 @@ public final class EntityBusinessRuleEngineHelper {
   /** Delegates converting raw text into an unaccented URL slug. */
   public String toUrlFriendlySlug(final String rawInput) {
     return autoFieldAndStateHelper.toUrlFriendlySlug(rawInput);
+  }
+
+  /** Delegates verifying {@code @HumanPolicy} state transition constraints on a field. */
+  public void verifyHumanPolicyStateTransition(
+      final io.github.natswarchuan.core.dto.EntityRuleCheckContextDto ctx) {
+    autoFieldAndStateHelper.verifyHumanPolicyStateTransition(ctx);
   }
 
   /** Delegates checking whether a state transition rule is permitted. */

@@ -254,9 +254,11 @@ public final class ControllerRateLimitEvaluatorHelper {
   public String resolveClientIpOrDefaultPartitionKey() {
     final boolean trusted =
         RateLimitPartitionUtil.isForwardedHeaderTrusted(this.frameworkProperties);
+    final int trustedHops =
+        RateLimitPartitionUtil.resolveTrustedProxyHops(this.frameworkProperties);
     final String clientIp =
         RateLimitPartitionUtil.resolveClientIp(
-            SpringRuntimeBridge.getCurrentHttpRequest(), trusted);
+            SpringRuntimeBridge.getCurrentHttpRequest(), trusted, trustedHops);
     if (Objects.nonNull(clientIp)) {
       return clientIp;
     }

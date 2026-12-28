@@ -42,20 +42,20 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * Regression test suite verifying Round 08 local-gate code remediations for Spring-NWVMC 0.1.5.
+ * Regression test suite verifying Round 08 local-gate code remediations for Spring-NWVMC 0.1.6.
  *
  * @author NatswarChuan
- * @version 0.1.5
+ * @version 0.1.6
  * @since 2026-12-28
  */
-@DisplayName("Round 08 Gate Regression Tests (0.1.5)")
+@DisplayName("Round 08 Gate Regression Tests (0.1.6)")
 public class Round08GateRegressionTest {
 
   @Test
-  @DisplayName("CommonConstant.FRAMEWORK_VERSION matches 0.1.5 and FrameworkVersionUtil")
+  @DisplayName("CommonConstant.FRAMEWORK_VERSION matches 0.1.6 and FrameworkVersionUtil")
   public void frameworkVersionConstant_MatchesRelease() {
-    assertThat(CommonConstant.FRAMEWORK_VERSION).isEqualTo("0.1.5");
-    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.5");
+    assertThat(CommonConstant.FRAMEWORK_VERSION).isEqualTo("0.1.6");
+    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.6");
   }
 
   @Test
@@ -164,8 +164,9 @@ public class Round08GateRegressionTest {
   @Test
   @DisplayName("Dev Studio renders <main>, WCAG classes, copied global, fingerprint hide, and dynamic count")
   public void devStudio_MeetsRound08WcagAndDxGuarantees() {
-    OpenApiConstant.DYNAMIC_OPENAPI_PATHS.put("/api/v1/r08-widgets", new PathItem());
-    OpenApiConstant.DYNAMIC_OPENAPI_PATHS.put("/api/v1/r08-widgets/health", new PathItem());
+    final PathItem getOnly = new PathItem().get(new io.swagger.v3.oas.models.Operation());
+    OpenApiConstant.DYNAMIC_OPENAPI_PATHS.put("/api/v1/r08-widgets", getOnly);
+    OpenApiConstant.DYNAMIC_OPENAPI_PATHS.put("/api/v1/r08-widgets/health", getOnly);
     assertThat(DevStudioScriptAndPresetUtil.resolveControllerEndpointCount("/api/v1/r08-widgets"))
         .isEqualTo("2");
 
@@ -173,10 +174,10 @@ public class Round08GateRegressionTest {
     props.getStudio().setHideFrameworkFingerprint(true);
     final DevStudioHtmlBuilderHelper studio = new DevStudioHtmlBuilderHelper(new MessageHelper(), props);
     final String html = studio.buildStudioHtml(Map.of("/api/v1/r08-widgets", "Widget"));
-    assertThat(html).contains("<main class=\"container\">").contains("</main>");
+    assertThat(html).contains("<main id=\"main-content\" class=\"container\">").contains("</main>");
     assertThat(html).contains("studio-card-title").contains("studio-card-badge");
     assertThat(html).contains("window.__STUDIO_MSG_COPIED__");
-    assertThat(html).doesNotContain("v0.1.5");
+    assertThat(html).doesNotContain("v0.1.6");
     OpenApiConstant.DYNAMIC_OPENAPI_PATHS.remove("/api/v1/r08-widgets");
     OpenApiConstant.DYNAMIC_OPENAPI_PATHS.remove("/api/v1/r08-widgets/health");
   }

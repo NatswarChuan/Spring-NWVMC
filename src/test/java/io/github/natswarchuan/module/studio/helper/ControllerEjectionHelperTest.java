@@ -200,4 +200,54 @@ public class ControllerEjectionHelperTest {
     }
     return "ejected/dto";
   }
+
+  @Test
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  public void testEjectProtectedLongConstraintEntityCompilesCleanly(@TempDir final Path tempDir)
+      throws IOException {
+    final DevStudioRegistryHelper registryHelper = mock(DevStudioRegistryHelper.class);
+    final EntityMetadataIntrospectorHelper introspectorHelper =
+        mock(EntityMetadataIntrospectorHelper.class);
+    when(introspectorHelper.resolveEntityClassByName("SampleProtectedEjectEntity"))
+        .thenReturn((Class) SampleProtectedEjectEntity.class);
+    when(registryHelper.getRegisteredControllers())
+        .thenReturn(Map.of("/api/v1/protected-items", "SampleProtectedEjectEntity"));
+
+    final ControllerEjectionHelper helper =
+        new ControllerEjectionHelper(registryHelper, introspectorHelper);
+    final EjectedCodeBundleDto bundle = helper.ejectControllerByName("SampleProtectedEjectEntity");
+    final String dtoSource =
+        bundle
+            .getGeneratedFiles()
+            .get("SampleProtectedEjectEntity" + EscapeHatchConstant.SUFFIX_EJECTED_DTO_FILE);
+    assertThat(dtoSource).contains("10000000000L");
+    assertThat(dtoSource).doesNotContain(".merchantTenantId(this.merchantTenantId)");
+    assertThat(dtoSource).doesNotContain(".sellerId(this.sellerId)");
+    assertThat(bundle.getMigrationChecklist()).contains("soft-delete").contains("@EntityGraph");
+
+    final String basePkgDir = bundle.getPackageName().replace('.', '/');
+    final Path srcDir = tempDir.resolve("src");
+    final Path outDir = tempDir.resolve("out");
+    Files.createDirectories(outDir);
+    final List<Path> writtenSources = new ArrayList<>();
+    for (final Map.Entry<String, String> entry : bundle.getGeneratedFiles().entrySet()) {
+      final Path targetFile = resolveEjectedTargetFile(srcDir, basePkgDir, entry.getKey());
+      Files.createDirectories(targetFile.getParent());
+      Files.writeString(targetFile, entry.getValue(), StandardCharsets.UTF_8);
+      writtenSources.add(targetFile);
+    }
+    final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    assertThat(compiler).isNotNull();
+    final DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+    try (StandardJavaFileManager fileManager =
+        compiler.getStandardFileManager(diagnostics, null, StandardCharsets.UTF_8)) {
+      final Iterable<? extends JavaFileObject> compilationUnits =
+          fileManager.getJavaFileObjectsFromPaths(writtenSources);
+      final List<String> options =
+          List.of("-classpath", System.getProperty("java.class.path"), "-d", outDir.toString());
+      final Boolean compiled =
+          compiler.getTask(null, fileManager, diagnostics, options, null, compilationUnits).call();
+      assertThat(compiled).withFailMessage(() -> diagnostics.getDiagnostics().toString()).isTrue();
+    }
+  }
 }

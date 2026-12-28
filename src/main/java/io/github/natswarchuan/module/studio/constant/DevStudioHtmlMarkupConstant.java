@@ -173,7 +173,7 @@ public final class DevStudioHtmlMarkupConstant {
 
   /** Request body textarea closer. */
   public static final String TEXTAREA_BODY_CLOSE =
-      "\" style=\"width:97%;background:#030712;border:1px solid #334155;color:#e2e8f0;padding:0.6rem;border-radius:6px;font-family:monospace;font-size:0.85rem;\"></textarea>";
+      "\" style=\"width:100%;max-width:100%;box-sizing:border-box;background:#030712;border:1px solid #334155;color:#e2e8f0;padding:0.6rem;border-radius:6px;font-family:monospace;font-size:0.85rem;\"></textarea>";
 
   /** Output pre element opener with bidi plaintext and polite live-region announcements. */
   public static final String PRE_OUTPUT_OPEN =
@@ -281,9 +281,11 @@ public final class DevStudioHtmlMarkupConstant {
   /** Accessible label attribute closing quote. */
   public static final String ATTR_ARIA_LABEL_CLOSE = "\"";
 
-  /** Stitch-verified WCAG AA responsive, dark/light, focus-visible, and 44px touch-target CSS. */
+  /** Stitch-verified WCAG 2.2 AA responsive, dual-theme, focus-visible, skip-link, and 44px CSS. */
   public static final String CSS_WCAG_RESPONSIVE_OVERRIDE =
-      ".btn,button,select,input,textarea{min-height:44px;box-sizing:border-box;}"
+      ".skip-link{position:fixed;top:-120px;inset-inline-start:0.75rem;z-index:9999;background:#0369a1;color:#ffffff;padding:0.65rem 1rem;border-radius:6px;font-weight:700;text-decoration:none;}"
+          + ".skip-link:focus{top:0.75rem;outline:2px solid #ffffff;outline-offset:2px;}"
+          + ".btn,button,select,input,textarea{min-height:44px;box-sizing:border-box;}"
           + "a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #38bdf8;outline-offset:2px;}"
           + ".btn-primary{background:#047857 !important;color:#ffffff !important;}"
           + ".btn-primary:hover{background:#065f46 !important;}"
@@ -294,16 +296,20 @@ public final class DevStudioHtmlMarkupConstant {
           + ".studio-card-path{font-family:monospace;font-size:0.8rem;color:#94a3b8;margin-bottom:0.85rem;}"
           + ".studio-entity-count{font-size:0.82rem;font-family:monospace;color:#38bdf8;background:rgba(56,189,248,0.12);padding:0.18rem 0.55rem;border-radius:999px;vertical-align:middle;}"
           + ".studio-jwt-status{font-size:0.8rem;color:#34d399;align-self:center;}"
+          + ".studio-copy-toast{font-size:0.8rem;font-weight:600;color:#38bdf8;align-self:center;min-height:1.1rem;}"
+          + ".studio-copy-toast.is-error{color:#fca5a5;}"
           + ".studio-diag-locale{color:#38bdf8;}"
           + ".studio-diag-dir{color:#a78bfa;}"
           + ".studio-diag-count{color:#4ade80;}"
           + ".studio-ok{color:#4ade80;}"
           + ".studio-warn{color:#fbbf24;}"
           + ".studio-warn-btn{border-color:#92400e;color:#fbbf24;}"
-          + ".navbar{flex-wrap:wrap;gap:0.75rem;}"
-          + "#testOutput{unicode-bidi:plaintext;text-align:start;font-family:monospace;overflow-x:auto;}"
+          + ".navbar,.panel-title{flex-wrap:wrap;gap:0.75rem;}"
+          + "#testBody{width:100%;max-width:100%;box-sizing:border-box;}"
+          + "#testOutput{unicode-bidi:plaintext;text-align:start;font-family:monospace;overflow-x:auto;box-shadow:inset -12px 0 12px -12px rgba(15,23,42,0.55);}"
+          + "@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important;scroll-behavior:auto !important;}}"
           + "@media (max-width:640px){.navbar{flex-direction:column;gap:0.75rem;align-items:stretch;}.grid{grid-template-columns:1fr;}#jwtTokenInput{width:100% !important;}}"
-          + "@media (prefers-color-scheme:light){body{background:#ffffff;color:#0f172a;}.navbar,.card,.tester-box,#studioI18nDiagBar{background:#ffffff !important;color:#0f172a !important;border-color:#cbd5e1 !important;}.btn-primary{background:#be185d !important;color:#ffffff !important;}.btn-secondary{background:#f1f5f9 !important;color:#0f172a !important;border-color:#94a3b8 !important;}.badge-online{color:#166534 !important;background:rgba(22,101,52,0.10) !important;border-color:rgba(22,101,52,0.35) !important;}.studio-card-title{color:#0f172a;}.studio-tagline{color:#334155;}.studio-card-badge{color:#166534;background:rgba(22,101,52,0.10);}.studio-card-path{color:#334155;}.studio-entity-count{color:#075985;background:rgba(7,89,133,0.10);}.studio-jwt-status,.studio-diag-count,.studio-ok{color:#166534;}.studio-diag-locale{color:#075985;}.studio-diag-dir{color:#6d28d9;}.studio-warn,.studio-warn-btn{color:#92400e;border-color:#92400e;}pre,#testOutput,textarea,input,select{background:#f8fafc !important;color:#0f172a !important;border-color:#cbd5e1 !important;}p{color:#334155 !important;}}";
+          + "@media (prefers-color-scheme:light){body{background:#f6f7fb;color:#0f172a;}.navbar,.card,.tester-box,#studioI18nDiagBar{background:#ffffff !important;color:#0f172a !important;border-color:#64748b !important;}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #0369a1;outline-offset:2px;}.btn-primary{background:#af0051 !important;color:#ffffff !important;}.btn-secondary{background:#f1f5f9 !important;color:#0f172a !important;border-color:#64748b !important;}.badge-online{color:#166534 !important;background:rgba(22,101,52,0.10) !important;border-color:rgba(22,101,52,0.35) !important;}.studio-card-title{color:#0f172a;}.studio-tagline{color:#334155;}.studio-card-badge{color:#166534;background:rgba(22,101,52,0.10);}.studio-card-path{color:#334155;}.studio-entity-count{color:#0369a1;background:rgba(3,105,161,0.10);}.studio-jwt-status,.studio-diag-count,.studio-ok{color:#166534;}.studio-copy-toast{color:#0369a1;}.studio-copy-toast.is-error{color:#991b1b;}.studio-diag-locale{color:#0369a1;}.studio-diag-dir{color:#6d28d9;}.studio-warn,.studio-warn-btn{color:#92400e;border-color:#92400e;}pre,#testOutput,textarea,input,select{background:#f8fafc !important;color:#0f172a !important;border-color:#64748b !important;}p{color:#334155 !important;}}";
 
   /** Dynamic section count badge opener inside Studio controllers heading. */
   public static final String SECTION_COUNT_BADGE_OPEN =
@@ -312,8 +318,16 @@ public final class DevStudioHtmlMarkupConstant {
   /** Controller route monospace path div enforcing LTR isolation in RTL locales. */
   public static final String CARD_PATH_OPEN = "<div dir=\"ltr\" class=\"studio-card-path\">";
 
+  /** Skip-to-main-content keyboard navigation link preceding Studio navbar. */
+  public static final String SKIP_TO_MAIN_LINK =
+      "<a href=\"#main-content\" class=\"skip-link\">Skip to main content</a>";
+
+  /** Dedicated inline copy-feedback live region separate from {@code #jwtStatusBadge}. */
+  public static final String COPY_TOAST_SPAN =
+      "<span id=\"studioCopyToast\" role=\"status\" aria-live=\"polite\" class=\"studio-copy-toast\"></span>";
+
   /** Main landmark opening tag replacing generic container div. */
-  public static final String TAG_MAIN_OPEN = "<main class=\"container\">";
+  public static final String TAG_MAIN_OPEN = "<main id=\"main-content\" class=\"container\">";
 
   /** Main landmark closing tag. */
   public static final String TAG_MAIN_CLOSE = "</main>";

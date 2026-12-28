@@ -122,7 +122,7 @@ public final class W3cTraceContextUtil {
    */
   public static String normalizeTo32Hex(final String rawTraceId) {
     final String compact =
-        rawTraceId.trim().replace(CommonConstant.HYPHEN_SEPARATOR, CommonConstant.EMPTY_STRING).toLowerCase();
+        rawTraceId.trim().replace(CommonConstant.HYPHEN_SEPARATOR, CommonConstant.EMPTY_STRING).toLowerCase(java.util.Locale.ROOT);
     if (isValidHexSegment(
         compact, CommonConstant.W3C_TRACE_ID_LENGTH, CommonConstant.ALL_ZEROS_32)) {
       return compact;
@@ -141,7 +141,7 @@ public final class W3cTraceContextUtil {
     if (Objects.isNull(rawSpanId)) {
       return generate16HexSpanId();
     }
-    final String trimmed = rawSpanId.trim().toLowerCase();
+    final String trimmed = rawSpanId.trim().toLowerCase(java.util.Locale.ROOT);
     if (isValidHexSegment(
         trimmed, CommonConstant.W3C_SPAN_ID_LENGTH, CommonConstant.ALL_ZEROS_16)) {
       return trimmed;

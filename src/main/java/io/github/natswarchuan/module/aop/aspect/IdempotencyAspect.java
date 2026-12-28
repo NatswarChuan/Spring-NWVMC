@@ -137,6 +137,7 @@ public class IdempotencyAspect {
    * @return exclusive UUIDv7 fencing token bound to this in-flight execution
    * @throws ConflictBusinessException if key is in-flight or within TTL window
    */
+  @SuppressWarnings(CommonConstant.SUPPRESS_DEPRECATION)
   public String checkAndRegisterKeyWithToken(final String key, final long ttlSeconds) {
     return checkAndRegisterKeyWithToken(key, ttlSeconds, AopConstant.HEADER_IDEMPOTENCY_KEY);
   }
@@ -265,6 +266,7 @@ public class IdempotencyAspect {
    *
    * @return key string or null if absent
    */
+  @SuppressWarnings(CommonConstant.SUPPRESS_DEPRECATION)
   public String extractIdempotencyKey() {
     return extractIdempotencyKey(AopConstant.HEADER_IDEMPOTENCY_KEY);
   }

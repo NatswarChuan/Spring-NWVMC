@@ -103,7 +103,7 @@ public final class ProxyIdempotencyGuardHelper {
   public String buildMethodScope(final Class<?> controllerInterface, final Method method) {
     String ifaceName = AopConstant.DEFAULT_OPERATION_SCOPE;
     if (Objects.nonNull(controllerInterface)) {
-      ifaceName = controllerInterface.getSimpleName();
+      ifaceName = controllerInterface.getName();
     }
     if (Objects.isNull(method)) {
       return ifaceName;

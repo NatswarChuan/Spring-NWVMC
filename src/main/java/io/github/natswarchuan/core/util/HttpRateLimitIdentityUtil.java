@@ -1,19 +1,19 @@
 package io.github.natswarchuan.core.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
-import io.github.natswarchuan.common.constant.HttpHeaderConstant;
 import io.github.natswarchuan.common.constant.RateLimitConstant;
+import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.context.DynamicHttpRequest;
 import io.github.natswarchuan.common.dto.RateLimitCounterDto;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Pure stateless helper resolving client IP / principal / API-key rate-limit partition keys and
- * performing atomic per-window counter updates for {@code RateLimitingFilter}.
+ * Pure stateless helper resolving client IP / principal rate-limit partition keys (delegating
+ * forwarded-IP parsing to {@link RateLimitPartitionUtil}) and updating atomic window counters.
  *
  * @author NatswarChuan
- * @version 0.1.2
+ * @version 0.1.6
  * @since 2026-12-08
  */
 public final class HttpRateLimitIdentityUtil {
@@ -22,32 +22,37 @@ public final class HttpRateLimitIdentityUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /**
-   * Resolves partition key preferring authenticated principal, otherwise client IP (never
-   * unauthenticated caller-supplied {@code X-API-Key}).
-   *
-   * @param request framework HTTP request
-   * @param trustForwardedHeaders whether {@code X-Forwarded-For} may override remote IP
-   * @return prefixed partition key string
-   */
+  /** Resolves partition key preferring authenticated principal, otherwise client IP (1 hop). */
   public static String resolvePartitionKey(
       final DynamicHttpRequest request, final boolean trustForwardedHeaders) {
+    return resolvePartitionKey(
+        request, trustForwardedHeaders, SecurityConstant.DEFAULT_TRUSTED_PROXY_HOPS);
+  }
+
+  /** Resolves partition key preferring authenticated principal, otherwise rightmost-hop IP. */
+  public static String resolvePartitionKey(
+      final DynamicHttpRequest request,
+      final boolean trustForwardedHeaders,
+      final int trustedProxyHops) {
     final String principal = RateLimitPartitionUtil.resolveAuthenticatedPrincipalOrNull();
     if (Objects.nonNull(principal)) {
       return RateLimitConstant.PARTITION_USER_PREFIX + principal;
     }
-    return extractClientIp(request, trustForwardedHeaders);
+    return extractClientIp(request, trustForwardedHeaders, trustedProxyHops);
   }
 
-  /**
-   * Extracts client IP safely, trusting {@code X-Forwarded-For} only when enabled by config.
-   *
-   * @param request framework HTTP request
-   * @param trustForwardedHeaders proxy trust toggle
-   * @return non-null client IP or {@link RateLimitConstant#UNKNOWN_REMOTE_ADDRESS}
-   */
+  /** Extracts client IP safely using default {@code trustedProxyHops = 1}. */
   public static String extractClientIp(
       final DynamicHttpRequest request, final boolean trustForwardedHeaders) {
+    return extractClientIp(
+        request, trustForwardedHeaders, SecurityConstant.DEFAULT_TRUSTED_PROXY_HOPS);
+  }
+
+  /** Extracts client IP delegating to {@link RateLimitPartitionUtil#resolveClientIp}. */
+  public static String extractClientIp(
+      final DynamicHttpRequest request,
+      final boolean trustForwardedHeaders,
+      final int trustedProxyHops) {
     final String safeRemote = resolveSafeRemoteAddress(request);
     if (!trustForwardedHeaders) {
       return safeRemote;
@@ -55,19 +60,9 @@ public final class HttpRateLimitIdentityUtil {
     if (Objects.isNull(request)) {
       return safeRemote;
     }
-    final String forwarded = request.getHeader(HttpHeaderConstant.HEADER_FORWARDED_FOR);
-    if (Objects.isNull(forwarded)) {
-      return safeRemote;
-    }
-    final String trimmed = forwarded.trim();
-    if (trimmed.isEmpty()) {
-      return safeRemote;
-    }
-    final int commaIdx = trimmed.indexOf(CommonConstant.COMMA_SEPARATOR);
-    if (commaIdx > CommonConstant.ZERO) {
-      return trimmed.substring(CommonConstant.ZERO, commaIdx).trim();
-    }
-    return trimmed;
+    final String forwarded = request.getHeader(RateLimitConstant.HEADER_X_FORWARDED_FOR);
+    return RateLimitPartitionUtil.extractTrustedForwardedIp(
+        forwarded, trustedProxyHops, safeRemote);
   }
 
   /** Resolves non-null fallback remote IP when servlet remote address is unavailable. */

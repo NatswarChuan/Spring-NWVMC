@@ -123,7 +123,8 @@ public class AutoBodyMethodArgumentResolver implements DynamicMethodArgumentReso
   }
 
   /**
-   * Checks whether the supplied Content-Type header is present and non-JSON.
+   * Checks whether the supplied Content-Type header is present and not a JSON media type
+   * ({@code application/json} or {@code application/*+json}).
    *
    * @param contentType HTTP Content-Type header value
    * @return true if media type is unsupported
@@ -132,7 +133,29 @@ public class AutoBodyMethodArgumentResolver implements DynamicMethodArgumentReso
     if (Objects.isNull(contentType)) {
       return false;
     }
-    return !contentType.toLowerCase().contains(CommonConstant.STR_JSON);
+    final String cleanType = extractNormalizedBaseMediaType(contentType);
+    if (cleanType.isEmpty()) {
+      return false;
+    }
+    if (Objects.equals(cleanType, ResolverConstant.MEDIA_TYPE_APPLICATION_JSON)) {
+      return false;
+    }
+    if (cleanType.startsWith(ResolverConstant.PREFIX_APPLICATION_SLASH)) {
+      return !cleanType.endsWith(ResolverConstant.SUFFIX_PLUS_JSON);
+    }
+    return true;
+  }
+
+  /** Extracts lower-cased base media type without charset/boundary parameters. */
+  public String extractNormalizedBaseMediaType(final String contentType) {
+    final int semicolonIdx = contentType.indexOf(ResolverConstant.SEMICOLON_SEPARATOR);
+    if (semicolonIdx >= CommonConstant.ZERO) {
+      return contentType
+          .substring(CommonConstant.ZERO, semicolonIdx)
+          .trim()
+          .toLowerCase(java.util.Locale.ROOT);
+    }
+    return contentType.trim().toLowerCase(java.util.Locale.ROOT);
   }
 
   /**
@@ -157,13 +180,14 @@ public class AutoBodyMethodArgumentResolver implements DynamicMethodArgumentReso
                   + CommonConstant.ONE);
       if (payload.length
           > io.github.natswarchuan.common.constant.BatchCopyConstant.MAX_AUTO_BODY_BYTES) {
-        throw new io.github.natswarchuan.exception.InvalidParameterException(
-            io.github.natswarchuan.common.constant.BatchCopyConstant.ERR_BODY_TOO_LARGE,
-            String.valueOf(payload.length));
+        throw new io.github.natswarchuan.exception.BaseBusinessException(
+            io.github.natswarchuan.common.constant.StandardHttpStatus.PAYLOAD_TOO_LARGE,
+            io.github.natswarchuan.common.constant.ErrorConstant.ERR_PAYLOAD_TOO_LARGE,
+            io.github.natswarchuan.common.constant.ContainerErrorConstant.MSG_413);
       }
       return new String(payload, StandardCharsets.UTF_8);
-    } catch (final io.github.natswarchuan.exception.InvalidParameterException invalidEx) {
-      throw invalidEx;
+    } catch (final io.github.natswarchuan.exception.BaseBusinessException businessEx) {
+      throw businessEx;
     } catch (final Exception ex) {
       log.debug(CommonConstant.STR_FAILED_TO_READ_HTTP_REQUEST_BODY, ex.getMessage(), ex);
       return null;

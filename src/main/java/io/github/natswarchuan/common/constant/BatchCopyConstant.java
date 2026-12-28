@@ -10,6 +10,20 @@ package io.github.natswarchuan.common.constant;
  */
 public final class BatchCopyConstant {
 
+  /** Maximum cause-chain depth inspected when classifying batch persistence exceptions. */
+  public static final int MAX_CAUSE_WALK_DEPTH = 16;
+
+  /** Reflective FQCN matching Spring DataAccessException without compile-time import. */
+  public static final String CLASS_SPRING_DATA_ACCESS_EXCEPTION =
+      "org.springframework.dao.DataAccessException";
+
+  /** Reflective FQCN matching Spring TransactionException without compile-time import. */
+  public static final String CLASS_SPRING_TRANSACTION_EXCEPTION =
+      "org.springframework.transaction.TransactionException";
+
+  /** Error format reporting failed chunk row index range. */
+  public static final String FORMAT_CHUNK_ERROR_RANGE = "chunk[%d..%d]: %s";
+
   private BatchCopyConstant() {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }

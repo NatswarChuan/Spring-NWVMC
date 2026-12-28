@@ -4,15 +4,17 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.EntitySecurityMetadataDto;
 import io.github.natswarchuan.core.annotation.EntitySecurity;
 import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Pure stateless utility composing {@link EntitySecurity} annotations with co-declared {@code
  * @HumanPolicy} / YAML security role overrides without null-array NPEs or privilege escalation.
  *
  * @author NatswarChuan
- * @version 0.1.5
+ * @version 0.1.6
  * @since 2026-12-22
  */
+@Slf4j
 public final class EntitySecurityPolicyMergeUtil {
 
   private EntitySecurityPolicyMergeUtil() {
@@ -42,15 +44,31 @@ public final class EntitySecurityPolicyMergeUtil {
         .build();
   }
 
-  /** Selects non-empty override role array or falls back to non-null base roles. */
+  /** Selects non-empty override role array (warning on widening) or falls back to base roles. */
   public static String[] resolveMergedRoles(final String[] baseRoles, final String[] overrideRoles) {
     if (isNonEmptyArray(overrideRoles)) {
+      warnIfPolicyWidensBaseRoles(baseRoles, overrideRoles);
       return overrideRoles;
     }
     if (Objects.nonNull(baseRoles)) {
       return baseRoles;
     }
     return new String[CommonConstant.ZERO];
+  }
+
+  /** Emits a warning when a co-declared policy introduces roles absent from {@code @EntitySecurity}. */
+  public static void warnIfPolicyWidensBaseRoles(
+      final String[] baseRoles, final String[] overrideRoles) {
+    if (!isNonEmptyArray(baseRoles)) {
+      return;
+    }
+    final java.util.Set<String> baseSet = java.util.Set.of(baseRoles);
+    for (final String role : overrideRoles) {
+      if (!baseSet.contains(role)) {
+        log.warn(io.github.natswarchuan.common.constant.SecurityConstant.LOG_WARN_POLICY_WIDENS_ROLES, role);
+        return;
+      }
+    }
   }
 
   /** Returns {@code true} when {@code roles} is non-null and contains at least one element. */

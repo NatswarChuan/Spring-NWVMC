@@ -170,7 +170,7 @@ public final class DatabaseRbacSnapshotLoaderHelper {
       if (isValidCachedSnapshot(doubleChecked)) {
         return doubleChecked;
       }
-      return loadFreshSnapshot(descriptor);
+      return executeFreshSnapshotLoad(descriptor);
     } finally {
       this.snapshotLoadLock.unlock();
     }
@@ -192,7 +192,7 @@ public final class DatabaseRbacSnapshotLoaderHelper {
   }
 
   /**
-   * Loads fresh RBAC metadata tables from JPA storage into the Caffeine snapshot cache.
+   * Loads fresh RBAC metadata tables from JPA storage into the Caffeine snapshot cache under lock.
    *
    * @param descriptor entity descriptor
    * @return compiled {@link DatabaseRbacSnapshotDto}
@@ -203,6 +203,19 @@ public final class DatabaseRbacSnapshotLoaderHelper {
       return DatabaseRbacSnapshotDto.builder().build();
     }
     this.snapshotLoadLock.lock();
+    try {
+      return executeFreshSnapshotLoad(descriptor);
+    } finally {
+      this.snapshotLoadLock.unlock();
+    }
+  }
+
+  /** Executes unlocked RBAC snapshot load (caller must hold {@code snapshotLoadLock}). */
+  public DatabaseRbacSnapshotDto executeFreshSnapshotLoad(
+      final DatabaseRbacEntityDescriptorDto descriptor) {
+    if (Objects.isNull(this.entityManager)) {
+      return DatabaseRbacSnapshotDto.builder().build();
+    }
     log.debug(LogConstant.START_METHOD, DatabaseRbacConstant.OP_RELOAD_DB_RBAC);
     try {
       final DatabaseRbacSnapshotDto snapshot =
@@ -213,12 +226,9 @@ public final class DatabaseRbacSnapshotLoaderHelper {
               .build();
       this.snapshotCache.put(DatabaseRbacConstant.CACHE_KEY_SNAPSHOT, snapshot);
       this.lastKnownGoodSnapshot.set(snapshot);
-      log.debug(
-          DatabaseRbacConstant.LOG_SNAPSHOT_LOADED,
-          snapshot.getRoleToPermissions().size(),
-          snapshot.getPermissions().size(),
-          snapshot.getSubjectAssignments().size(),
-          snapshot.getPolicies().size());
+      log.debug(DatabaseRbacConstant.LOG_SNAPSHOT_LOADED,
+          snapshot.getRoleToPermissions().size(), snapshot.getPermissions().size(),
+          snapshot.getSubjectAssignments().size(), snapshot.getPolicies().size());
       return snapshot;
     } catch (final Exception ex) {
       log.error(DatabaseRbacConstant.LOG_LOAD_FAILED, ex.getMessage(), ex);
@@ -227,8 +237,6 @@ public final class DatabaseRbacSnapshotLoaderHelper {
         return fallback;
       }
       throw new DatabaseRbacUnavailableException();
-    } finally {
-      this.snapshotLoadLock.unlock();
     }
   }
 
@@ -253,11 +261,7 @@ public final class DatabaseRbacSnapshotLoaderHelper {
     return true;
   }
 
-  /**
-   * Resolves configured stale-snapshot grace window in seconds (non-negative).
-   *
-   * @return stale grace seconds
-   */
+  /** Resolves configured stale-snapshot grace window in seconds (non-negative). */
   public long resolveStaleGraceSeconds() {
     if (Objects.isNull(this.frameworkProperties)) {
       return SecurityConstant.DEFAULT_DB_RBAC_STALE_GRACE_SECONDS;

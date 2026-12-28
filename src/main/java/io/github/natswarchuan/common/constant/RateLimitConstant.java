@@ -92,5 +92,56 @@ public final class RateLimitConstant {
 
   /** Header name carrying API key credentials for rate-limit attribution. */
   public static final String HEADER_API_KEY = "X-API-Key";
+
+  /** Expected dotted-quad segment count for literal IPv4 addresses. */
+  public static final int IPV4_OCTET_COUNT = 4;
+
+  /** Maximum allowed numeric value for a single IPv4 octet. */
+  public static final int IPV4_MAX_OCTET = 255;
+
+  /** Maximum number of hextet groups in an uncompressed literal IPv6 address. */
+  public static final int IPV6_MAX_GROUPS = 8;
+
+  /** Maximum hex character count inside one IPv6 hextet group. */
+  public static final int IPV6_MAX_GROUP_LEN = 4;
+
+  /** Literal dot separator character in IPv4 addresses. */
+  public static final char IP_DOT_CHAR = '.';
+
+  /** Literal colon separator character in IPv6 addresses. */
+  public static final char IP_COLON_CHAR = ':';
+
+  /** Zone index delimiter stripped before literal IPv6 validation. */
+  public static final char IP_ZONE_PREFIX_CHAR = '%';
+
+  /** Compressed zero-run token in literal IPv6 addresses. */
+  public static final String IPV6_DOUBLE_COLON = "::";
+
+  /** Opening bracket wrapping literal IPv6 addresses in HTTP headers. */
+  public static final String IP_LEFT_BRACKET = "[";
+
+  /** Closing bracket wrapping literal IPv6 addresses in HTTP headers. */
+  public static final String IP_RIGHT_BRACKET = "]";
+
+  /** ASCII digit lower bound. */
+  public static final char ASCII_DIGIT_ZERO = '0';
+
+  /** ASCII digit upper bound. */
+  public static final char ASCII_DIGIT_NINE = '9';
+
+  /** Lowercase ASCII hex letter lower bound. */
+  public static final char ASCII_HEX_LOWER_A = 'a';
+
+  /** Lowercase ASCII hex letter upper bound. */
+  public static final char ASCII_HEX_LOWER_F = 'f';
+
+  /** Uppercase ASCII hex letter lower bound. */
+  public static final char ASCII_HEX_UPPER_A = 'A';
+
+  /** Uppercase ASCII hex letter upper bound. */
+  public static final char ASCII_HEX_UPPER_F = 'F';
+
+  /** Sentinel return value indicating malformed IPv6 group syntax. */
+  public static final int INVALID_IPV6_GROUP_COUNT = -1;
 }
 

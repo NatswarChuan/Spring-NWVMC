@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.bridge.dto.BridgeWiringContextDto;
 import io.github.natswarchuan.core.bridge.handler.TransactionCallbackHandler;
+import io.github.natswarchuan.core.bridge.util.TransactionManagerLookupUtil;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -81,7 +82,8 @@ public final class TransactionRuntimeBridge {
     if (Objects.isNull(tplClass)) {
       return null;
     }
-    final Object txManager = context.getBean(ptmClass);
+    final Object txManager =
+        TransactionManagerLookupUtil.resolvePrimaryTransactionManager(context, ptmClass);
     if (Objects.isNull(txManager)) {
       return null;
     }
@@ -142,7 +144,8 @@ public final class TransactionRuntimeBridge {
     if (Objects.isNull(platformTxMgrClass)) {
       return null;
     }
-    final Object txManager = context.getBean(platformTxMgrClass);
+    final Object txManager =
+        TransactionManagerLookupUtil.resolvePrimaryTransactionManager(context, platformTxMgrClass);
     if (Objects.isNull(txManager)) {
       return null;
     }

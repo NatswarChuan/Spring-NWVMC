@@ -130,6 +130,15 @@ public final class EntityAutoValueFormulaUtil {
    * @param field field annotated with {@link AutoSlug}
    * @param entity entity instance
    */
+  /**
+   * Automatically generates an unaccented URL-friendly slug if annotated with {@link AutoSlug} and
+   * blank.
+   *
+   * @param <E> entity type
+   * @param entityClass entity class
+   * @param field field annotated with {@link AutoSlug}
+   * @param entity entity instance
+   */
   public static <E> void applyAutoSlugIfPresent(
       final Class<E> entityClass, final Field field, final E entity) {
     final AutoSlug autoSlug = field.getAnnotation(AutoSlug.class);
@@ -148,6 +157,23 @@ public final class EntityAutoValueFormulaUtil {
     if (isNotBlankString(sourceText)) {
       writeFieldValue(field, entity, toUrlFriendlySlug(sourceText));
     }
+  }
+
+  /** Appends incrementing {@code -2}, {@code -3}, ... suffixes until {@code exists} is false. */
+  public static String resolveUniqueSlugCandidate(
+      final String baseSlug, final java.util.function.Predicate<String> exists) {
+    if (!exists.test(baseSlug)) {
+      return baseSlug;
+    }
+    for (int suffix = CommonConstant.TWO; suffix < CommonConstant.MAX_PAGE_SIZE; suffix++) {
+      final String candidate = baseSlug + CommonConstant.HYPHEN_SEPARATOR + suffix;
+      if (!exists.test(candidate)) {
+        return candidate;
+      }
+    }
+    return baseSlug
+        + CommonConstant.HYPHEN_SEPARATOR
+        + UuidUtil.generateUuidV7().toString().substring(CommonConstant.ZERO, EnterpriseOperationConstant.SHORT_CODE_LENGTH);
   }
 
   /**

@@ -145,6 +145,18 @@
       "description": "Master switch enabling or disabling Spring-NWVMC auto-configuration."
     },
     {
+      "name": "app.framework.event.cloud-event-after-commit",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Defers @PublishCloudEvent dispatch until after the active transaction commits."
+    },
+    {
+      "name": "app.framework.event.outbox-block-on-failed-aggregate",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Blocks subsequent outbox events for the same aggregate while an earlier event is FAILED."
+    },
+    {
       "name": "app.framework.i18n.cache-seconds",
       "defaultValue": 3600
     },
@@ -227,6 +239,12 @@
       "type": "java.lang.Integer",
       "defaultValue": 1000,
       "description": "Maximum concurrent SSE emitters retained per entity topic."
+    },
+    {
+      "name": "app.framework.realtime.max-total-emitters",
+      "type": "java.lang.Integer",
+      "defaultValue": 10000,
+      "description": "Global cap of concurrent SSE emitters retained across all entity topics."
     },
     {
       "name": "app.framework.realtime.sse-enabled",
@@ -362,6 +380,12 @@
       "name": "app.framework.security.trust-forwarded-headers",
       "defaultValue": false,
       "description": "Whether client IP rate limiters and HTTPS HSTS detection trust X-Forwarded-For / X-Forwarded-Proto headers from reverse proxies."
+    },
+    {
+      "name": "app.framework.security.trusted-proxy-hops",
+      "type": "java.lang.Integer",
+      "defaultValue": 1,
+      "description": "Number of trusted reverse-proxy hops stripped from the right side of X-Forwarded-For when trust-forwarded-headers is enabled."
     },
     {
       "name": "app.framework.security.websocket-allow-query-token",

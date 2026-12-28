@@ -144,7 +144,7 @@ public final class OpenApiParameterSchemaUtil {
     }
     return safeTag
         + OpenApiConstant.UNDERSCORE_TOKEN
-        + httpVerb.toLowerCase()
+        + httpVerb.toLowerCase(java.util.Locale.ROOT)
         + OpenApiConstant.UNDERSCORE_TOKEN
         + methodName
         + OpenApiConstant.UNDERSCORE_TOKEN

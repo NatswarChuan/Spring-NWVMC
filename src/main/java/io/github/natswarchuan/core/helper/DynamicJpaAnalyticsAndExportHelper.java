@@ -185,10 +185,16 @@ public final class DynamicJpaAnalyticsAndExportHelper {
     final List<Predicate> predicates = predicateBuilderHelper.buildAllPredicates(cb, root, queryRequest);
     final Path<?> groupPath = predicateBuilderHelper.resolveAttributePath(root, fields[CommonConstant.ZERO]);
     final Path<?> valuePath = predicateBuilderHelper.resolveAttributePath(root, fields[CommonConstant.ONE]);
+    assertNumericAnalyticsField(valuePath, fields[CommonConstant.ONE]);
     final Expression<BigDecimal> decimalExpr = valuePath.as(BigDecimal.class);
     cq.multiselect(groupPath, cb.count(root), cb.sum(decimalExpr), cb.avg(valuePath.as(Double.class)), cb.min(decimalExpr), cb.max(decimalExpr))
         .where(predicates.toArray(new Predicate[CommonConstant.ZERO])).groupBy(groupPath);
     return cq;
+  }
+
+  /** Rejects non-numeric {@code valueField} targets for SUM/AVG/MIN/MAX analytics with 400. */
+  public void assertNumericAnalyticsField(final Path<?> valuePath, final String valueField) {
+    AnalyticsExportSecurityUtil.assertNumericAnalyticsField(valuePath, valueField);
   }
 
   /** Maps criteria {@link Tuple} rows into {@link GroupByAnalyticsDto} objects. */
@@ -237,21 +243,41 @@ public final class DynamicJpaAnalyticsAndExportHelper {
       final Writer writer)
       throws IOException {
     Objects.requireNonNull(writer);
-    final List<E> rawRecords =
-        jpaExecutionHelper.fetchMatchingRecords(entityClass, queryRequest, false);
-    final List<E> records =
-        AnalyticsExportSecurityUtil.detachAndMask(
-            entityManager, fieldSecurityMaskingHelper, rawRecords);
     final List<Field> exportFields = CsvExportFormattingUtil.collectExportableFields(entityClass);
     final StringBuilder rowBuffer = new StringBuilder();
     CsvExportFormattingUtil.appendCsvHeaderRow(rowBuffer, exportFields);
     writer.write(rowBuffer.toString());
+    final int pageSize = AnalyticsExportSecurityUtil.resolveExportSliceSize();
+    String cursor = null;
+    boolean hasMore = true;
+    while (hasMore) {
+      final DynamicQueryRequestDto pageReq = queryRequest.toBuilder()
+          .sortField(CommonConstant.FIELD_ID).sortDirection(CommonConstant.SORT_ASC)
+          .size(pageSize).afterCursorId(cursor).build();
+      final io.github.natswarchuan.common.response.PageResponse<E> slice =
+          jpaExecutionHelper.executeKeysetQuery(entityClass, pageReq);
+      writeCsvSliceRows(writer, exportFields,
+          AnalyticsExportSecurityUtil.detachAndMask(entityManager, fieldSecurityMaskingHelper, slice.getContent()));
+      writer.flush();
+      jpaExecutionHelper.clearPersistenceContext();
+      hasMore = slice.isHasNext();
+      cursor = slice.getNextCursorId();
+      if (Objects.isNull(cursor)) {
+        hasMore = false;
+      }
+    }
+  }
+
+  /** Writes one page of masked entity records as RFC-4180 CSV rows without buffering all rows. */
+  public <E> void writeCsvSliceRows(
+      final Writer writer, final List<Field> exportFields, final List<E> records)
+      throws IOException {
+    final StringBuilder rowBuffer = new StringBuilder();
     for (final E entityItem : records) {
       rowBuffer.setLength(CommonConstant.ZERO);
       appendCsvDataRow(rowBuffer, exportFields, entityItem);
       writer.write(rowBuffer.toString());
     }
-    writer.flush();
   }
 
   /** Appends an individual entity data row to the CSV buffer. */

@@ -78,7 +78,7 @@ class ControllerRateLimitEvaluatorHelperTest {
   }
 
   @Test
-  @DisplayName("Should ignore spoofed X-Forwarded-For by default and honor it only when trusted")
+  @DisplayName("Should ignore spoofed X-Forwarded-For by default and resolve rightmost trusted hop")
   void shouldResolveClientIpFromForwardedHeader() {
     final MockHttpServletRequest request = new MockHttpServletRequest();
     request.setRemoteAddr("198.51.100.10");
@@ -92,6 +92,9 @@ class ControllerRateLimitEvaluatorHelperTest {
     props.getSecurity().setTrustForwardedHeaders(true);
     final ControllerRateLimitEvaluatorHelper trustedEvaluator =
         new ControllerRateLimitEvaluatorHelper(rateLimiterHelper, null, props);
+    // Default trustedProxyHops=1 resolves the rightmost hop added by the single trusted proxy.
+    assertThat(trustedEvaluator.resolvePartitionKey("clientIp")).isEqualTo("70.41.3.18");
+    props.getSecurity().setTrustedProxyHops(2);
     assertThat(trustedEvaluator.resolvePartitionKey("clientIp")).isEqualTo("203.0.113.195");
   }
 

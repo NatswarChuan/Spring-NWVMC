@@ -67,5 +67,8 @@ public final class HttpCacheConstant {
 
   /** Pre-allocated immutable hex formatter avoiding per-response allocations during ETag hashing. */
   public static final HexFormat HEX_FORMATTER = HexFormat.of();
+
+  /** Reflective method name for {@code HttpHeaders#getFirst(String)}. */
+  public static final String METHOD_GET_FIRST = "getFirst";
 }
 

@@ -36,6 +36,10 @@ public final class CircuitBreakerConstant {
   /** Log template on circuit breaker fallback or trip. */
   public static final String LOG_CIRCUIT_BREAKER_TRIPPED = "Circuit breaker tripped for name={}, state=OPEN, calls evaluated={}";
 
+  /** Warning log when two distinct entity classes collide on the same SimpleName circuit breaker key. */
+  public static final String LOG_CIRCUIT_NAME_COLLISION =
+      "CircuitBreaker name collision detected for '{}' between '{}' and '{}'. Set @EntityCircuitBreaker(name=...) or enable FQCN naming.";
+
   /** REST Endpoint for circuit breaker health and telemetry. */
   public static final String PATH_CIRCUIT_BREAKER_HEALTH = "/api/v1/system/resilience/circuit-breakers";
 

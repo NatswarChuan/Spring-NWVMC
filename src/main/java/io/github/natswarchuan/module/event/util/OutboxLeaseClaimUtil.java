@@ -43,6 +43,7 @@ public final class OutboxLeaseClaimUtil {
         .setParameter(CommonConstant.STR_PROCESSING_STATUS, EventConstant.OUTBOX_STATUS_PROCESSING)
         .setParameter(CommonConstant.STR_STALE_CUTOFF, staleCutoff)
         .setParameter(EventConstant.PARAM_PUBLISHED_STATUS, EventConstant.OUTBOX_STATUS_PUBLISHED)
+        .setParameter(EventConstant.PARAM_SKIPPED_STATUS, EventConstant.OUTBOX_STATUS_SKIPPED)
         .setMaxResults(EventConstant.OUTBOX_POLL_BATCH_SIZE)
         .getResultList();
   }

@@ -154,7 +154,6 @@ public final class EntityAutoFieldAndStateHelper {
     final StateMachine stateMachine = field.getAnnotation(StateMachine.class);
     if (Objects.nonNull(stateMachine)) {
       EntityStateMachineUtil.validateOrInitializeCreateState(field, payload, stateMachine);
-      return;
     }
     initializeHumanPolicyFieldState(field, payload);
   }

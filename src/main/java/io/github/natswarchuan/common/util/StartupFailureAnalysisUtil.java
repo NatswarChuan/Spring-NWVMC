@@ -48,6 +48,11 @@ public final class StartupFailureAnalysisUtil {
         ErrorConstant.ACTION_INVALID_CONFIG_ANALYZER
       };
     }
+    final String[] byClassName =
+        ErrorConstant.FAILURE_ANALYZER_HINTS.get(failure.getClass().getSimpleName());
+    if (Objects.nonNull(byClassName)) {
+      return byClassName;
+    }
     final String msg = failure.getMessage();
     if (Objects.isNull(msg)) {
       return null;
@@ -56,6 +61,20 @@ public final class StartupFailureAnalysisUtil {
       return new String[] {
         ErrorConstant.DESC_CGLIB_FINAL_CLASS + msg, ErrorConstant.ACTION_CGLIB_FINAL_CLASS
       };
+    }
+    return matchPlaceholderOrKnownToken(msg);
+  }
+
+  /** Matches exact Spring unresolved placeholder names before falling back to class tokens. */
+  public static String[] matchPlaceholderOrKnownToken(final String msg) {
+    final java.util.regex.Matcher matcher = ErrorConstant.PATTERN_UNRESOLVED_PLACEHOLDER.matcher(msg);
+    if (matcher.find()) {
+      final String placeholder = matcher.group(CommonConstant.ONE);
+      final String[] hint = ErrorConstant.FAILURE_ANALYZER_HINTS.get(placeholder);
+      if (Objects.nonNull(hint)) {
+        return hint;
+      }
+      return null;
     }
     for (final java.util.Map.Entry<String, String[]> entry :
         ErrorConstant.FAILURE_ANALYZER_HINTS.entrySet()) {

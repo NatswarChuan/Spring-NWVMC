@@ -142,7 +142,15 @@ public class GraphQLDynamicApiController {
       log.info(GraphQLConstant.LOG_START_NULL_QUERY);
       return executionHelper.executeGraphQL(null);
     }
-    log.info(GraphQLConstant.LOG_START_QUERY_EXECUTION, request.getQuery());
+    final String safeOp = Objects.requireNonNullElse(request.getOperationName(), CommonConstant.STR_UNKNOWN);
+    final String queryText = Objects.requireNonNullElse(request.getQuery(), CommonConstant.EMPTY_STRING);
+    final String summary =
+        String.format(
+            GraphQLConstant.FORMAT_QUERY_SUMMARY,
+            safeOp,
+            queryText.length(),
+            Integer.toHexString(queryText.hashCode()));
+    log.info(GraphQLConstant.LOG_START_QUERY_EXECUTION, summary);
     final GraphQLResponseDto response = executionHelper.executeGraphQL(request);
     final DynamicHttpResponse httpResponse = SpringRuntimeBridge.getCurrentHttpResponse();
     applyErrorExtensionStatus(httpResponse, response.getExtensions());

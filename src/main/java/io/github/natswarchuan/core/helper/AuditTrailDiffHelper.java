@@ -5,8 +5,12 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.AuditDiffRequestDto;
 import io.github.natswarchuan.common.dto.EntityAuditRecordDto;
 import io.github.natswarchuan.common.dto.EntityFieldDiffDto;
+import io.github.natswarchuan.common.util.JpaProxyUnwrapUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
+import io.github.natswarchuan.module.aop.util.AuditSnapshotMaskingUtil;
+import jakarta.persistence.Persistence;
+import jakarta.persistence.PersistenceUtil;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.time.Instant;
@@ -71,13 +75,23 @@ public final class AuditTrailDiffHelper {
     if (Objects.isNull(newEntity)) {
       return diffs;
     }
+    final Object unwrappedOld = JpaProxyUnwrapUtil.unwrapIfProxy(oldEntity);
+    final Object unwrappedNew = JpaProxyUnwrapUtil.unwrapIfProxy(newEntity);
     final AuditDiffRequestDto pair =
-        AuditDiffRequestDto.builder().oldEntity(oldEntity).newEntity(newEntity).build();
-    final Class<?> targetClass = newEntity.getClass();
+        AuditDiffRequestDto.builder().oldEntity(unwrappedOld).newEntity(unwrappedNew).build();
+    final Class<?> targetClass = unwrappedNew.getClass();
+    final PersistenceUtil persistenceUtil = Persistence.getPersistenceUtil();
     for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(targetClass)) {
-      if (isAuditableField(field)) {
-        processFieldDiff(field, pair, diffs);
+      if (!isAuditableField(field)) {
+        continue;
       }
+      if (!persistenceUtil.isLoaded(unwrappedNew, field.getName())) {
+        continue;
+      }
+      if (!persistenceUtil.isLoaded(unwrappedOld, field.getName())) {
+        continue;
+      }
+      processFieldDiff(field, pair, diffs);
     }
     return diffs;
   }
@@ -117,11 +131,7 @@ public final class AuditTrailDiffHelper {
    */
   public <T> String extractFieldValueAsString(final Field field, final T target) {
     try {
-      final Object val = field.get(target);
-      if (Objects.isNull(val)) {
-        return CommonConstant.STR_NULL;
-      }
-      return val.toString();
+      return AuditSnapshotMaskingUtil.formatSafeAuditValue(field, field.get(target));
     } catch (final IllegalAccessException ex) {
       return CommonConstant.STR_INACCESSIBLE;
     }

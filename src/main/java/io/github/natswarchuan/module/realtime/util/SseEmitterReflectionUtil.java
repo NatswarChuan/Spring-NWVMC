@@ -1,7 +1,6 @@
 package io.github.natswarchuan.module.realtime.util;
 
 import io.github.natswarchuan.common.constant.BridgeConstant;
-import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EventConstant;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;

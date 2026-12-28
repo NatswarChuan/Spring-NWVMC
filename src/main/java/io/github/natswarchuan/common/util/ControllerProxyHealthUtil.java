@@ -44,7 +44,7 @@ public final class ControllerProxyHealthUtil {
     final boolean hasCloudEvent = Objects.nonNull(entityClass.getAnnotation(PublishCloudEvent.class));
     return EntityHealthStatusDto.builder()
         .entityName(entityClass.getSimpleName())
-        .basePath(CommonConstant.SLASH_SEPARATOR + entityClass.getSimpleName().toLowerCase())
+        .basePath(CommonConstant.SLASH_SEPARATOR + entityClass.getSimpleName().toLowerCase(java.util.Locale.ROOT))
         .status(CommonConstant.STATUS_ACTIVE)
         .totalRecords(count)
         .virtualThreadsEnabled(true)

@@ -55,7 +55,8 @@ public class DataSourceRoutingAspect {
    */
   @Around(
       "@within(targetDataSource) &&"
-          + " !@annotation(io.github.natswarchuan.module.datasource.annotation.TargetDataSource)")
+          + " !@annotation(io.github.natswarchuan.module.datasource.annotation.TargetDataSource) &&"
+          + " !@annotation(io.github.natswarchuan.module.datasource.annotation.TargetDatabasePlatform)")
   public Object routeClassDataSource(
       final ProceedingJoinPoint joinPoint, final TargetDataSource targetDataSource)
       throws Throwable {
@@ -84,6 +85,9 @@ public class DataSourceRoutingAspect {
   /** Binds explicit routing key onto {@link DataSourceContextHolder} and restores afterwards. */
   public Object executeWithTargetKey(
       final ProceedingJoinPoint joinPoint, final String targetKey) throws Throwable {
+    if (io.github.natswarchuan.core.bridge.util.TransactionManagerLookupUtil.isTransactionActive()) {
+      log.warn(DataSourceConstant.LOG_WARN_SWITCH_INSIDE_ACTIVE_TX, targetKey);
+    }
     final String previousKey = DataSourceContextHolder.peekDataSourceKey();
     DataSourceContextHolder.setDataSourceKey(targetKey);
     try {
@@ -113,14 +117,8 @@ public class DataSourceRoutingAspect {
   public Object executeWithTargetDataSource(
       final ProceedingJoinPoint joinPoint, final TargetDataSource targetDataSource)
       throws Throwable {
-    final String previousKey = DataSourceContextHolder.peekDataSourceKey();
     final String targetKey = resolveDataSourceKey(targetDataSource);
-    DataSourceContextHolder.setDataSourceKey(targetKey);
-    try {
-      return joinPoint.proceed();
-    } finally {
-      restorePreviousKey(previousKey);
-    }
+    return executeWithTargetKey(joinPoint, targetKey);
   }
 
   /**

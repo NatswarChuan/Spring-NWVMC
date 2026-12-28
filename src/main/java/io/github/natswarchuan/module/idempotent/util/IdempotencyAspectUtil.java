@@ -84,6 +84,7 @@ public final class IdempotencyAspectUtil {
    * @param idempotent annotation metadata (nullable)
    * @return HTTP header name containing the idempotency token
    */
+  @SuppressWarnings(CommonConstant.SUPPRESS_DEPRECATION)
   public static String resolveHeaderName(final Idempotent idempotent) {
     if (Objects.isNull(idempotent)) {
       return AopConstant.HEADER_IDEMPOTENCY_KEY;

@@ -353,5 +353,8 @@ public final class StorageConstant {
 
   /** Query string delimiter stripped from presigned URLs before writing diagnostic logs. */
   public static final String QUERY_STRING_DELIMITER = "?";
+
+  /** Reflective MultipartFile#getInputStream method name for bounded streaming uploads. */
+  public static final String METHOD_GET_INPUT_STREAM = "getInputStream";
 }
 

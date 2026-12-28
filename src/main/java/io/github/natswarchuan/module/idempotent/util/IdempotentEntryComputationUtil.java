@@ -275,6 +275,7 @@ public final class IdempotentEntryComputationUtil {
    * @param existing existing conflicting entry
    * @throws ConflictBusinessException always raised for active or completed conflicting entries
    */
+  @SuppressWarnings(CommonConstant.SUPPRESS_DEPRECATION)
   public static void throwAopConflictException(final IdempotentRecordDto existing) {
     log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_THROW_AOP_CONFLICT);
     log.debug(LogConstant.FINISH_METHOD, IdempotentConstant.OP_THROW_AOP_CONFLICT);

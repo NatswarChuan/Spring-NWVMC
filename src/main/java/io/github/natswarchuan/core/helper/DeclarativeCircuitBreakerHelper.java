@@ -33,22 +33,30 @@ import io.github.natswarchuan.core.annotation.AutoComponent;
 public final class DeclarativeCircuitBreakerHelper {
 
   private final ConcurrentHashMap<String, CircuitBreaker> circuitBreakers = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<String, String> circuitOwners = new ConcurrentHashMap<>();
   private final DynamicEntityMetricsHelper metricsHelper;
+  private final CircuitBreakerRegistry sharedRegistry;
+  private final boolean useFqcnNames;
 
-  /**
-   * Initializes circuit breaker registry without Micrometer metrics for isolated tests.
-   */
+  /** Initializes circuit breaker registry without Micrometer metrics for isolated tests. */
   public DeclarativeCircuitBreakerHelper() {
-    this(null);
+    this(null, CircuitBreakerRegistry.ofDefaults(), false);
   }
 
-  /**
-   * Initializes circuit breaker registry with Micrometer state gauge reporting.
-   *
-   * @param metricsHelper observability metrics helper
-   */
+  /** Initializes circuit breaker registry with Micrometer state gauge reporting. */
   public DeclarativeCircuitBreakerHelper(final DynamicEntityMetricsHelper metricsHelper) {
+    this(metricsHelper, CircuitBreakerRegistry.ofDefaults(), false);
+  }
+
+  /** Initializes circuit breaker helper binding host registry and optional FQCN naming. */
+  public DeclarativeCircuitBreakerHelper(
+      final DynamicEntityMetricsHelper metricsHelper,
+      final CircuitBreakerRegistry sharedRegistry,
+      final boolean useFqcnNames) {
     this.metricsHelper = metricsHelper;
+    this.sharedRegistry =
+        Objects.requireNonNullElseGet(sharedRegistry, CircuitBreakerRegistry::ofDefaults);
+    this.useFqcnNames = useFqcnNames;
   }
 
   /**
@@ -186,7 +194,29 @@ public final class DeclarativeCircuitBreakerHelper {
     if (!trimmed.isEmpty()) {
       return trimmed;
     }
-    return entityClass.getSimpleName() + CommonConstant.UNDERSCORE_SEPARATOR + method.getName();
+    final String baseName = resolveEntitySegment(entityClass);
+    final String resolved = baseName + CommonConstant.UNDERSCORE_SEPARATOR + method.getName();
+    warnOnSimpleNameCollision(resolved, entityClass.getName());
+    return resolved;
+  }
+
+  /** Returns FQCN when {@code useFqcnNames} is enabled, otherwise simple class name. */
+  public String resolveEntitySegment(final Class<?> entityClass) {
+    if (this.useFqcnNames) {
+      return entityClass.getName();
+    }
+    return entityClass.getSimpleName();
+  }
+
+  /** Logs a warning only when two distinct classes resolve to the same circuit breaker name. */
+  public void warnOnSimpleNameCollision(final String circuitName, final String entityFqcn) {
+    final String previousOwner = circuitOwners.putIfAbsent(circuitName, entityFqcn);
+    if (Objects.isNull(previousOwner)) {
+      return;
+    }
+    if (!Objects.equals(previousOwner, entityFqcn)) {
+      log.warn(CircuitBreakerConstant.LOG_CIRCUIT_NAME_COLLISION, circuitName, previousOwner, entityFqcn);
+    }
   }
 
   /**
@@ -217,9 +247,7 @@ public final class DeclarativeCircuitBreakerHelper {
         .permittedNumberOfCallsInHalfOpenState(annotation.permittedNumberOfCallsInHalfOpenState())
         .ignoreException(CircuitBreakerErrorFilterUtil::isClientBusinessError)
         .build();
-
-    final CircuitBreakerRegistry registry = CircuitBreakerRegistry.of(config);
-    return registry.circuitBreaker(name);
+    return this.sharedRegistry.circuitBreaker(name, config);
   }
 
   /**

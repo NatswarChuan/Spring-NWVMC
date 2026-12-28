@@ -159,6 +159,12 @@ public final class PureJavaBeanRegistrarBridge {
     if (isSpiSuperseded(beanFactory, candidate, AuditTrailStoreProvider.class)) {
       return true;
     }
+    if (isSpiSuperseded(beanFactory, candidate, io.github.natswarchuan.module.event.provider.OutboxEventDispatcherProvider.class)) {
+      return true;
+    }
+    if (isSpiSuperseded(beanFactory, candidate, io.github.natswarchuan.module.storage.provider.FileStorageProvider.class)) {
+      return true;
+    }
     return isSpiSuperseded(beanFactory, candidate, RateLimiterProvider.class);
   }
 

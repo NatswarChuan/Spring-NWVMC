@@ -180,12 +180,28 @@ public final class NestedJarScannerUtil {
     return strippedSpec.substring(start);
   }
 
-  /** URL-decodes a JAR path and strips leading Windows drive slashes when present. */
+  /** URL-decodes a JAR path preserving literal {@code +} and stripping Windows drive slashes. */
   public static String decodeFilesystemPath(final String rawPath) {
-    String decoded = URLDecoder.decode(rawPath, StandardCharsets.UTF_8);
+    final String safePlus =
+        rawPath.replace(CommonConstant.PLUS_CHAR_TOKEN, CommonConstant.ENCODED_PLUS_TOKEN);
+    String decoded = URLDecoder.decode(safePlus, StandardCharsets.UTF_8);
     if (ClasspathEntryScannerUtil.isWindowsLeadingSlashPath(decoded)) {
       decoded = decoded.substring(CommonConstant.ONE);
     }
     return decoded;
+  }
+
+  /** Ensures a slash-separated package prefix ends with {@code /} to prevent sibling collisions. */
+  public static String normalizePackagePrefix(final String packagePath) {
+    if (Objects.isNull(packagePath)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    if (packagePath.isEmpty()) {
+      return packagePath;
+    }
+    if (packagePath.endsWith(CommonConstant.SLASH_SEPARATOR)) {
+      return packagePath;
+    }
+    return packagePath + CommonConstant.SLASH_SEPARATOR;
   }
 }

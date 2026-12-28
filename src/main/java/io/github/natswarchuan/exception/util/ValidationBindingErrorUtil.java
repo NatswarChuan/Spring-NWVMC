@@ -9,11 +9,11 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Pure stateless helper extracting Spring {@code BindingResult} global object errors and nested
+ * Pure stateless utility extracting Spring {@code BindingResult} global object errors and nested
  * {@code FieldError} metadata from Spring 6.1+ {@code HandlerMethodValidationException} items.
  *
  * @author NatswarChuan
- * @version 0.1.5
+ * @version 0.1.6
  * @since 2026-12-28
  */
 public final class ValidationBindingErrorUtil {

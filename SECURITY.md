@@ -4,17 +4,21 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `0.1.x` (`0.1.5` latest) | Supported |
+| `0.1.x` (`0.1.6` latest) | Supported |
 | `< 0.1.0` (`0.0.x`) | End of support |
 
-## Production Security Hardening Checklist (`0.1.5`)
+## Production Security Hardening Checklist (`0.1.6`)
 
-When deploying `io.github.natswarchuan:spring-nwvmc:0.1.5` in production:
+When deploying `io.github.natswarchuan:spring-nwvmc:0.1.6` in production:
 
 1. **Configure a strong JWT signing secret, tenant claim enforcement, rate limiting, and proxy trust boundaries** (`SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS = 3600L`):
    ```yaml
    app:
      framework:
+       event:
+         cloud-event-after-commit: true          # Defers CloudEvents until commit (at-most-once on JVM crash)
+       realtime:
+         max-total-emitters: 10000
        security:
          enabled: true
          jwt-secret: ${JWT_SECRET}                 # >= 32 UTF-8 bytes (HS256) / >= 64 bytes (HS512)
@@ -23,6 +27,7 @@ When deploying `io.github.natswarchuan:spring-nwvmc:0.1.5` in production:
          require-authenticated-api-paths: true
          require-jwt-tenant-claim: true
          trust-forwarded-headers: false
+         trusted-proxy-hops: 1                     # Set 2 behind two proxies (e.g., Cloudflare -> ALB)
          database-rbac-stale-grace-seconds: 300
          graphql-introspection-enabled: false
          graphql-max-query-depth: 6
@@ -54,21 +59,25 @@ When deploying `io.github.natswarchuan:spring-nwvmc:0.1.5` in production:
          hide-framework-fingerprint: true
        storage:
          enabled: false            # Enable only with authentication, S3/GCS, and explicit allowed-extensions
+         # Default blocked-extensions include active web content (.html, .htm, .svg, .js, etc.), checked pre-read
        ai:
          enabled: false
          natural-language-query-enabled: false
    ```
 
-3. **Restrict CORS, WebSocket origins & multi-tenant claim parity:**
+3. **Restrict CORS, WebSocket origins, tenant syntax & multi-tenant claim parity:**
    - Configure both `cors-allowed-origin-patterns` and `websocket-allowed-origin-patterns` explicitly (when `websocket-allowed-origin-patterns` is blank, `WebSocketSecurityUtil` falls back to loopback origins rather than `*`; use `SecurityIdentityCustomizer` when programmatic dynamic allowlists are needed).
-   - Keep `websocket-allow-query-token: false` (default in `0.1.5`) and authenticate STOMP handshakes via `Authorization: Bearer <token>`. `@MultiTenant` broadcasts fail closed when no tenant context is bound, and `ownerField`-scoped entity broadcasts are suppressed.
+   - Keep `websocket-allow-query-token: false` (default in `0.1.6`) and authenticate STOMP handshakes via `Authorization: Bearer <token>`. `@MultiTenant` broadcasts fail closed when no tenant context is bound, and `ownerField`-scoped entity broadcasts are suppressed. Null channel accessors and interceptor reflection errors fail closed, and percent-encoded separators (`%2f`, `%5c`, `%2a`, `%23`, `\`) are blocked.
+   - HTTP `X-Tenant-ID`, JWT `tenantId` claims, and `StorageTenantAclUtil` enforce strict `^[A-Za-z0-9._-]{1,64}$` syntax (rejecting `..`, leading/trailing `.`, `/`, `\`, `|`, `*`, `?`, `[`, and CTL characters with HTTP `400`). DB-RBAC assignment rows (`@UserRoleTenantId`) deliberately preserve wildcard `"*"` for global roles.
    - With `require-jwt-tenant-claim: true`, non-bypass callers MUST present a `tenantId` JWT claim matching `X-Tenant-ID`. Implement `SecurityIdentityCustomizer` when custom upstream claims are required.
    - Always annotate ALL 4 DB-RBAC entities (`@SecurityRoleEntity`, `@SecurityPermissionEntity`, `@SecurityUserRoleEntity`, `@SecurityPolicyEntity`) with `@EntitySecurity(writeRoles = {"ROLE_SUPER_ADMIN"}, deleteRoles = {"ROLE_SUPER_ADMIN"})`.
 
-4. **Broadcast masking, SSRF guardrails, query redaction & multi-pod SPIs:**
-   - `@FieldSecurity` fields are masked via least-privilege detached copies before WebSocket STOMP broadcasts or `@EntityWebhook` deliveries.
-   - `WebhookSsrfGuardUtil` and `JavaHttpClientWebhookTransportProvider` block loopback/private/link-local/CGNAT/ULA/metadata IP targets fail-closed by default (`HttpClient.Redirect.NEVER`, 5s timeout); replace via `WebhookHttpTransportProvider` SPI only if internal callbacks are explicitly audited and allowlisted.
-   - `LocalDiskStorageProvider` enforces canonical CWE-22 containment; `AwsS3StorageProvider` fails fast on missing credentials/bucket or HTTP status `>= 300`; `StorageHttpClientUtil.redactSignedQueryTokens` strips all URL query parameters (`X-Amz-Credential`, `X-Amz-Security-Token`, `X-Amz-Signature`); built-in `GoogleCloudStorageProvider` fails closed with `StorageConfigurationException` unless replaced by a custom `FileStorageProvider` bean.
+4. **Proxy hops, strict API CSP, broadcast masking, SSRF guardrails & multi-pod SPIs:**
+   - When `trust-forwarded-headers: true`, `trusted-proxy-hops` defaults to `1` (single load balancer); set `2` for double-proxy topologies such as `Cloudflare -> ALB`. Hop parsing checks rightmost literal IPv4/IPv6 addresses with zero DNS lookups and falls back to the remote socket address on short chains.
+   - `SecurityHeadersPolicyBridge` applies `SecurityConstant.CSP_POLICY` globally by default so Swagger UI and Dev Studio HTML render out of the box; `SecurityConstant.CSP_POLICY_API_STRICT` (`default-src 'none'`) is exposed as a constant for JSON-only deployments configuring stricter CSP via `SecurityIdentityCustomizer`.
+   - `@FieldSecurity` fields are masked via least-privilege detached copies before WebSocket STOMP broadcasts, SSE streams, or `@EntityWebhook` deliveries; `@AuditTrail` diffs redact `@FieldSecurity` and secret-named fields as `[REDACTED]`.
+   - `WebhookSsrfGuardUtil` and `JavaHttpClientWebhookTransportProvider` block loopback/private/link-local/CGNAT/ULA/metadata/local-NAT64 (`64:ff9b:1::/48`)/IPv4-compatible (`::/96`) IP targets fail-closed by default (`HttpClient.Redirect.NEVER`, 5s timeout); replace via `WebhookHttpTransportProvider` SPI only if internal callbacks are explicitly audited and allowlisted.
+   - `LocalDiskStorageProvider` enforces canonical CWE-22 containment, pre-read `blocked-extensions`/`allowed-extensions` checks, and bounded upload streaming (HTTP `413`); `AwsS3StorageProvider` fails fast on missing credentials/bucket or HTTP status `>= 300`; `StorageHttpClientUtil.redactSignedQueryTokens` strips all URL query parameters (`X-Amz-Credential`, `X-Amz-Security-Token`, `X-Amz-Signature`); built-in `GoogleCloudStorageProvider` fails closed with `StorageConfigurationException` unless replaced by a custom `FileStorageProvider` bean; `LOCAL` presigned URLs are unverified placeholders unless replaced by a signed download endpoint.
    - For multi-pod Kubernetes deployments (`replicas > 1`), register custom `DistributedLockProvider`, `IdempotencyStoreProvider`, `WebhookHttpTransportProvider`, and `RateLimiterProvider` beans ahead of built-in defaults.
 
 ## Reporting a Vulnerability

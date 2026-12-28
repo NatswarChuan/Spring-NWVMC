@@ -38,7 +38,10 @@ public final class DatabaseRbacRuleMatcherHelper {
       final DatabasePolicyRuleDto policy,
       final DatabaseRbacTargetDto target,
       final Collection<String> callerAuthorities) {
-    if (!DatabaseRbacConstant.EFFECT_DENY.equals(policy.getEffect())) {
+    if (Objects.isNull(policy.getEffect())) {
+      return false;
+    }
+    if (!DatabaseRbacConstant.EFFECT_DENY.equals(policy.getEffect().toUpperCase(Locale.ROOT))) {
       return false;
     }
     if (!matchesTarget(policy.getResource(), policy.getAction(), target)) {
@@ -58,7 +61,10 @@ public final class DatabaseRbacRuleMatcherHelper {
       final DatabasePolicyRuleDto policy,
       final DatabaseRbacTargetDto target,
       final Set<String> allowed) {
-    if (!DatabaseRbacConstant.EFFECT_ALLOW.equals(policy.getEffect())) {
+    if (Objects.isNull(policy.getEffect())) {
+      return;
+    }
+    if (!DatabaseRbacConstant.EFFECT_ALLOW.equals(policy.getEffect().toUpperCase(Locale.ROOT))) {
       return;
     }
     if (!matchesTarget(policy.getResource(), policy.getAction(), target)) {
@@ -226,35 +232,62 @@ public final class DatabaseRbacRuleMatcherHelper {
     return tokens.contains(qualified);
   }
 
-  /**
-   * Checks whether any caller authority overlaps with a rule's authority set or {@code *}.
-   *
-   * @param ruleAuthorities allowed or denied role tokens
-   * @param callerAuthorities active caller authorities
-   * @return {@code true} when matched
-   */
+  /** Checks caller authority overlap with a rule's set or {@code *} (case/ROLE_-normalized). */
   public boolean matchesAnyAuthority(
       final Collection<String> ruleAuthorities, final Collection<String> callerAuthorities) {
+    if (Objects.isNull(ruleAuthorities)) {
+      return false;
+    }
     if (ruleAuthorities.contains(DatabaseRbacConstant.WILDCARD_TOKEN)) {
       return true;
     }
     if (Objects.isNull(callerAuthorities)) {
       return false;
     }
+    final Set<String> normalizedCaller = normalizeAuthoritySet(callerAuthorities);
     for (final String candidate : ruleAuthorities) {
-      if (callerAuthorities.contains(candidate)) {
+      if (matchesSingleNormalizedAuthority(candidate, normalizedCaller)) {
         return true;
       }
     }
     return false;
   }
 
-  /**
-   * Classifies a controller method name into READ, WRITE, or DELETE action category.
-   *
-   * @param methodName controller method name
-   * @return normalized action category
-   */
+  /** Normalizes caller authorities to uppercase {@code Locale.ROOT} with/without {@code ROLE_}. */
+  public Set<String> normalizeAuthoritySet(final Collection<String> authorities) {
+    final Set<String> normalized = new java.util.HashSet<>();
+    for (final String auth : authorities) {
+      if (Objects.isNull(auth)) {
+        continue;
+      }
+      final String upper = auth.trim().toUpperCase(Locale.ROOT);
+      if (upper.isEmpty()) {
+        continue;
+      }
+      normalized.add(upper);
+      if (upper.startsWith(DatabaseRbacConstant.ROLE_PREFIX)) {
+        normalized.add(upper.substring(DatabaseRbacConstant.ROLE_PREFIX.length()));
+      } else {
+        normalized.add(DatabaseRbacConstant.ROLE_PREFIX + upper);
+      }
+    }
+    return normalized;
+  }
+
+  /** Checks one rule authority against normalized caller tokens. */
+  public boolean matchesSingleNormalizedAuthority(
+      final String candidate, final Set<String> normalizedCaller) {
+    if (Objects.isNull(candidate)) {
+      return false;
+    }
+    final String upper = candidate.trim().toUpperCase(Locale.ROOT);
+    if (upper.isEmpty()) {
+      return false;
+    }
+    return normalizedCaller.contains(upper);
+  }
+
+  /** Classifies controller method into READ, WRITE, or DELETE action category. */
   public String resolveActionCategory(final String methodName) {
     return ControllerOperationVerbUtil.resolveActionCategory(
         ControllerDtoContractUtil.resolveActiveInvokedMethod(), methodName);

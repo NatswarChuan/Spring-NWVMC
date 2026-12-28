@@ -32,7 +32,7 @@ public final class DevExConstant {
 
   /** Documentation and Swagger UI URL template. */
   public static final String BANNER_DOCS =
-      "📖 Swagger UI & Interactive Docs: http://localhost:{}{}/swagger-ui.html";
+      "📖 Swagger UI & Interactive Docs: http://localhost:{}{}/swagger-ui/index.html";
 
   /** Developer Live Studio URL template. */
   public static final String BANNER_STUDIO =

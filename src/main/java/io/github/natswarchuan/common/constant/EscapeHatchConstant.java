@@ -67,7 +67,7 @@ public final class EscapeHatchConstant {
 
   /** Error message format when @ServiceOverride method resolution fails. */
   public static final String MSG_SERVICE_OVERRIDE_METHOD_MISSING =
-      "Target override method [%s] with arity=%d not found on bean [%s]";
+      "Target override method [%s] with compatible parameter types (arity=%d) not found on bean [%s]";
 
   /** Error code thrown when Code Ejection receives a blank or unknown controller/entity target. */
   public static final String ERR_EJECT_CONTROLLER_REQUIRED = "error.studio.eject.target_required";
@@ -75,6 +75,22 @@ public final class EscapeHatchConstant {
   /** Error message when Code Ejection target entity or controller is invalid. */
   public static final String MSG_EJECT_CONTROLLER_REQUIRED =
       "Target controller or entity name could not be resolved for code ejection: %s";
+
+  /** Error code thrown when Code Ejection cannot locate a registered entity matching target. */
+  public static final String ERR_EJECT_ENTITY_NOT_FOUND = "error.studio.eject.target_not_found";
+
+  /** Error message when Code Ejection finds no entity matching the requested target name. */
+  public static final String MSG_EJECT_ENTITY_NOT_FOUND =
+      "No registered @AutoRestController entity found for code ejection target: %s";
+
+  /** Java numeric literal suffix emitted for {@code Long} annotation attributes. */
+  public static final String LITERAL_SUFFIX_LONG = "L";
+
+  /** Java numeric literal suffix emitted for finite {@code Float} annotation attributes. */
+  public static final String LITERAL_SUFFIX_FLOAT = "F";
+
+  /** Java numeric literal suffix emitted for finite {@code Double} annotation attributes. */
+  public static final String LITERAL_SUFFIX_DOUBLE = "D";
 
   /** Log message emitted when starting Escape Hatch evaluation. */
   public static final String LOG_START_ESCAPE_HATCH =

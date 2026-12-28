@@ -52,13 +52,16 @@ public final class DevStudioScriptAndPresetUtil {
     }
     int matched = CommonConstant.ZERO;
     final String prefix = normalized + CommonConstant.SLASH_SEPARATOR;
-    for (final String pathKey :
-        io.github.natswarchuan.common.constant.OpenApiConstant.DYNAMIC_OPENAPI_PATHS.keySet()) {
-      if (Objects.equals(pathKey, normalized)) {
-        matched = matched + CommonConstant.ONE;
+    for (final java.util.Map.Entry<String, io.swagger.v3.oas.models.PathItem> entry :
+        io.github.natswarchuan.common.constant.OpenApiConstant.DYNAMIC_OPENAPI_PATHS.entrySet()) {
+      final String pathKey = entry.getKey();
+      if (!isMatchingOpenApiPath(pathKey, normalized, prefix)) {
         continue;
       }
-      if (pathKey.startsWith(prefix)) {
+      final io.swagger.v3.oas.models.PathItem item = entry.getValue();
+      if (Objects.nonNull(item)) {
+        matched = matched + item.readOperations().size();
+      } else {
         matched = matched + CommonConstant.ONE;
       }
     }
@@ -66,6 +69,15 @@ public final class DevStudioScriptAndPresetUtil {
       return String.valueOf(matched);
     }
     return DevStudioI18nConstant.DEF_CARD_ENDPOINT_COUNT;
+  }
+
+  /** Returns {@code true} when an OpenAPI path key matches {@code normalized} or its prefix. */
+  public static boolean isMatchingOpenApiPath(
+      final String pathKey, final String normalized, final String prefix) {
+    if (Objects.equals(pathKey, normalized)) {
+      return true;
+    }
+    return pathKey.startsWith(prefix);
   }
 
   /**

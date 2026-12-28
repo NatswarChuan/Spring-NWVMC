@@ -1,6 +1,7 @@
 package io.github.natswarchuan.common.helper;
 
 import io.github.natswarchuan.common.dto.RuntimeDispatchContextDto;
+import io.github.natswarchuan.common.util.LocaleContextUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.SecurityRuntimeBridge;
 import io.github.natswarchuan.module.datasource.context.DataSourceContextHolder;
@@ -36,6 +37,7 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
     final Object capturedSecurityContext = SecurityRuntimeBridge.getContext();
     final String capturedTenantId = captureBoundTenantId();
     final String capturedDataSource = DataSourceContextHolder.peekDataSourceKey();
+    final java.util.Locale capturedLocale = LocaleContextUtil.getLocale();
 
     return () ->
         executeWithPropagatedContext(
@@ -45,6 +47,7 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
                 .securityContext(capturedSecurityContext)
                 .tenantId(capturedTenantId)
                 .dataSourceKey(capturedDataSource)
+                .locale(capturedLocale)
                 .build());
   }
 
@@ -73,6 +76,9 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
   public void executeWithPropagatedContext(final RuntimeDispatchContextDto ctx) {
     applyContext(ctx.getMdcContext(), ctx.getSecurityContext(), ctx.getTenantId());
     applyDataSourceContext(ctx.getDataSourceKey());
+    if (Objects.nonNull(ctx.getLocale())) {
+      LocaleContextUtil.setLocale(ctx.getLocale());
+    }
     try {
       ctx.getRunnable().run();
     } finally {
@@ -125,6 +131,7 @@ public final class VirtualThreadTaskDecoratorHelper implements UnaryOperator<Run
     SecurityRuntimeBridge.clearContext();
     TenantContextHolder.clear();
     DataSourceContextHolder.clear();
+    LocaleContextUtil.clearLocale();
   }
 }
 

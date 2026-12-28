@@ -3,7 +3,7 @@ package io.github.natswarchuan.core.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.DynamicResponseUtil;
 import io.github.natswarchuan.core.annotation.ServiceOverride;
-import io.github.natswarchuan.core.helper.CustomEndpointInvokerHelper;
+import io.github.natswarchuan.core.proxy.dto.ProxyRouteDispatchContextDto;
 import io.github.natswarchuan.core.proxy.util.ControllerProxySpecialRouteUtil;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -11,11 +11,11 @@ import java.lang.reflect.Modifier;
 import java.util.Objects;
 
 /**
- * Pure Java stateless utility resolving Stage 2 Escape Hatch metadata, bridged {@code default}
- * interface overrides, and {@link ServiceOverride} routing rules without nested conditionals.
+ * Pure Java utility resolving Escape Hatch metadata, bridged {@code default} interface overrides,
+ * and {@link ServiceOverride} routing rules with exact/erased-generic parameter matching.
  *
  * @author NatswarChuan
- * @version 0.0.3
+ * @version 0.1.6
  * @since 2026-11-15
  */
 public final class EscapeHatchResolutionUtil {
@@ -24,14 +24,7 @@ public final class EscapeHatchResolutionUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /**
-   * Resolves a concrete {@code default} interface implementation when the invoked method itself is
-   * {@code default} or when JVM generic erasure dispatched through a superinterface bridge method.
-   *
-   * @param controllerInterface target controller interface class
-   * @param invokedMethod method passed to {@link InvocationHandler#invoke}
-   * @return concrete default method to execute, or {@code null} when none overrides this route
-   */
+  /** Resolves a concrete {@code default} interface implementation or bridged superinterface override. */
   public static Method resolveEffectiveDefaultMethod(
       final Class<?> controllerInterface, final Method invokedMethod) {
     if (Objects.isNull(invokedMethod)) {
@@ -51,14 +44,7 @@ public final class EscapeHatchResolutionUtil {
     return null;
   }
 
-  /**
-   * Checks whether a candidate interface method is a non-bridge {@code default} override matching
-   * the invoked method name and parameter arity.
-   *
-   * @param candidate interface method candidate
-   * @param invokedMethod invoked proxy method
-   * @return {@code true} if candidate represents an interface default override
-   */
+  /** Matches non-bridge {@code default} override by name and compatible parameter types. */
   public static boolean isMatchingDefaultOverride(
       final Method candidate, final Method invokedMethod) {
     if (!candidate.isDefault()) {
@@ -70,19 +56,38 @@ public final class EscapeHatchResolutionUtil {
     if (!Objects.equals(candidate.getName(), invokedMethod.getName())) {
       return false;
     }
-    return candidate.getParameterCount() == invokedMethod.getParameterCount();
+    return areParameterTypesCompatible(
+        candidate.getParameterTypes(), invokedMethod.getParameterTypes());
   }
 
-  /**
-   * Executes fallback {@link InvocationHandler#invokeDefault} and wraps return payload cleanly when
-   * no Escape Hatch helper is wired in isolated unit tests.
-   *
-   * @param ctx route dispatch context holding proxy, default method, arguments, and optional invoker
-   * @return packaged controller response
-   * @throws Throwable propagated from underlying default method
-   */
-  public static Object invokeFallbackDefault(
-      final io.github.natswarchuan.core.proxy.dto.ProxyRouteDispatchContextDto ctx)
+  /** Matches exact parameter types with erased-generic assignable bridge fallback. */
+  public static boolean areParameterTypesCompatible(
+      final Class<?>[] candidateParams, final Class<?>[] invokedParams) {
+    if (candidateParams.length != invokedParams.length) {
+      return false;
+    }
+    for (int i = CommonConstant.ZERO; i < candidateParams.length; i++) {
+      if (!isSingleParamTypeCompatible(candidateParams[i], invokedParams[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Returns {@code true} when parameter types match identically or via generic erasure. */
+  public static boolean isSingleParamTypeCompatible(
+      final Class<?> candidateType, final Class<?> invokedType) {
+    if (Objects.equals(candidateType, invokedType)) {
+      return true;
+    }
+    if (invokedType.isAssignableFrom(candidateType)) {
+      return true;
+    }
+    return candidateType.isAssignableFrom(invokedType);
+  }
+
+  /** Executes fallback {@link InvocationHandler#invokeDefault} and wraps return payload cleanly. */
+  public static Object invokeFallbackDefault(final ProxyRouteDispatchContextDto ctx)
       throws Throwable {
     final Object rawResult =
         InvocationHandler.invokeDefault(ctx.getProxy(), ctx.getMethod(), ctx.getArgs());
@@ -92,14 +97,7 @@ public final class EscapeHatchResolutionUtil {
     return DynamicResponseUtil.packageResponse(ctx.getMethod(), rawResult);
   }
 
-  /**
-   * Resolves effective {@link ServiceOverride} metadata with method-level precedence over interface
-   * level, respecting explicit method-level opt-out ({@code bypassAutoDispatch = false}).
-   *
-   * @param controllerInterface target controller interface
-   * @param invokedMethod invoked proxy method
-   * @return active {@link ServiceOverride} annotation, or {@code null}
-   */
+  /** Resolves effective {@link ServiceOverride} with method-level precedence over type level. */
   public static ServiceOverride resolveActiveServiceOverride(
       final Class<?> controllerInterface, final Method invokedMethod) {
     if (Objects.isNull(invokedMethod)) {
@@ -117,21 +115,14 @@ public final class EscapeHatchResolutionUtil {
     return resolveTypeLevelOverride(controllerInterface);
   }
 
-  /**
-   * Finds any declared {@link ServiceOverride} annotation on {@code controllerInterface} matching
-   * {@code invokedMethod} name and arity.
-   *
-   * @param controllerInterface controller interface
-   * @param invokedMethod invoked proxy method
-   * @return declared method annotation or {@code null}
-   */
+  /** Finds declared {@link ServiceOverride} on {@code controllerInterface} matching signature. */
   public static ServiceOverride findDeclaredMethodOverrideAnnotation(
       final Class<?> controllerInterface, final Method invokedMethod) {
     if (Objects.isNull(controllerInterface)) {
       return null;
     }
     for (final Method declared : controllerInterface.getDeclaredMethods()) {
-      if (!isMethodMatchingNameAndArity(declared, invokedMethod)) {
+      if (!isMethodMatchingSignature(declared, invokedMethod)) {
         continue;
       }
       final ServiceOverride candidate = declared.getAnnotation(ServiceOverride.class);
@@ -142,12 +133,7 @@ public final class EscapeHatchResolutionUtil {
     return null;
   }
 
-  /**
-   * Resolves type-level {@link ServiceOverride} annotation on the controller interface if active.
-   *
-   * @param controllerInterface controller interface
-   * @return active type-level annotation or {@code null}
-   */
+  /** Resolves type-level {@link ServiceOverride} annotation when active. */
   public static ServiceOverride resolveTypeLevelOverride(final Class<?> controllerInterface) {
     if (Objects.isNull(controllerInterface)) {
       return null;
@@ -155,12 +141,7 @@ public final class EscapeHatchResolutionUtil {
     return filterEnabledOverride(controllerInterface.getAnnotation(ServiceOverride.class));
   }
 
-  /**
-   * Returns {@code annotation} only when non-null and {@code bypassAutoDispatch} is {@code true}.
-   *
-   * @param annotation candidate {@link ServiceOverride} annotation
-   * @return active annotation or {@code null}
-   */
+  /** Returns {@code annotation} only when non-null and {@code bypassAutoDispatch} is {@code true}. */
   public static ServiceOverride filterEnabledOverride(final ServiceOverride annotation) {
     if (Objects.isNull(annotation)) {
       return null;
@@ -171,14 +152,7 @@ public final class EscapeHatchResolutionUtil {
     return annotation;
   }
 
-  /**
-   * Determines whether a proxy invocation should bypass auto-CRUD and route as a special route
-   * (SSE/AI/policy/custom query/endpoint) without an active {@link ServiceOverride}.
-   *
-   * @param controllerInterface target controller interface
-   * @param invokedMethod invoked proxy method
-   * @return {@code true} if special route dispatch applies
-   */
+  /** Determines whether a proxy invocation should dispatch as a special route. */
   public static boolean shouldRouteAsSpecialRoute(
       final Class<?> controllerInterface, final Method invokedMethod) {
     if (!ControllerProxySpecialRouteUtil.isSpecialRouteMethod(invokedMethod)) {
@@ -187,13 +161,17 @@ public final class EscapeHatchResolutionUtil {
     return Objects.isNull(resolveActiveServiceOverride(controllerInterface, invokedMethod));
   }
 
-  /**
-   * Checks whether candidate declared method matches invoked method name and parameter count.
-   *
-   * @param candidate declared method
-   * @param invokedMethod invoked proxy method
-   * @return {@code true} if name and arity match
-   */
+  /** Matches method name and compatible parameter types. */
+  public static boolean isMethodMatchingSignature(
+      final Method candidate, final Method invokedMethod) {
+    if (!Objects.equals(candidate.getName(), invokedMethod.getName())) {
+      return false;
+    }
+    return areParameterTypesCompatible(
+        candidate.getParameterTypes(), invokedMethod.getParameterTypes());
+  }
+
+  /** Matches candidate declared method name and parameter count. */
   public static boolean isMethodMatchingNameAndArity(
       final Method candidate, final Method invokedMethod) {
     if (!Objects.equals(candidate.getName(), invokedMethod.getName())) {
@@ -202,14 +180,7 @@ public final class EscapeHatchResolutionUtil {
     return candidate.getParameterCount() == invokedMethod.getParameterCount();
   }
 
-  /**
-   * Resolves target method name from {@link ServiceOverride#methodName()} or defaults to invoked
-   * controller method name.
-   *
-   * @param override active override annotation
-   * @param method invoked controller method
-   * @return resolved Java method name
-   */
+  /** Resolves target method name from {@link ServiceOverride#methodName()} or invoked name. */
   public static String resolveTargetMethodName(
       final ServiceOverride override, final Method method) {
     if (Objects.isNull(override)) {
@@ -225,15 +196,22 @@ public final class EscapeHatchResolutionUtil {
     return configured.trim();
   }
 
-  /**
-   * Checks whether candidate method on override bean is non-static, non-bridge, and matches name
-   * and arity.
-   *
-   * @param candidate candidate method on service bean
-   * @param targetMethodName expected method name
-   * @param arity expected parameter count
-   * @return {@code true} if compatible
-   */
+  /** Matches non-static, non-bridge override candidates by name and parameter compatibility. */
+  public static boolean isCompatibleOverrideCandidate(
+      final Method candidate, final String targetMethodName, final Class<?>[] invokedParams) {
+    if (Modifier.isStatic(candidate.getModifiers())) {
+      return false;
+    }
+    if (candidate.isBridge()) {
+      return false;
+    }
+    if (!Objects.equals(candidate.getName(), targetMethodName)) {
+      return false;
+    }
+    return areParameterTypesCompatible(candidate.getParameterTypes(), invokedParams);
+  }
+
+  /** Matches non-static, non-bridge override candidates by name and arity. */
   public static boolean isCompatibleOverrideCandidate(
       final Method candidate, final String targetMethodName, final int arity) {
     if (Modifier.isStatic(candidate.getModifiers())) {

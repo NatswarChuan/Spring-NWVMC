@@ -110,7 +110,7 @@ public final class SubResourceSegmentMatcherUtil {
             .replace(CommonConstant.HYPHEN_SEPARATOR, CommonConstant.EMPTY_STRING)
             .replace(CommonConstant.UNDERSCORE_SEPARATOR, CommonConstant.EMPTY_STRING)
             .trim()
-            .toLowerCase();
+            .toLowerCase(java.util.Locale.ROOT);
     if (cleaned.endsWith(CommonConstant.PLURAL_IES_SUFFIX)) {
       return cleaned.substring(CommonConstant.ZERO, cleaned.length() - CommonConstant.THREE)
           + CommonConstant.SINGULAR_Y_SUFFIX;
@@ -135,7 +135,7 @@ public final class SubResourceSegmentMatcherUtil {
   public static String findMatchingPropertyName(
       final Class<?> targetClass, final String segment) {
     final String normalizedSegment =
-        segment.replace(CommonConstant.HYPHEN_SEPARATOR, CommonConstant.EMPTY_STRING).toLowerCase();
+        segment.replace(CommonConstant.HYPHEN_SEPARATOR, CommonConstant.EMPTY_STRING).toLowerCase(java.util.Locale.ROOT);
     for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(targetClass)) {
       if (isFieldMatchingSegment(field, segment, normalizedSegment)) {
         return field.getName();
@@ -161,7 +161,7 @@ public final class SubResourceSegmentMatcherUtil {
     if (name.equalsIgnoreCase(segment)) {
       return true;
     }
-    final String cleanName = name.toLowerCase();
+    final String cleanName = name.toLowerCase(java.util.Locale.ROOT);
     if (cleanName.equals(normalizedSegment)) {
       return true;
     }

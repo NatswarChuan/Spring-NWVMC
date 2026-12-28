@@ -67,7 +67,10 @@ public class TenantResolutionFilter implements Filter {
     if (tenantHeader.isBlank()) {
       return;
     }
-    TenantContextHolder.setTenantId(tenantHeader.trim());
+    final String trimmed = tenantHeader.trim();
+    io.github.natswarchuan.module.security.util.TenantIdentifierValidatorUtil.assertValidTenantId(
+        trimmed);
+    TenantContextHolder.setTenantId(trimmed);
   }
 }
 

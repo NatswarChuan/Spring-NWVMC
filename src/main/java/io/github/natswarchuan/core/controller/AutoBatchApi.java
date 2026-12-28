@@ -41,7 +41,8 @@ public interface AutoBatchApi<E> {
   ApiResponse<List<E>> upsertBatch(@Valid @AutoBody List<E> entities);
 
   /**
-   * High-performance chunked batch processing with O(1) memory and diagnostic errors.
+   * Chunked batch processing flushing/clearing per chunk with row-level diagnostic errors (the
+   * returned result list scales with submitted items).
    *
    * @param items list of entities to process
    * @param chunkSize batch chunk size

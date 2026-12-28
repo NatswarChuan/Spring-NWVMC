@@ -54,7 +54,34 @@ public final class ControllerProxyObjectUtil {
   }
 
   /**
-   * Checks whether method is a standard Java {@link Object} method in O(1) time.
+   * Checks whether {@code method} is truly declared on {@link Object} with matching arity so
+   * custom interface methods named {@code equals}/{@code toString}/{@code hashCode} are not hijacked.
+   *
+   * @param method invoked method descriptor
+   * @return {@code true} when {@code java.lang.Object} standard method
+   */
+  public static boolean isObjectStandardMethod(final java.lang.reflect.Method method) {
+    if (Objects.isNull(method)) {
+      return false;
+    }
+    if (!Object.class.equals(method.getDeclaringClass())) {
+      return false;
+    }
+    final String methodName = method.getName();
+    if (Objects.equals(methodName, CommonConstant.METHOD_EQUALS)) {
+      return method.getParameterCount() == CommonConstant.ONE;
+    }
+    if (Objects.equals(methodName, CommonConstant.METHOD_HASH_CODE)) {
+      return method.getParameterCount() == CommonConstant.ZERO;
+    }
+    if (Objects.equals(methodName, CommonConstant.METHOD_TO_STRING)) {
+      return method.getParameterCount() == CommonConstant.ZERO;
+    }
+    return false;
+  }
+
+  /**
+   * Checks whether method name matches a standard Java {@link Object} method in O(1) time.
    *
    * @param methodName method name
    * @return {@code true} if {@code toString}, {@code hashCode}, or {@code equals}

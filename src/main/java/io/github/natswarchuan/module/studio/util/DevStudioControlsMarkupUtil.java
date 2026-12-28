@@ -44,7 +44,9 @@ public final class DevStudioControlsMarkupUtil {
     sb.append(DevStudioHtmlMarkupConstant.INPUT_JWT_OPEN).append(esc(phJwt))
         .append(DevStudioHtmlMarkupConstant.ATTR_ARIA_LABEL_CLOSE).append(DevStudioHtmlMarkupConstant.ATTR_ARIA_LABEL_OPEN)
         .append(esc(ariaJwt)).append(DevStudioHtmlMarkupConstant.INPUT_JWT_CLOSE);
-    sb.append(CommonConstant.STR_SPAN_ID_JWT_STATUS_BADGE_STYLE_FONT).append(CommonConstant.STR_DIV_2);
+    sb.append(CommonConstant.STR_SPAN_ID_JWT_STATUS_BADGE_STYLE_FONT)
+        .append(DevStudioHtmlMarkupConstant.COPY_TOAST_SPAN)
+        .append(CommonConstant.STR_DIV_2);
   }
 
   /** Appends HTTP method selector, URL box, Execute button, request body area, and output panel. */

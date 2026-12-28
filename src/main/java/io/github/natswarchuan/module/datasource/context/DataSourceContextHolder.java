@@ -11,8 +11,13 @@ import java.util.Objects;
  * <p>Enables transparent primary/replica datasource selection across service,
  * repository, and dynamic controller proxy boundaries.
  *
+ * <p><strong>Virtual-Thread Note:</strong> Backed by a {@link ThreadLocal}. Child virtual threads
+ * or async tasks spawned directly outside {@code VirtualThreadTaskDecoratorHelper} do not inherit
+ * the routing key automatically; wrap async delegates with {@code VirtualThreadTaskDecoratorHelper}
+ * to propagate and clear keys safely without leakage.
+ *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.6
  * @since 2026-11-07
  */
 public final class DataSourceContextHolder {

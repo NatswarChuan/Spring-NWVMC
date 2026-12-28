@@ -29,6 +29,10 @@ public final class AutoBodyValidationUtil {
   /**
    * Executes Spring Validator reflectively and throws {@code MethodArgumentNotValidException}.
    *
+   * <p><strong>Note:</strong> Direct collection payloads (e.g., {@code List<T>}) are not validated
+   * element-by-element by {@code BeanPropertyBindingResult}; wrap batch items inside a request DTO
+   * annotated with {@code @Valid List<T>} for automatic Jakarta element validation.
+   *
    * @param validator host Spring validator instance
    * @param parameter target method parameter
    * @param targetObject deserialized payload object

@@ -130,7 +130,7 @@ public final class StorageProviderResolverHelper {
     if (Objects.isNull(rawProvider)) {
       return null;
     }
-    final String trimmed = rawProvider.trim().toUpperCase();
+    final String trimmed = rawProvider.trim().toUpperCase(java.util.Locale.ROOT);
     if (trimmed.isEmpty()) {
       return null;
     }

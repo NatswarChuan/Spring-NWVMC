@@ -79,10 +79,7 @@ public final class DynamicJpaWorkflowHelper {
       final UUID id,
       final String targetState) {
     assertNonNullEntityId(id);
-    final E existing = jpaExecutionHelper.findByIdWithEagerRelations(entityClass, id)
-        .orElseThrow(
-            () -> new ResourceNotFoundException(entityClass.getSimpleName(), id.toString())
-        );
+    final E existing = loadEntityWithWriteLock(entityClass, id);
     final Field stateField = findStateMachineField(entityClass);
     final StateMachine stateMachine = stateField.getAnnotation(StateMachine.class);
     final String currentState = businessRuleEngineHelper.readFieldAsString(stateField, existing);
@@ -96,16 +93,15 @@ public final class DynamicJpaWorkflowHelper {
           currentState + EnterpriseOperationConstant.COLON_SEPARATOR + targetState
       );
     }
+    businessRuleEngineHelper.verifyHumanPolicyStateTransition(
+        io.github.natswarchuan.core.dto.EntityRuleCheckContextDto.builder()
+            .field(stateField).source(existing).oldState(currentState).newState(targetState).build());
     businessRuleEngineHelper.writeFieldValue(stateField, existing, targetState);
     final E saved = triggerBeforeUpdateAndMerge(existing);
     if (Objects.nonNull(eventPublisherHelper)) {
       eventPublisherHelper.publishStateChanged(
           io.github.natswarchuan.module.event.dto.StateChangeEventContextDto.<E>builder()
-              .entity(saved)
-              .entityClass(entityClass)
-              .fromState(currentState)
-              .toState(targetState)
-              .build());
+              .entity(saved).entityClass(entityClass).fromState(currentState).toState(targetState).build());
     }
     return saved;
   }
@@ -168,16 +164,26 @@ public final class DynamicJpaWorkflowHelper {
 
   /** Executes declarative business action configured via {@link BusinessAction}. */
   public <E, A> E executeDeclarativeBusinessAction(
-      final Class<E> entityClass,
-      final Method method,
-      final A[] args) {
+      final Class<E> entityClass, final Method method, final A[] args) {
     final BusinessAction action = method.getAnnotation(BusinessAction.class);
-    final UUID id = (UUID) args[CommonConstant.ZERO];
+    final UUID id = EntityNumericWorkflowUtil.extractActionEntityId(args);
     final E existing = loadEntityWithWriteLock(entityClass, id);
+    final String priorState =
+        EntityNumericWorkflowUtil.readOptionalActionState(entityClass, existing, action);
     applyDeclarativeNumericAdjustment(existing, action, args);
     applyDeclarativeStateUpdate(entityClass, existing, action);
     EntityNumericWorkflowUtil.invokeDeclarativeEntityMethod(existing, action);
-    return triggerBeforeUpdateAndMerge(existing);
+    final E saved = triggerBeforeUpdateAndMerge(existing);
+    EntityNumericWorkflowUtil.publishActionStateChangeIfNeeded(
+        eventPublisherHelper,
+        io.github.natswarchuan.module.event.dto.StateChangeEventContextDto.<E>builder()
+            .entity(saved)
+            .entityClass(entityClass)
+            .fromState(priorState)
+            .toState(action.targetStateValue())
+            .build(),
+        action);
+    return saved;
   }
 
   /**
@@ -261,6 +267,9 @@ public final class DynamicJpaWorkflowHelper {
     if (!Objects.equals(currentState, targetState)) {
       EntityStateMachineUtil.verifyStateMachineAnnotationTransition(
           stateField, currentState, targetState);
+      businessRuleEngineHelper.verifyHumanPolicyStateTransition(
+          io.github.natswarchuan.core.dto.EntityRuleCheckContextDto.builder()
+              .field(stateField).source(existing).oldState(currentState).newState(targetState).build());
     }
     businessRuleEngineHelper.writeFieldValue(stateField, existing, targetState);
   }

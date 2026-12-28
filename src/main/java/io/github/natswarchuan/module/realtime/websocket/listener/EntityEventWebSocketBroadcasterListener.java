@@ -77,11 +77,7 @@ public class EntityEventWebSocketBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final Class<?> entityClass = event.getEntityClass();
-    final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityClass, event.getEventType(), sanitizedPayload)
-    );
+    broadcastWithCapturedTenant(event.getEntityClass(), event.getEventType(), event.getEntity());
   }
 
   /**
@@ -93,11 +89,7 @@ public class EntityEventWebSocketBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final Class<?> entityClass = event.getEntityClass();
-    final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityClass, event.getEventType(), sanitizedPayload)
-    );
+    broadcastWithCapturedTenant(event.getEntityClass(), event.getEventType(), event.getEntity());
   }
 
   /**
@@ -109,11 +101,7 @@ public class EntityEventWebSocketBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final Class<?> entityClass = event.getEntityClass();
-    final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(entityClass, event.getEventType(), sanitizedPayload)
-    );
+    broadcastWithCapturedTenant(event.getEntityClass(), event.getEventType(), event.getEntity());
   }
 
   /**
@@ -125,11 +113,55 @@ public class EntityEventWebSocketBroadcasterListener {
     if (Objects.isNull(event)) {
       return;
     }
-    final Class<?> entityClass = event.getEntityClass();
-    final Object sanitizedPayload = maskBroadcastPayload(event.getEntity());
-    TransactionRuntimeBridge.executeAfterCommit(() ->
-        broadcasterHelper.broadcastEntityEvent(
-            entityClass, CommonConstant.STR_STATE_CHANGED, sanitizedPayload)
-    );
+    broadcastWithCapturedTenant(
+        event.getEntityClass(), CommonConstant.STR_STATE_CHANGED, event.getEntity());
+  }
+
+  /** Captures active tenant before {@code executeAfterCommit} and restores it during async send. */
+  public void broadcastWithCapturedTenant(
+      final Class<?> entityClass, final String eventType, final Object rawPayload) {
+    final String activeTenant =
+        io.github.natswarchuan.module.realtime.util.SseEmitterReflectionUtil.captureActiveTenantId();
+    final Object sanitizedPayload = maskBroadcastPayload(rawPayload);
+    TransactionRuntimeBridge.executeAfterCommit(
+        () ->
+            invokeWithTenantContext(
+                activeTenant,
+                io.github.natswarchuan.module.realtime.dto.SseTenantBroadcastDto.builder()
+                    .entityName(eventType)
+                    .data(sanitizedPayload)
+                    .build(),
+                entityClass));
+  }
+
+  /** Temporarily binds captured tenant on the after-commit callback thread during WS dispatch. */
+  public void invokeWithTenantContext(
+      final String activeTenant,
+      final io.github.natswarchuan.module.realtime.dto.SseTenantBroadcastDto packet,
+      final Class<?> entityClass) {
+    final boolean wasBound =
+        io.github.natswarchuan.module.security.context.TenantContextHolder.isTenantBound();
+    String previous = null;
+    if (wasBound) {
+      previous = io.github.natswarchuan.module.security.context.TenantContextHolder.getTenantId();
+    }
+    try {
+      if (Objects.nonNull(activeTenant)) {
+        io.github.natswarchuan.module.security.context.TenantContextHolder.setTenantId(activeTenant);
+      }
+      broadcasterHelper.broadcastEntityEvent(
+          entityClass, packet.getEntityName(), packet.getData());
+    } finally {
+      restoreTenantContext(wasBound, previous);
+    }
+  }
+
+  /** Restores or clears {@code TenantContextHolder} without ternary syntax. */
+  public void restoreTenantContext(final boolean wasBound, final String previous) {
+    if (wasBound) {
+      io.github.natswarchuan.module.security.context.TenantContextHolder.setTenantId(previous);
+      return;
+    }
+    io.github.natswarchuan.module.security.context.TenantContextHolder.clear();
   }
 }

@@ -217,7 +217,7 @@ public final class CustomSqlResultMappingUtil {
     for (final Map.Entry<String, Object> entry : rawMap.entrySet()) {
       final String camelKey = toCamelCase(entry.getKey());
       normalized.put(camelKey, entry.getValue());
-      normalized.put(entry.getKey().toLowerCase(), entry.getValue());
+      normalized.put(entry.getKey().toLowerCase(java.util.Locale.ROOT), entry.getValue());
     }
     return normalized;
   }
@@ -237,7 +237,7 @@ public final class CustomSqlResultMappingUtil {
     }
     final StringBuilder sb = new StringBuilder();
     boolean nextUpper = false;
-    final String lower = text.toLowerCase();
+    final String lower = text.toLowerCase(java.util.Locale.ROOT);
     for (int i = CommonConstant.ZERO; i < lower.length(); i = i + CommonConstant.ONE) {
       final char c = lower.charAt(i);
       if (isWordSeparatorChar(c)) {

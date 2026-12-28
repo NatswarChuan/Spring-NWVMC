@@ -107,7 +107,12 @@ public class FileStorageController {
     try {
       final long size = requestHelper.extractFileSize(file);
       FileStorageControllerGuardUtil.assertPreUploadSizeWithinLimit(this.frameworkProperties, size);
-      final FileUploadRequestDto requestDto = requestHelper.buildUploadRequest(file, size, folder);
+      io.github.natswarchuan.config.properties.FileStorageProperties storageProps = null;
+      if (Objects.nonNull(this.frameworkProperties)) {
+        storageProps = this.frameworkProperties.getStorage();
+      }
+      final FileUploadRequestDto requestDto =
+          requestHelper.buildUploadRequest(file, folder, storageProps);
       final FileUploadResultDto result = storageService.uploadFile(requestDto);
       requestHelper.markCreatedStatusIfBound();
       return ApiResponse.success(result);

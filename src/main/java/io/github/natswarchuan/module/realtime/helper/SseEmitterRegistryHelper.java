@@ -13,10 +13,13 @@ import io.github.natswarchuan.module.realtime.dto.SseEmitterRegistrationDto;
 import io.github.natswarchuan.module.realtime.dto.SseTenantBroadcastDto;
 import io.github.natswarchuan.module.realtime.util.SseChannelRegistryUtil;
 import io.github.natswarchuan.module.realtime.util.SseEmitterReflectionUtil;
+import io.github.natswarchuan.module.realtime.util.SseHeartbeatSweeperUtil;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -34,6 +37,7 @@ public final class SseEmitterRegistryHelper {
 
   private final ConcurrentHashMap<String, CopyOnWriteArrayList<Object>> emitterMap =
       new ConcurrentHashMap<>();
+  private final AtomicReference<ScheduledExecutorService> sweeperRef = new AtomicReference<>();
   private final ControllerToApiProperties frameworkProperties;
   private final DynamicEntityMetricsHelper metricsHelper;
 
@@ -114,13 +118,12 @@ public final class SseEmitterRegistryHelper {
     return heartbeat * EventConstant.DEFAULT_SSE_TIMEOUT_MULTIPLIER * RateLimitConstant.MILLIS_PER_SECOND;
   }
 
-  /**
-   * Registers a new SSE connection for target entity type reflectively.
-   *
-   * @param <T> emitter type
-   * @param entityName name entity class
-   * @return initialized SseEmitter instance or null if disabled or runtime unavailable
-   */
+  /** Sweeps half-open SSE peers across active channels via {@code SseHeartbeatSweeperUtil}. */
+  public void sweepHalfOpenConnections() {
+    SseHeartbeatSweeperUtil.sweepAllChannels(emitterMap, this);
+  }
+
+  /** Registers a new SSE connection for target entity type reflectively. */
   @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
   public <T> T createEmitter(final String entityName) {
     final String channelKey =
@@ -131,6 +134,9 @@ public final class SseEmitterRegistryHelper {
       log.debug(LogConstant.FINISH_ENTITY_OPERATION, CommonConstant.OP_SSE_CREATE, channelKey);
       return null;
     }
+    SseHeartbeatSweeperUtil.assertGlobalCapacityAvailable(
+        computeTotalActiveCount(), resolveRealtimeProperties());
+    SseHeartbeatSweeperUtil.ensureWeakSweeperStarted(sweeperRef, this, resolveRealtimeProperties());
     final Object emitter = instantiateSseEmitter();
     if (Objects.isNull(emitter)) {
       return null;

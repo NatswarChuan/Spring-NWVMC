@@ -44,9 +44,14 @@ public final class InMemoryAuditTrailStoreProvider implements AuditTrailStorePro
       return;
     }
     final String key = buildCompositeKey(record.getEntityType(), record.getEntityId());
-    final Deque<EntityAuditRecordDto> bucket =
-        recordsByEntity.computeIfAbsent(key, ignored -> new ConcurrentLinkedDeque<>());
-    bucket.addLast(record);
+    recordsByEntity.compute(
+        key,
+        (ignored, existing) -> {
+          final Deque<EntityAuditRecordDto> target =
+              Objects.requireNonNullElseGet(existing, ConcurrentLinkedDeque::new);
+          target.addLast(record);
+          return target;
+        });
     insertionOrderKeys.addLast(key);
     if (totalCount.incrementAndGet() > TimeTravelConstant.MAX_IN_MEMORY_AUDIT_ENTRIES) {
       evictOldestRecord();
@@ -70,19 +75,23 @@ public final class InMemoryAuditTrailStoreProvider implements AuditTrailStorePro
     return Collections.unmodifiableList(new ArrayList<>(bucket));
   }
 
-  /** Evicts the globally oldest audit entry to preserve bounded heap usage. */
+  /** Evicts the globally oldest audit entry and prunes empty entity buckets atomically. */
   public void evictOldestRecord() {
     final String oldestKey = insertionOrderKeys.pollFirst();
     if (Objects.isNull(oldestKey)) {
       return;
     }
-    final Deque<EntityAuditRecordDto> bucket = recordsByEntity.get(oldestKey);
-    if (Objects.isNull(bucket)) {
-      return;
-    }
-    if (Objects.nonNull(bucket.pollFirst())) {
-      totalCount.decrementAndGet();
-    }
+    recordsByEntity.computeIfPresent(
+        oldestKey,
+        (ignored, bucket) -> {
+          if (Objects.nonNull(bucket.pollFirst())) {
+            totalCount.decrementAndGet();
+          }
+          if (bucket.isEmpty()) {
+            return null;
+          }
+          return bucket;
+        });
   }
 
   /** Builds a deterministic entity-and-id lookup key. */

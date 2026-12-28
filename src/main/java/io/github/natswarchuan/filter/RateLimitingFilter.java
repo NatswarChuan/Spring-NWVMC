@@ -21,21 +21,20 @@ import io.github.natswarchuan.core.annotation.OrderPriority;
 import io.github.natswarchuan.core.bridge.DynamicServletFilterBridge;
 import io.github.natswarchuan.core.bridge.handler.HttpFilterHandler;
 import io.github.natswarchuan.core.util.HttpRateLimitIdentityUtil;
+import io.github.natswarchuan.core.util.RateLimitPartitionUtil;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import lombok.extern.slf4j.Slf4j;
 
 /**
  * Pure Java rate limiting filter protecting endpoints from brute-force and DoS traffic spikes.
  *
- * <p>Executes after Spring Security ({@code -90}) with isolated auth/general buckets, canonical URI
- * normalization, MDC trace propagation, and 20-locale UTF-8 HTTP 429 responses.
- *
  * @author NatswarChuan
- * @version 0.1.5
+ * @version 0.1.6
  * @since 2026-11-02
  */
 @Slf4j
@@ -47,6 +46,8 @@ public final class RateLimitingFilter implements HttpFilterHandler {
   private final MessageHelper messageHelper;
   private final boolean trustForwardedHeaders;
   private final RateLimitPolicyProperties policy;
+  private final AtomicInteger trustedProxyHopsRef =
+      new AtomicInteger(SecurityConstant.DEFAULT_TRUSTED_PROXY_HOPS);
   private final AtomicReference<Clock> clockReference = new AtomicReference<>(Clock.systemUTC());
   private final Cache<String, RateLimitCounterDto> requestCounters;
 
@@ -55,7 +56,7 @@ public final class RateLimitingFilter implements HttpFilterHandler {
     this(objectMapper, new MessageHelper(), false, new RateLimitPolicyProperties());
   }
 
-  /** Spring Boot constructor binding policy and localization helper. */
+  /** Spring Boot constructor binding policy, proxy hops, and localization helper. */
   public RateLimitingFilter(
       final ObjectMapper objectMapper,
       final ControllerToApiProperties frameworkProperties,
@@ -65,6 +66,7 @@ public final class RateLimitingFilter implements HttpFilterHandler {
         messageHelper,
         resolveTrustFlag(frameworkProperties),
         resolveRateLimitPolicy(frameworkProperties));
+    this.trustedProxyHopsRef.set(RateLimitPartitionUtil.resolveTrustedProxyHops(frameworkProperties));
   }
 
   /** Backward-compatible constructor resolving properties without explicit {@link MessageHelper}. */
@@ -74,12 +76,11 @@ public final class RateLimitingFilter implements HttpFilterHandler {
   }
 
   /** Explicit constructor configuring forwarded-header trust directly. */
-  public RateLimitingFilter(
-      final ObjectMapper objectMapper, final boolean trustForwardedHeaders) {
+  public RateLimitingFilter(final ObjectMapper objectMapper, final boolean trustForwardedHeaders) {
     this(objectMapper, new MessageHelper(), trustForwardedHeaders, new RateLimitPolicyProperties());
   }
 
-  /** Full internal constructor initializing bounded Caffeine counter storage. */
+  /** Full constructor initializing bounded Caffeine counter storage. */
   public RateLimitingFilter(
       final ObjectMapper objectMapper, final MessageHelper messageHelper,
       final boolean trustForwardedHeaders, final RateLimitPolicyProperties policy) {
@@ -133,27 +134,29 @@ public final class RateLimitingFilter implements HttpFilterHandler {
 
   /** Creates an isolated filter instance pinned to a deterministic clock source. */
   public RateLimitingFilter withClock(final Clock customClock) {
-    final RateLimitingFilter configuredFilter =
+    final RateLimitingFilter configured =
         new RateLimitingFilter(objectMapper, messageHelper, trustForwardedHeaders, policy);
+    configured.trustedProxyHopsRef.set(this.trustedProxyHopsRef.get());
     if (Objects.nonNull(customClock)) {
-      configuredFilter.clockReference.set(customClock);
+      configured.clockReference.set(customClock);
     }
-    return configuredFilter;
+    return configured;
   }
-
   /** Creates a filter instance with explicit forwarded-header trust configuration. */
   public RateLimitingFilter withTrustForwardedHeaders(final boolean trust) {
-    final RateLimitingFilter configuredFilter =
-        new RateLimitingFilter(objectMapper, messageHelper, trust, policy);
-    configuredFilter.clockReference.set(this.clockReference.get());
-    return configuredFilter;
+    return withTrustForwardedHeaders(trust, this.trustedProxyHopsRef.get());
   }
-
+  /** Creates a filter instance with explicit forwarded-header trust and proxy-hop count. */
+  public RateLimitingFilter withTrustForwardedHeaders(final boolean trust, final int hops) {
+    final RateLimitingFilter configured =
+        new RateLimitingFilter(objectMapper, messageHelper, trust, policy);
+    configured.clockReference.set(this.clockReference.get());
+    configured.trustedProxyHopsRef.set(hops);
+    return configured;
+  }
   @Override
   public void doFilterInternal(
-      final DynamicHttpRequest request,
-      final DynamicHttpResponse response,
-      final DynamicFilterChain filterChain)
+      final DynamicHttpRequest request, final DynamicHttpResponse response, final DynamicFilterChain filterChain)
       throws Exception {
     if (!this.policy.isEnabled()) {
       filterChain.doFilter(request, response);
@@ -178,10 +181,10 @@ public final class RateLimitingFilter implements HttpFilterHandler {
   /** Universal adapter method compatible with native servlet requests (jakarta or javax). */
   public void doFilterInternal(
       final Object request, final Object response, final Object filterChain) throws Exception {
-    final DynamicHttpRequest req = DynamicServletFilterBridge.wrapRequest(request);
-    final DynamicHttpResponse resp = DynamicServletFilterBridge.wrapResponse(response);
-    final DynamicFilterChain chain = DynamicServletFilterBridge.wrapChain(filterChain);
-    doFilterInternal(req, resp, chain);
+    doFilterInternal(
+        DynamicServletFilterBridge.wrapRequest(request),
+        DynamicServletFilterBridge.wrapResponse(response),
+        DynamicServletFilterBridge.wrapChain(filterChain));
   }
 
   /** Returns normalized request URI path or empty string when request/URI is null. */
@@ -234,8 +237,7 @@ public final class RateLimitingFilter implements HttpFilterHandler {
 
   /** Checks rate limiting with isolated auth vs general bucket prefixing. */
   public boolean checkRateLimit(final String clientIp, final boolean isAuthEndpoint) {
-    final String prefix = resolveBucketPrefix(isAuthEndpoint);
-    return checkBucketWithinLimit(prefix + clientIp, resolveMaxAllowed(isAuthEndpoint));
+    return checkBucketWithinLimit(resolveBucketPrefix(isAuthEndpoint) + clientIp, resolveMaxAllowed(isAuthEndpoint));
   }
 
   /** Returns bucket key prefix isolating auth and general counters. */
@@ -257,7 +259,8 @@ public final class RateLimitingFilter implements HttpFilterHandler {
 
   /** Resolves partition key preferring authenticated principal, then client IP. */
   public String resolveRateLimitPartitionKey(final DynamicHttpRequest request) {
-    return HttpRateLimitIdentityUtil.resolvePartitionKey(request, this.trustForwardedHeaders);
+    return HttpRateLimitIdentityUtil.resolvePartitionKey(
+        request, this.trustForwardedHeaders, this.trustedProxyHopsRef.get());
   }
 
   /** Computes updated rate limit counter. */
@@ -266,9 +269,10 @@ public final class RateLimitingFilter implements HttpFilterHandler {
     return HttpRateLimitIdentityUtil.computeUpdatedCounter(existing, currentSecond);
   }
 
-  /** Extracts client IP safely, honoring {@code X-Forwarded-For} only when trusted. */
+  /** Extracts client IP safely, honoring rightmost trusted hops when enabled. */
   public String extractClientIp(final DynamicHttpRequest request) {
-    return HttpRateLimitIdentityUtil.extractClientIp(request, this.trustForwardedHeaders);
+    return HttpRateLimitIdentityUtil.extractClientIp(
+        request, this.trustForwardedHeaders, this.trustedProxyHopsRef.get());
   }
 
   /** Extracts client IP address from raw servlet request. */
@@ -286,12 +290,7 @@ public final class RateLimitingFilter implements HttpFilterHandler {
       final DynamicHttpRequest request, final DynamicHttpResponse response, final int limit)
       throws Exception {
     RateLimitResponseWriterUtil.writeRateLimitExceededResponse(
-        RuntimeDispatchContextDto.builder()
-            .objectMapper(objectMapper)
-            .messageHelper(messageHelper)
-            .request(request)
-            .response(response)
-            .limit(limit)
-            .build());
+        RuntimeDispatchContextDto.builder().objectMapper(objectMapper).messageHelper(messageHelper)
+            .request(request).response(response).limit(limit).build());
   }
 }

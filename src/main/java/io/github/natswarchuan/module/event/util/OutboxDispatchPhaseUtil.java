@@ -155,4 +155,41 @@ public final class OutboxDispatchPhaseUtil {
     }
     return retryCount;
   }
+
+  /** Marks a {@code FAILED} outbox row {@code SKIPPED} to unblock FIFO ordering without schema changes. */
+  public static boolean skipFailedEvent(final OutboxEvent record) {
+    if (Objects.isNull(record)) {
+      return false;
+    }
+    if (!Objects.equals(EventConstant.OUTBOX_STATUS_FAILED, record.getStatus())) {
+      return false;
+    }
+    record.setStatus(EventConstant.OUTBOX_STATUS_SKIPPED);
+    record.setLockedBy(null);
+    record.setLockedAt(null);
+    record.setNextRetryAt(null);
+    return true;
+  }
+
+  /** Requeues a {@code FAILED} or {@code SKIPPED} outbox row back to {@code PENDING} with reset retries. */
+  public static boolean requeueFailedEvent(final OutboxEvent record) {
+    if (Objects.isNull(record)) {
+      return false;
+    }
+    final boolean isFailed = Objects.equals(EventConstant.OUTBOX_STATUS_FAILED, record.getStatus());
+    final boolean isSkipped =
+        Objects.equals(EventConstant.OUTBOX_STATUS_SKIPPED, record.getStatus());
+    if (!isFailed) {
+      if (!isSkipped) {
+        return false;
+      }
+    }
+    record.setStatus(EventConstant.OUTBOX_STATUS_PENDING);
+    record.setRetryCount(CommonConstant.ZERO);
+    record.setLockedBy(null);
+    record.setLockedAt(null);
+    record.setNextRetryAt(null);
+    record.setErrorMessage(null);
+    return true;
+  }
 }

@@ -71,10 +71,16 @@ public class SecurityPolicyProperties {
   private boolean requireAuthenticatedApiPaths = false;
 
   /**
-   * When {@code true}, trusts the first hop in {@code X-Forwarded-For} headers for client IP
-   * resolution (enable only behind trusted reverse proxies / load balancers).
+   * When {@code true}, resolves client IP from the rightmost {@code trustedProxyHops} entry in
+   * {@code X-Forwarded-For} (enable only behind trusted reverse proxies / load balancers).
    */
   private boolean trustForwardedHeaders = false;
+
+  /**
+   * Exact number of trusted reverse proxies appending to {@code X-Forwarded-For} from the right
+   * (e.g. {@code 1} for a single ALB/Nginx; {@code 2} for Cloudflare -> ALB). Must be {@code >= 1}.
+   */
+  private int trustedProxyHops = SecurityConstant.DEFAULT_TRUSTED_PROXY_HOPS;
 
   /**
    * Maximum grace window (seconds) after TTL expiration where last-known-good DB RBAC snapshots

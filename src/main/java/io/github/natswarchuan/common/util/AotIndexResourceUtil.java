@@ -37,11 +37,23 @@ public final class AotIndexResourceUtil {
    * @return discovered class names list (empty if manifest or entry is absent)
    */
   public static List<String> lookupIndexedClassNames(final String basePackage) {
+    return lookupIndexedClassNames(basePackage, Thread.currentThread().getContextClassLoader());
+  }
+
+  /**
+   * Looks up pre-indexed class names using an explicit {@link ClassLoader}.
+   *
+   * @param basePackage package prefix to resolve
+   * @param classLoader class loader used to read the index resource
+   * @return discovered class names list (empty if manifest or entry is absent)
+   */
+  public static List<String> lookupIndexedClassNames(
+      final String basePackage, final ClassLoader classLoader) {
     final List<String> result = new ArrayList<>();
     if (Objects.isNull(basePackage)) {
       return result;
     }
-    final Properties props = loadIndexProperties();
+    final Properties props = loadIndexProperties(classLoader);
     if (props.isEmpty()) {
       return result;
     }
@@ -93,12 +105,21 @@ public final class AotIndexResourceUtil {
    * @return loaded {@link Properties} (empty when unavailable)
    */
   public static Properties loadIndexProperties() {
+    return loadIndexProperties(Thread.currentThread().getContextClassLoader());
+  }
+
+  /**
+   * Loads {@code META-INF/nwvmc-aot-index.properties} from an explicit {@link ClassLoader}.
+   *
+   * @param classLoader class loader to search
+   * @return loaded {@link Properties} (empty when unavailable)
+   */
+  public static Properties loadIndexProperties(final ClassLoader classLoader) {
     final Properties props = new Properties();
-    final ClassLoader cl = Thread.currentThread().getContextClassLoader();
-    if (Objects.isNull(cl)) {
+    if (Objects.isNull(classLoader)) {
       return props;
     }
-    try (final InputStream in = cl.getResourceAsStream(AotConstant.RESOURCE_AOT_INDEX)) {
+    try (final InputStream in = classLoader.getResourceAsStream(AotConstant.RESOURCE_AOT_INDEX)) {
       if (Objects.nonNull(in)) {
         props.load(in);
       }

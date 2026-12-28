@@ -86,8 +86,8 @@ public class RateLimitingFilterTest {
   }
 
   @Test
-  @DisplayName("extractClientIp: ignores X-Forwarded-For by default and honors it when trusted")
-  public void extractClientIp_WithXForwardedFor_ReturnsFirstIp() {
+  @DisplayName("extractClientIp: ignores X-Forwarded-For by default and selects rightmost trusted hops")
+  public void extractClientIp_WithXForwardedFor_ReturnsRightmostTrustedHop() {
     final MockHttpServletRequest request = new MockHttpServletRequest();
     request.setRemoteAddr(TestConstant.DEFAULT_REMOTE_IP);
     request.addHeader(
@@ -96,8 +96,10 @@ public class RateLimitingFilterTest {
     );
 
     assertThat(rateLimitingFilter.extractClientIp(request)).isEqualTo(TestConstant.DEFAULT_REMOTE_IP);
-    final RateLimitingFilter trustedFilter = rateLimitingFilter.withTrustForwardedHeaders(true);
-    assertThat(trustedFilter.extractClientIp(request)).isEqualTo(TestConstant.SAMPLE_CLIENT_IP);
+    final RateLimitingFilter oneHopFilter = rateLimitingFilter.withTrustForwardedHeaders(true);
+    assertThat(oneHopFilter.extractClientIp(request)).isEqualTo("10.0.0.1");
+    final RateLimitingFilter twoHopFilter = rateLimitingFilter.withTrustForwardedHeaders(true, 2);
+    assertThat(twoHopFilter.extractClientIp(request)).isEqualTo(TestConstant.SAMPLE_CLIENT_IP);
   }
 
   @Test

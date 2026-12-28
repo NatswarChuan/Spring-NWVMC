@@ -27,6 +27,23 @@ public final class ReflectionBridgeConstant {
   /** Default HTTP client connection timeout in seconds. */
   public static final long DEFAULT_CONNECT_TIMEOUT_SECONDS = 10L;
 
+  /** Default per-request HTTP read/response timeout in seconds. */
+  public static final long DEFAULT_REQUEST_TIMEOUT_SECONDS = 15L;
+
+  /** Maximum HTTP response body size retained in memory by RestClientHelper (5 MiB). */
+  public static final int DEFAULT_MAX_RESPONSE_BODY_BYTES = 5 * 1024 * 1024;
+
+  /** Buffer chunk size used when bounding RestClientHelper response streams. */
+  public static final int RESPONSE_STREAM_BUFFER_BYTES = 8192;
+
+  /** Warning emitted when an HTTP response exceeds the configured body byte cap. */
+  public static final String LOG_HTTP_BODY_TOO_LARGE =
+      "HTTP response body exceeded max byte limit ({}) for URI {}";
+
+  /** Warning emitted when an HTTP call is interrupted. */
+  public static final String LOG_HTTP_INTERRUPTED =
+      "HTTP request interrupted for URI {}: {}";
+
   /** Exclusive upper bound for HTTP 2xx success status codes (300). */
   public static final int HTTP_STATUS_REDIRECT_START = 300;
 

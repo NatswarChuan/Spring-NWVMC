@@ -109,16 +109,13 @@ public final class DynamicJpaExecutionHelper {
     return response;
   }
 
-  /**
-   * Fetches entity records matching dynamic filter criteria, honoring join-skip hints and
-   * unpaged fetch safety ceilings.
-   *
-   * @param <E> the entity type
-   * @param entityClass the entity class
-   * @param queryRequest the dynamic query request
-   * @param applyPagination flag indicating whether to apply pagination limits
-   * @return the list of matching entity records
-   */
+  /** Flushes pending state and clears the persistence context between keyset export pages. */
+  public void clearPersistenceContext() {
+    entityManager.flush();
+    entityManager.clear();
+  }
+
+  /** Fetches entity records matching dynamic filter criteria with two-step joined pagination. */
   public <E> List<E> fetchMatchingRecords(
       final Class<E> entityClass, final DynamicQueryRequestDto queryRequest, final boolean applyPagination) {
     final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
@@ -129,31 +126,43 @@ public final class DynamicJpaExecutionHelper {
     }
     final List<Predicate> predicates = predicateBuilderHelper.buildAllPredicates(cb, root, queryRequest);
     final Order order = predicateBuilderHelper.buildSortOrder(cb, root, queryRequest);
+    if (io.github.natswarchuan.core.util.CriteriaJoinedPaginationUtil.isOffsetBoundedRequest(
+        applyPagination, queryRequest)) {
+      if (io.github.natswarchuan.core.util.CriteriaJoinedPaginationUtil.hasAnyJoinOrFetch(root)) {
+        return executeTwoStepJoinedPage(entityClass, queryRequest, order);
+      }
+    }
     CriteriaQueryDeterministicOrderUtil.applyDistinctIfJoined(cq, root);
     cq.select(root).where(predicates.toArray(new Predicate[CommonConstant.ZERO])).orderBy(
         CriteriaQueryDeterministicOrderUtil.buildOrderListWithIdTieBreaker(
             CriteriaOpContextDto.builder()
-                .criteriaBuilder(cb)
-                .root(root)
-                .queryRequest(queryRequest)
-                .primaryOrder(order)
-                .build()));
+                .criteriaBuilder(cb).root(root).queryRequest(queryRequest).primaryOrder(order).build()));
     final TypedQuery<E> typedQuery = entityManager.createQuery(cq);
     applyResultBounds(typedQuery, queryRequest, applyPagination);
     return new ArrayList<>(new LinkedHashSet<>(typedQuery.getResultList()));
   }
 
+  /** Runs Step-1 distinct ID+sort tuple pagination then Step-2 hydration restoring row order. */
+  public <E> List<E> executeTwoStepJoinedPage(
+      final Class<E> entityClass, final DynamicQueryRequestDto queryRequest, final Order ignoredOrder) {
+    return io.github.natswarchuan.core.util.CriteriaJoinedPaginationUtil.executeTwoStepJoinedPage(
+        entityManager,
+        predicateBuilderHelper,
+        io.github.natswarchuan.core.dto.EntityRuleCheckContextDto.builder()
+            .entityClass(entityClass).source(queryRequest).build());
+  }
+
+  /** Applies overflow-safe offset/limit bounds onto a Step-1 ID tuple query. */
+  public void applyTupleResultBounds(
+      final TypedQuery<jakarta.persistence.Tuple> tupleQuery,
+      final DynamicQueryRequestDto queryRequest) {
+    io.github.natswarchuan.core.util.CriteriaJoinedPaginationUtil.applyTupleResultBounds(
+        tupleQuery, queryRequest);
+  }
+
   /** Validates that keyset pagination uses only cursor-ordered {@code id} sorting. */
   public void validateKeysetSortField(final String sortField) {
-    if (Objects.isNull(sortField)) {
-      return;
-    }
-    if (sortField.isBlank()) {
-      return;
-    }
-    if (!CommonConstant.FIELD_ID.equalsIgnoreCase(sortField)) {
-      throw new InvalidParameterException(ApiEndpointConstant.PARAM_SORT, sortField);
-    }
+    io.github.natswarchuan.core.util.CriteriaJoinedPaginationUtil.assertKeysetSortIsId(sortField);
   }
 
   /**

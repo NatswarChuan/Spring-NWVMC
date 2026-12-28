@@ -46,8 +46,12 @@ public final class NwvmcBeanFactoryAotProcessor implements BeanFactoryInitializa
     if (Objects.isNull(beanFactory)) {
       return null;
     }
+    if (!isFrameworkEnabledInEnvironment(beanFactory)) {
+      return null;
+    }
     final Set<String> basePackages = collectHostPackages(beanFactory);
-    final Map<String, Set<String>> packageIndex = buildDiscoveryIndex(basePackages);
+    final ClassLoader beanLoader = beanFactory.getBeanClassLoader();
+    final Map<String, Set<String>> packageIndex = buildDiscoveryIndex(basePackages, beanLoader);
     final String indexContent = AotIndexResourceUtil.formatIndexContent(packageIndex);
     final int packageCount = packageIndex.size();
     return (generationContext, beanFactoryInitializationCode) -> {
@@ -55,6 +59,30 @@ public final class NwvmcBeanFactoryAotProcessor implements BeanFactoryInitializa
       AotRuntimeHintsUtil.registerHintsFromContext(generationContext, basePackages);
       log.info(AotConstant.LOG_AOT_INDEX_WRITTEN, AotConstant.RESOURCE_AOT_INDEX, packageCount);
     };
+  }
+
+  /** Reflectively checks {@code app.framework.enabled} without adding Spring imports. */
+  public boolean isFrameworkEnabledInEnvironment(
+      final ConfigurableListableBeanFactory beanFactory) {
+    try {
+      final Object env = beanFactory.getBean(BridgeConstant.BEAN_ENVIRONMENT);
+      final Method getProperty =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              env.getClass(), BridgeConstant.METHOD_GET_PROPERTY, String.class, Class.class, Object.class);
+      if (Objects.isNull(getProperty)) {
+        return true;
+      }
+      final Object value =
+          getProperty.invoke(
+              env, CommonConstant.CONFIG_PROP_FRAMEWORK_ENABLED, Boolean.class, Boolean.TRUE);
+      return !Boolean.FALSE.equals(value);
+    } catch (final Exception ex) {
+      log.debug(
+          AotConstant.LOG_AOT_INDEX_IO_ERROR,
+          CommonConstant.CONFIG_PROP_FRAMEWORK_ENABLED,
+          ex.getMessage());
+      return true;
+    }
   }
 
   /**
@@ -179,23 +207,17 @@ public final class NwvmcBeanFactoryAotProcessor implements BeanFactoryInitializa
     }
   }
 
-  /**
-   * Builds a map of base package to discovered controller/entity/JPA class names.
-   *
-   * @param basePackages packages to scan
-   * @return package index map
-   */
+  /** Builds a map of base package to discovered types bypassing stale build-time indexes. */
   public Map<String, Set<String>> buildDiscoveryIndex(final Set<String> basePackages) {
+    return buildDiscoveryIndex(basePackages, Thread.currentThread().getContextClassLoader());
+  }
+
+  /** Builds a fresh package index using {@code classLoader} bypassing pre-existing index files. */
+  public Map<String, Set<String>> buildDiscoveryIndex(
+      final Set<String> basePackages, final ClassLoader classLoader) {
     final Map<String, Set<String>> index = new LinkedHashMap<>();
     for (final String pkg : basePackages) {
-      final Set<String> discovered = new LinkedHashSet<>();
-      addTypes(discovered, pkg, AutoRestController.class);
-      addTypes(discovered, pkg, AutoConfigurationBean.class);
-      addTypes(discovered, pkg, AutoComponent.class);
-      addTypes(discovered, pkg, AutoService.class);
-      addTypes(discovered, pkg, Entity.class);
-      addTypes(discovered, pkg, MappedSuperclass.class);
-      addTypes(discovered, pkg, Embeddable.class);
+      final Set<String> discovered = collectDiscoveredPackageTypes(pkg, classLoader);
       if (!discovered.isEmpty()) {
         index.put(pkg, discovered);
       }
@@ -203,20 +225,36 @@ public final class NwvmcBeanFactoryAotProcessor implements BeanFactoryInitializa
     return index;
   }
 
-  /**
-   * Scans a single package for an annotation and records discovered FQCNs.
-   *
-   * @param target accumulator set
-   * @param pkg base package
-   * @param annotation target annotation type
-   */
+  /** Collects all framework-relevant annotated types for one package bypassing stale indexes. */
+  public Set<String> collectDiscoveredPackageTypes(
+      final String pkg, final ClassLoader classLoader) {
+    final Set<String> discovered = new LinkedHashSet<>();
+    final List<Class<? extends java.lang.annotation.Annotation>> markers =
+        List.of(
+            AutoRestController.class,
+            AutoConfigurationBean.class,
+            AutoComponent.class,
+            AutoService.class,
+            Entity.class,
+            MappedSuperclass.class,
+            Embeddable.class);
+    for (final Class<? extends java.lang.annotation.Annotation> marker : markers) {
+      for (final Class<?> type :
+          PureJavaClasspathScannerUtil.scanPackageBypassingIndex(pkg, marker, classLoader)) {
+        discovered.add(type.getName());
+      }
+    }
+    return discovered;
+  }
+
+  /** Scans a single package for an annotation using the TCCL and records discovered FQCNs. */
   public void addTypes(
       final Set<String> target,
       final String pkg,
       final Class<? extends java.lang.annotation.Annotation> annotation) {
-    final List<Class<?>> types =
-        PureJavaClasspathScannerUtil.scanPackageForAnnotatedTypes(pkg, annotation);
-    for (final Class<?> type : types) {
+    for (final Class<?> type :
+        PureJavaClasspathScannerUtil.scanPackageBypassingIndex(
+            pkg, annotation, Thread.currentThread().getContextClassLoader())) {
       target.add(type.getName());
     }
   }

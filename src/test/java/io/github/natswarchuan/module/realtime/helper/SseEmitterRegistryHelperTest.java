@@ -1,13 +1,22 @@
 package io.github.natswarchuan.module.realtime.helper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
+import io.github.natswarchuan.common.constant.StandardHttpStatus;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
+import io.github.natswarchuan.exception.BaseBusinessException;
 import io.github.natswarchuan.module.metrics.constant.MetricConstant;
 import io.github.natswarchuan.module.metrics.helper.DynamicEntityMetricsHelper;
+import io.github.natswarchuan.module.realtime.util.SseHeartbeatSweeperUtil;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -118,6 +127,41 @@ public class SseEmitterRegistryHelperTest {
     assertThat(alphaEmitter).isNotSameAs(betaEmitter);
     assertThat(sseRegistryHelper.getActiveCount("Order")).isEqualTo(1);
     assertThat(sseRegistryHelper.computeTotalActiveCount()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("createEmitter: throws HTTP 429 when global maxTotalEmitters ceiling is reached")
+  public void createEmitter_GlobalCapExceeded_Throws429() {
+    final ControllerToApiProperties props = new ControllerToApiProperties();
+    props.getRealtime().setMaxTotalEmitters(1);
+    final SseEmitterRegistryHelper capped = new SseEmitterRegistryHelper(props, null);
+
+    final SseEmitter created = capped.createEmitter("Order");
+    assertThat(created).isNotNull();
+    assertThatThrownBy(() -> capped.createEmitter("Customer"))
+        .isInstanceOf(BaseBusinessException.class)
+        .satisfies(
+            ex ->
+                assertThat(((BaseBusinessException) ex).getHttpStatus())
+                    .isEqualTo(StandardHttpStatus.TOO_MANY_REQUESTS));
+  }
+
+  @Test
+  @DisplayName("SseHeartbeatSweeperUtil: lazy start is idempotent and collected owner shuts down executor")
+  public void sweeper_StartsOnceAndShutsDownOnCollectedOwner() {
+    final AtomicReference<ScheduledExecutorService> ref = new AtomicReference<>();
+    final ControllerToApiProperties props = new ControllerToApiProperties();
+    props.getRealtime().setHeartbeatSeconds(10L);
+    SseHeartbeatSweeperUtil.ensureWeakSweeperStarted(ref, sseRegistryHelper, props.getRealtime());
+    final ScheduledExecutorService first = ref.get();
+    assertThat(first).isNotNull();
+    SseHeartbeatSweeperUtil.ensureWeakSweeperStarted(ref, sseRegistryHelper, props.getRealtime());
+    assertThat(ref.get()).isSameAs(first);
+    first.shutdownNow();
+
+    final ScheduledExecutorService mockExecutor = mock(ScheduledExecutorService.class);
+    SseHeartbeatSweeperUtil.runSweepTick(new WeakReference<>(null), mockExecutor);
+    verify(mockExecutor).shutdownNow();
   }
 }
 

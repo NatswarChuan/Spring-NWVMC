@@ -50,7 +50,8 @@ public final class OpenApiConstant {
   public static final String SCHEMA_TRACE_ID_EXAMPLE = "0192f0a1-7b2a-7d1e-8e3b-9a4f6c8d2e1a";
 
   /** Description for the response timestamp field in {@code ApiResponse}. */
-  public static final String SCHEMA_TIMESTAMP_DESC = "Response generation timestamp in ISO-8601 UTC";
+  public static final String SCHEMA_TIMESTAMP_DESC =
+      "Response generation timestamp in ISO-8601 UTC (LocalDateTime without trailing 'Z')";
 
   /** Example value for the response timestamp field. */
   public static final String SCHEMA_TIMESTAMP_EXAMPLE = "2026-11-02T13:50:00.000";
@@ -263,7 +264,7 @@ public final class OpenApiConstant {
 
   /** OpenAPI description for GraphQL execution endpoint. */
   public static final String OP_GRAPHQL_EXEC_DESC =
-      "Executes structured query or mutation payload against in-memory compiled schema";
+      "Executes structured read-only GraphQL queries (get*, list*, count*) against the in-memory compiled schema (mutations disabled by default)";
 
   /** Thread-safe set of entity classes exposed via dynamic controllers for schema synthesis. */
   public static final java.util.Set<Class<?>> REGISTERED_SCHEMA_ENTITIES =

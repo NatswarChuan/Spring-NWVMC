@@ -3,16 +3,18 @@ package io.github.natswarchuan.common.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
 import io.github.natswarchuan.common.dto.TextAndScannerContextDto;
+import io.github.natswarchuan.exception.InvalidParameterException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Pure Java RFC-4180 CSV parser, snake/camel header normalizer, and scalar cell coercion utility.
+ * Pure Java RFC-4180 CSV parser supporting quoted multi-line records (CRLF/LF/CR), snake/camel
+ * header normalization, and unclosed-quote rejection.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.6
  * @since 2026-11-14
  */
 public final class CsvParsingAndCoercionUtil {
@@ -21,34 +23,79 @@ public final class CsvParsingAndCoercionUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /**
-   * Splits raw CSV content into trimmed non-empty lines.
-   *
-   * @param csvContent raw CSV text
-   * @return list of non-empty lines
-   */
+  /** Splits raw CSV content into RFC-4180 logical records preserving embedded quoted newlines. */
   public static List<String> parseCsvLines(final String csvContent) {
-    final List<String> lines = new ArrayList<>();
+    final List<String> records = new ArrayList<>();
     if (Objects.isNull(csvContent)) {
-      return lines;
+      return records;
     }
-    final String[] rawSplits = csvContent.split(EnterpriseOperationConstant.CSV_NEWLINE);
-    for (final String line : rawSplits) {
-      final String trimmed =
-          line.replace(CommonConstant.STR_R, CommonConstant.EMPTY_STRING).trim();
-      if (!trimmed.isEmpty()) {
-        lines.add(trimmed);
+    final StringBuilder current = new StringBuilder();
+    boolean inQuotes = false;
+    for (int i = CommonConstant.ZERO; i < csvContent.length(); i = i + CommonConstant.ONE) {
+      final char ch = csvContent.charAt(i);
+      if (ch == '"') {
+        final int updated =
+            processQuoteCharacter(
+                TextAndScannerContextDto.builder()
+                    .text(csvContent).index(i).cellBuilder(current).inQuotes(inQuotes).build());
+        inQuotes = resolveNewQuoteState(inQuotes, updated, i);
+        if (updated == i) {
+          current.append(ch);
+        } else {
+          current.append('"');
+        }
+        i = updated;
+        continue;
       }
+      if (isUnquotedLineBreak(ch, inQuotes)) {
+        flushRecordIfNonBlank(current, records);
+        i = skipOptionalLfAfterCr(csvContent, i, ch);
+        continue;
+      }
+      current.append(ch);
     }
-    return lines;
+    if (inQuotes) {
+      throw new InvalidParameterException(CommonConstant.STR_VALUE, EnterpriseOperationConstant.CSV_QUOTE);
+    }
+    flushRecordIfNonBlank(current, records);
+    return records;
   }
 
-  /**
-   * Parses a single CSV line into cell tokens adhering to RFC-4180 quote escaping rules.
-   *
-   * @param line CSV line text
-   * @return list of unescaped cell values
-   */
+  /** Returns {@code true} when {@code ch} terminates an unquoted CSV record. */
+  public static boolean isUnquotedLineBreak(final char ch, final boolean inQuotes) {
+    if (inQuotes) {
+      return false;
+    }
+    if (ch == '\n') {
+      return true;
+    }
+    return ch == '\r';
+  }
+
+  /** Advances past LF immediately following CR in CRLF records. */
+  public static int skipOptionalLfAfterCr(final String text, final int index, final char ch) {
+    if (ch != '\r') {
+      return index;
+    }
+    final int next = index + CommonConstant.ONE;
+    if (next < text.length()) {
+      if (text.charAt(next) == '\n') {
+        return next;
+      }
+    }
+    return index;
+  }
+
+  /** Appends accumulated record when non-blank and resets the buffer. */
+  public static void flushRecordIfNonBlank(final StringBuilder current, final List<String> records) {
+    final String candidate = current.toString().trim();
+    current.setLength(CommonConstant.ZERO);
+    if (!candidate.isEmpty()) {
+      records.add(candidate);
+    }
+  }
+
+  /** Parses one RFC-4180 record into tokens without double-stripping quotes via {@code unescapeCell}. */
   public static List<String> parseCsvRowTokens(final String line) {
     final List<String> tokens = new ArrayList<>();
     if (Objects.isNull(line)) {
@@ -59,36 +106,29 @@ public final class CsvParsingAndCoercionUtil {
     for (int i = CommonConstant.ZERO; i < line.length(); i = i + CommonConstant.ONE) {
       final char ch = line.charAt(i);
       if (ch == '"') {
-        final TextAndScannerContextDto quoteCtx =
-            TextAndScannerContextDto.builder()
-                .text(line)
-                .index(i)
-                .cellBuilder(cellBuilder)
-                .inQuotes(inQuotes)
-                .build();
-        final int updatedIndex = processQuoteCharacter(quoteCtx);
+        final int updatedIndex =
+            processQuoteCharacter(
+                TextAndScannerContextDto.builder()
+                    .text(line).index(i).cellBuilder(cellBuilder).inQuotes(inQuotes).build());
         inQuotes = resolveNewQuoteState(inQuotes, updatedIndex, i);
         i = updatedIndex;
         continue;
       }
       if (shouldSplitAtComma(ch, inQuotes)) {
-        tokens.add(unescapeCell(cellBuilder.toString()));
+        tokens.add(cellBuilder.toString().trim());
         cellBuilder.setLength(CommonConstant.ZERO);
         continue;
       }
       cellBuilder.append(ch);
     }
-    tokens.add(unescapeCell(cellBuilder.toString()));
+    if (inQuotes) {
+      throw new InvalidParameterException(CommonConstant.STR_VALUE, EnterpriseOperationConstant.CSV_QUOTE);
+    }
+    tokens.add(cellBuilder.toString().trim());
     return tokens;
   }
 
-  /**
-   * Determines whether character is an unquoted cell delimiter.
-   *
-   * @param ch character
-   * @param inQuotes current quote state
-   * @return {@code true} if delimiter
-   */
+  /** Determines whether character is an unquoted cell delimiter. */
   public static boolean shouldSplitAtComma(final char ch, final boolean inQuotes) {
     if (ch != ',') {
       return false;
@@ -96,13 +136,7 @@ public final class CsvParsingAndCoercionUtil {
     return !inQuotes;
   }
 
-  /**
-   * Checks whether next character is an escaped quote per RFC-4180.
-   *
-   * @param line raw line
-   * @param currentIndex current index
-   * @return {@code true} if escaped quote follows
-   */
+  /** Checks whether next character is an escaped quote per RFC-4180. */
   public static boolean isEscapedQuote(final String line, final int currentIndex) {
     final int nextIdx = currentIndex + CommonConstant.ONE;
     if (nextIdx >= line.length()) {
@@ -111,12 +145,7 @@ public final class CsvParsingAndCoercionUtil {
     return line.charAt(nextIdx) == '"';
   }
 
-  /**
-   * Processes quote character and appends escaped quote when inside quotes.
-   *
-   * @param ctx quote scanning context carrying line text, index, cell buffer, and quote flag
-   * @return updated loop index
-   */
+  /** Processes quote character and appends escaped quote when inside quotes. */
   public static int processQuoteCharacter(final TextAndScannerContextDto ctx) {
     if (!ctx.isInQuotes()) {
       return ctx.getIndex();
@@ -128,14 +157,7 @@ public final class CsvParsingAndCoercionUtil {
     return ctx.getIndex();
   }
 
-  /**
-   * Resolves new inQuotes state after quote processing.
-   *
-   * @param currentInQuotes current state
-   * @param updatedIndex new index
-   * @param originalIndex starting index
-   * @return updated inQuotes flag
-   */
+  /** Resolves new inQuotes state after quote processing. */
   public static boolean resolveNewQuoteState(
       final boolean currentInQuotes, final int updatedIndex, final int originalIndex) {
     if (updatedIndex > originalIndex) {
@@ -144,12 +166,7 @@ public final class CsvParsingAndCoercionUtil {
     return !currentInQuotes;
   }
 
-  /**
-   * Strips outer quotes and unescapes internal double quotes.
-   *
-   * @param rawToken raw cell text
-   * @return unescaped cell value
-   */
+  /** Strips outer quotes and unescapes internal double quotes (legacy helper). */
   public static String unescapeCell(final String rawToken) {
     if (Objects.isNull(rawToken)) {
       return CommonConstant.EMPTY_STRING;
@@ -166,12 +183,7 @@ public final class CsvParsingAndCoercionUtil {
         .trim();
   }
 
-  /**
-   * Normalizes header name by stripping BOM characters and quotes.
-   *
-   * @param rawHeader raw column header
-   * @return cleaned header name
-   */
+  /** Normalizes header name by stripping BOM characters and quotes. */
   public static String normalizeHeaderName(final String rawHeader) {
     if (Objects.isNull(rawHeader)) {
       return CommonConstant.EMPTY_STRING;
@@ -182,12 +194,7 @@ public final class CsvParsingAndCoercionUtil {
         .trim();
   }
 
-  /**
-   * Converts snake_case text to camelCase.
-   *
-   * @param snakeCase snake_case input string
-   * @return camelCase identifier string
-   */
+  /** Converts snake_case text to camelCase. */
   public static String toCamelCaseFromSnakeCase(final String snakeCase) {
     if (Objects.isNull(snakeCase)) {
       return CommonConstant.EMPTY_STRING;
@@ -203,12 +210,7 @@ public final class CsvParsingAndCoercionUtil {
     return sb.toString();
   }
 
-  /**
-   * Appends a single capitalized word segment when non-empty.
-   *
-   * @param sb accumulator buffer
-   * @param segment word segment
-   */
+  /** Appends a single capitalized word segment when non-empty. */
   public static void appendCapitalizedWord(final StringBuilder sb, final String segment) {
     if (Objects.isNull(segment)) {
       return;
@@ -222,13 +224,7 @@ public final class CsvParsingAndCoercionUtil {
     }
   }
 
-  /**
-   * Converts a CSV string cell into the target attribute Java type.
-   *
-   * @param cellValue raw cell value
-   * @param targetType destination Java class
-   * @return coerced typed value or {@code null}
-   */
+  /** Converts a CSV string cell into the target attribute Java type. */
   public static Object convertValueToFieldType(
       final String cellValue, final Class<?> targetType) {
     return CsvCellTypeCoercionUtil.convertValueToFieldType(cellValue, targetType);

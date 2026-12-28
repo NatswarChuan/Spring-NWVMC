@@ -1553,6 +1553,21 @@ public final class CommonConstant {
   /** Constant value for STR_AUTO. */
   public static final String STR_AUTO = "Auto";
 
+  /** Explicit allowlist of standard Spring MVC and Auto HTTP mapping annotation simple names. */
+  public static final java.util.Set<String> STANDARD_AND_AUTO_MAPPING_NAMES =
+      java.util.Set.of(
+          STR_GET_MAPPING,
+          STR_POST_MAPPING,
+          STR_PUT_MAPPING,
+          STR_PATCH_MAPPING,
+          STR_DELETE_MAPPING,
+          "RequestMapping",
+          STR_AUTO_GET,
+          STR_AUTO_POST,
+          STR_AUTO_PUT,
+          STR_AUTO_PATCH,
+          STR_AUTO_DELETE);
+
   /** Constant value for STR_SPRING_APPLICATION_CONTEXT_CANNOT_BE. */
   public static final String STR_SPRING_APPLICATION_CONTEXT_CANNOT_BE = "Spring ApplicationContext cannot be null";
 
@@ -2706,9 +2721,6 @@ public final class CommonConstant {
   /** Constant value for STR_SPAN_STYLE_FONT_WEIGHT_700_FONT_SIZE. */
   public static final String STR_SPAN_STYLE_FONT_WEIGHT_700_FONT_SIZE = "<span class=\"studio-card-title\">";
 
-  /** Constant value for STR_SPAN_STYLE_FONT_SIZE_0_75REM_FONT_FA. */
-  public static final String STR_SPAN_STYLE_FONT_SIZE_0_75REM_FONT_FA = "<span style=\"font-size:0.75rem;font-family:monospace;color:#10b981;background:rgba(16,185,129,0.1);padding:0.2rem 0.5rem;border-radius:4px;\">38 Endpoints</span>";
-
   /** Constant value for STR_DIV_STYLE_FONT_FAMILY_MONOSPACE_FONT. */
   public static final String STR_DIV_STYLE_FONT_FAMILY_MONOSPACE_FONT = "<div style=\"font-family:monospace;font-size:0.85rem;color:#38bdf8;margin-bottom:1rem;\">";
 
@@ -3056,7 +3068,7 @@ public final class CommonConstant {
   public static final String STR_IS_COMMITTED = "isCommitted";
 
   /** Current release version string of the Spring-NWVMC Enterprise Framework. */
-  public static final String FRAMEWORK_VERSION = "0.1.5";
+  public static final String FRAMEWORK_VERSION = "0.1.6";
 
   /** JSON Patch operation field identifier used in validation errors. */
   public static final String STR_PATCH_FIELD_OP = "op";
@@ -3214,6 +3226,16 @@ public final class CommonConstant {
 
   /** Regex matching literal vertical pipe separator in String.split calls. */
   public static final String PIPE_REGEX = "\\|";
+
+  /** Log template when optional RequestMappingInfo builder options cannot be applied. */
+  public static final String LOG_DEBUG_BUILDER_OPTIONS_SKIPPED =
+      "Skipped optional RequestMappingInfo builder options: {}";
+
+  /** Literal plus character token replaced before URL decoding filesystem paths. */
+  public static final String PLUS_CHAR_TOKEN = "+";
+
+  /** Percent-encoded plus character preserving literal '+' during URL decoding. */
+  public static final String ENCODED_PLUS_TOKEN = "%2B";
 
   /** Maximum number of data rows permitted in a single synchronous CSV bulk import. */
   public static final int DEFAULT_MAX_IMPORT_ROWS = 10000;

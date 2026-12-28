@@ -159,6 +159,30 @@ public final class ControllerEjectionValidationUtil {
           + escaped
           + EscapeHatchTemplateConstant.ANN_QUOTE;
     }
+    if (value instanceof Long longVal) {
+      return name
+          + EscapeHatchTemplateConstant.ANN_ATTR_EQ
+          + longVal
+          + io.github.natswarchuan.common.constant.EscapeHatchConstant.LITERAL_SUFFIX_LONG;
+    }
+    if (value instanceof Float floatVal) {
+      if (!Float.isFinite(floatVal)) {
+        return null;
+      }
+      return name
+          + EscapeHatchTemplateConstant.ANN_ATTR_EQ
+          + floatVal
+          + io.github.natswarchuan.common.constant.EscapeHatchConstant.LITERAL_SUFFIX_FLOAT;
+    }
+    if (value instanceof Double doubleVal) {
+      if (!Double.isFinite(doubleVal)) {
+        return null;
+      }
+      return name
+          + EscapeHatchTemplateConstant.ANN_ATTR_EQ
+          + doubleVal
+          + io.github.natswarchuan.common.constant.EscapeHatchConstant.LITERAL_SUFFIX_DOUBLE;
+    }
     if (value instanceof Number) {
       return name + EscapeHatchTemplateConstant.ANN_ATTR_EQ + value;
     }

@@ -5,6 +5,7 @@ import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
+import io.github.natswarchuan.core.bridge.TransactionRuntimeBridge;
 import io.github.natswarchuan.module.event.annotation.PublishCloudEvent;
 import io.github.natswarchuan.module.event.constant.CloudEventConstant;
 import io.github.natswarchuan.module.event.dto.CloudEventEnvelopeDto;
@@ -16,11 +17,13 @@ import org.slf4j.MDC;
 /**
  * Pure Java helper for constructing and publishing CNCF CloudEvents 1.0 standard envelopes.
  *
- * <p>Emits events via runtime event publisher to facilitate event-driven
- * messaging across Apache Kafka, RabbitMQ, Redis Pub/Sub, or Webhook notifications.
+ * <p>Emits events via runtime event publisher after transaction commit by default
+ * ({@code app.framework.event.cloud-event-after-commit=true}). Delivery semantics are
+ * <strong>at-most-once</strong> on JVM crash between commit and listener completion; use the
+ * Transactional Outbox when durable delivery is required.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.6
  * @since 2026-11-07
  */
 @Slf4j
@@ -28,14 +31,27 @@ import org.slf4j.MDC;
 public final class CloudEventPublisherHelper {
 
   private final Object eventPublisher;
+  private final boolean afterCommitEnabled;
 
   /**
-   * Public constructor accepting runtime event publisher or context.
+   * Public constructor accepting runtime event publisher or context (after-commit enabled).
    *
    * @param eventPublisher publisher instance or RuntimeContext
    */
   public CloudEventPublisherHelper(final Object eventPublisher) {
+    this(eventPublisher, true);
+  }
+
+  /**
+   * Overloaded constructor configuring whether CloudEvents wait for transaction commit.
+   *
+   * @param eventPublisher publisher instance or RuntimeContext
+   * @param afterCommitEnabled {@code true} to defer dispatch until after commit
+   */
+  public CloudEventPublisherHelper(
+      final Object eventPublisher, final boolean afterCommitEnabled) {
     this.eventPublisher = eventPublisher;
+    this.afterCommitEnabled = afterCommitEnabled;
   }
 
   /**
@@ -119,7 +135,11 @@ public final class CloudEventPublisherHelper {
         CloudEventEnvelopeDto.create(eventId, source, type, payload, traceId);
 
     log.debug(CloudEventConstant.LOG_START_PUBLISH_EVENT, eventId, type, source);
-    dispatchEvent(envelope);
+    if (this.afterCommitEnabled) {
+      TransactionRuntimeBridge.executeAfterCommit(() -> dispatchEvent(envelope));
+    } else {
+      dispatchEvent(envelope);
+    }
     log.debug(CloudEventConstant.LOG_FINISH_PUBLISH_EVENT, eventId);
 
     return envelope;
@@ -202,7 +222,7 @@ public final class CloudEventPublisherHelper {
     if (Objects.nonNull(customType)) {
       return customType;
     }
-    final String entityName = entityClass.getSimpleName().toLowerCase();
+    final String entityName = entityClass.getSimpleName().toLowerCase(java.util.Locale.ROOT);
     return CloudEventConstant.EVENT_TYPE_PREFIX + entityName + actionSuffix;
   }
 
@@ -218,7 +238,7 @@ public final class CloudEventPublisherHelper {
     if (Objects.nonNull(customSource)) {
       return customSource;
     }
-    return CommonConstant.SLASH_SEPARATOR + entityClass.getSimpleName().toLowerCase();
+    return CommonConstant.SLASH_SEPARATOR + entityClass.getSimpleName().toLowerCase(java.util.Locale.ROOT);
   }
 
   /**

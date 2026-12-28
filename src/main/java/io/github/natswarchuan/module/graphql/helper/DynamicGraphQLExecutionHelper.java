@@ -88,7 +88,7 @@ public final class DynamicGraphQLExecutionHelper {
       return buildSecurityErrorResponse(ex.getMessage(), StandardHttpStatus.FORBIDDEN.value());
     } catch (final Exception ex) {
       log.error(GraphQLConstant.LOG_ERR_GRAPHQL_EXECUTION, ex.getMessage(), ex);
-      return buildErrorResponse(ex.getMessage());
+      return buildErrorResponse(io.github.natswarchuan.common.constant.ErrorConstant.MSG_INTERNAL_SERVER);
     }
   }
 
@@ -175,6 +175,8 @@ public final class DynamicGraphQLExecutionHelper {
     final DynamicQueryRequestDto requestDto = buildListQueryFromArgs(argsString);
     final DynamicQueryRequestDto securedDto =
         securityEnforcementHelper.secureQueryRequest(entityClass, requestDto);
+    io.github.natswarchuan.core.util.QueryGuardrailEnforcerUtil.enforceQueryRequestGuardrails(
+        securedDto, this.frameworkProperties);
     final PageResponse<Object> pageResponse =
         operationContextHelper.getCrudService().findPage(entityClass, securedDto);
     if (Objects.isNull(pageResponse)) {
@@ -201,6 +203,8 @@ public final class DynamicGraphQLExecutionHelper {
     final DynamicQueryRequestDto requestDto = buildListQueryFromArgs(argsString);
     final DynamicQueryRequestDto securedDto =
         securityEnforcementHelper.secureQueryRequest(entityClass, requestDto);
+    io.github.natswarchuan.core.util.QueryGuardrailEnforcerUtil.enforceQueryRequestGuardrails(
+        securedDto, this.frameworkProperties);
     return operationContextHelper.getCrudService().countMatching(entityClass, securedDto);
   }
 

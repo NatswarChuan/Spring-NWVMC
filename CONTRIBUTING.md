@@ -7,6 +7,8 @@ Thank you for contributing to **Spring-NWVMC**. Every pull request must preserve
 - **JDK**: OpenJDK 21 (LTS) enforced by `maven-enforcer-plugin`
 - **Maven**: 3.9+
 - **Node.js**: 20+ (required when updating `docs/` or `controller-to-api-ui/`)
+- **Docker (optional locally, enabled on CI)**: PostgreSQL 16 Testcontainers integration tests use `@Testcontainers(disabledWithoutDocker = true)` so they execute unconditionally on GitHub Actions `ubuntu-latest` and skip cleanly on Docker-less local workstations.
+- **Git submodules**: After cloning the root monorepo, initialize nested submodules before building: `git submodule update --init --recursive`.
 
 ## Architectural Standards
 
@@ -21,7 +23,7 @@ Thank you for contributing to **Spring-NWVMC**. Every pull request must preserve
    - Use top-level Java classes only (no inner, nested, anonymous classes, `enum`, or `record` declarations).
    - Align filenames and packages strictly (`*Util` -> `util/`, `*Helper` -> `helper/`, `*Constant` -> `constant/`).
    - Place all literal strings and numbers inside `*Constant` classes.
-3. **21-Bundle i18n Parity**: Any addition or change to `error.*` or `studio.*` keys in `DevStudioI18nConstant` must update `messages.properties` and all 20 `messages_{lang}.properties` files in `src/main/resources/i18n/`, verified by `I18nBundleIntegrityTest`.
+3. **21-Bundle i18n Parity & UTF-8 Encoding**: Any addition or change to `error.*` or `studio.*` keys in `DevStudioI18nConstant` must update `messages.properties` and all 20 `messages_{lang}.properties` files in `controller-to-api-framework/src/main/resources/i18n/`, verified by `I18nBundleIntegrityTest`. Always edit `messages*.properties` strictly as **UTF-8** (never ISO-8859-1 or `native2ascii`), and avoid bare ASCII single quotes (`'`) inside `MessageFormat` strings — use typographic quotes such as `\u2018`/`\u2019` or escaped `''`.
 
 ## Verification Commands
 

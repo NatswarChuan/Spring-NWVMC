@@ -69,5 +69,17 @@ public final class ResolverConstant {
 
   /** Spring stereotype Controller simple class name. */
   public static final String ANNOTATION_CONTROLLER = "Controller";
+
+  /** Semicolon delimiter separating media-type essence from header parameters. */
+  public static final String SEMICOLON_SEPARATOR = ";";
+
+  /** Exact JSON media type accepted by {@code AutoBodyMethodArgumentResolver}. */
+  public static final String MEDIA_TYPE_APPLICATION_JSON = "application/json";
+
+  /** Media-type prefix for RFC 6838 {@code application/*+json} structured syntax suffixes. */
+  public static final String PREFIX_APPLICATION_SLASH = "application/";
+
+  /** Media-type suffix for RFC 6838 {@code +json} structured syntax JSON payloads. */
+  public static final String SUFFIX_PLUS_JSON = "+json";
 }
 

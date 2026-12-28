@@ -1,9 +1,28 @@
 Spring-NWVMC (io.github.natswarchuan:spring-nwvmc)
 Copyright 2026 NatswarChuan
 
-This product includes software licensed under the Apache License, Version 2.0
-(see LICENSE).
+This product is distributed under the Apache License, Version 2.0 (see LICENSE).
 
-Built for Java 21 LTS and Spring Boot 3.x with optional integrations for
-SpringDoc OpenAPI, Resilience4j, Spring Data Redis, Caffeine, JJWT, UUIDv7
-(`uuid-creator`), and Micrometer.
+Required transitive runtime dependencies include:
+- Spring Boot Core, Web, Data JPA, Validation, Cache, Security, and Actuator (Apache-2.0)
+- Resilience4j CircuitBreaker and Retry (Apache-2.0)
+- Caffeine L1 Cache (Apache-2.0)
+- JJWT API/Impl/Jackson (Apache-2.0)
+- UUIDv7 `uuid-creator` (MIT)
+- Swagger OpenAPI annotations and models `swagger-*-jakarta` (Apache-2.0)
+- Hibernate ORM Core & Commons Annotations (LGPL-2.1-only)
+- Logback Classic & Core (EPL-1.0 / LGPL-2.1 dual-licensed upstream)
+- AspectJ Weaver & Jakarta Persistence/Annotation/Transaction APIs (EPL-2.0; Jakarta Annotation/Transaction dual-licensed with GPL-2.0-with-classpath-exception)
+
+Optional integrations (not bundled unless explicitly declared by the consumer):
+- Spring Boot Starter WebSocket / `spring-websocket` (Apache-2.0)
+- Spring Boot Starter Data Redis / `spring-data-redis` (Apache-2.0)
+- SpringDoc OpenAPI WebMVC UI / `swagger-core-jakarta` (Apache-2.0)
+
+Build-time optional tooling (not required at runtime):
+- Lombok (MIT)
+- Spring Boot Configuration Processor (Apache-2.0)
+
+For the complete machine-readable dependency graph and per-artifact license
+inventory, inspect the published CycloneDX 1.6 SBOM (`spring-nwvmc-<version>-cyclonedx.json`)
+alongside each release on Maven Central.

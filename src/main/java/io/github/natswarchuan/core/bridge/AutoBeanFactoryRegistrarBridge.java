@@ -258,7 +258,7 @@ public final class AutoBeanFactoryRegistrarBridge {
         namesField.set(builder, null);
       }
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_ASPECT_J_ADVISOR_CACHE_RESET_SKIPPED, ex.getMessage(), ex);
+      log.warn(CommonConstant.STR_ASPECT_J_ADVISOR_CACHE_RESET_SKIPPED, ex.getMessage(), ex);
     }
   }
 }

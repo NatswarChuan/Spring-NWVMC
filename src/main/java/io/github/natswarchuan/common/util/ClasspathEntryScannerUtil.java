@@ -6,8 +6,6 @@ import java.io.IOException;
 import java.net.JarURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
@@ -30,28 +28,31 @@ public final class ClasspathEntryScannerUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /**
-   * Discovers all class names under the given base package across all classpath URLs.
-   *
-   * @param basePackage base package name
-   * @return list of discovered fully qualified class names
-   */
+  /** Discovers all class names under the given base package using the TCCL and AOT index. */
   public static List<String> discoverClassNamesForPackage(final String basePackage) {
-    final List<String> indexed = AotIndexResourceUtil.lookupIndexedClassNames(basePackage);
-    if (!indexed.isEmpty()) {
-      return indexed;
+    return discoverClassNamesForPackage(
+        basePackage, Thread.currentThread().getContextClassLoader(), false);
+  }
+
+  /** Discovers class names using an explicit {@link ClassLoader} and optional index bypass. */
+  public static List<String> discoverClassNamesForPackage(
+      final String basePackage, final ClassLoader classLoader, final boolean bypassIndex) {
+    if (!bypassIndex) {
+      final List<String> indexed =
+          AotIndexResourceUtil.lookupIndexedClassNames(basePackage, classLoader);
+      if (!indexed.isEmpty()) {
+        return indexed;
+      }
     }
     final List<String> discovered = new ArrayList<>();
     final String packagePath = basePackage.replace('.', '/');
-    final ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
     if (Objects.isNull(classLoader)) {
       return discovered;
     }
     try {
       final Enumeration<URL> resources = classLoader.getResources(packagePath);
       while (resources.hasMoreElements()) {
-        final URL resource = resources.nextElement();
-        discovered.addAll(collectClassNamesFromUrl(resource, basePackage));
+        discovered.addAll(collectClassNamesFromUrl(resources.nextElement(), basePackage));
       }
     } catch (final IOException ex) {
       log.warn(
@@ -87,21 +88,12 @@ public final class ClasspathEntryScannerUtil {
     return new ArrayList<>();
   }
 
-  /**
-   * Resolves a local filesystem directory from a file protocol URL.
-   *
-   * @param resource file protocol URL
-   * @return resolved File instance
-   */
+  /** Resolves a local filesystem directory from a file protocol URL preserving literal '+'. */
   public static File resolveDirectoryFromUrl(final URL resource) {
     try {
       return new File(resource.toURI());
     } catch (final Exception uriEx) {
-      String decodedPath = URLDecoder.decode(resource.getFile(), StandardCharsets.UTF_8);
-      if (isWindowsLeadingSlashPath(decodedPath)) {
-        decodedPath = decodedPath.substring(CommonConstant.ONE);
-      }
-      return new File(decodedPath);
+      return new File(NestedJarScannerUtil.decodeFilesystemPath(resource.getFile()));
     }
   }
 
@@ -206,11 +198,8 @@ public final class ClasspathEntryScannerUtil {
     if (NestedJarScannerUtil.isNestedJarUrl(jarUrl)) {
       return NestedJarScannerUtil.collectNestedJarClassNames(jarUrl, packagePath);
     }
-    final String jarFilePath = extractJarFilePath(jarUrl.getFile());
-    String decodedJarPath = URLDecoder.decode(jarFilePath, StandardCharsets.UTF_8);
-    if (isWindowsLeadingSlashPath(decodedJarPath)) {
-      decodedJarPath = decodedJarPath.substring(CommonConstant.ONE);
-    }
+    final String decodedJarPath =
+        NestedJarScannerUtil.decodeFilesystemPath(extractJarFilePath(jarUrl.getFile()));
     try (final JarFile jarFile = new JarFile(decodedJarPath)) {
       collectClassNamesFromJarFile(jarFile, packagePath, classNames);
     } catch (final Exception ex) {
@@ -280,7 +269,8 @@ public final class ClasspathEntryScannerUtil {
     if (entryName.startsWith(CommonConstant.BOOT_INF_CLASSES_PREFIX)) {
       entryName = entryName.substring(CommonConstant.BOOT_INF_CLASSES_PREFIX.length());
     }
-    if (!entryName.startsWith(packagePath)) {
+    final String normalizedPrefix = NestedJarScannerUtil.normalizePackagePrefix(packagePath);
+    if (!entryName.startsWith(normalizedPrefix)) {
       return;
     }
     if (!entryName.endsWith(CommonConstant.CLASS_FILE_SUFFIX)) {

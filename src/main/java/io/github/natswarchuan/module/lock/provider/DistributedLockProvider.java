@@ -55,4 +55,37 @@ public interface DistributedLockProvider {
    * @return {@code true} if currently held
    */
   boolean isLocked(String lockKey);
+
+  /**
+   * Attempts fenced lock acquisition using an owner token carried inside {@code request}.
+   *
+   * @param request fenced lock request DTO
+   * @return {@code true} if lock was acquired
+   */
+  default boolean tryAcquireLockWithToken(
+      final io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto request) {
+    return tryAcquireLock(request.getLockKey(), request.getWaitMs(), request.getLeaseMs());
+  }
+
+  /**
+   * Acquires a fenced lock or throws {@link DistributedLockAcquisitionException} on contention.
+   *
+   * @param request fenced lock request DTO
+   */
+  default void acquireLockWithToken(
+      final io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto request) {
+    if (!tryAcquireLockWithToken(request)) {
+      throw new DistributedLockAcquisitionException(DistributedLockConstant.MSG_LOCK_TIMEOUT);
+    }
+  }
+
+  /**
+   * Releases a previously acquired lock only when owned by {@code ownerToken}.
+   *
+   * @param lockKey unique resource identifier
+   * @param ownerToken fencing token presented at acquisition
+   */
+  default void releaseLockWithToken(final String lockKey, final String ownerToken) {
+    releaseLock(lockKey);
+  }
 }

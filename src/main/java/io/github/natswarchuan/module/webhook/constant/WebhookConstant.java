@@ -310,6 +310,15 @@ public final class WebhookConstant {
   /** Byte 3 of IPv6 NAT64 well-known prefix. */
   public static final int IPV6_NAT64_B3 = 0x9B;
 
+  /** IPv6 byte index 4 ({@code 64:ff9b:1::/48} local-use NAT64 high byte). */
+  public static final int IPV6_BYTE_FOUR = 4;
+
+  /** IPv6 byte index 5 ({@code 64:ff9b:1::/48} local-use NAT64 low byte). */
+  public static final int IPV6_BYTE_FIVE = 5;
+
+  /** Number of leading zero bytes in deprecated IPv4-compatible IPv6 ({@code ::/96}). */
+  public static final int IPV6_COMPAT_ZERO_BYTES = 12;
+
   /** Leading byte of 6to4/Teredo/documentation IPv6 prefixes ({@code 0x20}). */
   public static final int IPV6_GLOBAL_LEAD_BYTE = 0x20;
 

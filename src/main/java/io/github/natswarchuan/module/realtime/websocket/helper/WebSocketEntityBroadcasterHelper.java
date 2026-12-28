@@ -138,7 +138,12 @@ public final class WebSocketEntityBroadcasterHelper {
     dispatchToDestination(topicDestination, entityClass.getSimpleName(), payload);
   }
 
-  /** Broadcasts an entity lifecycle event to the corresponding STOMP topic destination. */
+  /**
+   * Broadcasts an entity lifecycle event to the corresponding STOMP topic destination.
+   *
+   * @deprecated Prefer {@code broadcastEntityEvent(Class, String, Object)} so tenant scoping applies.
+   */
+  @Deprecated(since = "0.1.6", forRemoval = true)
   public void broadcastEntityEvent(
       final String entityName, final String eventType, final Object payload) {
     if (Objects.isNull(entityName)) {

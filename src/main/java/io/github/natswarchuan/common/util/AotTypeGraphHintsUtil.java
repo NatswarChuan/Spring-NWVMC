@@ -90,8 +90,14 @@ public final class AotTypeGraphHintsUtil {
       return;
     }
     registerTypeGraphVisited(hints, concreteClass.getGenericSuperclass(), visited);
+    for (final Type iface : concreteClass.getGenericInterfaces()) {
+      registerTypeGraphVisited(hints, iface, visited);
+    }
     for (final Field field : concreteClass.getDeclaredFields()) {
       registerTypeGraphVisited(hints, field.getGenericType(), visited);
+    }
+    for (final Class<?> declaredClass : concreteClass.getDeclaredClasses()) {
+      registerTypeGraphVisited(hints, declaredClass, visited);
     }
   }
 

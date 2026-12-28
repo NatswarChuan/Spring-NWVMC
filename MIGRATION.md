@@ -1,6 +1,19 @@
 # Migration Guide (`Spring-NWVMC`)
 
-Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 -> 0.1.4 -> 0.1.5`.
+Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 -> 0.1.4 -> 0.1.5 -> 0.1.6`.
+
+---
+
+## Upgrading `0.1.5` -> `0.1.6`
+
+1. **Update Maven / Gradle coordinate:** `io.github.natswarchuan:spring-nwvmc:0.1.6` (optional JitPack mirror: `v0.1.6`). Baseline Swagger aligned to `2.2.22` matching Boot `3.3.13` + `springdoc:2.6.0`; pass `springdoc:2.8.9+` and `swagger:2.2.30` on Spring Boot `3.4.5+`/`3.5.0+`. Keep `<parameters>true</parameters>` enabled.
+2. **Trusted Reverse-Proxy Hops (`app.framework.security.trusted-proxy-hops`):** Default is `1` (rightmost-`N`-hop zero-DNS literal IPv4/IPv6 parsing when `trust-forwarded-headers: true`; set `2` behind `Cloudflare -> ALB`). `extractFirstForwardedIp` is `@Deprecated(forRemoval = true)`.
+3. **Strict Tenant Identifier Allowlist (DB-RBAC Wildcard Excluded):** HTTP `X-Tenant-ID`, JWT `tenantId` claims, and `StorageTenantAclUtil` enforce `^[A-Za-z0-9._-]{1,64}$` (rejecting `..`, `/`, `\`, `*`, `?`, and CTL chars with `400`). **Database RBAC assignment rows (`@UserRoleTenantId`) continue to support `tenantId = "*"` for global grants.**
+4. **`@PublishCloudEvent` After-Commit Timing & Outbox Control:** `app.framework.event.cloud-event-after-commit` defaults to `true` (dispatched after commit; **at-most-once on JVM crash** — use `@Transactional` `OutboxEvent` for durable at-least-once delivery). `app.framework.event.outbox-block-on-failed-aggregate` defaults to `true`.
+5. **Global SSE Cap & Pre-Read Storage Guard:** `app.framework.realtime.max-total-emitters` defaults to `10000` (`429` above cap) with a `WeakReference` heartbeat sweeper; uploads check `blocked-extensions`/`allowed-extensions` before buffering and stream-bound to return `413` on overflow.
+6. **CSV/JSONL Streaming, Pagination & Security Hardening:** Added keyset-stream `Writer` overloads (`executeCsvExport(..., Writer)` / `executeJsonlExport(..., Writer)`), two-step ID pagination for joined queries, `Locale.ROOT` across internal case folding, `DENY` RBAC `ROLE_`/case normalization, `AuditSnapshotMaskingUtil` `[REDACTED]` secret masking, `LockAcquireRequestDto` fenced lock overloads, BOM/Unicode CSV formula neutralization, `Vary: Origin` preservation, strict `application/json` & `*+json` media-type checking + `413` body cap, and extended `CustomContainerErrorController` statuses (`406`/`409`/`412`/`422`/`502`/`504`).
+7. **Ejection & Diagnostics:** Code ejection protects custom `@MultiTenant`/`ownerField` columns in `applyMutableFields`, emits `L`/`F`/`D` literal suffixes, and emits `ERR_EJECT_ENTITY_NOT_FOUND` on `404`. `StartupFailureAnalysisUtil` matches exact Spring placeholders and `getSimpleName()`.
+8. **Backward Compatibility:** All `0.1.5` public contracts remain binary-compatible; `OAuth2SecurityProperties`, `OAuth2ProviderProperties`, and `IdempotentConstant.HEADER_IDEMPOTENCY_KEY` remain deprecated until `0.2.0`.
 
 ---
 
@@ -33,7 +46,7 @@ Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 
 1. **Bump Maven / Gradle coordinate:** `io.github.natswarchuan:spring-nwvmc:0.1.3` (optional JitPack mirror: `v0.1.3`).
 2. **Configure REST CORS allowed origin patterns:** Set `app.framework.security.cors-allowed-origin-patterns` explicitly (e.g., `https://app.example.com`) alongside `websocket-allowed-origin-patterns`; review `StartupDiagnosticsUtil` startup hardening advisories when permissive defaults are active.
 3. **WebSocket/STOMP Auto-Bridge:** Including `spring-boot-starter-websocket` automatically registers the pure-Java `WebSocketMessageBrokerConfigurer` proxy bridging `/ws-connect/**` with fail-closed Bearer JWT handshake authentication and `@FieldSecurity` detached-copy broadcast masking.
-4. **Custom `IdempotencyStoreProvider` SPI:** Implement the 3 mandatory `abstract` core methods (`evaluateIdempotency`, `saveCompletedResponse`, `clearAll`); `markInFlightKeyCompleted` now defaults cleanly to `saveCompletedResponse(...)` so minimal 3-method custom providers transition keys out of `PROCESSING`. Production distributed Redis/JDBC stores should additionally override `claimInFlightKey`, `removeInFlightKeyOnFailure`, and the UUIDv7-fenced `*WithToken` overloads (`claimInFlightKeyWithToken`, `markInFlightKeyCompletedWithToken`, `removeInFlightKeyOnFailureWithToken`).
+4. **Custom `IdempotencyStoreProvider` SPI:** Implement the 3 mandatory required interface core methods (`evaluateIdempotency`, `saveCompletedResponse`, `clearAll`); `markInFlightKeyCompleted` now defaults cleanly to `saveCompletedResponse(...)` so minimal 3-method custom providers transition keys out of `PROCESSING`. Production distributed Redis/JDBC stores should additionally override `claimInFlightKey`, `removeInFlightKeyOnFailure`, and the UUIDv7-fenced `*WithToken` overloads (`claimInFlightKeyWithToken`, `markInFlightKeyCompletedWithToken`, `removeInFlightKeyOnFailureWithToken`).
 
 ---
 

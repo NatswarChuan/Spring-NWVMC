@@ -42,7 +42,8 @@ public final class StorageTenantAclUtil {
     if (trimmed.isEmpty()) {
       return null;
     }
-    return trimmed;
+    return io.github.natswarchuan.module.security.util.TenantIdentifierValidatorUtil
+        .assertValidTenantId(trimmed);
   }
 
   /** Prefixes a relative storage folder with the active tenant namespace when present. */
@@ -74,8 +75,13 @@ public final class StorageTenantAclUtil {
     if (Objects.isNull(tenant)) {
       return;
     }
-    final Path tenantRoot =
-        check.getBaseDirectory().toAbsolutePath().normalize().resolve(tenant).normalize();
+    assertNoTraversalSegments(check.getFileIdentifier());
+    final Path baseDir = check.getBaseDirectory().toAbsolutePath().normalize();
+    final Path tenantRoot = baseDir.resolve(tenant).normalize();
+    if (!tenantRoot.startsWith(baseDir)) {
+      throw new AccessDeniedBusinessException(
+          StorageTenantAclUtil.class.getSimpleName(), check.getFileIdentifier());
+    }
     final Path normalizedTarget = check.getResolvedFilePath().toAbsolutePath().normalize();
     if (!normalizedTarget.startsWith(tenantRoot)) {
       throw new AccessDeniedBusinessException(

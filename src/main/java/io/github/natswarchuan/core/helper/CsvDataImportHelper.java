@@ -5,7 +5,6 @@ import io.github.natswarchuan.common.constant.ErrorConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.dto.BatchExecutionResultDto;
 import io.github.natswarchuan.common.dto.BatchRowErrorDto;
-import io.github.natswarchuan.common.util.ControllerProxyContextUtil;
 import io.github.natswarchuan.common.util.CsvCellTypeCoercionUtil;
 import io.github.natswarchuan.common.util.CsvParsingAndCoercionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
@@ -239,18 +238,13 @@ public final class CsvDataImportHelper {
     return CsvCellTypeCoercionUtil.convertValueToFieldType(cellValue, targetType);
   }
 
-  /**
-   * Sets attribute value on entity instance using reflection.
-   *
-   * @param <E> entity type
-   * @param entity target entity
-   * @param field target field
-   * @param value converted value
-   */
+  /** Sets attribute value via reflection, rethrowing conversion/access errors for row capture. */
   public <E> void setFieldValue(final E entity, final Field field, final Object value) {
     final Exception failure = CsvCellTypeCoercionUtil.assignFieldValueSafely(entity, field, value);
     if (Objects.nonNull(failure)) {
       log.warn(CommonConstant.STR_FAILED_TO_SET_FIELD_VALUE_FOR_ATTRIB, field.getName(), failure);
+      throw new io.github.natswarchuan.exception.InvalidParameterException(
+          field.getName(), String.valueOf(failure.getMessage()));
     }
   }
 }

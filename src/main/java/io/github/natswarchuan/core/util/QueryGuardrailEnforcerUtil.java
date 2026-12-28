@@ -258,4 +258,27 @@ public final class QueryGuardrailEnforcerUtil {
     }
     return configuredValue;
   }
+
+  /**
+   * Enforces filter count, join depth, filter/sort allowlists, and page-size bounds for a
+   * {@link io.github.natswarchuan.common.dto.DynamicQueryRequestDto} (e.g., GraphQL queries).
+   *
+   * @param request query DTO to validate (nullable)
+   * @param properties framework configuration properties (nullable)
+   */
+  public static void enforceQueryRequestGuardrails(
+      final io.github.natswarchuan.common.dto.DynamicQueryRequestDto request,
+      final ControllerToApiProperties properties) {
+    if (Objects.isNull(request)) {
+      return;
+    }
+    validateFilterList(request.getFilters(), properties);
+    validateSortFieldPath(request.getSortField(), properties);
+    final int maxSize = resolveMaxPageSize(properties);
+    if (request.getSize() > maxSize) {
+      throw new InvalidParameterException(
+          io.github.natswarchuan.common.constant.ApiEndpointConstant.PARAM_SIZE,
+          String.valueOf(request.getSize()));
+    }
+  }
 }

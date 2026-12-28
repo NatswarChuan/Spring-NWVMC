@@ -59,5 +59,8 @@ public final class DistributedLockConstant {
   /** Log message emitted when evicting idle lock entries upon reaching registry capacity limit. */
   public static final String LOG_EVICTED_CAPACITY_LEASE =
       "Evicting idle expired distributed lock lease under capacity bound for key={}";
+
+  /** Validation message emitted when a lock key or request DTO is null. */
+  public static final String MSG_LOCK_KEY_REQUIRED = "Distributed lock key and request must not be null";
 }
 

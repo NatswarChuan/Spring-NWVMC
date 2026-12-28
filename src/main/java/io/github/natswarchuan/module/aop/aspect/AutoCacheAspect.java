@@ -102,13 +102,12 @@ public class AutoCacheAspect {
         evaluateKey(joinPoint, autoCacheEvict.key(), result));
       SpringCacheManagerBridge.evictViaSpringCache(
           springCacheMgr,
-          autoCacheEvict.allEntries()
-              + CommonConstant.PIPE_SEPARATOR
-              + regionName
-              + CommonConstant.PIPE_SEPARATOR
-              + entityPrefix
-              + CommonConstant.PIPE_SEPARATOR
-              + key);
+          io.github.natswarchuan.module.cache.dto.CacheEvictRequestDto.builder()
+              .allEntries(autoCacheEvict.allEntries())
+              .regionName(regionName)
+              .entityPrefix(entityPrefix)
+              .key(key)
+              .build());
       return result;
     }
     final Cache<String, Object> region = resolveOrCreateRegion(regionName);

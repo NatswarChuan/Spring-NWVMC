@@ -172,9 +172,9 @@ public final class StorageAwsSigV4Helper {
    */
   public String buildStringToSign(final SigV4StringToSignDto request) {
     final String canonicalHeaders =
-        CommonConstant.STR_HOST_2 + request.getHost().toLowerCase() + CommonConstant.NEW_LINE;
+        CommonConstant.STR_HOST_2 + request.getHost().toLowerCase(java.util.Locale.ROOT) + CommonConstant.NEW_LINE;
     final String canonicalRequest =
-        request.getHttpMethod().toUpperCase()
+        request.getHttpMethod().toUpperCase(java.util.Locale.ROOT)
             + CommonConstant.NEW_LINE
             + request.getCanonicalUri()
             + CommonConstant.NEW_LINE

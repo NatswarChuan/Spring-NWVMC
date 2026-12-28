@@ -2,8 +2,11 @@ package io.github.natswarchuan.common.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EnterpriseOperationConstant;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -14,7 +17,7 @@ import java.util.Objects;
  * Pure stateless RFC-4180 CSV field introspection and cell serialization utility.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.6
  * @since 2026-11-15
  */
 public final class CsvExportFormattingUtil {
@@ -24,14 +27,14 @@ public final class CsvExportFormattingUtil {
   }
 
   /**
-   * Collects exportable scalar fields from the target entity class.
+   * Collects exportable scalar fields across the full class hierarchy of the target entity.
    *
    * @param entityClass entity class
    * @return list of exportable {@link Field} instances
    */
   public static List<Field> collectExportableFields(final Class<?> entityClass) {
     final List<Field> fields = new ArrayList<>();
-    for (final Field field : entityClass.getDeclaredFields()) {
+    for (final Field field : ReflectionMetadataCacheUtil.resolveAllHierarchyFields(entityClass)) {
       if (isExportableScalarField(field)) {
         fields.add(field);
       }
@@ -40,7 +43,8 @@ public final class CsvExportFormattingUtil {
   }
 
   /**
-   * Checks whether a field represents an exportable scalar attribute (non-static and non-collection).
+   * Checks whether a field represents an exportable scalar attribute (non-static, non-synthetic,
+   * non-id duplicate, and non-association).
    *
    * @param field field to inspect
    * @return {@code true} if exportable
@@ -49,10 +53,33 @@ public final class CsvExportFormattingUtil {
     if (Modifier.isStatic(field.getModifiers())) {
       return false;
     }
-    if (field.isAnnotationPresent(OneToMany.class)) {
+    if (field.isSynthetic()) {
       return false;
     }
-    return !field.isAnnotationPresent(ManyToMany.class);
+    if (Objects.equals(field.getName(), CommonConstant.FIELD_ID)) {
+      return false;
+    }
+    if (isAssociationField(field)) {
+      return false;
+    }
+    return true;
+  }
+
+  /** Returns {@code true} when {@code field} declares a JPA singular or collection association. */
+  public static boolean isAssociationField(final Field field) {
+    if (field.isAnnotationPresent(OneToMany.class)) {
+      return true;
+    }
+    if (field.isAnnotationPresent(ManyToMany.class)) {
+      return true;
+    }
+    if (field.isAnnotationPresent(ManyToOne.class)) {
+      return true;
+    }
+    if (field.isAnnotationPresent(OneToOne.class)) {
+      return true;
+    }
+    return field.isAnnotationPresent(ElementCollection.class);
   }
 
   /**
@@ -106,7 +133,7 @@ public final class CsvExportFormattingUtil {
 
   /**
    * Prepends a single-quote neutralizer when a raw CSV cell starts with a spreadsheet formula
-   * trigger character (either directly or after leading horizontal whitespace).
+   * trigger character (directly, after a UTF-8 BOM, or after ASCII/Unicode whitespace).
    *
    * @param rawValue unescaped raw cell value
    * @return formula-safe cell text
@@ -115,17 +142,39 @@ public final class CsvExportFormattingUtil {
     if (rawValue.isEmpty()) {
       return rawValue;
     }
-    if (isFormulaTriggerChar(rawValue.charAt(CommonConstant.ZERO))) {
-      return EnterpriseOperationConstant.CSV_FORMULA_PREFIX + rawValue;
-    }
-    final String trimmed = rawValue.trim();
-    if (trimmed.isEmpty()) {
+    final int firstIdx = findFirstSignificantCharIndex(rawValue);
+    if (firstIdx >= rawValue.length()) {
       return rawValue;
     }
-    if (isFormulaTriggerChar(trimmed.charAt(CommonConstant.ZERO))) {
+    if (isFormulaTriggerChar(rawValue.charAt(firstIdx))) {
       return EnterpriseOperationConstant.CSV_FORMULA_PREFIX + rawValue;
     }
     return rawValue;
+  }
+
+  /** Finds first character index ignoring UTF-8 BOM ({@code \uFEFF}) and Unicode whitespace. */
+  public static int findFirstSignificantCharIndex(final String rawValue) {
+    int index = CommonConstant.ZERO;
+    while (index < rawValue.length()) {
+      final char current = rawValue.charAt(index);
+      if (isIgnorableLeadingCsvChar(current)) {
+        index = index + CommonConstant.ONE;
+        continue;
+      }
+      return index;
+    }
+    return index;
+  }
+
+  /** Returns {@code true} for leading BOM or Unicode/ASCII whitespace characters. */
+  public static boolean isIgnorableLeadingCsvChar(final char candidate) {
+    if (candidate == '\uFEFF') {
+      return true;
+    }
+    if (Character.isWhitespace(candidate)) {
+      return true;
+    }
+    return Character.isSpaceChar(candidate);
   }
 
   /**

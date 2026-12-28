@@ -240,7 +240,7 @@ public final class EscapeHatchDispatchHelper {
     final int arity = controllerMethod.getParameterCount();
     final MethodHandle compatibleHandle =
         EscapeHatchHandleUtil.findCompatibleOverrideHandle(
-            targetBean.getClass(), targetMethodName, arity);
+            targetBean.getClass(), targetMethodName, controllerMethod.getParameterTypes());
     if (Objects.nonNull(compatibleHandle)) {
       return compatibleHandle;
     }

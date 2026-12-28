@@ -10,6 +10,7 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 
@@ -116,10 +117,10 @@ public final class SpringMvcPathAnnotationBridge {
    * @return {@code true} if mapping annotation
    */
   public static boolean isStandardOrAutoMapping(final String simpleName) {
-    if (simpleName.endsWith(CommonConstant.STR_MAPPING)) {
-      return true;
+    if (Objects.isNull(simpleName)) {
+      return false;
     }
-    return simpleName.startsWith(CommonConstant.STR_AUTO);
+    return CommonConstant.STANDARD_AND_AUTO_MAPPING_NAMES.contains(simpleName);
   }
 
   /**
@@ -225,7 +226,7 @@ public final class SpringMvcPathAnnotationBridge {
       final Class<?> requestMethodClass =
           ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_REQUEST_METHOD);
       final Object requestMethodEnum =
-          Enum.valueOf((Class<Enum>) requestMethodClass, httpMethod.toUpperCase());
+          Enum.valueOf((Class<Enum>) requestMethodClass, httpMethod.toUpperCase(Locale.ROOT));
 
       final Method pathsMethod =
           ReflectionMetadataCacheUtil.resolveMethod(infoClass, CommonConstant.STR_PATHS, String[].class);
@@ -280,7 +281,7 @@ public final class SpringMvcPathAnnotationBridge {
         optionsMethod.invoke(methodBuilder, builderConfig);
       }
     } catch (final Exception ignored) {
-      // Optional builder configuration unavailable on older Spring MVC runtimes
+      log.debug(CommonConstant.LOG_DEBUG_BUILDER_OPTIONS_SKIPPED, ignored.getMessage());
     }
   }
 }

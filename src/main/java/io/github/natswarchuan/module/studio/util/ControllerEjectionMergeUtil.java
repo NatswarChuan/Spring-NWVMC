@@ -10,13 +10,14 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Pure static utility generating {@code applyMutableFields(existing)} merge mappers that preserve
- * immutable audit, version, soft-delete, and primary key fields on ejected Spring Boot DTOs.
+ * immutable audit, version, soft-delete, tenant, owner, and primary key fields on ejected DTOs.
  *
  * @author NatswarChuan
- * @version 0.1.4
+ * @version 0.1.6
  * @since 2026-12-21
  */
 public final class ControllerEjectionMergeUtil {
@@ -25,33 +26,48 @@ public final class ControllerEjectionMergeUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /** Appends {@code applyMutableFields(existing)} preserving audit/version/deleted/ID fields. */
+  /** Appends {@code applyMutableFields(existing)} preserving audit/tenant/owner/ID fields. */
   public static void appendApplyMutableFieldsMapper(
       final StringBuilder sb, final EjectionTemplateContextDto context) {
     final Class<?> entityClass = context.getEntityClass();
     final String entityName = context.getEntityName();
     final List<Field> fields = context.getFields();
-    if (hasToBuilderMethod(entityClass, fields)) {
-      appendBuilderMergeLines(sb, entityName, fields);
+    final Set<String> protectedFields =
+        ControllerEjectionValidationUtil.resolveProtectedFieldNames(entityClass);
+    if (hasToBuilderMethod(entityClass, fields, protectedFields)) {
+      appendBuilderMergeLines(sb, context, protectedFields);
       return;
     }
     sb.append(
         String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_MERGE_SETTER_HEADER, entityName));
     for (final Field field : fields) {
-      if (isMutableDtoField(field)) {
+      if (isMutableDtoField(field, protectedFields)) {
         appendMergeSetterLineIfPresent(sb, entityClass, field);
       }
     }
     sb.append(EscapeHatchTemplateConstant.TEMPLATE_DTO_MERGE_SETTER_FOOTER);
   }
 
-  /** Appends builder-based merge field lines preserving immutable audit and ID attributes. */
+  /** Appends builder-based merge lines preserving immutable audit attributes. */
   public static void appendBuilderMergeLines(
       final StringBuilder sb, final String entityName, final List<Field> fields) {
+    appendBuilderMergeLines(
+        sb,
+        EjectionTemplateContextDto.builder().entityName(entityName).fields(fields).build(),
+        EscapeHatchTemplateConstant.PROTECTED_AUDIT_FIELDS);
+  }
+
+  /** Appends builder-based merge field lines preserving all protected entity attributes. */
+  public static void appendBuilderMergeLines(
+      final StringBuilder sb,
+      final EjectionTemplateContextDto context,
+      final Set<String> protectedFields) {
     sb.append(
-        String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_MERGE_BUILDER_HEADER, entityName));
-    for (final Field field : fields) {
-      if (isMutableDtoField(field)) {
+        String.format(
+            EscapeHatchTemplateConstant.TEMPLATE_DTO_MERGE_BUILDER_HEADER,
+            context.getEntityName()));
+    for (final Field field : context.getFields()) {
+      if (isMutableDtoField(field, protectedFields)) {
         sb.append(
             String.format(EscapeHatchTemplateConstant.TEMPLATE_DTO_TO_LINE, field.getName()));
       }
@@ -77,6 +93,13 @@ public final class ControllerEjectionMergeUtil {
 
   /** Checks whether {@code entityClass} declares an instance {@code toBuilder()} method. */
   public static boolean hasToBuilderMethod(final Class<?> entityClass, final List<Field> fields) {
+    return hasToBuilderMethod(
+        entityClass, fields, EscapeHatchTemplateConstant.PROTECTED_AUDIT_FIELDS);
+  }
+
+  /** Checks whether {@code entityClass} supports {@code toBuilder()} for all mutable fields. */
+  public static boolean hasToBuilderMethod(
+      final Class<?> entityClass, final List<Field> fields, final Set<String> protectedFields) {
     final Method toBuilder =
         ReflectionMetadataCacheUtil.resolveMethod(
             entityClass, EscapeHatchTemplateConstant.METHOD_TO_BUILDER);
@@ -88,7 +111,7 @@ public final class ControllerEjectionMergeUtil {
     }
     final Class<?> builderType = toBuilder.getReturnType();
     for (final Field field : fields) {
-      if (!isMutableDtoField(field)) {
+      if (!isMutableDtoField(field, protectedFields)) {
         continue;
       }
       if (Objects.isNull(
@@ -100,11 +123,16 @@ public final class ControllerEjectionMergeUtil {
     return true;
   }
 
-  /** Checks whether a DTO field is eligible for mutation during {@code applyMutableFields}. */
+  /** Checks whether a DTO field is eligible for mutation using default protected audit fields. */
   public static boolean isMutableDtoField(final Field field) {
+    return isMutableDtoField(field, EscapeHatchTemplateConstant.PROTECTED_AUDIT_FIELDS);
+  }
+
+  /** Checks whether a DTO field is eligible for mutation outside {@code protectedFields}. */
+  public static boolean isMutableDtoField(final Field field, final Set<String> protectedFields) {
     if (!ControllerEjectionDtoUtil.isEligibleDtoField(field)) {
       return false;
     }
-    return !EscapeHatchTemplateConstant.PROTECTED_AUDIT_FIELDS.contains(field.getName());
+    return !protectedFields.contains(field.getName());
   }
 }

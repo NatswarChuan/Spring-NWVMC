@@ -154,31 +154,46 @@ public class CustomContainerErrorController implements ErrorController {
     if (Objects.equals(status, StandardHttpStatus.SERVICE_UNAVAILABLE)) {
       return ErrorConstant.ERR_SERVICE_UNAVAILABLE;
     }
+    if (Objects.equals(status, StandardHttpStatus.NOT_ACCEPTABLE)) {
+      return ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode();
+    }
+    if (Objects.equals(status, StandardHttpStatus.CONFLICT)) {
+      return ErrorConstant.ERR_CONFLICT;
+    }
+    if (Objects.equals(status, StandardHttpStatus.PRECONDITION_FAILED)) {
+      return ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode();
+    }
+    if (Objects.equals(status, StandardHttpStatus.UNPROCESSABLE_ENTITY)) {
+      return ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode();
+    }
+    if (Objects.equals(status, StandardHttpStatus.BAD_GATEWAY)) {
+      return ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode();
+    }
+    if (Objects.equals(status, StandardHttpStatus.GATEWAY_TIMEOUT)) {
+      return ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode();
+    }
     if (Objects.equals(status, StandardHttpStatus.BAD_REQUEST)) {
       return ErrorConstant.ERR_VALIDATION_FAILED;
     }
     return ErrorConstant.ERR_INTERNAL_SERVER;
   }
 
-  /**
-   * Maps a {@link StandardHttpStatus} to a localized human-readable message with English fallback.
-   *
-   * @param status HTTP status
-   * @return localized message string
-   */
+  /** Maps a {@link StandardHttpStatus} to a localized message with English fallback. */
   public String resolveErrorMessage(final StandardHttpStatus status) {
     final String clientMsg = resolveClientErrorMessage(status);
     if (Objects.nonNull(clientMsg)) {
       return clientMsg;
     }
-    if (Objects.equals(status, StandardHttpStatus.SERVICE_UNAVAILABLE)) {
-      return resolveLocalizedMessageWithArgs(
-          ErrorConstant.ERR_SERVICE_UNAVAILABLE,
-          new String[] {ContainerErrorConstant.MSG_503},
-          ContainerErrorConstant.MSG_503);
+    if (Objects.equals(status, StandardHttpStatus.BAD_GATEWAY)) {
+      return resolveLocalizedMessage(ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode(), ContainerErrorConstant.MSG_502);
     }
-    return resolveLocalizedMessage(
-        I18nContextConstant.KEY_ERR_CONTAINER_500, ContainerErrorConstant.MSG_500);
+    if (Objects.equals(status, StandardHttpStatus.GATEWAY_TIMEOUT)) {
+      return resolveLocalizedMessage(ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode(), ContainerErrorConstant.MSG_504);
+    }
+    if (Objects.equals(status, StandardHttpStatus.SERVICE_UNAVAILABLE)) {
+      return resolveLocalizedMessageWithArgs(ErrorConstant.ERR_SERVICE_UNAVAILABLE, new String[] {ContainerErrorConstant.MSG_503}, ContainerErrorConstant.MSG_503);
+    }
+    return resolveLocalizedMessage(I18nContextConstant.KEY_ERR_CONTAINER_500, ContainerErrorConstant.MSG_500);
   }
 
   /** Maps 4xx {@link StandardHttpStatus} codes to localized messages or {@code null}. */
@@ -190,28 +205,34 @@ public class CustomContainerErrorController implements ErrorController {
       return resolveLocalizedMessage(ErrorConstant.ERR_FORBIDDEN, ContainerErrorConstant.MSG_403);
     }
     if (Objects.equals(status, StandardHttpStatus.NOT_FOUND)) {
-      return resolveLocalizedMessage(
-          I18nContextConstant.KEY_ERR_CONTAINER_404, ContainerErrorConstant.MSG_404);
+      return resolveLocalizedMessage(I18nContextConstant.KEY_ERR_CONTAINER_404, ContainerErrorConstant.MSG_404);
     }
     if (Objects.equals(status, StandardHttpStatus.METHOD_NOT_ALLOWED)) {
-      return resolveLocalizedMessage(
-          I18nContextConstant.KEY_ERR_CONTAINER_405, ContainerErrorConstant.MSG_405);
+      return resolveLocalizedMessage(I18nContextConstant.KEY_ERR_CONTAINER_405, ContainerErrorConstant.MSG_405);
+    }
+    if (Objects.equals(status, StandardHttpStatus.NOT_ACCEPTABLE)) {
+      return resolveLocalizedMessage(ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode(), ContainerErrorConstant.MSG_406);
+    }
+    if (Objects.equals(status, StandardHttpStatus.CONFLICT)) {
+      return resolveLocalizedMessage(ErrorConstant.ERR_CONFLICT, ContainerErrorConstant.MSG_409);
+    }
+    if (Objects.equals(status, StandardHttpStatus.PRECONDITION_FAILED)) {
+      return resolveLocalizedMessage(ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode(), ContainerErrorConstant.MSG_412);
     }
     if (Objects.equals(status, StandardHttpStatus.PAYLOAD_TOO_LARGE)) {
-      return resolveLocalizedMessage(
-          I18nContextConstant.KEY_ERR_CONTAINER_413, ContainerErrorConstant.MSG_413);
+      return resolveLocalizedMessage(I18nContextConstant.KEY_ERR_CONTAINER_413, ContainerErrorConstant.MSG_413);
     }
     if (Objects.equals(status, StandardHttpStatus.UNSUPPORTED_MEDIA_TYPE)) {
-      return resolveLocalizedMessage(
-          ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ContainerErrorConstant.MSG_415);
+      return resolveLocalizedMessage(ErrorConstant.ERR_UNSUPPORTED_MEDIA_TYPE, ContainerErrorConstant.MSG_415);
+    }
+    if (Objects.equals(status, StandardHttpStatus.UNPROCESSABLE_ENTITY)) {
+      return resolveLocalizedMessage(ErrorConstant.ERR_HTTP_STATUS_PREFIX + status.getCode(), ContainerErrorConstant.MSG_422);
     }
     if (Objects.equals(status, StandardHttpStatus.TOO_MANY_REQUESTS)) {
-      return resolveLocalizedMessage(
-          ErrorConstant.ERR_TOO_MANY_REQUESTS, ContainerErrorConstant.MSG_429);
+      return resolveLocalizedMessage(ErrorConstant.ERR_TOO_MANY_REQUESTS, ContainerErrorConstant.MSG_429);
     }
     if (Objects.equals(status, StandardHttpStatus.REQUEST_HEADER_FIELDS_TOO_LARGE)) {
-      return resolveLocalizedMessage(
-          I18nContextConstant.KEY_ERR_CONTAINER_431, ContainerErrorConstant.MSG_431);
+      return resolveLocalizedMessage(I18nContextConstant.KEY_ERR_CONTAINER_431, ContainerErrorConstant.MSG_431);
     }
     if (Objects.equals(status, StandardHttpStatus.BAD_REQUEST)) {
       return resolveLocalizedMessage(

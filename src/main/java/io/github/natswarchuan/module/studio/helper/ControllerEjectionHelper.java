@@ -75,8 +75,8 @@ public final class ControllerEjectionHelper {
     }
     throw new BaseBusinessException(
         StandardHttpStatus.NOT_FOUND,
-        EscapeHatchConstant.ERR_EJECT_CONTROLLER_REQUIRED,
-        String.format(EscapeHatchConstant.MSG_EJECT_CONTROLLER_REQUIRED, cleanTarget));
+        EscapeHatchConstant.ERR_EJECT_ENTITY_NOT_FOUND,
+        String.format(EscapeHatchConstant.MSG_EJECT_ENTITY_NOT_FOUND, cleanTarget));
   }
 
   /**

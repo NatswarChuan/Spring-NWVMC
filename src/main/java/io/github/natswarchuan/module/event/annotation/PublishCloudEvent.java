@@ -12,9 +12,12 @@ import java.lang.annotation.Target;
  * whenever entity mutations (Create, Update, Delete, Transition) occur.
  *
  * <p>Can be attached at the JPA Entity class level or Controller interface level.
- * Events are dispatched post-commit via {@code ApplicationEventPublisher}.
+ * When {@code app.framework.event.cloud-event-after-commit=true} (default), events are dispatched
+ * after transaction commit via {@code ApplicationEventPublisher}. Note: delivery semantics are
+ * <strong>at-most-once</strong> if the JVM crashes between DB commit and listener completion; use
+ * the Transactional Outbox for durable at-least-once delivery.
  *
- * @version 0.0.1
+ * @version 0.1.6
  * @since 2026-11-07
  */
 @Documented

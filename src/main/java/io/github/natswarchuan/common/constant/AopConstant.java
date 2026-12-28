@@ -14,7 +14,13 @@ public final class AopConstant {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
-  /** HTTP header carrying unique idempotency token. */
+  /**
+   * HTTP header carrying unique idempotency token.
+   *
+   * @deprecated Prefer {@link HttpHeaderConstant#HEADER_IDEMPOTENCY_KEY} ({@code "Idempotency-Key"});
+   *     value flip deferred to {@code 0.2.0}.
+   */
+  @Deprecated(since = "0.1.6", forRemoval = false)
   public static final String HEADER_IDEMPOTENCY_KEY = "X-Idempotency-Key";
 
   /** Error code emitted when duplicate idempotent invocation is detected. */
@@ -71,6 +77,21 @@ public final class AopConstant {
       "@within(io.github.natswarchuan.core.annotation.Idempotent)"
           + " || @annotation(io.github.natswarchuan.core.annotation.Idempotent)";
 
+  /** AspectJ pointcut expression matching mutating dynamic CRUD and workflow service methods. */
+  public static final String POINTCUT_AUDIT_TRAIL =
+      "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.create(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.update(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.upsert(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.upsertBatch(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.applyJsonPatch(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.deleteById(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityCrudService.restoreById(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService.transitionState(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService.adjustNumericField(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService.updateBatchByFilter(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService.cloneEntity(..)) || "
+          + "execution(* io.github.natswarchuan.core.service.DynamicEntityAnalyticsWorkflowService.executeBusinessAction(..))";
+
   /** Message emitted when both Idempotency-Key and X-Idempotency-Key headers conflict. */
   public static final String MSG_CONFLICTING_IDEMPOTENCY_HEADERS =
       "Conflicting Idempotency-Key and X-Idempotency-Key header values supplied";
@@ -80,5 +101,35 @@ public final class AopConstant {
 
   /** Default operation scope token when scoping AOP idempotency keys. */
   public static final String DEFAULT_OPERATION_SCOPE = "aop";
+
+  /** Redaction marker replacing @FieldSecurity and secret-named attributes in audit snapshots. */
+  public static final String AUDIT_REDACTED_VALUE = "[REDACTED]";
+
+  /** Lowercase field-name fragments unconditionally redacted from audit snapshots. */
+  public static final java.util.List<String> SECRET_FIELD_NAME_FRAGMENTS =
+      java.util.List.of(
+          "password",
+          "secret",
+          "token",
+          "apikey",
+          "api_key",
+          "credential",
+          "privatekey",
+          "authorization",
+          "ssn",
+          "cvv",
+          "cardnumber");
+
+  /** Format suffix emitted for collection/map sizes in audit snapshots avoiding entity toString(). */
+  public static final String AUDIT_SIZE_OPEN = "[size=";
+
+  /** Closing bracket suffix emitted for collection/map sizes in audit snapshots. */
+  public static final String AUDIT_SIZE_CLOSE = "]";
+
+  /** Hash delimiter emitted for associated JPA entity references in audit snapshots. */
+  public static final String AUDIT_REF_SEPARATOR = "#";
+
+  /** Percent-encoded colon escaping tenant/scope segments inside idempotency keys. */
+  public static final String ENCODED_COLON_TOKEN = "%3A";
 }
 

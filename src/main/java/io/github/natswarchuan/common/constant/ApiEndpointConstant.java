@@ -99,7 +99,7 @@ public final class ApiEndpointConstant {
   /** Sub-path for batch operations (Batch Create / Batch Delete). */
   public static final String PATH_BATCH = "/batch";
 
-  /** Sub-path for high-performance chunked batch processing with O(1) memory. */
+  /** Sub-path for chunked batch processing flushing/clearing per chunk (response list scales with submitted items). */
   public static final String PATH_BATCH_CHUNKED = "/batch-chunked";
 
   /** Sub-path for querying entity structure and relationship metadata. */

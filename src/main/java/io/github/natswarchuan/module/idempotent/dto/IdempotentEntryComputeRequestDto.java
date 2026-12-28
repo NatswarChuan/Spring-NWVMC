@@ -32,6 +32,6 @@ public final class IdempotentEntryComputeRequestDto {
   /** Validated positive TTL in seconds. */
   private final long safeTtl;
 
-  /** Atomic holder receiving cached entry on replay hits. */
+  /** Atomic holder receiving cached entry on matching HTTP idempotency hits (AOP returns 409 key lock). */
   private final AtomicReference<IdempotentRecordDto> hitHolder;
 }
