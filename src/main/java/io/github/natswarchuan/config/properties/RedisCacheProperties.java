@@ -29,4 +29,10 @@ public class RedisCacheProperties {
    * Whether null values should be cached in Redis to prevent cache penetration.
    */
   private boolean cacheNullValues = false;
+
+  /**
+   * When {@code true}, performs a Redis {@code PTTL} check before L1 Caffeine backfill. Disabled by
+   * default to avoid extra round-trips on every L1 miss while clamping L1 TTL to L2 TTL.
+   */
+  private boolean inspectPttlOnBackfill = false;
 }

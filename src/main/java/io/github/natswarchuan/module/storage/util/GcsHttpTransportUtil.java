@@ -66,11 +66,12 @@ public final class GcsHttpTransportUtil {
   public static URI buildUploadUri(
       final GoogleCloudStorageProperties gcs, final String objectKey) {
     final String base = resolveEndpointBase(gcs);
-    final String encodedName = URLEncoder.encode(objectKey, StandardCharsets.UTF_8);
+    final String encodedBucket = GcsSignedUrlV4Util.urlEncode(gcs.getBucketName());
+    final String encodedName = GcsSignedUrlV4Util.urlEncode(objectKey);
     return URI.create(
         base
             + StorageConstant.GCS_UPLOAD_PATH_PREFIX
-            + gcs.getBucketName()
+            + encodedBucket
             + StorageConstant.GCS_UPLOAD_QUERY
             + encodedName);
   }
@@ -79,7 +80,8 @@ public final class GcsHttpTransportUtil {
   public static URI buildObjectUri(
       final GoogleCloudStorageProperties gcs, final String objectKey, final boolean mediaAlt) {
     final String base = resolveEndpointBase(gcs);
-    final String encodedName = URLEncoder.encode(objectKey, StandardCharsets.UTF_8);
+    final String encodedBucket = GcsSignedUrlV4Util.urlEncode(gcs.getBucketName());
+    final String encodedName = GcsSignedUrlV4Util.urlEncode(objectKey);
     String suffix = CommonConstant.EMPTY_STRING;
     if (mediaAlt) {
       suffix = StorageConstant.GCS_OBJECT_MEDIA_QUERY;
@@ -87,7 +89,7 @@ public final class GcsHttpTransportUtil {
     return URI.create(
         base
             + StorageConstant.GCS_OBJECT_PATH_PREFIX
-            + gcs.getBucketName()
+            + encodedBucket
             + StorageConstant.GCS_OBJECT_SEGMENT
             + encodedName
             + suffix);
@@ -137,17 +139,65 @@ public final class GcsHttpTransportUtil {
     }
   }
 
+  /** Executes a bearer-authenticated HTTP request reading bytes bounded to {@code maxBytes}. */
+  public static HttpResponse<byte[]> sendBoundedBytes(
+      final HttpRequest request, final long maxBytes, final String key) {
+    try (HttpClient client = createClient()) {
+      final HttpResponse<java.io.InputStream> streamResp =
+          client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+      final byte[] payload =
+          readResponseStreamBounded(streamResp.statusCode(), streamResp.body(), maxBytes, key);
+      return new io.github.natswarchuan.module.storage.dto.BoundedByteHttpResponseDto(
+          streamResp, payload);
+    } catch (final StorageException storageEx) {
+      throw storageEx;
+    } catch (final InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new StorageException(
+          CommonConstant.STR_DOWNLOAD,
+          key,
+          StorageHttpClientUtil.redactSignedQueryTokens(ex.getMessage()));
+    } catch (final Exception ex) {
+      throw new StorageException(
+          CommonConstant.STR_DOWNLOAD,
+          key,
+          StorageHttpClientUtil.redactSignedQueryTokens(ex.getMessage()));
+    }
+  }
+
+  /** Reads stream payload respecting {@code maxBytes} only on 2xx responses. */
+  public static byte[] readResponseStreamBounded(
+      final int statusCode,
+      final java.io.InputStream body,
+      final long maxBytes,
+      final String key) {
+    if (Objects.isNull(body)) {
+      return new byte[CommonConstant.ZERO];
+    }
+    if (statusCode < StorageConstant.HTTP_STATUS_OK_MIN) {
+      closeStreamQuietly(body);
+      return new byte[CommonConstant.ZERO];
+    }
+    if (statusCode >= StorageConstant.HTTP_STATUS_REDIRECT_MIN) {
+      closeStreamQuietly(body);
+      return new byte[CommonConstant.ZERO];
+    }
+    return LocalDiskFileUtil.readBoundedStreamBytes(body, maxBytes, key);
+  }
+
+  /** Closes an HTTP response stream without masking primary errors. */
+  public static void closeStreamQuietly(final java.io.InputStream stream) {
+    try {
+      stream.close();
+    } catch (final Exception ignored) {
+      // Ignored on non-2xx cleanup
+    }
+  }
+
   /** Executes a bearer-authenticated HTTP request returning raw byte response. */
   public static HttpResponse<byte[]> sendBytes(
       final HttpRequest request, final String op, final String key) {
-    try (HttpClient client = createClient()) {
-      return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
-    } catch (final InterruptedException ex) {
-      Thread.currentThread().interrupt();
-      throw new StorageException(op, key, StorageHttpClientUtil.redactSignedQueryTokens(ex.getMessage()));
-    } catch (final Exception ex) {
-      throw new StorageException(op, key, StorageHttpClientUtil.redactSignedQueryTokens(ex.getMessage()));
-    }
+    return sendBoundedBytes(request, StorageConstant.DEFAULT_MAX_FILE_SIZE_BYTES, key);
   }
 
   /** Executes a bearer-authenticated HTTP request returning UTF-8 text response. */

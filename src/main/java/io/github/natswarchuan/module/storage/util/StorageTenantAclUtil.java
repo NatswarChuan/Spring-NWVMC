@@ -89,18 +89,22 @@ public final class StorageTenantAclUtil {
     }
   }
 
-  /** Verifies that an S3 object key belongs to the active tenant namespace without traversal. */
+  /** Verifies that an object key is free of traversal segments and scoped to active tenant. */
   public static void assertObjectKeyInTenantNamespace(
       final FileStorageProperties properties, final String objectKey) {
-    final String tenant = resolveActiveNamespace(properties);
-    if (Objects.isNull(tenant)) {
-      return;
-    }
     if (Objects.isNull(objectKey)) {
       throw new AccessDeniedBusinessException(
           StorageTenantAclUtil.class.getSimpleName(), CommonConstant.STR_NULL);
     }
+    if (objectKey.isBlank()) {
+      throw new AccessDeniedBusinessException(
+          StorageTenantAclUtil.class.getSimpleName(), CommonConstant.EMPTY_STRING);
+    }
     assertNoTraversalSegments(objectKey);
+    final String tenant = resolveActiveNamespace(properties);
+    if (Objects.isNull(tenant)) {
+      return;
+    }
     if (!objectKey.startsWith(tenant + CommonConstant.SLASH_SEPARATOR)) {
       throw new AccessDeniedBusinessException(
           StorageTenantAclUtil.class.getSimpleName(), objectKey);

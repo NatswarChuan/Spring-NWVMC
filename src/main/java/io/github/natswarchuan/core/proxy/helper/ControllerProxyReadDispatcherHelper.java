@@ -181,19 +181,13 @@ public final class ControllerProxyReadDispatcherHelper {
       return ApiResponse.success(deps.getAnalyticsWorkflowService().getEntityMetadata(entityClass));
     }
     if (ProxyDispatchConstant.SCHEMA_METHODS.contains(methodName)) {
-      return deps.getSchemaGeneratorHelper().generateSchemaResponse(methodName, entityClass);
+      return deps.getSchemaGeneratorHelper().generateSchemaResponse(
+          methodName, entityClass, ControllerProxyContextUtil.resolveActiveControllerBasePath(entityClass));
     }
     return dispatchDetailOrTraversal(entityClass, methodName, deps);
   }
 
-  /**
-   * Dispatches health, entity diff comparison, nested sub-resource traversal, and getById.
-   *
-   * @param entityClass target domain entity class
-   * @param methodName controller contract method name
-   * @param deps bundled runtime proxy dependencies
-   * @return response wrapper
-   */
+  /** Dispatches health, entity diff comparison, nested sub-resource traversal, and getById. */
   public <E> Object dispatchDetailOrTraversal(
       final Class<E> entityClass,
       final String methodName,

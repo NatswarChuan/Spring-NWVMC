@@ -126,13 +126,16 @@ public final class ThirdPartyRestClientHelper {
     return created;
   }
 
-  /** Dispatches an outbound HTTP call to an external partner service. */
+  /** Dispatches an outbound HTTP call after fail-closed SSRF verification and query redaction. */
   public ThirdPartyCallResponseDto executeOutboundCall(final ThirdPartyCallRequestDto request) {
     Objects.requireNonNull(request, ThirdPartyIntegrationConstant.MSG_REQUEST_REQUIRED);
+    io.github.natswarchuan.module.integration.util.ThirdPartySsrfGuardUtil.assertTargetAllowed(
+        this.runtimeContext, request.getServiceName(), request.getTargetUrl());
     log.info(
         ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_START,
         request.getServiceName(),
-        request.getTargetUrl());
+        io.github.natswarchuan.module.integration.util.ThirdPartySsrfGuardUtil
+            .stripUrlQueryForLog(request.getTargetUrl()));
     final long startMs = System.currentTimeMillis();
     final Object activeRestClient = resolveHostRestClient();
     if (Objects.nonNull(activeRestClient)) {
@@ -195,26 +198,33 @@ public final class ThirdPartyRestClientHelper {
       builder.method(
           request.getHttpMethod().toUpperCase(Locale.ROOT),
           resolveBodyPublisher(request.getPayload()));
-      final HttpResponse<String> response =
-          httpClient.send(
-              builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      final HttpResponse<java.io.InputStream> response =
+          httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
+      final String bodyText;
+      try (final java.io.InputStream bodyStream = response.body()) {
+        bodyText =
+            new RestClientExchangeInvocationHandler(serviceName, startMs)
+                .readStreamBoundedUtf8(bodyStream);
+      }
       final Map<String, String> headerMap = flattenResponseHeaders(response);
       final long durationMs = System.currentTimeMillis() - startMs;
       log.info(ThirdPartyIntegrationConstant.LOG_OUTBOUND_CALL_SUCCESS, serviceName, durationMs);
       return ThirdPartyCallResponseDto.builder()
           .serviceName(serviceName)
           .statusCode(response.statusCode())
-          .responseBody(response.body())
+          .responseBody(bodyText)
           .responseHeaders(headerMap)
           .executionTimeMs(durationMs)
           .build();
+    } catch (final ThirdPartyIntegrationException directEx) {
+      throw directEx;
     } catch (final Exception ex) {
       return handleOutboundFailure(serviceName, ex);
     }
   }
 
   /** Flattens multi-valued response headers into a single-value map. */
-  public Map<String, String> flattenResponseHeaders(final HttpResponse<String> response) {
+  public Map<String, String> flattenResponseHeaders(final HttpResponse<?> response) {
     final Map<String, String> headerMap = new HashMap<>();
     response.headers().map().forEach((name, values) -> {
       if (!values.isEmpty()) {

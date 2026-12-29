@@ -1,6 +1,23 @@
 # Migration Guide (`Spring-NWVMC`)
 
-Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 -> 0.1.4 -> 0.1.5 -> 0.1.6 -> 0.1.7`.
+Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 -> 0.1.4 -> 0.1.5 -> 0.1.6 -> 0.1.7 -> 0.1.8`.
+
+---
+
+## Upgrading `0.1.7` -> `0.1.8`
+
+| Area | `0.1.7` Behavior | `0.1.8` Change (Action Required) |
+| :--- | :--- | :--- |
+| **Artifact Coordinate** | `io.github.natswarchuan:spring-nwvmc:0.1.7` | Bump to **`0.1.8`** (optional JitPack mirror: `v0.1.8`). Spring Boot default BOM remains `3.3.13`; CI verifies **`3.3.13`**, **`3.4.13`**, and **`3.5.16`**. |
+| **Streaming CSV / JSONL Exports** | `AutoResponseBodyMethodReturnValueHandler` intercepted `StreamingResponseBody` (`{}` `937 B`), and `clearPersistenceContext()` called `flush()` without tx | Handler now delegates `StreamingResponseBody` to Spring MVC, `ExportStreamingBridgeUtil` sets UTF-8 `text/csv` / `application/x-ndjson` headers, and `clearPersistenceContext()` calls `clear()` only. |
+| **Modifying `@CustomQuery` Tenant Guard** | Checked `:tenantId` presence/non-null only | Enforces strict match against `TenantContextHolder.getTenantId()`, rejecting unbound non-super-admin or mismatched values with HTTP `403`. |
+| **Local Signed Downloads (Rolling-Upgrade Note)** | Unversioned pipe HMAC allowed `PUT` & unauthenticated URLs lacked tenant binding | **`GET`-only** (`PUT` rejected with `400 StorageConfigurationException`), rejects `|` in `fileId`, binds `?tenant=` using `len:val` verb-bound HMAC (**pre-`0.1.8` in-flight local signed URLs invalidate on rollout**). `storage.local.signing-secret` **must differ** from `JWT_SECRET`. |
+| **Redis Cluster Rolling Upgrade** | Unscoped `nwvmc:cache:evict` pipe payload; stale fallback on idempotency CAS; dead `PTTL` reflection | Cache invalidation scopes by `pubsubChannelPrefix` using JSON `CacheInvalidationMessageDto` + `originPodId` echo filter (drain old pods during rolling upgrade). `RedisIdempotencyStoreProvider` separates `EVAL|`/`PROC|`/`HIT|` with zero stale fallback and throws `503 ServiceUnavailableBusinessException` on Redis outages. `app.framework.cache.redis.inspect-pttl-on-backfill` defaults to `false`. `RedisRealtimePubSubBroadcasterHelper` is **outbound-only / experimental in `0.1.8`** (inbound SSE/WS fan-out planned for `0.1.9`). |
+| **Outbox Schema & Polling** | `payload VARCHAR(65535)` + single-column indexes | Apply **`V3__outbox_indexes.sql`** (`idx_outbox_status_retry_id` `(status, next_retry_at, id)` and `idx_outbox_agg_status_id` `(aggregate_type, aggregate_id, status, id)`) and use `TEXT` for `payload` (`COALESCE(o.version, 0) + 1` in bulk JPQL + UUIDv7 MDC `traceId`). CloudEvent publishing remains per-row Phase 2 strictly outside DB transactions. |
+| **Outbound SSRF, Rate Limit & Studio Exposure** | `ThirdPartyRestClientHelper` lacked default SSRF checks/size cap; `studio.enabled=true` opened `/actuator/**` | SSRF blocking is ON by default (opt out explicitly via `app.framework.security.outbound-ssrf-allowed-hosts`); outbound reads capped at `5 MiB`. Public Studio Actuator restricted to `health`/`info` only. Added `rate-limit.signed-download-per-second: 20` and opt-in `rate-limit.distributed: false`. Removed phantom `app.framework.tracing.max-tracestate-length` metadata entry. |
+| **TanStack Query v5 Codegen** | Raw `fetch().json()` missing auth & error checks | Hardened `GET /schema/tanstack` imports `./typescript`, adds `RequestOptions`, `requestJson`, `!res.ok` checks, and `encodeURIComponent`. |
+
+> **Upstream Spring Boot `3.x` Support & `4.x` Roadmap Disclosure:** `Spring-NWVMC 0.1.x` pins Spring Boot `3.3.13` as its default BOM and tests against `3.4.13` and `3.5.16`. Because upstream Spring Boot `3.x` open-source maintenance reaches end-of-life over time, consumers requiring long-term commercial OSS patches should track Spring Boot `4.x` migration guidance and plan upgrades when the `Spring-NWVMC` major `4.x` baseline is announced (`0.1.x` remains strictly patch-only).
 
 ---
 
@@ -13,13 +30,13 @@ Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 
 | **Fail-Closed Defaults** | Several starter defaults allowed permissive local setups | Production defaults enforce `default-deny-unannotated-entities=true`, `require-authenticated-api-paths=true`, `require-jwt-tenant-claim=true`, `cors-allowed-origin-patterns=""`, `graphql-introspection-enabled=false`, `graphql-mutations-enabled=false`, `Redirect.NEVER`, and constructor default `useFqcnNames=true` on `DeclarativeCircuitBreakerHelper`. Opt out explicitly only in `application-dev.yml` / tests. |
 | **Streaming CSV / JSONL Exports** | `AutoExportImportApi#exportCsv` / `exportJsonl` returned buffered `String` | Returns **`StreamingResponseBody`** directly (O(1) heap streaming with request-thread `SecurityContext` snapshot). Update direct interface callers and custom `@ServiceOverride` signatures. Pure-Java Spring boundary is now **`16` classes / `31` imports**. |
 | **New `/schema/tanstack` Route** | `40` endpoints (`39` visible in Swagger) | **`41` endpoints (`40` visible in Swagger)** with `AutoSchemaApi#generateTanStackQueryHooks()` (`GET /api/v1/{entity}/schema/tanstack`). |
-| **Durable CloudEvent Outbox Schema & Removed Property** | `tbl_outbox_events` without event kind/source columns; `app.framework.event.cloud-event-after-commit` flag | Add nullable columns `event_kind` and `cloud_event_source` (see NovaMart `V2__outbox_cloud_events.sql`) when running `ddl-auto: validate`. **`app.framework.event.cloud-event-after-commit` was removed** — durable outbox persistence is always active and CloudEvents now publish strictly outside Tx2. |
+| **Durable CloudEvent Outbox Schema & Removed Property** | `tbl_outbox_events` without event kind/source columns; `app.framework.event.cloud-event-after-commit` flag | Add `event_kind` (`VARCHAR(32) NOT NULL DEFAULT 'DOMAIN'`) and nullable `cloud_event_source` (`VARCHAR(255)`) (see NovaMart `V2__outbox_cloud_events.sql`) when running `ddl-auto: validate`. **`app.framework.event.cloud-event-after-commit` was removed** — durable outbox persistence is always active and CloudEvents now publish strictly outside DB transactions. |
 | **Multi-Pod Redis Cluster Pack** | Manual Redis SPI beans required | Optional built-in pack via `app.framework.cluster.redis-enabled: true` (requires `spring-boot-starter-data-redis` + `StringRedisTemplate`). Host beans override defaults cleanly. |
 | **Local Signed Downloads & GCS** | `LOCAL` presigned URLs were unverified placeholders; `GCS` threw unconfigured error | Set `app.framework.storage.local.signing-secret` (`>= 32` UTF-8 bytes) for HMAC-SHA256 expiring downloads in `dev`/`prod`; built-in `GoogleCloudStorageProvider` now speaks GCS JSON API v1 + V4 signed URLs. |
 | **Idempotency Fencing** | Non-token callers could evict in-flight keys | Unfenced callers (`claimToken = null`) are refused eviction/overwrite against token-fenced entries; prefer `*WithToken` overloads in custom stores. |
 | **S107 DTO Overloads** | Multi-parameter token/datasource helpers | Prefer `JwtTokenIssueRequestDto` (`JwtTokenService#generateToken(JwtTokenIssueRequestDto)`) and `DataSourceClusterRegistrationDto`. |
 
-> **Spring Boot 4.0 Readiness Notes:** All public domain annotations, DTOs, and SPIs remain free of deprecated Spring Boot 3.x APIs (`DEPRECATED_HITS=0`), static Spring coupling is pinned to `16` infrastructure classes (`31` imports), and `Spring-NWVMC` remains on the `0.1.x` patch line targeting Spring Boot `3.3.13` / `3.4.5` / `3.5.0` until a future major baseline.
+> **Spring Boot 4.0 Readiness Notes:** All public domain annotations, DTOs, and SPIs remain free of deprecated Spring Boot 3.x APIs (`DEPRECATED_HITS=0`), static Spring coupling is pinned to `16` infrastructure classes (`31` imports), and `Spring-NWVMC` remains on the `0.1.x` patch line targeting Spring Boot `3.3.13` / `3.4.13` / `3.5.16` until a future major baseline aligned with upstream Spring Boot `3.x` EOL and `4.x` GA.
 
 ---
 

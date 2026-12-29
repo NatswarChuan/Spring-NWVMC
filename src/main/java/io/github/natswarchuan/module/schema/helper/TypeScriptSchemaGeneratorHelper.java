@@ -198,23 +198,41 @@ public final class TypeScriptSchemaGeneratorHelper {
    * @return TypeScript Fetch API client module source code
    */
   public String generateTypedApiClient(final Class<?> entityClass) {
+    return generateTypedApiClient(entityClass, null);
+  }
+
+  /**
+   * Generates a typed, zero-dependency TypeScript Fetch REST client module for the target entity
+   * honoring an optional custom controller {@code basePath}.
+   *
+   * @param entityClass target JPA entity class
+   * @param basePath optional custom controller base path
+   * @return TypeScript Fetch API client module source code
+   */
+  public String generateTypedApiClient(final Class<?> entityClass, final String basePath) {
     if (Objects.isNull(entityClass)) {
       return CommonConstant.EMPTY_STRING;
     }
     final String entityName = entityClass.getSimpleName();
     log.info(SchemaLogConstant.LOG_START_GENERATE_CLIENT, entityName);
-    final String generated = ZodAndClientGeneratorUtil.generateTypedApiClient(entityClass);
+    final String generated =
+        ZodAndClientGeneratorUtil.generateTypedApiClient(entityClass, basePath);
     log.info(SchemaLogConstant.LOG_FINISH_GENERATE_CLIENT, entityName, generated.length());
     return generated;
   }
 
   /** Generates typed {@code @tanstack/react-query} v5 hooks for {@code entityClass}. */
   public String generateTanStackQueryHooks(final Class<?> entityClass) {
+    return generateTanStackQueryHooks(entityClass, null);
+  }
+
+  /** Generates typed {@code @tanstack/react-query} v5 hooks targeting {@code basePath}. */
+  public String generateTanStackQueryHooks(final Class<?> entityClass, final String basePath) {
     if (Objects.isNull(entityClass)) {
       return CommonConstant.EMPTY_STRING;
     }
     return io.github.natswarchuan.module.schema.util.TanStackQueryCodegenUtil
-        .generateTanStackHooks(entityClass);
+        .generateTanStackHooks(entityClass, basePath);
   }
 
   /**
@@ -226,6 +244,12 @@ public final class TypeScriptSchemaGeneratorHelper {
    */
   public ApiResponse<?> generateSchemaResponse(
       final String methodName, final Class<?> entityClass) {
+    return generateSchemaResponse(methodName, entityClass, null);
+  }
+
+  /** Dispatches schema generation forwarding resolved controller {@code basePath}. */
+  public ApiResponse<?> generateSchemaResponse(
+      final String methodName, final Class<?> entityClass, final String basePath) {
     if (Objects.equals(methodName, CommonConstant.METHOD_GET_SCHEMA_JSON)) {
       return ApiResponse.success(generateJsonSchema(entityClass));
     }
@@ -233,10 +257,10 @@ public final class TypeScriptSchemaGeneratorHelper {
       return ApiResponse.success(generateZodSchema(entityClass));
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_GET_SCHEMA_CLIENT)) {
-      return ApiResponse.success(generateTypedApiClient(entityClass));
+      return ApiResponse.success(generateTypedApiClient(entityClass, basePath));
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_GET_SCHEMA_TANSTACK)) {
-      return ApiResponse.success(generateTanStackQueryHooks(entityClass));
+      return ApiResponse.success(generateTanStackQueryHooks(entityClass, basePath));
     }
     return ApiResponse.success(generateTypeScriptDefinition(entityClass));
   }

@@ -49,11 +49,13 @@ public class TwoTierCacheProxyAndTtlTest {
     assertThat(cache.get("k-alive").get()).isEqualTo("val-alive");
     assertThat(l1.getEntries()).containsEntry("k-alive", "val-alive");
 
-    // L2 expired -> returns value but skips L1 backfill
+    // Default inspectPttlOnBackfill=false backfills directly without extra PTTL round-trip
     l2.put("k-exp", "val-exp");
     l2Native.putTtl("items::k-exp", -2L);
     assertThat(cache.get("k-exp", String.class)).isEqualTo("val-exp");
-    assertThat(l1.getEntries()).doesNotContainKey("k-exp");
+    assertThat(l1.getEntries()).containsEntry("k-exp", "val-exp");
+    assertThat(SpringCacheRedisTtlUtil.isBackfillAllowed(-2L)).isFalse();
+    assertThat(SpringCacheRedisTtlUtil.isBackfillAllowed(15_000L)).isTrue();
 
     // Callable loader populates both tiers once
     final AtomicInteger calls = new AtomicInteger();
@@ -74,7 +76,8 @@ public class TwoTierCacheProxyAndTtlTest {
     assertThat(cache.evictIfPresent("k-load")).isFalse();
     assertThat(cache.invalidate()).isTrue();
     assertThat(connFactory.getPublishedMessages())
-        .contains("nwvmc:cache:evict->items|k-load", "nwvmc:cache:evict->items|PREFIX|");
+        .anyMatch(msg -> msg.contains("\"action\":\"EVICT\"") && msg.contains("\"key\":\"k-load\""))
+        .anyMatch(msg -> msg.contains("\"action\":\"CLEAR\"") && msg.contains("\"region\":\"items\""));
     assertThat(connFactory.getLastConnection().isClosed()).isTrue();
 
     // Pub/Sub invalidation helper

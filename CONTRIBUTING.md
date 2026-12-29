@@ -8,7 +8,7 @@ Thank you for contributing to **Spring-NWVMC**. Every pull request must preserve
 - **Maven**: 3.9+
 - **Node.js**: 20+ (required when updating `docs/` or `controller-to-api-ui/`)
 - **Docker (optional locally, enabled on CI)**: PostgreSQL 16, MySQL 8, and MariaDB Testcontainers integration tests use `@Testcontainers(disabledWithoutDocker = true)` so they execute unconditionally on GitHub Actions `ubuntu-latest` and skip cleanly on Docker-less local workstations.
-- **Git submodules**: After cloning the root monorepo, initialize nested submodules before building: `git submodule update --init --recursive`.
+- **Git submodules**: This monorepo tracks `controller-to-api-framework/` and `docs/` cleanly as standard directories or nested repositories depending on your clone source; after cloning a superproject with submodules, run `git submodule update --init --recursive` before building.
 
 ## Architectural Standards
 
@@ -32,7 +32,8 @@ Thank you for contributing to **Spring-NWVMC**. Every pull request must preserve
 mvn -f controller-to-api-framework/pom.xml clean install
 
 # 2. Verify Spring Boot 3.4+/3.5+ compatibility (with matching springdoc)
-mvn -f controller-to-api-framework/pom.xml clean verify "-Dspring-boot.version=3.4.5" "-Dspringdoc.version=2.8.9"
+mvn -f controller-to-api-framework/pom.xml clean verify "-Dspring-boot.version=3.4.13" "-Dspringdoc.version=2.8.9" "-Dswagger.version=2.2.30"
+mvn -f controller-to-api-framework/pom.xml clean verify "-Dspring-boot.version=3.5.16" "-Dspringdoc.version=2.8.9" "-Dswagger.version=2.2.30"
 
 # 3. Verify CycloneDX 1.6 SBOM and 3-JAR packaging
 mvn -f controller-to-api-framework/pom.xml -Ppublish clean package -DskipTests -Dgpg.skip=true

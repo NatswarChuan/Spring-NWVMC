@@ -56,7 +56,18 @@ public final class ErrorConstant {
   public static final String ERR_TOO_MANY_REQUESTS = "error.security.rate.limited";
 
   /** Error code when service or dependency is unavailable (503). */
-  public static final String ERR_SERVICE_UNAVAILABLE = "error.service.circuit.breaker.open";
+  public static final String ERR_SERVICE_UNAVAILABLE = "error.service.unavailable";
+
+  /** Default message when service or dependency is unavailable (503). */
+  public static final String MSG_SERVICE_UNAVAILABLE =
+      "Service or backing dependency is temporarily unavailable";
+
+  /** Error code when HTTP method is not allowed for a storage presigned request (400). */
+  public static final String ERR_STORAGE_METHOD_NOT_ALLOWED =
+      "error.storage.method_not_allowed";
+
+  /** Error code when storage configuration is invalid or incomplete (400). */
+  public static final String ERR_STORAGE_CONFIG_INVALID = "error.storage.config.invalid";
 
   /** Default message when HTTP media type is unsupported (415). */
   public static final String MSG_UNSUPPORTED_MEDIA_TYPE = "Content-Type media type not supported";

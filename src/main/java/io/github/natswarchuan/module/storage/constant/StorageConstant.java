@@ -377,6 +377,58 @@ public final class StorageConstant {
   /** Query parameter carrying the URL-safe Base64 HMAC-SHA256 signature. */
   public static final String PARAM_SIG = "sig";
 
+  /** Query parameter binding the tenant namespace inside signed local download URLs. */
+  public static final String PARAM_TENANT = "tenant";
+
+  /** Default maximum directory walk depth for local storage file lookups. */
+  public static final int DEFAULT_MAX_LOCAL_WALK_DEPTH = 5;
+
+  /** Bitmask isolating an unsigned byte value ({@code 0xFF}). */
+  public static final int BYTE_MASK_FF = 0xFF;
+
+  /** Bitmask isolating a lower hexadecimal nibble ({@code 0x0F}). */
+  public static final int BYTE_MASK_0F = 0x0F;
+
+  /** Separator character forbidden inside local signed-download file identifiers. */
+  public static final String LOCAL_SIG_DELIMITER = "|";
+
+  /** Default GCS date formatter ({@code yyyyMMdd} in UTC). */
+  public static final java.time.format.DateTimeFormatter FORMATTER_GCS_DATE =
+      java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd").withZone(java.time.ZoneOffset.UTC);
+
+  /** Default GCS timestamp formatter ({@code yyyyMMdd'T'HHmmss'Z'} in UTC). */
+  public static final java.time.format.DateTimeFormatter FORMATTER_GCS_TIMESTAMP =
+      java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+          .withZone(java.time.ZoneOffset.UTC);
+
+  /** Diagnostic warning emitted when GCS HTTP transport fails. */
+  public static final String LOG_GCS_TRANSPORT_FAILED =
+      "GCS HTTP transport failed: operation={}, bucket={}, status={}";
+
+  /** Diagnostic warning emitted when GCS credentials are missing or invalid. */
+  public static final String LOG_GCS_CREDENTIALS_INVALID =
+      "GCS credentials validation failed for bucket={}";
+
+  /** Safe client-facing reason when a local presigned URL requests a disallowed HTTP verb. */
+  public static final String ERR_LOCAL_PRESIGN_GET_ONLY =
+      "Local storage presigned URLs only support HTTP GET";
+
+  /** Safe client-facing reason when a local file identifier contains forbidden delimiter characters. */
+  public static final String ERR_LOCAL_FILE_ID_DELIMITER =
+      "File identifier contains disallowed separator character";
+
+  /** Safe client-facing reason when storage download exceeds max allowed byte size. */
+  public static final String ERR_STORAGE_DOWNLOAD_TOO_LARGE =
+      "Downloaded object exceeds configured max-file-size limit";
+
+  /** Safe client-facing reason when signing secret configuration is invalid. */
+  public static final String ERR_LOCAL_SIGNING_FAILED =
+      "Unable to compute storage URL signature";
+
+  /** Safe client-facing reason when GCS V4 signing fails. */
+  public static final String ERR_GCS_SIGNING_FAILED =
+      "Unable to generate GCS V4 signed URL";
+
   /** Default Google Cloud Storage API base URL. */
   public static final String DEFAULT_GCS_ENDPOINT_URL = "https://storage.googleapis.com";
 

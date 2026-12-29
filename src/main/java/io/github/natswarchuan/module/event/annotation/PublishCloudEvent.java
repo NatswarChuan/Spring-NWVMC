@@ -14,11 +14,13 @@ import java.lang.annotation.Target;
  * <p>Can be attached at the JPA Entity class level or Controller interface level.
  * Persists CloudEvent envelopes durably inside {@code tbl_outbox_events}
  * ({@code event_kind = 'CLOUDEVENT'}) within the active database transaction whenever
- * {@code TransactionalOutboxHelper} is available, eliminating event loss on JVM crash between
- * commit and listener delivery. Falls back to after-commit {@code ApplicationEventPublisher}
- * dispatch only in standalone contexts without an active outbox bean.
+ * {@code TransactionalOutboxHelper} is available. Phase-2 delivery publishes envelopes strictly
+ * outside active database transactions with at-least-once semantics; listeners should use
+ * {@code @EventListener} (not {@code @TransactionalEventListener}) and deduplicate by envelope ID.
+ * Falls back to after-commit {@code ApplicationEventPublisher} dispatch only in standalone contexts
+ * without an active outbox bean.
  *
- * @version 0.1.7
+ * @version 0.1.8
  * @since 2026-11-07
  */
 @Documented

@@ -44,6 +44,6 @@ public class MessagesBundlesUtf8Test {
         .contains("Bearer JWT")
         .isNotEqualTo("Bearer JWT Token");
     assertThat(source.getMessage("error.idempotency.conflict", null, Locale.forLanguageTag("tr")))
-        .contains("e\u015fg\u00fc\u00e7l\u00fcl\u00fck");
+        .contains("idempotentlik");
   }
 }

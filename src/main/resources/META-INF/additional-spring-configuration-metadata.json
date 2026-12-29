@@ -71,6 +71,12 @@
       "description": "Allows caching null query results in Redis."
     },
     {
+      "name": "app.framework.cache.redis.inspect-pttl-on-backfill",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "When true, queries Redis PTTL before backfilling L1 Caffeine on L1 misses."
+    },
+    {
       "name": "app.framework.cache.redis.key-prefix",
       "defaultValue": "nwvmc:cache:"
     },
@@ -390,6 +396,24 @@
       "description": "Maximum requests per second permitted on general API endpoints per caller."
     },
     {
+      "name": "app.framework.security.rate-limit.signed-download-per-second",
+      "type": "java.lang.Integer",
+      "defaultValue": 20,
+      "description": "Maximum requests per second permitted per IP on signed local storage download URLs."
+    },
+    {
+      "name": "app.framework.security.rate-limit.distributed",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Opt-in Redis-backed distributed rate limiting for auth and signed-download paths."
+    },
+    {
+      "name": "app.framework.security.outbound-ssrf-allowed-hosts",
+      "type": "java.util.List<java.lang.String>",
+      "defaultValue": [],
+      "description": "Explicit host allowlist exempted from default fail-closed outbound SSRF checks."
+    },
+    {
       "name": "app.framework.security.require-authenticated-api-paths",
       "type": "java.lang.Boolean",
       "defaultValue": true,
@@ -506,6 +530,12 @@
       "defaultValue": "/api/v1/storage/download/"
     },
     {
+      "name": "app.framework.storage.local.max-walk-depth",
+      "type": "java.lang.Integer",
+      "defaultValue": 5,
+      "description": "Maximum directory walk depth when locating files beneath the local storage base directory."
+    },
+    {
       "name": "app.framework.storage.max-file-size",
       "defaultValue": 52428800
     },
@@ -594,12 +624,6 @@
       "type": "java.lang.Integer",
       "defaultValue": 6,
       "description": "Maximum traversal depth segments permitted on nested sub-resource requests."
-    },
-    {
-      "name": "app.framework.tracing.max-tracestate-length",
-      "type": "java.lang.Integer",
-      "defaultValue": 512,
-      "description": "Maximum retained length for inbound W3C tracestate headers."
     },
     {
       "name": "spring-nwvmc.human-policies",

@@ -195,7 +195,8 @@ public final class AotConstant {
               io.github.natswarchuan.module.realtime.websocket.constant.WebSocketStompConstant
                   .CLASS_CHANNEL_INTERCEPTOR),
           List.of(BridgeConstant.CLASS_WEBSOCKET_MESSAGE_BROKER_CONFIGURER),
-          List.of(BridgeConstant.CLASS_SMART_INSTANTIATION_AWARE_BPP));
+          List.of(BridgeConstant.CLASS_SMART_INSTANTIATION_AWARE_BPP),
+          List.of(BridgeConstant.CLASS_STREAMING_RESPONSE_BODY));
 
   /** Spring, Security, and Tomcat internal classes accessed reflectively by framework bridges. */
   public static final List<String> BRIDGE_REFLECTION_CLASS_NAMES =
@@ -224,7 +225,8 @@ public final class AotConstant {
           CLASS_TOMCAT_APP_CONTEXT_FACADE,
           CLASS_TOMCAT_APP_CONTEXT,
           CLASS_TOMCAT_STANDARD_CONTEXT,
-          CLASS_TOMCAT_FILTER_CONFIG);
+          CLASS_TOMCAT_FILTER_CONFIG,
+          BridgeConstant.CLASS_STREAMING_RESPONSE_BODY);
 
   /** Key name for Reflective GeneratedFiles resource method. */
   public static final String METHOD_GET_GENERATED_FILES = "getGeneratedFiles";
@@ -356,7 +358,38 @@ public final class AotConstant {
           NestedJarScannerUtil.class,
           PropertyKeySuggestionUtil.class,
           PureJavaContextTrackerUtil.class,
-          StringDistanceUtil.class);
+          StringDistanceUtil.class,
+          io.github.natswarchuan.module.storage.helper.GcsOAuthTokenHelper.class,
+          io.github.natswarchuan.module.storage.util.GcsHttpTransportUtil.class,
+          io.github.natswarchuan.module.storage.util.GcsSignedUrlV4Util.class,
+          io.github.natswarchuan.module.storage.dto.GcsCachedTokenDto.class,
+          io.github.natswarchuan.module.storage.util.LocalStorageSignatureUtil.class,
+          io.github.natswarchuan.module.storage.dto.SignedDownloadCheckDto.class,
+          io.github.natswarchuan.module.storage.dto.SignedDownloadExecutionContextDto.class,
+          io.github.natswarchuan.module.storage.dto.BoundedByteHttpResponseDto.class,
+          io.github.natswarchuan.module.storage.helper.FileStorageSignedDownloadHelper.class,
+          io.github.natswarchuan.module.cluster.provider.RedisIdempotencyStoreProvider.class,
+          io.github.natswarchuan.module.cluster.provider.RedisRateLimiterProvider.class,
+          io.github.natswarchuan.module.cluster.provider.RedisDistributedLockProvider.class,
+          io.github.natswarchuan.module.cluster.provider.RedisAuditTrailStoreProvider.class,
+          io.github.natswarchuan.module.cluster.helper.RedisRealtimePubSubBroadcasterHelper.class,
+          io.github.natswarchuan.module.cache.util.RedisPubSubBridgeUtil.class,
+          io.github.natswarchuan.module.cache.util.TwoTierCacheInvalidationUtil.class,
+          io.github.natswarchuan.module.cache.helper.RedisCacheInvalidationHelper.class,
+          io.github.natswarchuan.module.cache.dto.CacheInvalidationMessageDto.class,
+          io.github.natswarchuan.module.cache.util.SpringCacheRedisTtlUtil.class,
+          io.github.natswarchuan.module.event.util.OutboxCloudEventBridgeUtil.class,
+          io.github.natswarchuan.module.event.dto.OutboxDispatchContextDto.class,
+          io.github.natswarchuan.module.schema.util.TanStackQueryCodegenUtil.class,
+          io.github.natswarchuan.module.integration.util.ThirdPartySsrfGuardUtil.class,
+          io.github.natswarchuan.module.webhook.dto.WebhookTimestampVerifyRequestDto.class,
+          io.github.natswarchuan.exception.ServiceUnavailableBusinessException.class,
+          io.github.natswarchuan.common.util.StartupHardeningDiagnosticsUtil.class,
+          io.github.natswarchuan.common.util.RateLimitBucketPolicyUtil.class);
+
+  /** Reflective JDK/AOT streaming return type name registered without Spring imports. */
+  public static final String CLASS_STREAMING_RESPONSE_BODY_HINT =
+      BridgeConstant.CLASS_STREAMING_RESPONSE_BODY;
 
   /** Log message when starting AOT runtime hints registration. */
   public static final String LOG_START_REGISTER_HINTS =

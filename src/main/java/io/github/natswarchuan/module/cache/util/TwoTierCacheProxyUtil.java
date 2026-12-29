@@ -36,18 +36,25 @@ public final class TwoTierCacheProxyUtil {
   /** Builds a two-tier {@code CacheManager} proxy publishing cross-pod L1 evictions over Redis. */
   public static Object createTwoTierCacheManager(
       final Object l1Manager, final Object l2Manager, final Object redisConnectionFactory) {
-    final Class<?> managerType =
-        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SPRING_CACHE_MANAGER);
-    if (Objects.isNull(managerType)) {
-      return l1Manager;
-    }
-    final ConcurrentMap<String, Object> regionCache = new ConcurrentHashMap<>();
-    final TwoTierCachePairDto managerPair =
+    return createTwoTierCacheManager(
         TwoTierCachePairDto.builder()
             .l1Cache(l1Manager)
             .l2Cache(l2Manager)
             .redisConnectionFactory(redisConnectionFactory)
-            .build();
+            .originPodId(io.github.natswarchuan.common.util.UuidUtil.generateUuidV7String())
+            .invalidationChannel(CacheConstant.CHANNEL_CACHE_EVICT)
+            .inspectPttlOnBackfill(false)
+            .build());
+  }
+
+  /** Builds a configured two-tier {@code CacheManager} proxy from a descriptor DTO. */
+  public static Object createTwoTierCacheManager(final TwoTierCachePairDto managerPair) {
+    final Class<?> managerType =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_SPRING_CACHE_MANAGER);
+    if (Objects.isNull(managerType)) {
+      return managerPair.getL1Cache();
+    }
+    final ConcurrentMap<String, Object> regionCache = new ConcurrentHashMap<>();
     return Proxy.newProxyInstance(
         managerType.getClassLoader(),
         new Class<?>[] {managerType},
@@ -93,11 +100,10 @@ public final class TwoTierCacheProxyUtil {
       return TwoTierCacheReflectUtil.invokeGetCache(managerPair.getL1Cache(), regionName);
     }
     final TwoTierCachePairDto pair =
-        TwoTierCachePairDto.builder()
+        managerPair.toBuilder()
             .regionName(regionName)
             .l1Cache(TwoTierCacheReflectUtil.invokeGetCache(managerPair.getL1Cache(), regionName))
             .l2Cache(TwoTierCacheReflectUtil.invokeGetCache(managerPair.getL2Cache(), regionName))
-            .redisConnectionFactory(managerPair.getRedisConnectionFactory())
             .build();
     return Proxy.newProxyInstance(
         cacheType.getClassLoader(),
@@ -143,12 +149,11 @@ public final class TwoTierCacheProxyUtil {
     return null;
   }
 
-  /** Clears both tiers and broadcasts a region-wide L1 invalidation message over Pub/Sub. */
+  /** Clears both tiers and broadcasts a scoped JSON region-clear message with pod origin. */
   public static void clearAndBroadcastRegion(final TwoTierCachePairDto pair) {
     SpringCacheTierOpsUtil.clearSingleCache(pair.getL1Cache());
     SpringCacheTierOpsUtil.clearSingleCache(pair.getL2Cache());
-    RedisPubSubBridgeUtil.publishCacheRegionClear(
-        pair.getRedisConnectionFactory(), pair.getRegionName());
+    TwoTierCacheInvalidationUtil.broadcastRegionClear(pair);
   }
 
   /** Dispatches 1-arg {@code get(key)}, 2-arg {@code get(key, Class)}, and {@code get(key, Callable)}. */
@@ -190,6 +195,7 @@ public final class TwoTierCacheProxyUtil {
       if (Objects.nonNull(loaded)) {
         SpringCacheTierOpsUtil.writeSingleCacheValue(pair.getL2Cache(), key, loaded);
         SpringCacheTierOpsUtil.writeSingleCacheValue(pair.getL1Cache(), key, loaded);
+        TwoTierCacheInvalidationUtil.broadcastKeyEviction(pair, key);
       }
       return loaded;
     } catch (final RuntimeException runtimeEx) {
@@ -209,9 +215,13 @@ public final class TwoTierCacheProxyUtil {
     if (Objects.isNull(l2Val)) {
       return null;
     }
+    if (!pair.isInspectPttlOnBackfill()) {
+      SpringCacheTierOpsUtil.writeSingleCacheValue(pair.getL1Cache(), key, l2Val);
+      return l2Val;
+    }
     final long remaining =
         SpringCacheRedisTtlUtil.resolveRemainingTtlMillis(
-            pair.getL2Cache(), pair.getRegionName(), key);
+            pair.getRedisConnectionFactory(), pair.getL2Cache(), pair.getRegionName(), key);
     if (SpringCacheRedisTtlUtil.isBackfillAllowed(remaining)) {
       SpringCacheTierOpsUtil.writeSingleCacheValue(pair.getL1Cache(), key, l2Val);
     }
@@ -235,26 +245,29 @@ public final class TwoTierCacheProxyUtil {
     return null;
   }
 
-  /** Writes value into both L2 and L1 tiers. */
+  /** Writes value into L2 then L1 tiers and broadcasts cross-pod invalidation. */
   public static void handleTwoTierPut(final TwoTierCachePairDto pair, final Object[] args) {
     if (!TwoTierCacheReflectUtil.isTwoArgInvocation(args)) {
       return;
     }
-    final String key = String.valueOf(args[CommonConstant.ZERO]);
+    final String key = TwoTierCacheReflectUtil.extractFirstString(args);
+    if (Objects.isNull(key)) {
+      return;
+    }
     final Object value = args[CommonConstant.ONE];
     SpringCacheTierOpsUtil.writeSingleCacheValue(pair.getL2Cache(), key, value);
     SpringCacheTierOpsUtil.writeSingleCacheValue(pair.getL1Cache(), key, value);
+    TwoTierCacheInvalidationUtil.broadcastKeyEviction(pair, key);
   }
 
-  /** Evicts key from both L2 and L1 tiers and broadcasts invalidation over Redis Pub/Sub. */
+  /** Evicts key from both L2 and L1 tiers and broadcasts JSON invalidation over Redis Pub/Sub. */
   public static void handleTwoTierEvict(final TwoTierCachePairDto pair, final Object[] args) {
     final String key = TwoTierCacheReflectUtil.extractFirstString(args);
     if (Objects.isNull(key)) {
       return;
     }
     SpringCacheTierOpsUtil.evictKeyAcrossTiers(List.of(pair.getL2Cache(), pair.getL1Cache()), key);
-    RedisPubSubBridgeUtil.publishCacheKeyEviction(
-        pair.getRedisConnectionFactory(), pair.getRegionName(), key);
+    TwoTierCacheInvalidationUtil.broadcastKeyEviction(pair, key);
   }
 
   /** Evicts key returning {@code true} when present in either tier prior to eviction. */
@@ -265,8 +278,7 @@ public final class TwoTierCacheProxyUtil {
     }
     final Object existing = readWithL2Backfill(pair, key);
     SpringCacheTierOpsUtil.evictKeyAcrossTiers(List.of(pair.getL2Cache(), pair.getL1Cache()), key);
-    RedisPubSubBridgeUtil.publishCacheKeyEviction(
-        pair.getRedisConnectionFactory(), pair.getRegionName(), key);
+    TwoTierCacheInvalidationUtil.broadcastKeyEviction(pair, key);
     return Objects.nonNull(existing);
   }
 

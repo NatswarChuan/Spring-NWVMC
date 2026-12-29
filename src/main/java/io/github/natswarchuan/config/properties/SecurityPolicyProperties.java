@@ -134,5 +134,11 @@ public class SecurityPolicyProperties {
    * app.framework.security.rate-limit.*}.
    */
   private RateLimitPolicyProperties rateLimit = new RateLimitPolicyProperties();
+
+  /**
+   * Explicit host allowlist exempted from default fail-closed outbound SSRF blocking inside {@code
+   * ThirdPartyRestClientHelper}. Empty by default.
+   */
+  private java.util.List<String> outboundSsrfAllowedHosts = new java.util.ArrayList<>();
 }
 

@@ -10,8 +10,9 @@ import java.lang.annotation.Target;
 /**
  * Declarative rate-limiting annotation for Controller interfaces and methods.
  *
- * <p>Enforces sliding-window rate limiting per IP address or tenant context
- * using token-bucket algorithm, protecting downstream resources from DDoS and noisy neighbors.
+ * <p>Enforces fixed-window in-memory rate limiting per IP address, user, or tenant key using
+ * monotonic {@code System.nanoTime()} buckets inside a bounded Caffeine cache (or a custom
+ * {@code RateLimiterProvider} bean such as Redis when configured).
  *
  * @version 0.0.1
  * @since 2026-11-07

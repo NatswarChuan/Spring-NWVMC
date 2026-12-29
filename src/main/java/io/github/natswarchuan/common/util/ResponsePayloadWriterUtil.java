@@ -42,7 +42,7 @@ public final class ResponsePayloadWriterUtil {
       return;
     }
     if (Objects.nonNull(downloadDto.getContentType())) {
-      response.setContentType(downloadDto.getContentType());
+      response.setContentType(stripHeaderControlChars(downloadDto.getContentType()));
     }
     if (Objects.nonNull(downloadDto.getFileName())) {
       final String cleanHeaderName = sanitizeDispositionFilename(downloadDto.getFileName());
@@ -53,7 +53,7 @@ public final class ResponsePayloadWriterUtil {
               + CommonConstant.STR_SYMBOL_8);
     }
     if (Objects.nonNull(downloadDto.getEtag())) {
-      response.setHeader(CommonConstant.STR_ETAG, downloadDto.getEtag());
+      response.setHeader(CommonConstant.STR_ETAG, stripHeaderControlChars(downloadDto.getEtag()));
     }
     response.setHeader(
         io.github.natswarchuan.module.storage.constant.StorageConstant.HEADER_X_CONTENT_TYPE_OPTIONS,
@@ -86,6 +86,23 @@ public final class ResponsePayloadWriterUtil {
       in.transferTo(out);
       out.flush();
     }
+  }
+
+  /** Strips CR, LF, and control chars from response header values preventing CRLF injection. */
+  public static String stripHeaderControlChars(final String rawHeaderValue) {
+    if (Objects.isNull(rawHeaderValue)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    final StringBuilder safe = new StringBuilder(rawHeaderValue.length());
+    for (int i = CommonConstant.ZERO; i < rawHeaderValue.length(); i++) {
+      final char ch = rawHeaderValue.charAt(i);
+      if (ch >= CommonConstant.ASCII_PRINTABLE_MIN) {
+        if (ch != CommonConstant.ASCII_DEL) {
+          safe.append(ch);
+        }
+      }
+    }
+    return safe.toString().trim();
   }
 
   /** Strips control chars, quotes, semicolons, and path slashes to prevent header injection. */

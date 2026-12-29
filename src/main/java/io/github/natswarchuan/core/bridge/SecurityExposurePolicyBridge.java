@@ -34,7 +34,7 @@ public final class SecurityExposurePolicyBridge {
    * @return array of Ant path patterns permitted without authentication
    */
   public static String[] resolvePublicPaths(final boolean studioEnabled) {
-    return resolvePublicPaths(studioEnabled, false);
+    return resolvePublicPaths(studioEnabled, true);
   }
 
   /**
@@ -54,7 +54,10 @@ public final class SecurityExposurePolicyBridge {
     }
     if (studioEnabled) {
       paths.add(SecurityConstant.PATH_SYSTEM_ALL);
-      paths.add(SecurityConstant.PATH_ACTUATOR_ALL);
+      paths.add(SecurityConstant.PATH_ACTUATOR_HEALTH);
+      paths.add(SecurityConstant.PATH_ACTUATOR_HEALTH_LIVENESS);
+      paths.add(SecurityConstant.PATH_ACTUATOR_HEALTH_READINESS);
+      paths.add(SecurityConstant.PATH_ACTUATOR_INFO);
     } else {
       paths.add(SecurityConstant.PATH_ACTUATOR_HEALTH);
       paths.add(SecurityConstant.PATH_ACTUATOR_HEALTH_LIVENESS);

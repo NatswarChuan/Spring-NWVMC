@@ -52,6 +52,25 @@ public class NwvmcRuntimeHintsRegistrarTest {
         .accepts(hints);
     assertThat(RuntimeHintsPredicates.reflection().onType(FrameworkVersionUtil.class))
         .accepts(hints);
+    assertThat(
+            RuntimeHintsPredicates.proxies()
+                .forInterfaces(
+                    org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody.class))
+        .accepts(hints);
+    assertThat(
+            RuntimeHintsPredicates.reflection()
+                .onType(
+                    io.github.natswarchuan.module.storage.provider.GoogleCloudStorageProvider.class))
+        .accepts(hints);
+    assertThat(
+            RuntimeHintsPredicates.reflection()
+                .onType(
+                    io.github.natswarchuan.module.cluster.provider.RedisIdempotencyStoreProvider.class))
+        .accepts(hints);
+    assertThat(
+            RuntimeHintsPredicates.reflection()
+                .onType(io.github.natswarchuan.exception.ServiceUnavailableBusinessException.class))
+        .accepts(hints);
     assertThat(RuntimeHintsPredicates.resource().forResource(AotConstant.RESOURCE_ORM_XML))
         .accepts(hints);
     assertThat(RuntimeHintsPredicates.resource().forResource(AotConstant.RESOURCE_AOT_FACTORIES))

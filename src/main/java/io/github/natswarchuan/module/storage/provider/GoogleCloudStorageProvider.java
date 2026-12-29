@@ -79,6 +79,7 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
     final String rawKey =
         resolveObjectKey(requestDto.getFolderPath(), fileId, requestDto.getOriginalFileName());
     final String objectKey = StorageTenantAclUtil.applyTenantFolderPrefix(properties, rawKey);
+    StorageTenantAclUtil.assertNoTraversalSegments(objectKey);
     final byte[] bytes = LocalDiskFileUtil.resolveFileBytes(requestDto, properties.getMaxFileSize());
     final String contentType = resolveContentType(requestDto.getContentType());
     final HttpRequest req =
@@ -121,7 +122,7 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
             .GET()
             .build();
     final HttpResponse<byte[]> resp =
-        GcsHttpTransportUtil.sendBytes(req, CommonConstant.STR_DOWNLOAD, key);
+        GcsHttpTransportUtil.sendBoundedBytes(req, properties.getMaxFileSize(), key);
     if (resp.statusCode() == StorageConstant.HTTP_STATUS_NOT_FOUND) {
       throw new StorageFileNotFoundException(key);
     }
@@ -143,6 +144,13 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
 
   @Override
   public FileDeleteResultDto delete(final String fileIdentifier) {
+    if (Objects.isNull(fileIdentifier)) {
+      return FileDeleteResultDto.builder()
+          .fileIdentifier(CommonConstant.STR_NULL)
+          .deleted(false)
+          .provider(StorageConstant.PROVIDER_GCS)
+          .build();
+    }
     final GcsServiceAccountDto account = resolveAccountOrThrow();
     final String key = fileIdentifier;
     StorageTenantAclUtil.assertObjectKeyInTenantNamespace(properties, key);
@@ -186,6 +194,9 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
 
   @Override
   public FileMetadataDto getMetadata(final String fileIdentifier) {
+    if (Objects.isNull(fileIdentifier)) {
+      throw new StorageFileNotFoundException(CommonConstant.STR_NULL);
+    }
     final GcsServiceAccountDto account = resolveAccountOrThrow();
     final String key = fileIdentifier;
     StorageTenantAclUtil.assertObjectKeyInTenantNamespace(properties, key);
@@ -216,7 +227,8 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
     final String key = requestDto.getFileIdentifier();
     StorageTenantAclUtil.assertObjectKeyInTenantNamespace(properties, key);
     final GoogleCloudStorageProperties gcs = properties.getGcs();
-    final long ttl = GcsSignedUrlV4Util.clampTtl(requestDto.getExpirationSeconds());
+    final long requestedTtl = resolveRequestedGcsTtl(requestDto.getExpirationSeconds(), gcs);
+    final long ttl = GcsSignedUrlV4Util.clampTtl(requestedTtl);
     final String method = LocalDiskFileUtil.resolveEffectiveHttpMethod(requestDto.getHttpMethod());
     final String url =
         GcsSignedUrlV4Util.generateSignedUrl(
@@ -234,11 +246,25 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
         .build();
   }
 
+  /** Resolves GCS signed URL TTL falling back to {@code gcs.presignedUrlTtlSeconds}. */
+  public long resolveRequestedGcsTtl(
+      final long requestedSeconds, final GoogleCloudStorageProperties gcs) {
+    if (requestedSeconds > CommonConstant.ZERO_LONG) {
+      return requestedSeconds;
+    }
+    if (Objects.nonNull(gcs)) {
+      return gcs.getPresignedUrlTtlSeconds();
+    }
+    return StorageConstant.DEFAULT_PRESIGNED_TTL_SECONDS;
+  }
+
   /** Resolves parsed GCP service account credentials or fails closed when unconfigured. */
   public GcsServiceAccountDto resolveAccountOrThrow() {
     if (Objects.isNull(properties)) { throw buildUnconfiguredException(); }
     final GoogleCloudStorageProperties gcs = properties.getGcs();
     if (Objects.isNull(gcs)) { throw buildUnconfiguredException(); }
+    if (Objects.isNull(gcs.getBucketName())) { throw buildUnconfiguredException(); }
+    if (gcs.getBucketName().isBlank()) { throw buildUnconfiguredException(); }
     if (Objects.isNull(gcs.getCredentialsPath())) { throw buildUnconfiguredException(); }
     if (gcs.getCredentialsPath().isBlank()) { throw buildUnconfiguredException(); }
     return GcsCredentialsParserUtil.parseFromPath(gcs.getCredentialsPath(), gcs.getTokenUriOverride());
@@ -246,7 +272,7 @@ public class GoogleCloudStorageProvider implements FileStorageProvider {
 
   /** Builds a fail-closed {@link StorageConfigurationException}. */
   public StorageConfigurationException buildUnconfiguredException() {
-    log.warn(StorageConstant.LOG_S3_HTTP_CALL_FAILED, StorageConstant.PROVIDER_GCS, StorageConstant.ERR_STORAGE_CONFIG_INVALID, resolveConfiguredBucketLabel());
+    log.warn(StorageConstant.LOG_GCS_CREDENTIALS_INVALID, resolveConfiguredBucketLabel());
     return new StorageConfigurationException(StorageConstant.CONFIG_GCS_CREDENTIALS, StorageConstant.ERR_GCS_UNCONFIGURED);
   }
 

@@ -7,6 +7,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.ObjectMapperFactoryUtil;
 import io.github.natswarchuan.core.annotation.AutoComponent;
 import io.github.natswarchuan.module.storage.constant.StorageConstant;
+import io.github.natswarchuan.module.storage.dto.GcsCachedTokenDto;
 import io.github.natswarchuan.module.storage.dto.GcsServiceAccountDto;
 import io.github.natswarchuan.module.storage.exception.StorageConfigurationException;
 import io.github.natswarchuan.module.storage.util.GcsHttpTransportUtil;
@@ -36,31 +37,40 @@ import java.util.concurrent.locks.ReentrantLock;
 @AutoComponent
 public final class GcsOAuthTokenHelper {
 
-  private final AtomicReference<String> cachedToken = new AtomicReference<>();
-  private final AtomicReference<Instant> expiresAtRef = new AtomicReference<>(Instant.EPOCH);
-  private final AtomicReference<String> cachedClientEmail = new AtomicReference<>();
+  private final AtomicReference<GcsCachedTokenDto> cachedTokenRef = new AtomicReference<>();
   private final ReentrantLock refreshLock = new ReentrantLock();
 
   /** Obtains a cached or freshly exchanged OAuth2 bearer access token for {@code account}. */
   public String getAccessToken(final GcsServiceAccountDto account) {
-    if (isCachedTokenValid(account.getClientEmail())) {
-      return cachedToken.get();
+    final GcsCachedTokenDto snapshot = cachedTokenRef.get();
+    if (isSnapshotValid(snapshot, account.getClientEmail())) {
+      return snapshot.getAccessToken();
     }
     return exchangeFreshToken(account);
   }
 
   /** Checks whether the cached token belongs to {@code clientEmail} and has remaining headroom. */
   public boolean isCachedTokenValid(final String clientEmail) {
-    final String token = cachedToken.get();
-    if (Objects.isNull(token)) {
+    return isSnapshotValid(cachedTokenRef.get(), clientEmail);
+  }
+
+  /** Validates an atomically captured token snapshot against account email and expiry buffer. */
+  public boolean isSnapshotValid(final GcsCachedTokenDto snapshot, final String clientEmail) {
+    if (Objects.isNull(snapshot)) {
       return false;
     }
-    if (!Objects.equals(clientEmail, cachedClientEmail.get())) {
+    if (Objects.isNull(snapshot.getAccessToken())) {
+      return false;
+    }
+    if (Objects.isNull(snapshot.getExpiresAt())) {
+      return false;
+    }
+    if (!Objects.equals(clientEmail, snapshot.getClientEmail())) {
       return false;
     }
     final Instant threshold =
         Instant.now().plusSeconds(StorageConstant.GCS_TOKEN_REFRESH_BUFFER_SECONDS);
-    return expiresAtRef.get().isAfter(threshold);
+    return snapshot.getExpiresAt().isAfter(threshold);
   }
 
   /** Builds and signs an RS256 OAuth2 JWT assertion for {@code account}. */
@@ -93,12 +103,15 @@ public final class GcsOAuthTokenHelper {
     }
   }
 
-  /** Exchanges a signed JWT assertion at {@code tokenUri} without pinning virtual threads. */
+  /** Exchanges a signed JWT assertion at {@code tokenUri} with interruptible lock safety. */
   public String exchangeFreshToken(final GcsServiceAccountDto account) {
-    refreshLock.lock();
+    boolean locked = false;
     try {
-      if (isCachedTokenValid(account.getClientEmail())) {
-        return cachedToken.get();
+      refreshLock.lockInterruptibly();
+      locked = true;
+      final GcsCachedTokenDto snapshot = cachedTokenRef.get();
+      if (isSnapshotValid(snapshot, account.getClientEmail())) {
+        return snapshot.getAccessToken();
       }
       final String assertion = buildSignedJwtAssertion(account, Instant.now().getEpochSecond());
       final String formBody =
@@ -123,14 +136,14 @@ public final class GcsOAuthTokenHelper {
     } catch (final InterruptedException ex) {
       Thread.currentThread().interrupt();
       throw new StorageConfigurationException(
-          StorageConstant.CONFIG_GCS_CREDENTIALS,
-          StorageHttpClientUtil.redactSignedQueryTokens(ex.getMessage()));
+          StorageConstant.CONFIG_GCS_CREDENTIALS, StorageConstant.ERR_GCS_SIGNING_FAILED);
     } catch (final Exception ex) {
       throw new StorageConfigurationException(
-          StorageConstant.CONFIG_GCS_CREDENTIALS,
-          StorageHttpClientUtil.redactSignedQueryTokens(ex.getMessage()));
+          StorageConstant.CONFIG_GCS_CREDENTIALS, StorageConstant.ERR_GCS_SIGNING_FAILED);
     } finally {
-      refreshLock.unlock();
+      if (locked) {
+        refreshLock.unlock();
+      }
     }
   }
 
@@ -156,9 +169,12 @@ public final class GcsOAuthTokenHelper {
     final long expiresIn =
         root.path(StorageConstant.OAUTH_JSON_EXPIRES_IN)
             .asLong(StorageConstant.GCS_DEFAULT_TOKEN_TTL_SECONDS);
-    cachedClientEmail.set(clientEmail);
-    cachedToken.set(accessToken);
-    expiresAtRef.set(Instant.now().plusSeconds(expiresIn));
+    cachedTokenRef.set(
+        GcsCachedTokenDto.builder()
+            .clientEmail(clientEmail)
+            .accessToken(accessToken)
+            .expiresAt(Instant.now().plusSeconds(expiresIn))
+            .build());
     return accessToken;
   }
 }

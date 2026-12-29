@@ -15,10 +15,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * High-performance bounded sliding-window in-memory Rate Limiting Helper backed by Caffeine.
+ * Bounded fixed-window in-memory {@link RateLimiterProvider} backed by Caffeine.
  *
- * <p>Employs atomic slot counters and timestamp buckets to enforce request rate policies with
- * sub-microsecond latency on Java 21 Virtual Threads without unbounded heap growth.
+ * <p>Employs atomic slot counters and monotonic {@code System.nanoTime()} window boundaries to
+ * enforce per-key quotas with low latency on Java 21 Virtual Threads without unbounded heap growth.
  *
  * @author NatswarChuan
  * @version 0.0.3
@@ -79,20 +79,20 @@ public final class DeclarativeRateLimiterHelper implements RateLimiterProvider {
   }
 
   /**
-   * Advances or resets a sliding-window bucket counter based on window elapsed time.
+   * Advances or resets a fixed-window bucket counter based on monotonic elapsed nanoseconds.
    *
    * @param existing current bucket or {@code null}
-   * @param currentTimeMs current epoch timestamp in milliseconds
-   * @param windowMs window length in milliseconds
+   * @param currentTimeNanos current monotonic timestamp from {@link System#nanoTime()}
+   * @param windowNanos window length in nanoseconds
    * @return updated bucket descriptor
    */
   public RateLimitBucketDto computeNextBucket(
-      final RateLimitBucketDto existing, final long currentTimeMs, final long windowMs) {
+      final RateLimitBucketDto existing, final long currentTimeNanos, final long windowNanos) {
     if (Objects.isNull(existing)) {
-      return RateLimitBucketDto.createInitial(currentTimeMs);
+      return RateLimitBucketDto.createInitial(currentTimeNanos);
     }
-    if ((currentTimeMs - existing.getWindowStartTimestampMs()) > windowMs) {
-      return RateLimitBucketDto.createInitial(currentTimeMs);
+    if ((currentTimeNanos - existing.getWindowStartTimestampMs()) > windowNanos) {
+      return RateLimitBucketDto.createInitial(currentTimeNanos);
     }
     existing.getCounter().incrementAndGet();
     return existing;

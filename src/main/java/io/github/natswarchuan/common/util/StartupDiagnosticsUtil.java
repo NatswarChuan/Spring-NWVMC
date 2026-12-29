@@ -50,6 +50,7 @@ public final class StartupDiagnosticsUtil {
     validateQueryGuardrails(properties.getQueryGuardrails());
     validateRateLimitProperties(properties.getSecurity());
     validateAndHardenSecurity(properties.getSecurity(), properties.getStudio());
+    StartupHardeningDiagnosticsUtil.validateAndWarn(properties);
   }
 
   /** Rejects blank {@code basePathPrefix} and out-of-range page-size settings fail-fast. */

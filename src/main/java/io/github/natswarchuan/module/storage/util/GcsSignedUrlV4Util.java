@@ -37,14 +37,8 @@ public final class GcsSignedUrlV4Util {
       final long ttlSeconds) {
     try {
       final Instant now = Instant.now();
-      final String dateStamp =
-          DateTimeFormatter.ofPattern(StorageConstant.FORMAT_GCS_DATE)
-              .withZone(ZoneOffset.UTC)
-              .format(now);
-      final String timestamp =
-          DateTimeFormatter.ofPattern(StorageConstant.FORMAT_GCS_TIMESTAMP)
-              .withZone(ZoneOffset.UTC)
-              .format(now);
+      final String dateStamp = StorageConstant.FORMATTER_GCS_DATE.format(now);
+      final String timestamp = StorageConstant.FORMATTER_GCS_TIMESTAMP.format(now);
       final long safeTtl = clampTtl(ttlSeconds);
       final URI baseUri = URI.create(stripTrailingSlash(endpointBaseUrl));
       final String hostHeader = resolveHostHeader(baseUri);
@@ -71,7 +65,7 @@ public final class GcsSignedUrlV4Util {
           + signatureHex;
     } catch (final Exception ex) {
       throw new StorageConfigurationException(
-          StorageConstant.CONFIG_GCS_CREDENTIALS, ex.getMessage());
+          StorageConstant.CONFIG_GCS_CREDENTIALS, StorageConstant.ERR_GCS_SIGNING_FAILED);
     }
   }
 
@@ -132,9 +126,9 @@ public final class GcsSignedUrlV4Util {
     final char[] digits = StorageConstant.HEX_DIGITS.toCharArray();
     final char[] out = new char[bytes.length * CommonConstant.TWO];
     for (int i = CommonConstant.ZERO; i < bytes.length; i++) {
-      final int value = bytes[i] & 0xFF;
+      final int value = bytes[i] & StorageConstant.BYTE_MASK_FF;
       out[i * CommonConstant.TWO] = digits[value >>> CommonConstant.FOUR];
-      out[i * CommonConstant.TWO + CommonConstant.ONE] = digits[value & 0x0F];
+      out[i * CommonConstant.TWO + CommonConstant.ONE] = digits[value & StorageConstant.BYTE_MASK_0F];
     }
     return new String(out);
   }

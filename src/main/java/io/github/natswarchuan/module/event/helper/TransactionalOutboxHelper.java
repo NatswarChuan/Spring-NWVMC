@@ -193,11 +193,14 @@ public final class TransactionalOutboxHelper
       return;
     }
     final Map<UUID, String> leaseOwners = captureLeaseOwners(claimedBatch);
-    OutboxDispatchPhaseUtil.dispatchClaimedOutsideTransaction(claimedBatch, dispatchers);
-    final List<OutboxEvent> publishedRows = TransactionRuntimeBridge.executeInNewTransaction(
+    final io.github.natswarchuan.module.event.dto.OutboxDispatchContextDto dispatchContext =
+        io.github.natswarchuan.module.event.dto.OutboxDispatchContextDto.builder()
+            .dispatchers(dispatchers)
+            .frameworkContext(frameworkContext)
+            .build();
+    OutboxDispatchPhaseUtil.dispatchClaimedOutsideTransaction(claimedBatch, dispatchContext);
+    TransactionRuntimeBridge.executeInNewTransaction(
         frameworkContext, () -> persistClaimedAndCollectPublished(claimedBatch, leaseOwners));
-    io.github.natswarchuan.module.event.util.OutboxCloudEventBridgeUtil
-        .publishAllCloudEventRows(publishedRows, frameworkContext);
   }
 
   /** Captures worker lease ownership identifiers prior to Phase-2 clearing. */

@@ -30,8 +30,8 @@ import lombok.experimental.SuperBuilder;
 @Table(
     name = EventConstant.TABLE_OUTBOX_EVENTS,
     indexes = {
-        @Index(name = "idx_outbox_status_created", columnList = "status, created_at"),
-        @Index(name = "idx_outbox_aggregate", columnList = "aggregate_type, aggregate_id")
+        @Index(name = "idx_outbox_status_retry_id", columnList = "status, next_retry_at, id"),
+        @Index(name = "idx_outbox_agg_status_id", columnList = "aggregate_type, aggregate_id, status, id")
     }
 )
 @Getter
@@ -57,7 +57,7 @@ public class OutboxEvent extends BaseAuditEntity {
   @Column(name = "retry_count", nullable = false)
   private Integer retryCount;
 
-  @Column(name = "payload", nullable = false, length = 65535)
+  @Column(name = "payload", nullable = false, columnDefinition = "TEXT")
   private String payload;
 
   @Column(name = "trace_id", length = 64)

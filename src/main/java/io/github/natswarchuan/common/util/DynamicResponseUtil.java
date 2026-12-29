@@ -49,6 +49,19 @@ public final class DynamicResponseUtil {
     return normalizedData;
   }
 
+  /** Checks whether {@code candidateType} is assignable to Spring {@code StreamingResponseBody}. */
+  public static boolean isStreamingResponseBodyClass(final Class<?> candidateType) {
+    if (Objects.isNull(candidateType)) {
+      return false;
+    }
+    final Class<?> streamingType =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_STREAMING_RESPONSE_BODY);
+    if (Objects.isNull(streamingType)) {
+      return false;
+    }
+    return streamingType.isAssignableFrom(candidateType);
+  }
+
   /** Checks whether {@code payload} implements Spring {@code StreamingResponseBody}. */
   public static boolean isStreamingResponseBodyInstance(final Object payload) {
     if (Objects.isNull(payload)) {

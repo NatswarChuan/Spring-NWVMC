@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
  * @since 2026-12-29
  */
 @Getter
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public final class TwoTierCachePairDto {
@@ -22,4 +22,7 @@ public final class TwoTierCachePairDto {
   private Object l1Cache;
   private Object l2Cache;
   private Object redisConnectionFactory;
+  private String originPodId;
+  private String invalidationChannel;
+  private boolean inspectPttlOnBackfill;
 }

@@ -39,7 +39,11 @@ public final class ControllerProxyOutcomeUtil {
     if (Objects.isNull(result)) {
       return false;
     }
-    return result.getClass().getSimpleName().endsWith(CommonConstant.STR_SSE_EMITTER);
+    if (result.getClass().getSimpleName().endsWith(CommonConstant.STR_SSE_EMITTER)) {
+      return true;
+    }
+    return io.github.natswarchuan.common.util.DynamicResponseUtil
+        .isStreamingResponseBodyInstance(result);
   }
 
   /**

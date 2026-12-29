@@ -205,9 +205,10 @@ class Release014DxAndSecurityTest {
     final Constructor<?>[] rateCtors =
         FrameworkConstructorResolverBridge.selectCandidateConstructors(RateLimitingFilter.class);
     assertThat(rateCtors).hasSize(1);
-    assertThat(rateCtors[0].getParameterCount()).isEqualTo(3);
+    assertThat(rateCtors[0].getParameterCount()).isEqualTo(4);
     assertThat(rateCtors[0].getParameterTypes()[1]).isEqualTo(ControllerToApiProperties.class);
     assertThat(rateCtors[0].getParameterTypes()[2]).isEqualTo(MessageHelper.class);
+    assertThat(rateCtors[0].getParameterTypes()[3]).isEqualTo(RuntimeContext.class);
 
     final Constructor<?>[] msgCtors =
         FrameworkConstructorResolverBridge.selectCandidateConstructors(MessageHelper.class);

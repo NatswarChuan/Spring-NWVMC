@@ -85,13 +85,28 @@ public final class OutboxPollerLifecycleUtil {
     EventConstant.ACTIVE_OUTBOX_POLLERS.entrySet().removeIf(entry -> entry.getValue() == executor);
   }
 
-  /** Executes a single isolated outbox poll tick without crashing the scheduler thread. */
+  /** Executes a single isolated outbox poll tick binding a UUIDv7 MDC {@code traceId}. */
   public static void runSafePollTick(final TransactionalOutboxHelper outboxHelper) {
+    final String previousTrace = org.slf4j.MDC.get(CommonConstant.KEY_TRACE_ID);
+    org.slf4j.MDC.put(
+        CommonConstant.KEY_TRACE_ID,
+        io.github.natswarchuan.common.util.UuidUtil.generateUuidV7String());
     try {
       outboxHelper.dispatchPendingOutboxEvents(null);
     } catch (final Exception ex) {
       log.debug(EventConstant.LOG_OUTBOX_POLL_TICK_FAILED, ex.getMessage(), ex);
+    } finally {
+      restoreMdcTrace(previousTrace);
     }
+  }
+
+  /** Restores previous MDC trace identifier or clears it after a background poll tick. */
+  public static void restoreMdcTrace(final String previousTrace) {
+    if (Objects.isNull(previousTrace)) {
+      org.slf4j.MDC.remove(CommonConstant.KEY_TRACE_ID);
+      return;
+    }
+    org.slf4j.MDC.put(CommonConstant.KEY_TRACE_ID, previousTrace);
   }
 
   /** Signals {@code outboxHelper.shutdown()} first, then stops the daemon executor cleanly. */

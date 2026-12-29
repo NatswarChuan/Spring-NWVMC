@@ -123,4 +123,42 @@ public final class CacheConstant {
   /** Debug log emitted when optional Redis Pub/Sub listener classes are absent. */
   public static final String LOG_DEBUG_REDIS_CACHE_PUBSUB_SKIPPED =
       "Skipped Redis Pub/Sub cache invalidation subscription for channel={}: {}";
+
+  /** Action token for single-key JSON cache invalidation messages. */
+  public static final String ACTION_EVICT = "EVICT";
+
+  /** Action token for region-clear JSON cache invalidation messages. */
+  public static final String ACTION_CLEAR = "CLEAR";
+
+  /** Action token for prefix-evict JSON cache invalidation messages. */
+  public static final String ACTION_PREFIX = "PREFIX";
+
+  /** Channel suffix appended to configured Pub/Sub prefix for cache invalidation. */
+  public static final String CHANNEL_CACHE_EVICT_SUFFIX = "cache:evict";
+
+  /** Reflective lifecycle stop method name for {@code RedisMessageListenerContainer}. */
+  public static final String METHOD_STOP = "stop";
+
+  /** Reflective lifecycle destroy method name for {@code RedisMessageListenerContainer}. */
+  public static final String METHOD_DESTROY = "destroy";
+
+  /** Debug log when ignoring legacy or malformed non-JSON cache eviction message. */
+  public static final String LOG_DEBUG_CACHE_INVALIDATION_IGNORED =
+      "Ignoring malformed or legacy cache invalidation message on channel";
+
+  /** Warning log when Redis Pub/Sub publish fails for cache eviction. */
+  public static final String LOG_WARN_CACHE_PUBSUB_PUBLISH_FAILED =
+      "Redis cache invalidation publish failed on channel={}: {}";
+
+  /** Warning log when Redis Pub/Sub listener container fails to start or stop. */
+  public static final String LOG_WARN_CACHE_PUBSUB_LIFECYCLE =
+      "Redis cache invalidation listener error on channel={}: {}";
+
+  /** Warning log when L1 Caffeine TTL exceeds L2 Redis TTL in two-tier cache mode. */
+  public static final String LOG_WARN_L1_TTL_EXCEEDS_L2 =
+      "Two-tier L1 Caffeine TTL ({}m) exceeds L2 Redis TTL ({}s); consider lowering L1 TTL or enabling inspect-pttl-on-backfill";
+
+  /** Active reflective Redis Pub/Sub listener containers stopped on {@code ContextClosedEvent}. */
+  public static final java.util.List<Object> ACTIVE_REDIS_PUBSUB_CONTAINERS =
+      new java.util.concurrent.CopyOnWriteArrayList<>();
 }

@@ -26,11 +26,19 @@ public class StorageConfigurationException extends BaseBusinessException {
    * @param reason failure reason
    */
   public StorageConfigurationException(final String propertyName, final String reason) {
-    super(
-        StandardHttpStatus.BAD_REQUEST,
-        StorageConstant.ERR_STORAGE_CONFIG_INVALID,
-        List.of(propertyName, reason)
-    );
+    this(io.github.natswarchuan.common.constant.ErrorConstant.ERR_STORAGE_CONFIG_INVALID, propertyName, reason);
+  }
+
+  /**
+   * Initializes a storage configuration exception with an explicit localized error code.
+   *
+   * @param errorCode i18n error code key
+   * @param propertyName configuration property or policy name
+   * @param reason safe diagnostic reason
+   */
+  public StorageConfigurationException(
+      final String errorCode, final String propertyName, final String reason) {
+    super(StandardHttpStatus.BAD_REQUEST, errorCode, List.of(propertyName, reason));
     this.propertyName = propertyName;
     this.reason = reason;
   }

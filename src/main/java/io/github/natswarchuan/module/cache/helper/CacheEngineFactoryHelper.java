@@ -172,16 +172,35 @@ public final class CacheEngineFactoryHelper {
       return l1Caffeine;
     }
     try {
+      final CaffeineProperties effL1 = resolveEffectiveCaffeineProps(caffeineProps);
+      final RedisCacheProperties effL2 = resolveEffectiveRedisProps(redisProps);
+      if (effL1.getExpireAfterWriteMinutes()
+              * io.github.natswarchuan.common.constant.RateLimitConstant.DEFAULT_WINDOW_SECONDS
+          > effL2.getTimeToLiveSeconds()) {
+        log.warn(CacheConstant.LOG_WARN_L1_TTL_EXCEEDS_L2, effL1.getExpireAfterWriteMinutes(), effL2.getTimeToLiveSeconds());
+      }
+      final String originPodId = io.github.natswarchuan.common.util.UuidUtil.generateUuidV7String();
+      final String channel = effL2.getKeyPrefix() + CacheConstant.CHANNEL_CACHE_EVICT_SUFFIX;
+      final io.github.natswarchuan.module.cache.dto.TwoTierCachePairDto pairDto =
+          io.github.natswarchuan.module.cache.dto.TwoTierCachePairDto.builder()
+              .l1Cache(l1Caffeine).l2Cache(l2Redis).redisConnectionFactory(connectionFactory)
+              .originPodId(originPodId).invalidationChannel(channel)
+              .inspectPttlOnBackfill(effL2.isInspectPttlOnBackfill()).build();
       final Object twoTierManager =
           io.github.natswarchuan.module.cache.util.TwoTierCacheProxyUtil
-              .createTwoTierCacheManager(l1Caffeine, l2Redis, connectionFactory);
+              .createTwoTierCacheManager(pairDto);
       if (Objects.nonNull(twoTierManager)) {
         final io.github.natswarchuan.module.cache.helper.RedisCacheInvalidationHelper invalidator =
             new io.github.natswarchuan.module.cache.helper.RedisCacheInvalidationHelper();
-        io.github.natswarchuan.module.cache.util.RedisPubSubBridgeUtil.subscribeChannel(
-            connectionFactory,
-            CacheConstant.CHANNEL_CACHE_EVICT,
-            msg -> invalidator.applyInvalidationMessage(l1Caffeine, msg));
+        final Object container =
+            io.github.natswarchuan.module.cache.util.RedisPubSubBridgeUtil.subscribeChannel(
+                connectionFactory,
+                channel,
+                msg -> invalidator.applyInvalidationMessage(l1Caffeine, msg, originPodId));
+        if (Objects.nonNull(container)) {
+          io.github.natswarchuan.module.cache.util.TwoTierCacheInvalidationUtil
+              .registerListenerContainer(container);
+        }
         log.info(CommonConstant.STR_CONFIGURED_TWO_TIER_COMPOSITE_CACHE);
         return twoTierManager;
       }

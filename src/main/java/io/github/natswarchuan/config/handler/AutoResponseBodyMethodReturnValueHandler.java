@@ -6,6 +6,7 @@ import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.LogConstant;
 import io.github.natswarchuan.common.constant.ResolverConstant;
 import io.github.natswarchuan.common.response.ApiResponse;
+import io.github.natswarchuan.common.util.DynamicResponseUtil;
 import io.github.natswarchuan.common.util.MethodParameterReflectionUtil;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.ResponsePayloadWriterUtil;
@@ -63,6 +64,9 @@ public class AutoResponseBodyMethodReturnValueHandler implements DynamicMethodRe
     final Class<?> paramType = extractParameterType(returnType);
     final String returnTypeName = paramType.getName();
     if (returnTypeName.contains(ResolverConstant.SSE_EMITTER_KEYWORD)) {
+      return false;
+    }
+    if (DynamicResponseUtil.isStreamingResponseBodyClass(paramType)) {
       return false;
     }
     if (ApiResponse.class.isAssignableFrom(paramType)) {

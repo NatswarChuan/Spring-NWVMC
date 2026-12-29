@@ -1,13 +1,17 @@
 package io.github.natswarchuan.core.proxy.util;
 
+import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.BridgeConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
+import io.github.natswarchuan.common.constant.ResolverConstant;
+import io.github.natswarchuan.common.context.DynamicHttpResponse;
 import io.github.natswarchuan.common.context.VirtualThreadContextScope;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.common.dto.VirtualThreadContextSnapshotDto;
 import io.github.natswarchuan.common.util.ReflectionMetadataCacheUtil;
 import io.github.natswarchuan.common.util.VirtualThreadContextScopeUtil;
 import io.github.natswarchuan.core.bridge.SecurityContextHolderBridge;
+import io.github.natswarchuan.core.bridge.SpringRuntimeBridge;
 import io.github.natswarchuan.core.proxy.dto.ExportStreamTaskDto;
 import io.github.natswarchuan.core.proxy.helper.ProxyInvocationDependenciesHelper;
 import io.github.natswarchuan.module.datasource.context.DataSourceContextHolder;
@@ -27,7 +31,7 @@ import org.slf4j.MDC;
  * tenant, datasource, trace, and {@code SecurityContext} across async writer threads.
  *
  * @author NatswarChuan
- * @version 0.1.7
+ * @version 0.1.8
  * @since 2026-12-29
  */
 public final class ExportStreamingBridgeUtil {
@@ -47,6 +51,7 @@ public final class ExportStreamingBridgeUtil {
     if (Objects.isNull(iface)) {
       return deps.getAnalyticsWorkflowService().exportCsv(entityClass, securedDto);
     }
+    applyStreamingContentType(ApiEndpointConstant.MEDIA_TYPE_TEXT_CSV_UTF8);
     return Proxy.newProxyInstance(
         iface.getClassLoader(),
         new Class<?>[] {iface},
@@ -73,6 +78,7 @@ public final class ExportStreamingBridgeUtil {
     if (Objects.isNull(iface)) {
       return deps.getJsonlDataExportHelper().executeJsonlExport(entityClass, securedDto);
     }
+    applyStreamingContentType(ApiEndpointConstant.MEDIA_TYPE_APPLICATION_NDJSON_VALUE);
     return Proxy.newProxyInstance(
         iface.getClassLoader(),
         new Class<?>[] {iface},
@@ -108,7 +114,7 @@ public final class ExportStreamingBridgeUtil {
         .build();
   }
 
-  /** Dispatches {@code writeTo(OutputStream)} and {@code toString} on the streaming proxy. */
+  /** Dispatches {@code writeTo(OutputStream)} and {@code toString} for both CSV and JSONL streaming proxies. */
   public static Object dispatchCsvStream(
       final String methodName, final Object[] args, final ThrowingRunnable writerAction)
       throws IOException {
@@ -171,6 +177,31 @@ public final class ExportStreamingBridgeUtil {
           .executeJsonlExport(task.getEntityClass(), task.getSecuredDto(), writer);
       writer.flush();
     }
+  }
+
+  /**
+   * Applies UTF-8 media type headers on the active servlet response before async streaming begins,
+   * because Spring MVC {@code StreamingResponseBodyReturnValueHandler} does not apply {@code
+   * produces} media types automatically.
+   *
+   * @param mediaType target MIME type string
+   */
+  public static void applyStreamingContentType(final String mediaType) {
+    if (Objects.isNull(mediaType)) {
+      return;
+    }
+    if (mediaType.isBlank()) {
+      return;
+    }
+    final DynamicHttpResponse response = SpringRuntimeBridge.getCurrentHttpResponse();
+    if (Objects.isNull(response)) {
+      return;
+    }
+    if (response.isCommitted()) {
+      return;
+    }
+    response.setContentType(mediaType);
+    response.setCharacterEncoding(ResolverConstant.CHARACTER_ENCODING_UTF8);
   }
 
   /** Captures active tenant identifier safely or returns {@code null}. */

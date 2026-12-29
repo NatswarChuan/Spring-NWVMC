@@ -21,7 +21,7 @@ public class GoogleCloudStorageProperties {
   /** Google Cloud Project ID. */
   private String projectId;
 
-  /** Path or classpath location to service account credentials JSON. */
+  /** Filesystem path to service account credentials JSON or raw inline JSON payload. */
   private String credentialsPath;
 
   /** Default time-to-live for generated presigned access URLs in seconds. */

@@ -90,11 +90,16 @@ public final class RedisPubSubBridgeUtil {
           message.getBytes(StandardCharsets.UTF_8));
       return true;
     } catch (final Exception ex) {
-      log.debug(CommonConstant.STR_REFLECTIVE_PUBLISH_EVENT_FAILED, ex.getMessage(), ex);
+      log.warn(CacheConstant.LOG_WARN_CACHE_PUBSUB_PUBLISH_FAILED, channel, ex.getMessage());
       return false;
     } finally {
       closeConnectionQuietly(connection);
     }
+  }
+
+  /** Stops and destroys a reflective {@code RedisMessageListenerContainer} on shutdown. */
+  public static void stopListenerContainer(final Object container, final String channel) {
+    TwoTierCacheInvalidationUtil.stopListenerContainer(container, channel);
   }
 
   /** Closes a reflective Redis connection quietly when non-null. */
@@ -110,24 +115,20 @@ public final class RedisPubSubBridgeUtil {
     }
   }
 
-  /** Broadcasts a single-key L1 eviction payload on {@link CacheConstant#CHANNEL_CACHE_EVICT}. */
-  public static boolean publishCacheKeyEviction(
-      final Object connectionFactory, final String regionName, final String key) {
-    final String payload = regionName + CommonConstant.PIPE_SEPARATOR + key;
-    return publishViaConnectionFactory(
-        connectionFactory, CacheConstant.CHANNEL_CACHE_EVICT, payload);
+  /** Broadcasts a JSON single-key L1 eviction payload on the scoped channel. */
+  public static boolean publishJsonEviction(
+      final Object connectionFactory, final String channel, final String jsonPayload) {
+    return publishViaConnectionFactory(connectionFactory, channel, jsonPayload);
   }
 
-  /** Broadcasts a region-wide L1 clear payload on {@link CacheConstant#CHANNEL_CACHE_EVICT}. */
-  public static boolean publishCacheRegionClear(
-      final Object connectionFactory, final String regionName) {
-    final String payload =
-        regionName
-            + CommonConstant.PIPE_SEPARATOR
-            + CacheConstant.TOKEN_PREFIX
-            + CommonConstant.PIPE_SEPARATOR;
+  /** Broadcasts a single-key L1 eviction payload on default channel (legacy 3-arg delegate). */
+  public static boolean publishCacheKeyEviction(
+      final Object connectionFactory, final String regionName, final String key) {
+    final String json =
+        new io.github.natswarchuan.module.cache.helper.RedisCacheInvalidationHelper()
+            .encodeKeyEviction(regionName, key, null);
     return publishViaConnectionFactory(
-        connectionFactory, CacheConstant.CHANNEL_CACHE_EVICT, payload);
+        connectionFactory, CacheConstant.CHANNEL_CACHE_EVICT, json);
   }
 
   /** Subscribes a {@link Consumer} onto a Redis Pub/Sub channel via reflective listener container. */
@@ -200,7 +201,7 @@ public final class RedisPubSubBridgeUtil {
       log.info(CacheConstant.LOG_INFO_REDIS_CACHE_PUBSUB_SUBSCRIBED, channel);
       return container;
     } catch (final Exception ex) {
-      log.debug(CacheConstant.LOG_DEBUG_REDIS_CACHE_PUBSUB_SKIPPED, channel, ex.getMessage());
+      log.warn(CacheConstant.LOG_WARN_CACHE_PUBSUB_LIFECYCLE, channel, ex.getMessage());
       return null;
     }
   }

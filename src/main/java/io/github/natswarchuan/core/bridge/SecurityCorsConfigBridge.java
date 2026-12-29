@@ -99,7 +99,6 @@ public final class SecurityCorsConfigBridge {
             config,
             List.of(
                 HttpHeaderConstant.HEADER_TRACE_ID,
-                HttpHeaderConstant.HEADER_FORWARDED_FOR,
                 HttpHeaderConstant.HEADER_USER_AGENT,
                 SecurityConstant.HEADER_RETRY_AFTER,
                 HttpHeaderConstant.HEADER_CONTENT_TYPE,

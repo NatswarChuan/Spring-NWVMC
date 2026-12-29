@@ -135,6 +135,16 @@ public class RedisClusterSpiPackTest {
             .claimToken("unrelated-token")
             .ttlSeconds(60L)
             .build());
+    final IdempotentRecordDto stillProcessing =
+        idem.evaluateIdempotency("k-eval", "{\"amount\":10}", 60L);
+    assertThat(stillProcessing.getStatus()).isEqualTo(IdempotentConstant.STATUS_PROCESSING);
+
+    idem.saveCompletedResponse(
+        io.github.natswarchuan.module.idempotent.dto.IdempotentSaveRequestDto.builder()
+            .idempotencyKey("k-eval")
+            .rawPayload("{\"amount\":10}")
+            .ttlSeconds(60L)
+            .build());
     final IdempotentRecordDto completed =
         idem.evaluateIdempotency("k-eval", "{\"amount\":10}", 60L);
     assertThat(completed.getStatus()).isEqualTo(IdempotentConstant.STATUS_HIT);
@@ -142,11 +152,11 @@ public class RedisClusterSpiPackTest {
   }
 
   @Test
-  @DisplayName("RedisRateLimiterProvider fails closed when Redis template is unavailable")
+  @DisplayName("RedisRateLimiterProvider fails closed with 503 when Redis template is unavailable")
   public void testRateLimiterFailsClosedOnMissingTemplate() {
     final RedisRateLimiterProvider rl = new RedisRateLimiterProvider(null, "t:");
     assertThatThrownBy(() -> rl.checkAndConsume("ip:9", 100, 60))
-        .isInstanceOf(RateLimitExceededException.class);
+        .isInstanceOf(io.github.natswarchuan.exception.ServiceUnavailableBusinessException.class);
   }
 
   @Test

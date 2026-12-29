@@ -3071,7 +3071,10 @@ public final class CommonConstant {
   public static final String STR_IS_COMMITTED = "isCommitted";
 
   /** Current release version string of the Spring-NWVMC Enterprise Framework. */
-  public static final String FRAMEWORK_VERSION = "0.1.7";
+  public static final String FRAMEWORK_VERSION = "0.1.8";
+
+  /** Maximum number of identifiers processed in a single {@code deleteBatch} transaction. */
+  public static final int MAX_BATCH_DELETE_SIZE = 500;
 
   /** JSON Patch operation field identifier used in validation errors. */
   public static final String STR_PATCH_FIELD_OP = "op";

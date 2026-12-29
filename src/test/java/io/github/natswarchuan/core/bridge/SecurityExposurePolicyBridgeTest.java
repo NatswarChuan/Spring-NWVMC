@@ -31,20 +31,28 @@ class SecurityExposurePolicyBridgeTest {
   }
 
   @Test
-  @DisplayName("Should omit /system/** from public paths when Studio is disabled")
+  @DisplayName("Should fail closed on 1-arg resolvePublicPaths(false), exposing auth and health only")
   void shouldLockSystemStudioRouteWhenDisabled() {
     final String[] lockedPaths = SecurityExposurePolicyBridge.resolvePublicPaths(false);
     assertThat(lockedPaths)
-        .doesNotContain(SecurityConstant.PATH_SYSTEM_ALL)
-        .contains(SecurityConstant.PATH_API_V1_ALL, SecurityConstant.PATH_SWAGGER_UI);
+        .doesNotContain(
+            SecurityConstant.PATH_SYSTEM_ALL,
+            SecurityConstant.PATH_API_V1_ALL,
+            SecurityConstant.PATH_SWAGGER_UI,
+            SecurityConstant.PATH_ACTUATOR_ALL)
+        .contains(SecurityConstant.PATH_AUTH_ALL, SecurityConstant.PATH_ACTUATOR_HEALTH);
   }
 
   @Test
-  @DisplayName("Should include /system/** in public paths only when Studio is explicitly enabled")
+  @DisplayName("Should include /system/** and /actuator/info but never /actuator/** when Studio enabled")
   void shouldExposeSystemStudioRouteWhenEnabled() {
     final String[] openPaths = SecurityExposurePolicyBridge.resolvePublicPaths(true);
     assertThat(openPaths)
-        .contains(SecurityConstant.PATH_SYSTEM_ALL, SecurityConstant.PATH_API_V1_ALL);
+        .contains(
+            SecurityConstant.PATH_SYSTEM_ALL,
+            SecurityConstant.PATH_ACTUATOR_HEALTH,
+            SecurityConstant.PATH_ACTUATOR_INFO)
+        .doesNotContain(SecurityConstant.PATH_ACTUATOR_ALL);
   }
 
   @Test

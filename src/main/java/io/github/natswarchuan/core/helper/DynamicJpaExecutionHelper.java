@@ -109,9 +109,8 @@ public final class DynamicJpaExecutionHelper {
     return response;
   }
 
-  /** Flushes pending state and clears the persistence context between keyset export pages. */
+  /** Clears detached read-only persistence state between keyset export slices without flushing. */
   public void clearPersistenceContext() {
-    entityManager.flush();
     entityManager.clear();
   }
 

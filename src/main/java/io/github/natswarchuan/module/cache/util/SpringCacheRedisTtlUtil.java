@@ -9,11 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 /**
- * Pure-Java reflective utility inspecting remaining Redis {@code PTTL} for L2 cache entries so
- * L1 Caffeine backfills skip already-expired entries and respect remaining TTL windows.
+ * Pure-Java reflective utility inspecting remaining Redis {@code PTTL} for L2 cache entries using
+ * the active {@code RedisConnectionFactory} and resolved cache key prefix.
  *
  * @author NatswarChuan
- * @version 0.1.7
+ * @version 0.1.8
  * @since 2026-12-29
  */
 public final class SpringCacheRedisTtlUtil {
@@ -23,56 +23,46 @@ public final class SpringCacheRedisTtlUtil {
   }
 
   /**
-   * Returns remaining TTL in milliseconds for {@code region::key} on Redis when resolvable, or
-   * {@link CacheConstant#REDIS_PTTL_NO_EXPIRATION} when unavailable.
+   * Backward-compatible 3-arg delegate returning {@link CacheConstant#REDIS_PTTL_NO_EXPIRATION}
+   * when no explicit {@code RedisConnectionFactory} is supplied.
    */
   public static long resolveRemainingTtlMillis(
       final Object l2Cache, final String regionName, final String key) {
-    if (Objects.isNull(l2Cache)) {
-      return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
-    }
-    try {
-      final Method getNative =
-          ReflectionMetadataCacheUtil.resolveMethod(
-              l2Cache.getClass(), BridgeConstant.METHOD_GET_NATIVE_CACHE);
-      if (Objects.isNull(getNative)) {
-        return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
-      }
-      final Object writer = getNative.invoke(l2Cache);
-      if (Objects.isNull(writer)) {
-        return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
-      }
-      return queryWriterPttlOrDefault(writer, regionName, key);
-    } catch (final Exception ex) {
-      return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
-    }
+    return resolveRemainingTtlMillis(null, l2Cache, regionName, key);
   }
 
-  /** Attempts to query {@code connection.keyCommands().pTtl(bytes)} via cached reflection. */
-  public static long queryWriterPttlOrDefault(
-      final Object writer, final String regionName, final String key) {
+  /** Queries remaining TTL in milliseconds for the prefixed Redis key via {@code connectionFactory}. */
+  public static long resolveRemainingTtlMillis(
+      final Object connectionFactory,
+      final Object l2Cache,
+      final String regionName,
+      final String key) {
+    if (Objects.isNull(connectionFactory)) {
+      return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
+    }
+    if (Objects.isNull(key)) {
+      return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
+    }
+    final String prefix =
+        SpringCacheRedisEvictionUtil.resolveRedisKeyPrefix(l2Cache, regionName);
+    final String redisKey = prefix + key;
+    return queryConnectionFactoryPttl(connectionFactory, redisKey);
+  }
+
+  /** Obtains a reflective Redis connection from {@code connectionFactory} and invokes {@code pTtl}. */
+  public static long queryConnectionFactoryPttl(
+      final Object connectionFactory, final String redisKey) {
     try {
-      final Method getFactory =
-          ReflectionMetadataCacheUtil.resolveMethod(
-              writer.getClass(), BridgeConstant.METHOD_GET_CONNECTION_FACTORY);
-      if (Objects.isNull(getFactory)) {
-        return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
-      }
-      final Object factory = getFactory.invoke(writer);
-      if (Objects.isNull(factory)) {
-        return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
-      }
       final Method getConn =
           ReflectionMetadataCacheUtil.resolveMethod(
-              factory.getClass(), BridgeConstant.METHOD_GET_CONNECTION);
+              connectionFactory.getClass(), BridgeConstant.METHOD_GET_CONNECTION);
       if (Objects.isNull(getConn)) {
         return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
       }
-      final Object connection = getConn.invoke(factory);
+      final Object connection = getConn.invoke(connectionFactory);
       if (Objects.isNull(connection)) {
         return CacheConstant.REDIS_PTTL_NO_EXPIRATION;
       }
-      final String redisKey = regionName + CacheConstant.REDIS_KEY_SEPARATOR + key;
       return invokePttlAndClose(connection, redisKey.getBytes(StandardCharsets.UTF_8));
     } catch (final Exception ex) {
       return CacheConstant.REDIS_PTTL_NO_EXPIRATION;

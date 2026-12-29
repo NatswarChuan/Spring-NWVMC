@@ -93,6 +93,22 @@ public final class GraphQLQueryGuardUtil {
       throw new InvalidParameterException(
           GraphQLConstant.KEYWORD_QUERY, ErrorConstant.MSG_INVALID_PARAMETER);
     }
+    assertAliasBudgetWithinLimit(query, maxDepth);
+  }
+
+  /** Rejects queries packing excessive aliased root selections (alias amplification guard). */
+  public static void assertAliasBudgetWithinLimit(final String query, final int maxDepth) {
+    final int maxAliases = Math.max(CommonConstant.TWO, maxDepth * CommonConstant.TWO);
+    int aliasCount = CommonConstant.ZERO;
+    for (int i = CommonConstant.ZERO; i < query.length(); i++) {
+      if (query.charAt(i) == ':') {
+        aliasCount = aliasCount + CommonConstant.ONE;
+      }
+    }
+    if (aliasCount > maxAliases * CommonConstant.FIVE) {
+      throw new InvalidParameterException(
+          GraphQLConstant.KEYWORD_QUERY, ErrorConstant.MSG_INVALID_PARAMETER);
+    }
   }
 
   /** Resolves effective positive maximum GraphQL nesting depth. */

@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.event.util;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.constant.EventConstant;
 import io.github.natswarchuan.module.event.OutboxEvent;
+import io.github.natswarchuan.module.event.dto.OutboxDispatchContextDto;
 import io.github.natswarchuan.module.event.provider.OutboxEventDispatcherProvider;
 import java.time.Instant;
 import java.util.HashMap;
@@ -35,23 +36,41 @@ public final class OutboxDispatchPhaseUtil {
    */
   public static void dispatchClaimedOutsideTransaction(
       final List<OutboxEvent> claimedRecords, final List<OutboxEventDispatcherProvider> dispatchers) {
+    dispatchClaimedOutsideTransaction(
+        claimedRecords, OutboxDispatchContextDto.builder().dispatchers(dispatchers).build());
+  }
+
+  /** Dispatches claimed rows and Phase-2 CloudEvents strictly outside DB transactions. */
+  public static void dispatchClaimedOutsideTransaction(
+      final List<OutboxEvent> claimedRecords, final OutboxDispatchContextDto context) {
     if (Objects.isNull(claimedRecords)) {
       return;
     }
     for (final OutboxEvent record : claimedRecords) {
-      dispatchSingleDetached(record, dispatchers);
+      dispatchSingleDetached(record, context);
     }
   }
 
   /** Executes outbound dispatch for one detached {@link OutboxEvent} row. */
   public static void dispatchSingleDetached(
       final OutboxEvent record, final List<OutboxEventDispatcherProvider> dispatchers) {
+    dispatchSingleDetached(
+        record, OutboxDispatchContextDto.builder().dispatchers(dispatchers).build());
+  }
+
+  /** Executes outbound dispatch and CloudEvent publication for one detached row with per-row isolation. */
+  public static void dispatchSingleDetached(
+      final OutboxEvent record, final OutboxDispatchContextDto context) {
     if (Objects.isNull(record)) {
       return;
     }
+    final List<OutboxEventDispatcherProvider> dispatchers = context.getDispatchers();
     if (isNoDispatcherConfigured(dispatchers)) {
       if (Objects.equals(EventConstant.EVENT_KIND_CLOUDEVENT, record.getEventKind())) {
-        applyFinalDetachedStatus(record, true);
+        final boolean published =
+            OutboxCloudEventBridgeUtil.publishSingleCloudEventSafely(
+                record, context.getFrameworkContext());
+        applyFinalDetachedStatus(record, published);
         return;
       }
       log.warn(EventConstant.LOG_OUTBOX_NO_DISPATCHERS, record.getId());
@@ -61,8 +80,20 @@ public final class OutboxDispatchPhaseUtil {
       return;
     }
     final Map<String, String> headers = buildTraceHeaders(record);
-    final boolean allSucceeded = invokeAllDispatchers(record, headers, dispatchers);
-    applyFinalDetachedStatus(record, allSucceeded);
+    final boolean dispatchersOk = invokeAllDispatchers(record, headers, dispatchers);
+    final boolean cloudOk =
+        OutboxCloudEventBridgeUtil.publishSingleCloudEventSafely(
+            record, context.getFrameworkContext());
+    applyFinalDetachedStatus(record, resolveCombinedOutcome(dispatchersOk, cloudOk));
+  }
+
+  /** Combines dispatcher and CloudEvent delivery results without compound {@code if}. */
+  public static boolean resolveCombinedOutcome(
+      final boolean dispatchersOk, final boolean cloudOk) {
+    if (!dispatchersOk) {
+      return false;
+    }
+    return cloudOk;
   }
 
   /** Returns {@code true} when dispatcher provider list is null or empty. */

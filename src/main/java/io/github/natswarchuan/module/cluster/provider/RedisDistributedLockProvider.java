@@ -3,6 +3,7 @@ package io.github.natswarchuan.module.cluster.provider;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
+import io.github.natswarchuan.exception.ServiceUnavailableBusinessException;
 import io.github.natswarchuan.module.cluster.constant.ClusterConstant;
 import io.github.natswarchuan.module.cluster.util.RedisClientBridgeUtil;
 import io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto;
@@ -10,15 +11,17 @@ import io.github.natswarchuan.module.lock.provider.DistributedLockProvider;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Multi-pod Redis {@link DistributedLockProvider} using atomic Lua {@code SET NX PX} acquisition
- * and token-verified compare-and-delete release.
+ * and token-verified compare-and-delete release. Leases are <strong>non-reentrant</strong>.
  *
  * @author NatswarChuan
- * @version 0.1.7
+ * @version 0.1.8
  * @since 2026-12-29
  */
+@Slf4j
 public final class RedisDistributedLockProvider implements DistributedLockProvider {
 
   private final RuntimeContext frameworkContext;
@@ -63,6 +66,17 @@ public final class RedisDistributedLockProvider implements DistributedLockProvid
               Objects.requireNonNullElse(request.getOwnerToken(), CommonConstant.EMPTY_STRING),
               String.valueOf(leaseMs)
             });
+    if (Objects.isNull(acquired)) {
+      RedisClientBridgeUtil.recordClusterMetric(
+          frameworkContext, ClusterConstant.SUBSYSTEM_LOCK,
+          io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_DENIED);
+      log.warn(ClusterConstant.LOG_WARN_LOCK_REDIS_FAILED, request.getLockKey(), ClusterConstant.DEPENDENCY_REDIS);
+      throw new ServiceUnavailableBusinessException(
+          ClusterConstant.DEPENDENCY_REDIS, request.getLockKey());
+    }
+    RedisClientBridgeUtil.recordClusterMetric(
+        frameworkContext, ClusterConstant.SUBSYSTEM_LOCK,
+        io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_ALLOWED);
     return Objects.equals(acquired, ClusterConstant.LUA_SUCCESS);
   }
 

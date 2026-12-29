@@ -276,6 +276,8 @@ public class ControllerProxyInvocationHandler<E> implements InvocationHandler {
     log.debug(LogConstant.START_METHOD, LogConstant.OP_PROXY_INVOKE_RETRY);
     try {
       return executeOperation(request);
+    } catch (final Error err) {
+      throw err;
     } catch (final RuntimeException ex) {
       throw ex;
     } catch (final Throwable t) {

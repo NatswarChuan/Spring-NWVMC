@@ -30,17 +30,11 @@ import lombok.extern.slf4j.Slf4j;
 @AutoComponent
 public final class JavaHttpClientWebhookTransportProvider implements WebhookHttpTransportProvider {
 
-  private final HttpClient httpClient;
-
   /**
    * Production constructor enforcing strict SSRF protection against loopback/private/metadata IPs.
    */
   public JavaHttpClientWebhookTransportProvider() {
-    this.httpClient =
-        HttpClient.newBuilder()
-            .connectTimeout(Duration.ofMillis(WebhookConstant.DEFAULT_WEBHOOK_TIMEOUT_MS))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+    // Transport uses PinnedWebhookHttpUtil for SSRF-safe DNS-pinned HTTP dispatch.
   }
 
   @Override

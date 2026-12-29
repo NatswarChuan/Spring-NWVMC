@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.natswarchuan.common.constant.ApiEndpointConstant;
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.dto.DynamicQueryRequestDto;
 import io.github.natswarchuan.core.bridge.SecurityContextHolderBridge;
@@ -25,7 +26,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 /**
@@ -44,6 +49,40 @@ public class ExportStreamingBridgeUtilTest {
     DataSourceContextHolder.clear();
     MDC.clear();
     SecurityContextHolderBridge.clearContext();
+    RequestContextHolder.resetRequestAttributes();
+  }
+
+  @Test
+  @DisplayName("Applies UTF-8 Content-Type on active servlet response for CSV and JSONL streams")
+  public void testApplyStreamingContentTypeAndGuards() {
+    final MockHttpServletResponse csvResponse = new MockHttpServletResponse();
+    RequestContextHolder.setRequestAttributes(
+        new ServletRequestAttributes(new MockHttpServletRequest(), csvResponse));
+    ExportStreamingBridgeUtil.applyStreamingContentType(ApiEndpointConstant.MEDIA_TYPE_TEXT_CSV_UTF8);
+    assertThat(csvResponse.getContentType()).contains("text/csv");
+    assertThat(csvResponse.getCharacterEncoding()).isEqualTo("UTF-8");
+
+    final MockHttpServletResponse jsonlResponse = new MockHttpServletResponse();
+    RequestContextHolder.setRequestAttributes(
+        new ServletRequestAttributes(new MockHttpServletRequest(), jsonlResponse));
+    ExportStreamingBridgeUtil.applyStreamingContentType(
+        ApiEndpointConstant.MEDIA_TYPE_APPLICATION_NDJSON_VALUE);
+    assertThat(jsonlResponse.getContentType()).contains("application/x-ndjson");
+    assertThat(jsonlResponse.getCharacterEncoding()).isEqualTo("UTF-8");
+
+    final MockHttpServletResponse committedResponse = new MockHttpServletResponse();
+    committedResponse.setCommitted(true);
+    RequestContextHolder.setRequestAttributes(
+        new ServletRequestAttributes(new MockHttpServletRequest(), committedResponse));
+    ExportStreamingBridgeUtil.applyStreamingContentType(ApiEndpointConstant.MEDIA_TYPE_TEXT_CSV_UTF8);
+    assertThat(committedResponse.getContentType()).isNull();
+
+    final MockHttpServletResponse blankGuardResponse = new MockHttpServletResponse();
+    RequestContextHolder.setRequestAttributes(
+        new ServletRequestAttributes(new MockHttpServletRequest(), blankGuardResponse));
+    ExportStreamingBridgeUtil.applyStreamingContentType(null);
+    ExportStreamingBridgeUtil.applyStreamingContentType("   ");
+    assertThat(blankGuardResponse.getContentType()).isNull();
   }
 
   @Test

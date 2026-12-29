@@ -35,6 +35,28 @@ public final class ControllerProxyContextUtil {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);
   }
 
+  /** Resolves explicit {@code @AutoRestController} path for the active proxy interface, or null. */
+  public static String resolveActiveControllerBasePath(final Class<?> entityClass) {
+    final Class<?> iface =
+        io.github.natswarchuan.common.constant.ReflectionCacheConstant.ACTIVE_CONTROLLER_INTERFACE
+            .get();
+    if (Objects.isNull(iface)) {
+      return null;
+    }
+    final io.github.natswarchuan.core.annotation.AutoRestController ann =
+        iface.getAnnotation(io.github.natswarchuan.core.annotation.AutoRestController.class);
+    if (Objects.isNull(ann)) {
+      return null;
+    }
+    if (!ann.basePath().isBlank()) {
+      return ann.basePath().trim();
+    }
+    if (ann.path().isBlank()) {
+      return null;
+    }
+    return ann.path().trim();
+  }
+
   /**
    * Applies GraphQL-style field projection to paged, list, or single-entity responses when
    * projection helper is configured.

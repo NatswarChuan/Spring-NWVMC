@@ -52,10 +52,10 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 public class Round08GateRegressionTest {
 
   @Test
-  @DisplayName("CommonConstant.FRAMEWORK_VERSION matches 0.1.7 and FrameworkVersionUtil")
+  @DisplayName("CommonConstant.FRAMEWORK_VERSION matches 0.1.8 and FrameworkVersionUtil")
   public void frameworkVersionConstant_MatchesRelease() {
-    assertThat(CommonConstant.FRAMEWORK_VERSION).isEqualTo("0.1.7");
-    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.7");
+    assertThat(CommonConstant.FRAMEWORK_VERSION).isEqualTo("0.1.8");
+    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.8");
   }
 
   @Test

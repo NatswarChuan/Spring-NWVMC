@@ -414,6 +414,10 @@ public final class SecurityConstant {
   public static final String LOG_WARN_PERMISSIVE_SECURITY_DEFAULT =
       "Security hardening advisory: app.framework.security.{} uses a permissive dev default ({}). Configure production values before internet exposure.";
 
+  /** Startup warning logged when non-security framework flags use permissive development defaults. */
+  public static final String LOG_WARN_PERMISSIVE_FRAMEWORK_DEFAULT =
+      "Security hardening advisory: app.framework.{} uses a permissive dev default ({}). Configure production values before internet exposure.";
+
   /** Configuration flag key label for default-deny-unannotated-entities. */
   public static final String STR_DEFAULT_DENY_UNANNOTATED = "default-deny-unannotated-entities";
 
@@ -450,4 +454,28 @@ public final class SecurityConstant {
 
   /** Ant pattern permitting HMAC-SHA256 signed local storage downloads. */
   public static final String PATH_STORAGE_SIGNED_DOWNLOAD = "/api/v1/storage/signed-download/**";
+
+  /** Minimal Actuator info endpoint permitted alongside health when Developer Studio is enabled. */
+  public static final String PATH_ACTUATOR_INFO = "/actuator/info";
+
+  /** Default per-second cap for unauthenticated signed local download requests per IP. */
+  public static final int DEFAULT_SIGNED_DOWNLOAD_RATE_LIMIT = 20;
+
+  /** Configuration flag label for graphql-mutations-enabled. */
+  public static final String STR_GRAPHQL_MUTATIONS_ENABLED = "graphql-mutations-enabled";
+
+  /** Configuration flag label for require-jwt-tenant-claim. */
+  public static final String STR_REQUIRE_JWT_TENANT_CLAIM = "require-jwt-tenant-claim";
+
+  /** Configuration flag label for trust-forwarded-headers. */
+  public static final String STR_TRUST_FORWARDED_HEADERS = "trust-forwarded-headers";
+
+  /** Configuration flag label for studio.enabled. */
+  public static final String STR_STUDIO_ENABLED = "studio.enabled";
+
+  /** Configuration flag label for rate-limit.distributed. */
+  public static final String STR_RATE_LIMIT_DISTRIBUTED = "rate-limit.distributed";
+
+  /** Bucket key prefix isolating unauthenticated signed-download requests. */
+  public static final String BUCKET_PREFIX_SIGNED = "signed:ip:";
 }

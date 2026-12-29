@@ -71,6 +71,12 @@ public final class GraphQLMutationExecutionHelper {
       final String opName, final String argsString, final String fieldsString) {
     try {
       GraphQLQueryGuardUtil.assertMutationsAllowed(this.frameworkProperties);
+      if (Objects.isNull(opName)) {
+        throw new AccessDeniedBusinessException(
+            GraphQLConstant.KEYWORD_MUTATION,
+            CommonConstant.EMPTY_STRING,
+            GraphQLConstant.ERR_MUTATIONS_DISABLED);
+      }
       if (opName.startsWith(GraphQLConstant.PREFIX_MUTATION_CREATE)) {
         final Object out =
             executeCreate(
@@ -203,7 +209,9 @@ public final class GraphQLMutationExecutionHelper {
       final ObjectMapper mapper = ObjectMapperFactoryUtil.resolveOrDefault(null);
       return mapper.readValue(json, entityClass);
     } catch (final Exception ex) {
-      throw new InvalidParameterException(GraphQLConstant.ARG_INPUT, ex.getMessage());
+      throw new InvalidParameterException(
+          GraphQLConstant.ARG_INPUT,
+          io.github.natswarchuan.common.constant.ErrorConstant.MSG_INVALID_PARAMETER);
     }
   }
 }

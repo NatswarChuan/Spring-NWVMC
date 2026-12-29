@@ -24,6 +24,7 @@ import io.github.natswarchuan.module.storage.dto.PresignedUrlRequestDto;
 import io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto;
 import io.github.natswarchuan.module.storage.exception.StorageException;
 import io.github.natswarchuan.module.storage.helper.FileStorageRequestHelper;
+import io.github.natswarchuan.module.storage.helper.FileStorageSignedDownloadHelper;
 import io.github.natswarchuan.module.storage.service.FileStorageService;
 import io.github.natswarchuan.module.storage.util.FileStorageControllerGuardUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -160,44 +161,25 @@ public class FileStorageController {
     return requestHelper.sanitizeDownloadDescriptor(storageService.downloadFile(fileId));
   }
 
-  /** Serves a local object verified via constant-time HMAC-SHA256 signature and UTC expiry. */
+  /** Serves a local object verified via verb-bound HMAC-SHA256 signature and UTC expiry. */
   @AutoGet("/signed-download/{fileId}")
   @Operation(
       summary = StorageConstant.OPENAPI_DOWNLOAD_SUMMARY,
       description = StorageConstant.OPENAPI_DOWNLOAD_DESC)
   public FileDownloadDto downloadSignedFile(
       @AutoVariable(StorageConstant.PARAM_FILE_ID) final String fileId,
-      @AutoParam(StorageConstant.PARAM_EXPIRES) final long expires,
-      @AutoParam(StorageConstant.PARAM_SIG) final String sig) {
-    io.github.natswarchuan.config.properties.FileStorageProperties storageProps = null;
-    if (Objects.nonNull(this.frameworkProperties)) {
-      storageProps = this.frameworkProperties.getStorage();
-    }
-    String tenantId = CommonConstant.EMPTY_STRING;
-    if (io.github.natswarchuan.module.security.context.TenantContextHolder.isTenantBound()) {
-      tenantId = io.github.natswarchuan.module.security.context.TenantContextHolder.getTenantId();
-    }
-    try {
-      io.github.natswarchuan.module.storage.util.LocalStorageSignatureUtil.verifyOrThrow(
-          storageProps,
-          fileId,
-          io.github.natswarchuan.module.storage.dto.SignedDownloadCheckDto.builder()
-              .tenantId(tenantId)
-              .expiresEpochSeconds(expires)
-              .signature(sig)
-              .build());
-      if (Objects.nonNull(this.metricsHelper)) {
-        this.metricsHelper.recordSignedStorageVerify(
-            io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_ALLOWED);
-      }
-    } catch (final BaseBusinessException denied) {
-      if (Objects.nonNull(this.metricsHelper)) {
-        this.metricsHelper.recordSignedStorageVerify(
-            io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_DENIED);
-      }
-      throw denied;
-    }
-    return requestHelper.sanitizeDownloadDescriptor(storageService.downloadFile(fileId));
+      final jakarta.servlet.http.HttpServletRequest request) {
+    final FileStorageSignedDownloadHelper signedHelper = new FileStorageSignedDownloadHelper();
+    final io.github.natswarchuan.module.storage.dto.SignedDownloadCheckDto check =
+        signedHelper.extractCheckFromRequest(request);
+    final io.github.natswarchuan.module.storage.dto.SignedDownloadExecutionContextDto context =
+        io.github.natswarchuan.module.storage.dto.SignedDownloadExecutionContextDto.builder()
+            .storageService(this.storageService)
+            .frameworkProperties(this.frameworkProperties)
+            .metricsHelper(this.metricsHelper)
+            .build();
+    return requestHelper.sanitizeDownloadDescriptor(
+        signedHelper.verifyAndDownload(fileId, check, context));
   }
 
   /** Retrieves persistent metadata for a stored file without downloading its binary content. */

@@ -8,11 +8,14 @@ Required transitive runtime dependencies include:
 - Resilience4j CircuitBreaker and Retry (Apache-2.0)
 - Caffeine L1 Cache (Apache-2.0)
 - JJWT API/Impl/Jackson (Apache-2.0)
-- UUIDv7 `uuid-creator` (MIT)
 - Swagger OpenAPI annotations and models `swagger-*-jakarta` (Apache-2.0)
+- UUIDv7 `uuid-creator`, SLF4J API/`jul-to-slf4j`, Checker Framework `checker-qual` (MIT)
+- Reactive Streams `reactive-streams` (MIT-0)
+- HdrHistogram (CC0-1.0 / BSD-2-Clause) & LatencyUtils (CC0-1.0)
+- ANTLR4 runtime, GlassFish JAXB (`jaxb-runtime`, `jaxb-core`, `txw2`), Angus Activation, `istack-commons-runtime`, Jakarta XML Bind & Activation APIs (BSD-3-Clause)
 - Hibernate ORM Core & Commons Annotations (LGPL-2.1-only)
 - Logback Classic & Core (EPL-1.0 / LGPL-2.1 dual-licensed upstream)
-- AspectJ Weaver & Jakarta Persistence/Annotation/Transaction APIs (EPL-2.0; Jakarta Annotation/Transaction dual-licensed with GPL-2.0-with-classpath-exception)
+- AspectJ Weaver (EPL-2.0), Jakarta Persistence API (EPL-2.0 / BSD-3-Clause), Jakarta Annotation & Transaction APIs (EPL-2.0 / GPL-2.0-with-classpath-exception)
 
 Optional integrations (not bundled unless explicitly declared by the consumer):
 - Spring Boot Starter WebSocket / `spring-websocket` (Apache-2.0)

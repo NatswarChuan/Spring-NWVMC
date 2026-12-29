@@ -13,10 +13,15 @@ import java.util.Objects;
  * Pure stateless bridge persisting and re-publishing durable CNCF CloudEvents 1.0 envelopes stored
  * inside {@code tbl_outbox_events} ({@code event_kind = 'CLOUDEVENT'}).
  *
+ * <p>Delivery executes strictly outside active database transactions with at-least-once semantics.
+ * Consumers should use {@code @EventListener} (not {@code @TransactionalEventListener}) and
+ * deduplicate on {@link CloudEventEnvelopeDto#getId()}.
+ *
  * @author NatswarChuan
- * @version 0.1.7
+ * @version 0.1.8
  * @since 2026-12-29
  */
+@lombok.extern.slf4j.Slf4j
 public final class OutboxCloudEventBridgeUtil {
 
   private OutboxCloudEventBridgeUtil() {
@@ -49,6 +54,33 @@ public final class OutboxCloudEventBridgeUtil {
         .payload(payloadJson)
         .traceId(envelope.getTraceparent())
         .build();
+  }
+
+  /**
+   * Publishes a single CloudEvent outbox row strictly outside active DB transactions, isolating
+   * listener failures so callers can schedule exponential retry backoff.
+   *
+   * @return {@code true} when published cleanly (or non-CloudEvent/no context), {@code false} on error
+   */
+  public static boolean publishSingleCloudEventSafely(
+      final OutboxEvent record, final RuntimeContext frameworkContext) {
+    if (Objects.isNull(record)) {
+      return true;
+    }
+    if (!Objects.equals(EventConstant.EVENT_KIND_CLOUDEVENT, record.getEventKind())) {
+      return true;
+    }
+    if (Objects.isNull(frameworkContext)) {
+      return true;
+    }
+    try {
+      publishIfCloudEventRow(record, frameworkContext);
+      return true;
+    } catch (final Exception ex) {
+      log.warn(EventConstant.LOG_OUTBOX_CLOUDEVENT_FAILED, record.getId(), ex.getMessage());
+      record.setErrorMessage(OutboxDispatchPhaseUtil.truncateErrorMessage(ex.getMessage()));
+      return false;
+    }
   }
 
   /** Publishes all drained CloudEvent rows strictly outside active database transactions. */

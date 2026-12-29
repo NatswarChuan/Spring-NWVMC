@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
  * @since 2026-12-29
  */
 @Getter
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class SignedDownloadCheckDto {
@@ -26,4 +26,7 @@ public class SignedDownloadCheckDto {
 
   /** URL-safe Base64 HMAC-SHA256 signature token from query string. */
   private String signature;
+
+  /** HTTP request verb bound into the HMAC-SHA256 canonical payload (defaults to {@code GET}). */
+  private String httpMethod;
 }

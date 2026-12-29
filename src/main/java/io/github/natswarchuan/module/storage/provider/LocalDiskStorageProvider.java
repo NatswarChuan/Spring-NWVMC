@@ -124,7 +124,9 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     final Path filePath = resolveValidatedFilePath(fileIdentifier);
     log.debug(StorageConstant.LOG_STARTING_FILE_DOWNLOAD, fileIdentifier);
     try {
-      final byte[] bytes = Files.readAllBytes(filePath);
+      final byte[] bytes =
+          LocalDiskFileUtil.readBoundedStreamBytes(
+              Files.newInputStream(filePath), properties.getMaxFileSize(), fileIdentifier);
       final String cleanName =
           LocalDiskFileUtil.stripFileIdPrefix(filePath.getFileName().toString());
       final FileTime modifiedTime = Files.getLastModifiedTime(filePath);
@@ -154,7 +156,7 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
     log.debug(StorageConstant.LOG_STARTING_FILE_DELETE, fileIdentifier);
     final Path baseDir = LocalDiskFileUtil.resolveBaseDirectory(properties);
-    final Path filePath = LocalDiskFileUtil.findFileByIdentifier(baseDir, fileIdentifier);
+    final Path filePath = findScopedFile(baseDir, fileIdentifier);
     if (Objects.isNull(filePath)) {
       return LocalDiskFileUtil.buildNotDeletedResult(fileIdentifier);
     }
@@ -180,7 +182,7 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     }
     pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
     final Path baseDir = LocalDiskFileUtil.resolveBaseDirectory(properties);
-    final Path filePath = LocalDiskFileUtil.findFileByIdentifier(baseDir, fileIdentifier);
+    final Path filePath = findScopedFile(baseDir, fileIdentifier);
     if (Objects.isNull(filePath)) {
       return false;
     }
@@ -258,19 +260,24 @@ public class LocalDiskStorageProvider implements FileStorageProvider {
     return trimmed;
   }
 
-  /**
-   * Resolves and verifies existence of a stored local file by its identifier.
-   *
-   * @param fileIdentifier file identifier
-   * @return existing file {@link Path}
-   */
-  public Path resolveValidatedFilePath(final String fileIdentifier) {
-    if (Objects.isNull(fileIdentifier)) {
-      throw new StorageFileNotFoundException(CommonConstant.STR_NULL);
+  /** Searches tenant subdirectory when tenant-namespaced keys are enabled. */
+  public Path findScopedFile(final Path baseDir, final String fileIdentifier) {
+    int maxDepth = StorageConstant.DEFAULT_MAX_LOCAL_WALK_DEPTH;
+    if (Objects.nonNull(properties.getLocal())) { maxDepth = properties.getLocal().getMaxWalkDepth(); }
+    final String tenant = StorageTenantAclUtil.resolveActiveNamespace(properties);
+    if (Objects.nonNull(tenant)) {
+      final Path tenantDir = baseDir.resolve(tenant).normalize();
+      if (tenantDir.startsWith(baseDir)) { return LocalDiskFileUtil.findFileByIdentifier(tenantDir, fileIdentifier, maxDepth); }
     }
+    return LocalDiskFileUtil.findFileByIdentifier(baseDir, fileIdentifier, maxDepth);
+  }
+
+  /** Resolves and verifies existence of a stored local file by its identifier. */
+  public Path resolveValidatedFilePath(final String fileIdentifier) {
+    if (Objects.isNull(fileIdentifier)) { throw new StorageFileNotFoundException(CommonConstant.STR_NULL); }
     pathSanitizerHelper.validateFileIdentifierToken(fileIdentifier);
     final Path baseDir = LocalDiskFileUtil.resolveBaseDirectory(properties);
-    final Path filePath = LocalDiskFileUtil.findFileByIdentifier(baseDir, fileIdentifier);
+    final Path filePath = findScopedFile(baseDir, fileIdentifier);
     if (Objects.isNull(filePath)) {
       throw new StorageFileNotFoundException(fileIdentifier);
     }

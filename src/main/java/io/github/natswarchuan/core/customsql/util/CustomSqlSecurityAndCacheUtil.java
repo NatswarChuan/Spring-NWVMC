@@ -39,12 +39,34 @@ public final class CustomSqlSecurityAndCacheUtil {
         .contains(CustomSqlConstant.ROLE_SUPER_ADMIN)) {
       return;
     }
+    if (Objects.isNull(paramMap)) {
+      throw new AccessDeniedBusinessException(
+          CommonConstant.FIELD_METHOD, CustomSqlConstant.MSG_MODIFYING_TENANT_REQUIRED);
+    }
+    if (!TenantContextHolder.isTenantBound()) {
+      throw new AccessDeniedBusinessException(
+          CommonConstant.FIELD_METHOD, CustomSqlConstant.MSG_MODIFYING_TENANT_REQUIRED);
+    }
+    final String activeTenant = TenantContextHolder.getTenantId();
+    if (Objects.isNull(activeTenant)) {
+      throw new AccessDeniedBusinessException(
+          CommonConstant.FIELD_METHOD, CustomSqlConstant.MSG_MODIFYING_TENANT_REQUIRED);
+    }
+    if (activeTenant.isBlank()) {
+      throw new AccessDeniedBusinessException(
+          CommonConstant.FIELD_METHOD, CustomSqlConstant.MSG_MODIFYING_TENANT_REQUIRED);
+    }
     if (!CustomSqlParameterParserUtil.containsNamedParameter(
         sql, CustomSqlConstant.PARAM_TENANT_ID)) {
       throw new AccessDeniedBusinessException(
           CommonConstant.FIELD_METHOD, CustomSqlConstant.MSG_MODIFYING_TENANT_REQUIRED);
     }
-    if (Objects.isNull(paramMap.get(CustomSqlConstant.PARAM_TENANT_ID))) {
+    final Object suppliedTenant = paramMap.get(CustomSqlConstant.PARAM_TENANT_ID);
+    if (Objects.isNull(suppliedTenant)) {
+      throw new AccessDeniedBusinessException(
+          CommonConstant.FIELD_METHOD, CustomSqlConstant.MSG_MODIFYING_TENANT_REQUIRED);
+    }
+    if (!Objects.equals(String.valueOf(suppliedTenant), activeTenant)) {
       throw new AccessDeniedBusinessException(
           CommonConstant.FIELD_METHOD, CustomSqlConstant.MSG_MODIFYING_TENANT_REQUIRED);
     }

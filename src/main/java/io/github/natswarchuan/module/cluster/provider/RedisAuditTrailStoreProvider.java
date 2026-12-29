@@ -9,6 +9,7 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.module.cluster.constant.ClusterConstant;
 import io.github.natswarchuan.module.cluster.util.RedisClientBridgeUtil;
+import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.github.natswarchuan.module.timetravel.provider.AuditTrailStoreProvider;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -16,15 +17,17 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import lombok.extern.slf4j.Slf4j;
 
 /**
- * Multi-pod Redis {@link AuditTrailStoreProvider} storing bounded chronological JSON audit lists
- * per {@code entityName:entityId} with configurable retention TTL.
+ * Multi-pod Redis {@link AuditTrailStoreProvider} storing tenant-scoped chronological JSON audit
+ * lists atomically via Lua {@code RPUSH + LTRIM + EXPIRE}.
  *
  * @author NatswarChuan
- * @version 0.1.7
+ * @version 0.1.8
  * @since 2026-12-29
  */
+@Slf4j
 public final class RedisAuditTrailStoreProvider implements AuditTrailStoreProvider {
 
   private final RuntimeContext frameworkContext;
@@ -75,6 +78,24 @@ public final class RedisAuditTrailStoreProvider implements AuditTrailStoreProvid
     return Objects.requireNonNullElseGet(properties.getCluster(), ClusterProperties::new);
   }
 
+  /** Builds tenant-scoped Redis audit list key for an entity identifier. */
+  public String buildAuditKey(final String entityName, final UUID entityId) {
+    return buildAuditKey(entityName, String.valueOf(entityId));
+  }
+
+  /** Builds tenant-scoped Redis audit list key for a string entity identifier. */
+  public String buildAuditKey(final String entityName, final String entityId) {
+    String tenantSegment = CommonConstant.EMPTY_STRING;
+    if (TenantContextHolder.isTenantBound()) {
+      tenantSegment = TenantContextHolder.getTenantId() + ClusterConstant.AUDIT_KEY_SEPARATOR;
+    }
+    return keyPrefix
+        + tenantSegment
+        + entityName
+        + ClusterConstant.AUDIT_KEY_SEPARATOR
+        + entityId;
+  }
+
   /** {@inheritDoc} */
   @Override
   public void recordAudit(final EntityAuditRecordDto record) {
@@ -88,15 +109,24 @@ public final class RedisAuditTrailStoreProvider implements AuditTrailStoreProvid
       return;
     }
     final Object template = RedisClientBridgeUtil.resolveTemplate(templateRef, frameworkContext);
+    final String key = buildAuditKey(record.getEntityType(), record.getEntityId());
     try {
-      final ObjectMapper mapper = ObjectMapperFactoryUtil.resolveOrDefault(null);
-      final String key =
-          keyPrefix + record.getEntityType() + ClusterConstant.AUDIT_KEY_SEPARATOR + record.getEntityId();
+      final ObjectMapper mapper = resolveObjectMapper();
       final String json = mapper.writeValueAsString(record);
-      RedisClientBridgeUtil.pushBoundedList(template, key, json, maxEntries);
-      RedisClientBridgeUtil.expireSeconds(template, key, ttlSeconds);
-    } catch (final Exception ignored) {
-      // Serialization issues are intentionally isolated from business mutations
+      final long startIdx = -Math.max(CommonConstant.ONE, maxEntries);
+      RedisClientBridgeUtil.executeLongScript(
+          template,
+          ClusterConstant.LUA_AUDIT_RPUSH_TRIM_EXPIRE,
+          List.of(key),
+          new Object[] {json, String.valueOf(startIdx), String.valueOf(ttlSeconds)});
+      RedisClientBridgeUtil.recordClusterMetric(
+          frameworkContext, ClusterConstant.SUBSYSTEM_AUDIT,
+          io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_ALLOWED);
+    } catch (final Exception ex) {
+      RedisClientBridgeUtil.recordClusterMetric(
+          frameworkContext, ClusterConstant.SUBSYSTEM_AUDIT,
+          io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_DENIED);
+      log.warn(ClusterConstant.LOG_WARN_AUDIT_REDIS_FAILED, key, ex.getMessage());
     }
   }
 
@@ -111,12 +141,12 @@ public final class RedisAuditTrailStoreProvider implements AuditTrailStoreProvid
       return Collections.emptyList();
     }
     final Object template = RedisClientBridgeUtil.resolveTemplate(templateRef, frameworkContext);
-    final String key = keyPrefix + entityName + ClusterConstant.AUDIT_KEY_SEPARATOR + entityId;
+    final String key = buildAuditKey(entityName, entityId);
     final List<String> rawItems = RedisClientBridgeUtil.readList(template, key);
     if (rawItems.isEmpty()) {
       return Collections.emptyList();
     }
-    final ObjectMapper mapper = ObjectMapperFactoryUtil.resolveOrDefault(null);
+    final ObjectMapper mapper = resolveObjectMapper();
     final List<EntityAuditRecordDto> parsed = new ArrayList<>(rawItems.size());
     for (final String item : rawItems) {
       parseSingleAuditRecord(mapper, item, parsed);
@@ -124,13 +154,28 @@ public final class RedisAuditTrailStoreProvider implements AuditTrailStoreProvid
     return parsed;
   }
 
-  /** Parses one JSON audit entry into {@code target}, skipping corrupted elements safely. */
+  /** Resolves host {@link ObjectMapper} bean from {@link RuntimeContext} or shared fallback. */
+  public ObjectMapper resolveObjectMapper() {
+    if (Objects.nonNull(frameworkContext)) {
+      try {
+        final ObjectMapper bean = frameworkContext.getBean(ObjectMapper.class);
+        if (Objects.nonNull(bean)) {
+          return bean;
+        }
+      } catch (final Exception ignored) {
+        // Fallback to shared default mapper below
+      }
+    }
+    return ObjectMapperFactoryUtil.resolveOrDefault(null);
+  }
+
+  /** Parses one JSON audit entry into {@code target}, logging malformed entries at DEBUG. */
   public void parseSingleAuditRecord(
       final ObjectMapper mapper, final String json, final List<EntityAuditRecordDto> target) {
     try {
       target.add(mapper.readValue(json, EntityAuditRecordDto.class));
-    } catch (final Exception ignored) {
-      // Skip malformed entry cleanly
+    } catch (final Exception ex) {
+      log.debug(ClusterConstant.LOG_DEBUG_AUDIT_PARSE_FAILED, ex.getMessage());
     }
   }
 }

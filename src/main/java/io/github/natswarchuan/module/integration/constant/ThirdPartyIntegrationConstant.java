@@ -47,4 +47,18 @@ public final class ThirdPartyIntegrationConstant {
 
   /** Log template on third party call failure. */
   public static final String LOG_OUTBOUND_CALL_FAILURE = "Outbound third-party request failed for service={}: {}";
+
+  /** Maximum allowed third-party HTTP response body size (5 MiB). */
+  public static final int MAX_RESPONSE_BODY_BYTES = 5 * 1024 * 1024;
+
+  /** Read buffer chunk size when bounding outbound HTTP response streams. */
+  public static final int RESPONSE_BUFFER_BYTES = 8192;
+
+  /** Error summary emitted when an outbound response exceeds {@link #MAX_RESPONSE_BODY_BYTES}. */
+  public static final String MSG_RESPONSE_TOO_LARGE =
+      "Third-party response body exceeded maximum allowed size (5 MiB)";
+
+  /** Error summary emitted when outbound URL fails SSRF validation. */
+  public static final String MSG_OUTBOUND_SSRF_BLOCKED =
+      "Outbound request target blocked by SSRF security policy";
 }

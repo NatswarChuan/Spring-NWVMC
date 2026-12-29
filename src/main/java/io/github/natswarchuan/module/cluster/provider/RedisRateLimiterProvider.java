@@ -5,6 +5,7 @@ import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.core.bridge.RuntimeContext;
 import io.github.natswarchuan.core.provider.RateLimiterProvider;
 import io.github.natswarchuan.exception.RateLimitExceededException;
+import io.github.natswarchuan.exception.ServiceUnavailableBusinessException;
 import io.github.natswarchuan.module.cluster.constant.ClusterConstant;
 import io.github.natswarchuan.module.cluster.util.RedisClientBridgeUtil;
 import java.util.List;
@@ -61,12 +62,23 @@ public final class RedisRateLimiterProvider implements RateLimiterProvider {
             List.of(keyPrefix + partitionKey),
             new Object[] {String.valueOf(windowMs)});
     if (Objects.isNull(count)) {
+      RedisClientBridgeUtil.recordClusterMetric(
+          frameworkContext, ClusterConstant.SUBSYSTEM_RATE_LIMIT,
+          io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_DENIED);
       log.warn(ClusterConstant.LOG_WARN_RATE_LIMIT_REDIS_UNAVAILABLE, partitionKey);
-      throw new RateLimitExceededException(partitionKey);
+      throw new ServiceUnavailableBusinessException(
+          ClusterConstant.DEPENDENCY_REDIS,
+          io.github.natswarchuan.common.constant.ErrorConstant.MSG_SERVICE_UNAVAILABLE);
     }
     if (count > maxRequests) {
+      RedisClientBridgeUtil.recordClusterMetric(
+          frameworkContext, ClusterConstant.SUBSYSTEM_RATE_LIMIT,
+          io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_DENIED);
       throw new RateLimitExceededException(partitionKey);
     }
+    RedisClientBridgeUtil.recordClusterMetric(
+        frameworkContext, ClusterConstant.SUBSYSTEM_RATE_LIMIT,
+        io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_ALLOWED);
     return (int) Math.max(CommonConstant.ZERO_LONG, maxRequests - count);
   }
 

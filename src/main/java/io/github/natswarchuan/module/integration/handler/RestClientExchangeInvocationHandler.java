@@ -132,8 +132,28 @@ public final class RestClientExchangeInvocationHandler implements InvocationHand
       if (Objects.isNull(bodyStream)) {
         return CommonConstant.EMPTY_STRING;
       }
-      return new String(bodyStream.readAllBytes(), StandardCharsets.UTF_8);
+      return readStreamBoundedUtf8(bodyStream);
     }
+  }
+
+  /** Reads stream bytes capped at {@code MAX_RESPONSE_BODY_BYTES} preventing OOM. */
+  public String readStreamBoundedUtf8(final InputStream bodyStream) throws Exception {
+    final java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+    final byte[] chunk =
+        new byte[io.github.natswarchuan.module.integration.constant.ThirdPartyIntegrationConstant.RESPONSE_BUFFER_BYTES];
+    int total = CommonConstant.ZERO;
+    int read = bodyStream.read(chunk);
+    while (read != CommonConstant.NEGATIVE_ONE) {
+      total = total + read;
+      if (total > io.github.natswarchuan.module.integration.constant.ThirdPartyIntegrationConstant.MAX_RESPONSE_BODY_BYTES) {
+        throw new io.github.natswarchuan.module.integration.exception.ThirdPartyIntegrationException(
+            serviceName,
+            io.github.natswarchuan.module.integration.constant.ThirdPartyIntegrationConstant.MSG_RESPONSE_TOO_LARGE);
+      }
+      buffer.write(chunk, CommonConstant.ZERO, read);
+      read = bodyStream.read(chunk);
+    }
+    return buffer.toString(StandardCharsets.UTF_8);
   }
 
   /**

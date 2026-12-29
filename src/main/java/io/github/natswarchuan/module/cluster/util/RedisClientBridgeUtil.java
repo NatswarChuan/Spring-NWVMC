@@ -182,6 +182,7 @@ public final class RedisClientBridgeUtil {
               .invoke(template, key);
       return Boolean.TRUE.equals(res);
     } catch (final Exception ex) {
+      log.warn(ClusterConstant.LOG_WARN_LOCK_REDIS_FAILED, key, ex.getMessage());
       return false;
     }
   }
@@ -256,5 +257,23 @@ public final class RedisClientBridgeUtil {
       // Fallback below
     }
     return Collections.emptyList();
+  }
+
+  /** Records a cluster Redis operation metric when {@code ClusterAndFeatureMetricsHelper} is present. */
+  public static void recordClusterMetric(
+      final RuntimeContext frameworkContext, final String subsystem, final String outcome) {
+    if (Objects.isNull(frameworkContext)) {
+      return;
+    }
+    try {
+      final io.github.natswarchuan.module.metrics.helper.ClusterAndFeatureMetricsHelper helper =
+          frameworkContext.getBean(
+              io.github.natswarchuan.module.metrics.helper.ClusterAndFeatureMetricsHelper.class);
+      if (Objects.nonNull(helper)) {
+        helper.recordClusterRedisOp(subsystem, outcome);
+      }
+    } catch (final Exception ignored) {
+      // Optional Micrometer bean absent in minimal deployments
+    }
   }
 }

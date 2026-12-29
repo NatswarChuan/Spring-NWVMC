@@ -101,6 +101,34 @@ public final class WebhookHmacSignerHelper {
   }
 
   /**
+   * Verifies a replay-protected webhook signature bound to {@code timestamp + "." + payload}
+   * within an allowed clock skew window.
+   */
+  public boolean verifySignatureWithTimestamp(
+      final io.github.natswarchuan.module.webhook.dto.WebhookTimestampVerifyRequestDto request) {
+    if (Objects.isNull(request)) {
+      return false;
+    }
+    if (Objects.isNull(request.getHeaderSignature())) {
+      return false;
+    }
+    if (request.getHeaderSignature().isBlank()) {
+      return false;
+    }
+    long skew = request.getMaxSkewSeconds();
+    if (skew <= CommonConstant.ZERO_LONG) {
+      skew = WebhookConstant.DEFAULT_TIMESTAMP_SKEW_SECONDS;
+    }
+    final long delta = Math.abs(java.time.Instant.now().getEpochSecond() - request.getTimestampEpochSeconds());
+    if (delta > skew) {
+      return false;
+    }
+    final String safePayload = Objects.requireNonNullElse(request.getPayload(), CommonConstant.EMPTY_STRING);
+    final String canonical = request.getTimestampEpochSeconds() + CommonConstant.DOT_STR + safePayload;
+    return constantTimeEquals(computeSignature(canonical, request.getSecretKey()), request.getHeaderSignature());
+  }
+
+  /**
    * Performs constant-time string comparison to defend against timing side-channel attacks.
    *
    * @param a first string

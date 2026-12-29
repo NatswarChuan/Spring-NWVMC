@@ -4,19 +4,22 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `0.1.x` (`0.1.7` latest) | Supported |
+| `0.1.x` (`0.1.8` latest) | Supported (`Spring Boot 3.3.13 / 3.4.13 / 3.5.16`; upstream Boot `3.x` OSS EOL roadmap targets future `4.x` major baseline) |
 | `< 0.1.0` (`0.0.x`) | End of support |
 
-## Production Security Hardening Checklist (`0.1.7`)
+## Production Security Hardening Checklist (`0.1.8`)
 
-When deploying `io.github.natswarchuan:spring-nwvmc:0.1.7` in production:
+When deploying `io.github.natswarchuan:spring-nwvmc:0.1.8` in production:
 
-1. **Configure a strong JWT signing secret, tenant claim enforcement, rate limiting, and proxy trust boundaries** (`SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS = 3600L`):
+1. **Configure a strong JWT signing secret, tenant claim enforcement, rate limiting, SSRF allowlist, and proxy trust boundaries** (`SecurityConstant.DEFAULT_JWT_EXPIRATION_SECONDS = 3600L`):
    ```yaml
    app:
      framework:
        cluster:
          redis-enabled: false                    # Set true with StringRedisTemplate for multi-pod clusters
+       cache:
+         redis:
+           inspect-pttl-on-backfill: false       # Safe default; enable only when per-key PTTL lookup is desired
        event:
          outbox-block-on-failed-aggregate: true  # Durable CloudEvent outbox always active in 0.1.7+
        realtime:
@@ -31,6 +34,7 @@ When deploying `io.github.natswarchuan:spring-nwvmc:0.1.7` in production:
          trust-forwarded-headers: false
          trusted-proxy-hops: 1                     # Set 2 behind two proxies (e.g., Cloudflare -> ALB)
          database-rbac-stale-grace-seconds: 300
+         outbound-ssrf-allowed-hosts: []           # Empty fail-closed default for ThirdPartyRestClientHelper (5 MiB cap)
          graphql-introspection-enabled: false
          graphql-mutations-enabled: false          # Opt-in only after auditing RBAC/tenant rules
          graphql-max-query-depth: 6
@@ -42,6 +46,8 @@ When deploying `io.github.natswarchuan:spring-nwvmc:0.1.7` in production:
            enabled: true
            general-per-second: 100
            auth-per-second: 20
+           signed-download-per-second: 20
+           distributed: false                      # Opt-in Redis enforcement for auth + signed-download (503 on outage)
    ```
    > **Important:** With `require-authenticated-api-paths: true`, Spring Security enforces authentication across `/api/v1/**` (including File Storage `/api/v1/storage/*`, GraphQL `/api/v1/graphql`, AI routes `/ai/query`, SSE `/events`, and `@CustomEndpoint` routes, except HMAC-SHA256 capability downloads at `/api/v1/storage/signed-download/**` when storage is enabled). Explicitly allowlist ONLY intentionally public read-only paths via a `SecurityIdentityCustomizer` bean (filter-chain customizers execute prior to `.anyRequest().authenticated()`).
 
@@ -80,8 +86,9 @@ When deploying `io.github.natswarchuan:spring-nwvmc:0.1.7` in production:
    - `SecurityHeadersPolicyBridge` applies `SecurityConstant.CSP_POLICY` globally by default so Swagger UI and Dev Studio HTML render out of the box; `SecurityConstant.CSP_POLICY_API_STRICT` (`default-src 'none'`) is exposed as a constant for JSON-only deployments configuring stricter CSP via `SecurityIdentityCustomizer`.
    - `@FieldSecurity` fields are masked via least-privilege detached copies before WebSocket STOMP broadcasts, SSE streams, or `@EntityWebhook` deliveries; `@AuditTrail` diffs redact `@FieldSecurity` and secret-named fields as `[REDACTED]`.
    - `WebhookSsrfGuardUtil` and `JavaHttpClientWebhookTransportProvider` block loopback/private/link-local/CGNAT/ULA/metadata/local-NAT64 (`64:ff9b:1::/48`)/IPv4-compatible (`::/96`) IP targets fail-closed by default (`HttpClient.Redirect.NEVER`, 5s timeout); replace via `WebhookHttpTransportProvider` SPI only if internal callbacks are explicitly audited and allowlisted.
-   - `LocalDiskStorageProvider` enforces canonical CWE-22 containment, pre-read `blocked-extensions`/`allowed-extensions` checks, bounded upload streaming (HTTP `413`), and HMAC-SHA256 expiring signed downloads (`LocalStorageSignatureUtil`, configured via `app.framework.storage.local.signing-secret`); `AwsS3StorageProvider` fails fast on missing credentials/bucket or HTTP status `>= 300`; `StorageHttpClientUtil.redactSignedQueryTokens` strips all URL query parameters (`X-Amz-Credential`, `X-Amz-Security-Token`, `X-Amz-Signature`); built-in `GoogleCloudStorageProvider` speaks pure-Java GCS JSON API v1 with RSA V4 signed URLs (`GcsHttpTransportUtil`).
-   - For multi-pod Kubernetes deployments (`replicas > 1`), enable `app.framework.cluster.redis-enabled: true` (with `spring-boot-starter-data-redis` + `StringRedisTemplate`) to activate the built-in pure-Java Redis SPI pack (`RedisIdempotencyStoreProvider`, `RedisDistributedLockProvider`, `RedisRateLimiterProvider`, `RedisAuditTrailStoreProvider`, `RedisRealtimePubSubBroadcasterHelper`), or register custom SPI beans ahead of defaults. W3C `tracestate` propagation is capped at `512` bytes.
+   - `LocalDiskStorageProvider` enforces canonical CWE-22 containment, pre-read `blocked-extensions`/`allowed-extensions` checks, bounded upload/download streaming (HTTP `413`), CRLF stripping on `Content-Type`/`ETag` headers, and `GET`-only `len:val` verb-bound `?tenant=` HMAC-SHA256 expiring signed downloads (`LocalStorageSignatureUtil`; `PUT` rejected with `400 StorageConfigurationException`; `app.framework.storage.local.signing-secret` MUST differ from `JWT_SECRET`); `AwsS3StorageProvider` fails fast on missing credentials/bucket or HTTP status `>= 300`; `StorageHttpClientUtil.redactSignedQueryTokens` strips all URL query parameters (`X-Amz-Credential`, `X-Amz-Security-Token`, `X-Amz-Signature`); built-in `GoogleCloudStorageProvider` speaks pure-Java GCS JSON API v1 with RSA V4 signed URLs (`GcsHttpTransportUtil`, bounded downloads, single `AtomicReference` token cache).
+   - Modifying `@CustomQuery` methods enforce strict tenant matching against `TenantContextHolder.getTenantId()` (`403` fail-closed on null map, unbound non-super-admin, or mismatched tenant). Receiver webhooks validate timestamp freshness via `WebhookHmacSignerHelper.verifySignatureWithTimestamp(WebhookTimestampVerifyRequestDto)`. Studio Actuator exposure is restricted strictly to `health` (+ `info` when enabled).
+   - For multi-pod Kubernetes deployments (`replicas > 1`), enable `app.framework.cluster.redis-enabled: true` (with `spring-boot-starter-data-redis` + `StringRedisTemplate`) to activate the built-in pure-Java Redis SPI pack (`RedisIdempotencyStoreProvider` with `EVAL|`/`PROC|`/`HIT|` fencing & `503` on outages, `RedisDistributedLockProvider`, `RedisRateLimiterProvider`, `RedisAuditTrailStoreProvider`, and `RedisRealtimePubSubBroadcasterHelper` — **outbound-only / experimental in `0.1.8`; inbound SSE/WS fan-out planned for `0.1.9`**), or register custom SPI beans ahead of defaults. W3C `tracestate` propagation is capped at `512` bytes.
 
 ## Reporting a Vulnerability
 

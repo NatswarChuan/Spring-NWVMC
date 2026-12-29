@@ -83,6 +83,12 @@ public final class WebhookDispatcherHelper {
   public WebhookSubscriptionDto registerSubscription(final WebhookSubscriptionDto subscription) {
     WebhookSubscriptionMatcherUtil.validateSubscriptionPayload(subscription);
     WebhookSsrfGuardUtil.validateRegistrationEndpoint(subscription.getEndpointUrl(), false);
+    if (subscriptionRegistry.size() >= WebhookConstant.MAX_SUBSCRIPTIONS) {
+      throw new io.github.natswarchuan.module.webhook.exception.WebhookDeliveryException(
+          io.github.natswarchuan.common.constant.StandardHttpStatus.TOO_MANY_REQUESTS,
+          WebhookConstant.ERR_WEBHOOK_DELIVERY_FAILED,
+          WebhookConstant.ERR_WEBHOOK_REGISTRY_FULL);
+    }
     UUID subscriptionId = subscription.getSubscriptionId();
     if (Objects.isNull(subscriptionId)) {
       subscriptionId = UuidUtil.generateUuidV7();
@@ -143,8 +149,22 @@ public final class WebhookDispatcherHelper {
     final UUID deliveryId = resolveDeliveryId(payload);
     boolean permitAcquired = false;
     try {
-      dispatchPermits.acquire();
-      permitAcquired = true;
+      permitAcquired =
+          dispatchPermits.tryAcquire(
+              WebhookConstant.PERMIT_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+      if (!permitAcquired) {
+        final WebhookDeliveryReceiptDto saturated =
+            buildFailedReceipt(
+                WebhookFailureContextDto.builder()
+                    .deliveryId(deliveryId)
+                    .endpointUrl(sub.getEndpointUrl())
+                    .attempt(CommonConstant.ONE)
+                    .errorMessage(WebhookConstant.ERR_WEBHOOK_PERMIT_TIMEOUT)
+                    .startTime(startTime)
+                    .build());
+        WebhookAuditDequeUtil.offerBoundedReceipt(deliveryAuditHistory, saturated);
+        return saturated;
+      }
       final WebhookDeliveryReceiptDto receipt = deliverPayloadToSubscriber(payload, sub);
       WebhookAuditDequeUtil.offerBoundedReceipt(deliveryAuditHistory, receipt);
       return receipt;

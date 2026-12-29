@@ -264,6 +264,10 @@ public final class ZodAndClientGeneratorUtil {
     if (Objects.isNull(annotation)) {
       return null;
     }
+    final String base = trimIfNonBlank(annotation.basePath());
+    if (Objects.nonNull(base)) {
+      return base;
+    }
     return trimIfNonBlank(annotation.path());
   }
 

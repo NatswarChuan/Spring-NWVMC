@@ -217,6 +217,8 @@ public final class PureJavaSpringBootstrapBridge {
     }
     if (Objects.equals(eventClassName, BridgeConstant.CLASS_CONTEXT_CLOSED_EVENT)) {
       OutboxPollerLifecycleUtil.stopPoller(applicationContext);
+      io.github.natswarchuan.module.cache.util.TwoTierCacheInvalidationUtil
+          .stopAllListenerContainers();
       return;
     }
     if (eventClassName.endsWith(CommonConstant.STR_PAYLOAD_APPLICATION_EVENT)) {

@@ -188,11 +188,15 @@ public final class EventConstant {
   public static final String JPQL_SELECT_ELIGIBLE_OUTBOX =
       "SELECT o FROM OutboxEvent o WHERE ((o.status = :status AND (o.nextRetryAt IS NULL OR o.nextRetryAt <= :now)) OR (o.status = :processingStatus AND (o.lockedAt IS NULL OR o.lockedAt < :staleCutoff))) AND NOT EXISTS (SELECT older.id FROM OutboxEvent older WHERE older.aggregateType = o.aggregateType AND older.aggregateId = o.aggregateId AND older.status NOT IN (:publishedStatus, :skippedStatus) AND older.id < o.id) ORDER BY o.id ASC";
 
-  /** JPQL atomic claim update setting PROCESSING status, lease holder, and lease timestamp. */
+  /** JPQL atomic claim update setting PROCESSING status, lease holder, lease timestamp, and version. */
   public static final String JPQL_CLAIM_OUTBOX_WITH_LEASE =
-      "UPDATE OutboxEvent o SET o.status = :newStatus, o.lockedBy = :lockedBy, o.lockedAt = :lockedAt WHERE o.id = :id AND (o.status = :status OR (o.status = :newStatus AND (o.lockedAt IS NULL OR o.lockedAt < :staleCutoff)))";
+      "UPDATE OutboxEvent o SET o.status = :newStatus, o.lockedBy = :lockedBy, o.lockedAt = :lockedAt, o.version = COALESCE(o.version, 0) + 1 WHERE o.id = :id AND (o.status = :status OR (o.status = :newStatus AND (o.lockedAt IS NULL OR o.lockedAt < :staleCutoff)))";
 
-  /** JPQL fenced Phase-3 completion update matching the worker lease owner to prevent stale overwrites. */
+  /** JPQL fenced completion update matching worker lease owner and incrementing version. */
   public static final String JPQL_FINISH_OUTBOX_WITH_LEASE =
-      "UPDATE OutboxEvent o SET o.status = :status, o.lockedBy = NULL, o.lockedAt = NULL, o.retryCount = :retryCount, o.nextRetryAt = :nextRetryAt, o.errorMessage = :errorMessage WHERE o.id = :id AND o.lockedBy = :lockedBy";
+      "UPDATE OutboxEvent o SET o.status = :status, o.lockedBy = NULL, o.lockedAt = NULL, o.retryCount = :retryCount, o.nextRetryAt = :nextRetryAt, o.errorMessage = :errorMessage, o.version = COALESCE(o.version, 0) + 1 WHERE o.id = :id AND o.lockedBy = :lockedBy";
+
+  /** Debug log emitted when Phase-2 CloudEvent publication fails for an outbox row. */
+  public static final String LOG_OUTBOX_CLOUDEVENT_FAILED =
+      "Phase-2 CloudEvent publication failed for outbox event id={}: {}";
 }

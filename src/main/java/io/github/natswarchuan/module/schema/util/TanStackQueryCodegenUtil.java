@@ -2,15 +2,17 @@ package io.github.natswarchuan.module.schema.util;
 
 import io.github.natswarchuan.common.constant.CommonConstant;
 import io.github.natswarchuan.common.util.NamingConventionUtil;
+import io.github.natswarchuan.module.schema.constant.TanStackCodegenConstant;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Pure stateless code generator emitting typed {@code @tanstack/react-query} hooks ({@code
- * use<Entity>List}, {@code use<Entity>ById}, {@code useCreate<Entity>}, {@code useUpdate<Entity>},
- * {@code useDelete<Entity>}) with automatic query-key invalidation.
+ * Pure stateless code generator emitting typed {@code @tanstack/react-query} v5 hooks backed by
+ * an inline error-checking {@code requestJson} helper, {@code RequestOptions} headers/abort
+ * forwarding, {@code encodeURIComponent(id)}, and sibling {@code ./typescript} type imports.
  *
  * @author NatswarChuan
- * @version 0.1.7
+ * @version 0.1.8
  * @since 2026-12-29
  */
 public final class TanStackQueryCodegenUtil {
@@ -31,104 +33,78 @@ public final class TanStackQueryCodegenUtil {
       return CommonConstant.EMPTY_STRING;
     }
     final String entity = entityClass.getSimpleName();
-    final String key = entity.toLowerCase(java.util.Locale.ROOT);
-    final String basePath = resolvePath(entityClass, customBasePath);
+    final String key = entity.toLowerCase(Locale.ROOT);
+    final String pathConst = toIdentifierPrefix(entity) + TanStackCodegenConstant.TS_BASE_PATH_SUFFIX;
+    final String basePath = escapeSingleQuotedPath(resolvePath(entityClass, customBasePath));
     final StringBuilder sb = new StringBuilder();
-    appendImports(sb, entity, basePath);
-    appendQueryHooks(sb, entity, key);
-    appendMutationHooks(sb, entity, key);
+    appendPreambleAndImports(sb, entity, pathConst, basePath);
+    appendQueryHooks(sb, entity, key, pathConst);
+    appendMutationHooks(sb, entity, key, pathConst);
     return sb.toString();
   }
 
-  /** Resolves explicit or default entity REST path. */
+  /** Resolves explicit or default entity REST path without trailing slashes. */
   public static String resolvePath(final Class<?> entityClass, final String customBasePath) {
+    String raw = NamingConventionUtil.buildRestEndpointPath(entityClass.getSimpleName());
     if (Objects.nonNull(customBasePath)) {
       if (!customBasePath.isBlank()) {
-        return customBasePath.trim();
+        raw = customBasePath.trim();
       }
     }
-    return NamingConventionUtil.buildRestEndpointPath(entityClass.getSimpleName());
+    while (raw.endsWith(CommonConstant.SLASH_SEPARATOR)) {
+      if (raw.length() <= CommonConstant.ONE) {
+        break;
+      }
+      raw = raw.substring(CommonConstant.ZERO, raw.length() - CommonConstant.ONE);
+    }
+    return raw;
   }
 
-  /** Appends imports and query-key constants. */
-  public static void appendImports(
-      final StringBuilder sb, final String entity, final String basePath) {
-    sb.append("import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';\n")
-        .append("import type { ")
+  /** Escapes single quotes and backslashes for safe TypeScript string literal embedding. */
+  public static String escapeSingleQuotedPath(final String path) {
+    if (Objects.isNull(path)) {
+      return TanStackCodegenConstant.TS_DEFAULT_BASE_PATH;
+    }
+    return path.replace(
+            TanStackCodegenConstant.LITERAL_BACKSLASH, TanStackCodegenConstant.ESCAPED_BACKSLASH)
+        .replace(
+            TanStackCodegenConstant.LITERAL_SINGLE_QUOTE,
+            TanStackCodegenConstant.ESCAPED_SINGLE_QUOTE);
+  }
+
+  /** Converts arbitrary entity names into uppercase TypeScript identifier prefixes. */
+  public static String toIdentifierPrefix(final String entity) {
+    return entity
+        .replaceAll(TanStackCodegenConstant.REGEX_NON_IDENTIFIER, CommonConstant.UNDERSCORE_SEPARATOR)
+        .toUpperCase(Locale.ROOT);
+  }
+
+  /** Appends TanStack Query imports, sibling {@code ./typescript} type import, and {@code requestJson}. */
+  public static void appendPreambleAndImports(
+      final StringBuilder sb, final String entity, final String pathConst, final String basePath) {
+    sb.append(TanStackCodegenConstant.TS_IMPORT_TANSTACK)
+        .append(TanStackCodegenConstant.TS_IMPORT_TYPE_PREFIX)
         .append(entity)
-        .append(" } from './")
-        .append(entity)
-        .append(".types';\n\n")
-        .append("export const ")
-        .append(entity.toUpperCase(java.util.Locale.ROOT))
-        .append("_BASE_PATH = '")
+        .append(TanStackCodegenConstant.TS_IMPORT_TYPE_SUFFIX)
+        .append(TanStackCodegenConstant.TS_REQUEST_PREAMBLE)
+        .append(TanStackCodegenConstant.TS_EXPORT_CONST)
+        .append(pathConst)
+        .append(TanStackCodegenConstant.TS_ASSIGN_QUOTE)
         .append(basePath)
-        .append("';\n\n");
+        .append(TanStackCodegenConstant.TS_CLOSE_QUOTE_SEMI);
   }
 
   /** Appends {@code use<Entity>List} and {@code use<Entity>ById} read hooks. */
   public static void appendQueryHooks(
-      final StringBuilder sb, final String entity, final String key) {
-    final String pathConst = entity.toUpperCase(java.util.Locale.ROOT) + "_BASE_PATH";
-    sb.append("export function use")
-        .append(entity)
-        .append("List(page = 0, size = 20) {\n")
-        .append("  return useQuery({\n")
-        .append("    queryKey: ['")
-        .append(key)
-        .append("', 'list', page, size],\n")
-        .append("    queryFn: async () => (await fetch(`${")
-        .append(pathConst)
-        .append("}?page=${page}&size=${size}`)).json(),\n")
-        .append("  });\n}\n\n")
-        .append("export function use")
-        .append(entity)
-        .append("ById(id: string) {\n")
-        .append("  return useQuery({\n")
-        .append("    queryKey: ['")
-        .append(key)
-        .append("', 'detail', id],\n")
-        .append("    enabled: Boolean(id),\n")
-        .append("    queryFn: async () => (await fetch(`${")
-        .append(pathConst)
-        .append("}/${id}`)).json(),\n")
-        .append("  });\n}\n\n");
+      final StringBuilder sb, final String entity, final String key, final String pathConst) {
+    sb.append(
+        String.format(TanStackCodegenConstant.TS_QUERY_HOOKS_TEMPLATE, entity, key, pathConst));
   }
 
-  /** Appends create/update/delete mutation hooks with automatic list invalidation. */
+  /** Appends create/update/delete mutation hooks with automatic query invalidation. */
   public static void appendMutationHooks(
-      final StringBuilder sb, final String entity, final String key) {
-    final String pathConst = entity.toUpperCase(java.util.Locale.ROOT) + "_BASE_PATH";
-    sb.append("export function useCreate")
-        .append(entity)
-        .append("() {\n  const qc = useQueryClient();\n  return useMutation({\n")
-        .append("    mutationFn: async (body: Partial<")
-        .append(entity)
-        .append(">) => (await fetch(")
-        .append(pathConst)
-        .append(", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(),\n")
-        .append("    onSuccess: () => qc.invalidateQueries({ queryKey: ['")
-        .append(key)
-        .append("'] }),\n  });\n}\n\n")
-        .append("export function useUpdate")
-        .append(entity)
-        .append("() {\n  const qc = useQueryClient();\n  return useMutation({\n")
-        .append("    mutationFn: async ({ id, body }: { id: string; body: Partial<")
-        .append(entity)
-        .append("> }) => (await fetch(`${")
-        .append(pathConst)
-        .append("}/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(),\n")
-        .append("    onSuccess: () => qc.invalidateQueries({ queryKey: ['")
-        .append(key)
-        .append("'] }),\n  });\n}\n\n")
-        .append("export function useDelete")
-        .append(entity)
-        .append("() {\n  const qc = useQueryClient();\n  return useMutation({\n")
-        .append("    mutationFn: async (id: string) => (await fetch(`${")
-        .append(pathConst)
-        .append("}/${id}`, { method: 'DELETE' })).json(),\n")
-        .append("    onSuccess: () => qc.invalidateQueries({ queryKey: ['")
-        .append(key)
-        .append("'] }),\n  });\n}\n");
+      final StringBuilder sb, final String entity, final String key, final String pathConst) {
+    sb.append(
+        String.format(TanStackCodegenConstant.TS_MUTATION_HOOKS_TEMPLATE, entity, key, pathConst));
   }
 }

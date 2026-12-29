@@ -343,5 +343,22 @@ public final class WebhookConstant {
 
   /** Maximum concurrent outbound webhook deliveries on virtual threads. */
   public static final int MAX_CONCURRENT_WEBHOOK_DISPATCHES = 64;
+
+  /** Maximum number of registered webhook subscriptions held in memory. */
+  public static final int MAX_SUBSCRIPTIONS = 1000;
+
+  /** Maximum seconds waiting for a concurrent webhook dispatch permit. */
+  public static final long PERMIT_TIMEOUT_SECONDS = 5L;
+
+  /** Default maximum clock drift in seconds for timestamp-bound webhook HMAC checks. */
+  public static final long DEFAULT_TIMESTAMP_SKEW_SECONDS = 300L;
+
+  /** Diagnostic error emitted when webhook subscription registry reaches capacity. */
+  public static final String ERR_WEBHOOK_REGISTRY_FULL =
+      "Maximum webhook subscription limit reached";
+
+  /** Diagnostic error emitted when webhook dispatch semaphore times out. */
+  public static final String ERR_WEBHOOK_PERMIT_TIMEOUT =
+      "Timed out waiting for webhook dispatch capacity";
 }
 

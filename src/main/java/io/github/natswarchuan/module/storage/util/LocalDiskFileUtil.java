@@ -55,7 +55,10 @@ public final class LocalDiskFileUtil {
       return CommonConstant.HTTP_METHOD_GET;
     }
     if (!StorageConstant.ALLOWED_PRESIGNED_METHODS.contains(normalized)) {
-      throw new StorageException(CommonConstant.STR_GENERATE_PRESIGNED_URL, normalized, StorageConstant.ERR_STORAGE_CONFIG_INVALID);
+      throw new io.github.natswarchuan.module.storage.exception.StorageConfigurationException(
+          io.github.natswarchuan.common.constant.ErrorConstant.ERR_STORAGE_METHOD_NOT_ALLOWED,
+          StorageConstant.PROVIDER_LOCAL,
+          StorageConstant.ERR_LOCAL_PRESIGN_GET_ONLY);
     }
     return normalized;
   }
@@ -141,6 +144,12 @@ public final class LocalDiskFileUtil {
    * @return matching {@link Path} or {@code null} if absent
    */
   public static Path findFileByIdentifier(final Path baseDir, final String identifier) {
+    return findFileByIdentifier(baseDir, identifier, StorageConstant.DEFAULT_MAX_LOCAL_WALK_DEPTH);
+  }
+
+  /** Locates a file on disk within {@code maxDepth} matching exact identifier or prefix. */
+  public static Path findFileByIdentifier(
+      final Path baseDir, final String identifier, final int maxDepth) {
     if (Objects.isNull(baseDir)) {
       return null;
     }
@@ -153,8 +162,9 @@ public final class LocalDiskFileUtil {
     if (!Files.exists(baseDir)) {
       return null;
     }
+    final int safeDepth = Math.max(CommonConstant.ONE, maxDepth);
     final Path normalizedBase = baseDir.toAbsolutePath().normalize();
-    try (final Stream<Path> stream = Files.walk(normalizedBase, CommonConstant.FIVE)) {
+    try (final Stream<Path> stream = Files.walk(normalizedBase, safeDepth)) {
       return stream
           .filter(Files::isRegularFile)
           .filter(candidate -> isPathConfinedWithinBase(normalizedBase, candidate))
@@ -236,43 +246,15 @@ public final class LocalDiskFileUtil {
         .build();
   }
 
-  /** Builds a cryptographically signed HMAC-SHA256 local presigned download URL response. */
+  /** Builds a cryptographically signed HMAC-SHA256 local presigned GET download URL response. */
   public static io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto
       buildLocalPresignedResponse(
           final io.github.natswarchuan.module.storage.dto.LocalPresignedRequestDto req) {
-    final long ttl = resolveEffectiveTtlSeconds(req.getRequestedTtlSeconds());
-    final String method = resolveEffectiveHttpMethod(req.getRequestedMethod());
-    final String secret = LocalStorageSignatureUtil.requireValidSigningSecret(req.getProperties());
-    final long expiresEpoch = java.time.Instant.now().getEpochSecond() + ttl;
     String tenant = CommonConstant.EMPTY_STRING;
     if (io.github.natswarchuan.module.security.context.TenantContextHolder.isTenantBound()) {
       tenant = io.github.natswarchuan.module.security.context.TenantContextHolder.getTenantId();
     }
-    final String sig =
-        LocalStorageSignatureUtil.computeSignature(
-            secret,
-            LocalStorageSignatureUtil.buildCanonicalPayload(
-                tenant, req.getFileIdentifier(), expiresEpoch));
-    final String prefix = req.getProperties().getLocal().getSignedDownloadPath();
-    final String url =
-        prefix
-            + req.getFileIdentifier()
-            + CommonConstant.STR_SYMBOL_20
-            + StorageConstant.PARAM_EXPIRES
-            + CommonConstant.STR_SYMBOL_18
-            + expiresEpoch
-            + CommonConstant.STR_SYMBOL_19
-            + StorageConstant.PARAM_SIG
-            + CommonConstant.STR_SYMBOL_18
-            + sig;
-    return io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto.builder()
-        .presignedUrl(url)
-        .fileIdentifier(req.getFileIdentifier())
-        .httpMethod(method)
-        .expiresAt(java.time.LocalDateTime.ofInstant(
-            java.time.Instant.ofEpochSecond(expiresEpoch), java.time.ZoneOffset.UTC))
-        .expirationSeconds(ttl)
-        .build();
+    return LocalStorageSignatureUtil.buildSignedPresignedResponse(req, tenant);
   }
 
   /** Computes forward-slash-normalized relative path inside base directory. */

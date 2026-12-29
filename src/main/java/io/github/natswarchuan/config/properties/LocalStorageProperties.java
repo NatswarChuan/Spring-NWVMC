@@ -33,5 +33,8 @@ public class LocalStorageProperties {
   /** Path prefix serving cryptographically verified local presigned downloads. */
   private String signedDownloadPath =
       io.github.natswarchuan.module.storage.constant.StorageConstant.DEFAULT_LOCAL_SIGNED_PATH;
+
+  /** Maximum directory walk depth when locating files beneath {@link #baseDir}. */
+  private int maxWalkDepth = StorageConstant.DEFAULT_MAX_LOCAL_WALK_DEPTH;
 }
 

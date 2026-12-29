@@ -51,6 +51,16 @@ public final class FakeStringRedisTemplateStub {
     if (Objects.equals(lua, ClusterConstant.LUA_RATE_LIMIT_INCR)) {
       return counters.merge(key, 1L, Long::sum);
     }
+    if (Objects.equals(lua, ClusterConstant.LUA_AUDIT_RPUSH_TRIM_EXPIRE)) {
+      final List<String> entries =
+          lists.computeIfAbsent(key, ignored -> new java.util.concurrent.CopyOnWriteArrayList<>());
+      entries.add(String.valueOf(args[0]));
+      final int maxKeep = Math.abs(Integer.parseInt(String.valueOf(args[1])));
+      while (entries.size() > maxKeep) {
+        entries.remove(0);
+      }
+      return 1L;
+    }
     return 0L;
   }
 
