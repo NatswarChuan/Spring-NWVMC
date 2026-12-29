@@ -39,14 +39,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /**
- * Targeted regression tests for Round 11 VP3 P1 fixes covering audit pointcuts/batch/clone,
+ * Targeted regression tests covering audit pointcuts/batch/clone,
  * joined pagination Step-2 eager fetches & ancestor plural sort rejection, and flat path guards.
  *
  * @author NatswarChuan
  * @version 0.1.6
  * @since 2026-12-28
  */
-public class Wave016Vp3RegressionTest {
+public class AuditTrailAndPaginationRegressionTest {
 
   @Test
   public void testAuditPointcutTargetsRealBatchMethodsAndHandlesBatchAndClone() {

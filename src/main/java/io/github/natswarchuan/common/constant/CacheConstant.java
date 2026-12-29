@@ -54,4 +54,73 @@ public final class CacheConstant {
   // Redis Cache Defaults
   public static final long DEFAULT_REDIS_TTL_SECONDS = 3600L;
   public static final String DEFAULT_REDIS_KEY_PREFIX = "nwvmc:cache:";
+
+  /** Redis Pub/Sub channel name broadcasting cross-pod L1 evictions. */
+  public static final String CHANNEL_CACHE_EVICT = "nwvmc:cache:evict";
+
+  /** Wire token denoting prefix eviction rather than single-key eviction. */
+  public static final String TOKEN_PREFIX = "PREFIX";
+
+  /** Reflective method name publishing a payload on {@code StringRedisTemplate}. */
+  public static final String METHOD_CONVERT_AND_SEND = "convertAndSend";
+
+  /** Sentinel value indicating an expired or missing Redis key. */
+  public static final long REDIS_PTTL_EXPIRED_OR_MISSING = -2L;
+
+  /** Sentinel value indicating a Redis key without an expiration timestamp. */
+  public static final long REDIS_PTTL_NO_EXPIRATION = -1L;
+
+  /** Redis key region/key delimiter used by Spring Data Redis caches. */
+  public static final String REDIS_KEY_SEPARATOR = "::";
+
+  /** Diagnostic string label for two-tier L1+L2 cache manager proxies. */
+  public static final String TWO_TIER_MANAGER_LABEL = "TwoTierCacheManager[L1+L2]";
+
+  /** Class name of Spring Data Redis {@code RedisMessageListenerContainer}. */
+  public static final String CLASS_REDIS_MESSAGE_LISTENER_CONTAINER =
+      "org.springframework.data.redis.listener.RedisMessageListenerContainer";
+
+  /** Class name of Spring Data Redis {@code MessageListener}. */
+  public static final String CLASS_REDIS_MESSAGE_LISTENER =
+      "org.springframework.data.redis.connection.MessageListener";
+
+  /** Class name of Spring Data Redis {@code ChannelTopic}. */
+  public static final String CLASS_REDIS_CHANNEL_TOPIC =
+      "org.springframework.data.redis.listener.ChannelTopic";
+
+  /** Class name of Spring Data Redis {@code Topic}. */
+  public static final String CLASS_REDIS_TOPIC =
+      "org.springframework.data.redis.listener.Topic";
+
+  /** Reflective setter wiring connection factory onto listener container. */
+  public static final String METHOD_SET_CONNECTION_FACTORY = "setConnectionFactory";
+
+  /** Reflective method registering a listener on listener container. */
+  public static final String METHOD_ADD_MESSAGE_LISTENER = "addMessageListener";
+
+  /** Reflective initialization callback on listener container. */
+  public static final String METHOD_AFTER_PROPERTIES_SET = "afterPropertiesSet";
+
+  /** Reflective lifecycle start method on listener container. */
+  public static final String METHOD_START = "start";
+
+  /** Reflective Redis connection {@code publish(byte[], byte[])} method name. */
+  public static final String METHOD_PUBLISH = "publish";
+
+  /** Reflective {@code MessageListener#onMessage} method name. */
+  public static final String METHOD_ON_MESSAGE = "onMessage";
+
+  /** Reflective {@code Message#getBody} method name. */
+  public static final String METHOD_GET_BODY = "getBody";
+
+  /** Reflective connection close method name. */
+  public static final String METHOD_CLOSE = "close";
+
+  /** Info log emitted when cross-pod Redis cache invalidation subscriber starts. */
+  public static final String LOG_INFO_REDIS_CACHE_PUBSUB_SUBSCRIBED =
+      "Subscribed two-tier L1 cache invalidation listener to Redis channel={}";
+
+  /** Debug log emitted when optional Redis Pub/Sub listener classes are absent. */
+  public static final String LOG_DEBUG_REDIS_CACHE_PUBSUB_SKIPPED =
+      "Skipped Redis Pub/Sub cache invalidation subscription for channel={}: {}";
 }

@@ -8,6 +8,7 @@ import io.github.natswarchuan.module.datasource.annotation.TargetDatabasePlatfor
 import io.github.natswarchuan.module.datasource.constant.DatabasePlatformConstant;
 import io.github.natswarchuan.module.datasource.controller.MultiDatabaseHealthCheckController;
 import io.github.natswarchuan.module.datasource.dto.DatabaseClusterMetadataDto;
+import io.github.natswarchuan.module.datasource.dto.DataSourceClusterRegistrationDto;
 import io.github.natswarchuan.module.datasource.helper.MultiPlatformDataSourceRegistryHelper;
 import io.github.natswarchuan.module.datasource.helper.TenantDatabaseRoutingResolverHelper;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
@@ -52,11 +53,12 @@ public class MultiPlatformDatabaseRoutingTest {
   public void testRegisterAndRetrieveCluster() {
     final DataSource mockDs = mock(DataSource.class);
     registryHelper.registerCluster(
-        DatabasePlatformConstant.CLUSTER_FINANCE,
-        mockDs,
-        DatabasePlatformConstant.PLATFORM_POSTGRESQL,
-        false
-    );
+        DataSourceClusterRegistrationDto.builder()
+            .clusterKey(DatabasePlatformConstant.CLUSTER_FINANCE)
+            .dataSource(mockDs)
+            .platform(DatabasePlatformConstant.PLATFORM_POSTGRESQL)
+            .readOnly(false)
+            .build());
 
     assertThat(registryHelper.isClusterRegistered(DatabasePlatformConstant.CLUSTER_FINANCE)).isTrue();
     assertThat(registryHelper.getDataSource(DatabasePlatformConstant.CLUSTER_FINANCE)).isSameAs(mockDs);
@@ -75,11 +77,12 @@ public class MultiPlatformDatabaseRoutingTest {
   public void testTenantRouting() {
     final DataSource tenantDs = mock(DataSource.class);
     registryHelper.registerCluster(
-        "TENANT_tenant-gold-01",
-        tenantDs,
-        DatabasePlatformConstant.PLATFORM_MYSQL,
-        false
-    );
+        DataSourceClusterRegistrationDto.builder()
+            .clusterKey("TENANT_tenant-gold-01")
+            .dataSource(tenantDs)
+            .platform(DatabasePlatformConstant.PLATFORM_MYSQL)
+            .readOnly(false)
+            .build());
 
     TenantContextHolder.setTenantId("tenant-gold-01");
     final String resolvedKey = tenantResolver.resolveClusterLookupKey(null, null);
@@ -103,11 +106,12 @@ public class MultiPlatformDatabaseRoutingTest {
   public void testControllerHealthCheck() {
     final DataSource primaryDs = mock(DataSource.class);
     registryHelper.registerCluster(
-        DatabasePlatformConstant.CLUSTER_PRIMARY,
-        primaryDs,
-        DatabasePlatformConstant.PLATFORM_H2,
-        false
-    );
+        DataSourceClusterRegistrationDto.builder()
+            .clusterKey(DatabasePlatformConstant.CLUSTER_PRIMARY)
+            .dataSource(primaryDs)
+            .platform(DatabasePlatformConstant.PLATFORM_H2)
+            .readOnly(false)
+            .build());
 
     final ApiResponse<List<DatabaseClusterMetadataDto>> resp = controller.getDatabaseClustersHealth();
     assertThat(resp).isNotNull();

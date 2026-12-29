@@ -53,10 +53,10 @@ public class WebSocketStompSubsystemTest {
   }
 
   @Test
-  @DisplayName("broadcastEntityEvent should send payload to converted topic destination")
+  @DisplayName("dispatchToDestination should send payload to converted topic destination")
   public void testBroadcastEntityEvent() {
     final String payload = "SAMPLE_PAYLOAD";
-    broadcasterHelper.broadcastEntityEvent("Order", "UPDATED", payload);
+    broadcasterHelper.dispatchToDestination("/topic/order/updated", "Order", payload);
 
     verify(messagingTemplate).convertAndSend(eq("/topic/order/updated"), eq(payload));
   }

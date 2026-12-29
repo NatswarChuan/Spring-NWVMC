@@ -26,7 +26,16 @@ class CloudEventEnvelopeDtoTest {
     final String traceparent = "trace-12345";
 
     final CloudEventEnvelopeDto<String> envelope =
-        CloudEventEnvelopeDto.create(id, source, type, payload, traceparent);
+        CloudEventEnvelopeDto.<String>builder()
+            .specversion(CloudEventConstant.SPEC_VERSION_1_0)
+            .id(id)
+            .source(source)
+            .type(type)
+            .datacontenttype(CloudEventConstant.CONTENT_TYPE_JSON)
+            .time(Instant.now())
+            .data(payload)
+            .traceparent(traceparent)
+            .build();
 
     assertThat(envelope.getSpecversion()).isEqualTo(CloudEventConstant.SPEC_VERSION_1_0);
     assertThat(envelope.getId()).isEqualTo(id);

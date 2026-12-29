@@ -104,15 +104,6 @@ public final class ReflectionCacheConstant {
   /** Set tracking identity hash codes of initialized host ApplicationContexts. */
   public static final Set<Integer> INITIALIZED_CONTEXTS = ConcurrentHashMap.newKeySet();
 
-  /**
-   * Cache mapping base package names to discovered classpath class name lists.
-   *
-   * @deprecated Use {@link #CLASSLOADER_PACKAGE_CLASS_NAMES_CACHE} for multi-ClassLoader isolation.
-   */
-  @Deprecated(since = "0.1.6", forRemoval = true)
-  public static final Map<String, List<String>> PACKAGE_CLASS_NAMES_CACHE =
-      new ConcurrentHashMap<>(64);
-
   /** Weak ClassLoader-scoped cache mapping base package names to discovered class name lists. */
   public static final Map<ClassLoader, Map<String, List<String>>>
       CLASSLOADER_PACKAGE_CLASS_NAMES_CACHE =

@@ -128,8 +128,14 @@ public class ControllerToApiProperties {
   private QueryGuardrailProperties queryGuardrails = new QueryGuardrailProperties();
 
   /**
-   * CloudEvent commit-timing and Transactional Outbox aggregate blocking policies.
+   * Transactional Outbox aggregate blocking policies.
    */
   @NestedConfigurationProperty
   private EventDispatchProperties event = new EventDispatchProperties();
+
+  /**
+   * Multi-pod Redis cluster SPI configuration properties ({@code app.framework.cluster.*}).
+   */
+  @NestedConfigurationProperty
+  private ClusterProperties cluster = new ClusterProperties();
 }

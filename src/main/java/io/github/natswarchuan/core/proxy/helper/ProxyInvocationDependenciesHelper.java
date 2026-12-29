@@ -69,6 +69,7 @@ public final class ProxyInvocationDependenciesHelper {
   private final io.github.natswarchuan.core.helper.CsvDataImportHelper csvDataImportHelper;
   private final io.github.natswarchuan.core.helper.JsonlDataImportHelper jsonlDataImportHelper;
   private final io.github.natswarchuan.core.helper.JsonlDataExportHelper jsonlDataExportHelper;
+  private final io.github.natswarchuan.core.helper.DynamicJpaAnalyticsAndExportHelper dynamicJpaAnalyticsAndExportHelper;
   private final io.github.natswarchuan.core.helper.JsonPatchEvaluatorHelper jsonPatchEvaluatorHelper;
   private final io.github.natswarchuan.core.helper.EntityDiffComparisonHelper entityDiffComparisonHelper;
   private final io.github.natswarchuan.subresource.helper.NestedSubResourceTraversalHelper nestedSubResourceTraversalHelper;

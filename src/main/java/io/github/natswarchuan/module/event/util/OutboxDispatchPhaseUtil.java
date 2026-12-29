@@ -50,6 +50,10 @@ public final class OutboxDispatchPhaseUtil {
       return;
     }
     if (isNoDispatcherConfigured(dispatchers)) {
+      if (Objects.equals(EventConstant.EVENT_KIND_CLOUDEVENT, record.getEventKind())) {
+        applyFinalDetachedStatus(record, true);
+        return;
+      }
       log.warn(EventConstant.LOG_OUTBOX_NO_DISPATCHERS, record.getId());
       record.setStatus(EventConstant.OUTBOX_STATUS_PENDING);
       record.setLockedBy(null);

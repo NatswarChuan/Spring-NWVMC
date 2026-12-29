@@ -26,5 +26,12 @@ public class GoogleCloudStorageProperties {
 
   /** Default time-to-live for generated presigned access URLs in seconds. */
   private long presignedUrlTtlSeconds = StorageConstant.DEFAULT_PRESIGNED_TTL_SECONDS;
+
+  /** Optional GCS API endpoint base URL (defaults to {@code https://storage.googleapis.com}). */
+  private String endpointBaseUrl =
+      io.github.natswarchuan.module.storage.constant.StorageConstant.DEFAULT_GCS_ENDPOINT_URL;
+
+  /** Optional OAuth2 token URI override (defaults to service account JSON {@code token_uri}). */
+  private String tokenUriOverride;
 }
 

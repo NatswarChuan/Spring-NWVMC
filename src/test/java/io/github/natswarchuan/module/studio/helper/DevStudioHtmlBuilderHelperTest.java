@@ -52,7 +52,25 @@ class DevStudioHtmlBuilderHelperTest {
     assertThat(html).doesNotContain("v" + CommonConstant.FRAMEWORK_VERSION + " (Java 21 LTS)");
     assertThat(html).contains("ONLINE - READY");
     assertThat(html).contains("id=\"langSelector\"");
-    assertThat(html).contains("/swagger-ui/index.html");
+    assertThat(html).doesNotContain("/swagger-ui/index.html");
+    final org.springframework.mock.env.MockEnvironment env =
+        new org.springframework.mock.env.MockEnvironment()
+            .withProperty("springdoc.swagger-ui.enabled", "true");
+    final io.github.natswarchuan.core.bridge.RuntimeContext runtimeContext =
+        org.mockito.Mockito.mock(io.github.natswarchuan.core.bridge.RuntimeContext.class);
+    org.mockito.Mockito.when(
+            runtimeContext.containsBean(io.github.natswarchuan.common.constant.BridgeConstant.BEAN_ENVIRONMENT))
+        .thenReturn(true);
+    org.mockito.Mockito.when(
+            runtimeContext.getBean(io.github.natswarchuan.common.constant.BridgeConstant.BEAN_ENVIRONMENT))
+        .thenReturn(env);
+    final DevStudioHtmlBuilderHelper swaggerEnabledHelper =
+        new DevStudioHtmlBuilderHelper(
+            new io.github.natswarchuan.common.helper.MessageHelper(),
+            new ControllerToApiProperties(),
+            runtimeContext);
+    assertThat(swaggerEnabledHelper.buildStudioHtml(controllers))
+        .contains("/swagger-ui/index.html");
     assertThat(html).contains("/api/v1/system/customizers");
     assertThat(html).contains("Student");
     assertThat(html).contains("/api/v1/students");

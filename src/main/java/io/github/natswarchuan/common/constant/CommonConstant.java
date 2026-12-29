@@ -274,6 +274,9 @@ public final class CommonConstant {
   /** Method name generateTypedApiClient on AutoApiReadController. */
   public static final String METHOD_GET_SCHEMA_CLIENT = "generateTypedApiClient";
 
+  /** Method name generateTanStackQueryHooks on AutoSchemaApi. */
+  public static final String METHOD_GET_SCHEMA_TANSTACK = "generateTanStackQueryHooks";
+
   /** The name Bean RestClient is commonly used for calls outside the system. */
   public static final String BEAN_REST_CLIENT = "restClient";
 
@@ -3068,7 +3071,7 @@ public final class CommonConstant {
   public static final String STR_IS_COMMITTED = "isCommitted";
 
   /** Current release version string of the Spring-NWVMC Enterprise Framework. */
-  public static final String FRAMEWORK_VERSION = "0.1.6";
+  public static final String FRAMEWORK_VERSION = "0.1.7";
 
   /** JSON Patch operation field identifier used in validation errors. */
   public static final String STR_PATCH_FIELD_OP = "op";
@@ -3239,4 +3242,7 @@ public final class CommonConstant {
 
   /** Maximum number of data rows permitted in a single synchronous CSV bulk import. */
   public static final int DEFAULT_MAX_IMPORT_ROWS = 10000;
+
+  /** Maximum retained length of inbound W3C {@code tracestate} headers per W3C/hardening cap. */
+  public static final int MAX_TRACESTATE_LENGTH = 512;
 }

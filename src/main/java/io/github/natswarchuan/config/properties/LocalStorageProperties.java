@@ -23,5 +23,15 @@ public class LocalStorageProperties {
 
   /** URL prefix prepended to generate direct download URLs. */
   private String urlPrefix = StorageConstant.DEFAULT_LOCAL_URL_PREFIX;
+
+  /**
+   * Dedicated HMAC-SHA256 signing secret ({@code >= 32} UTF-8 bytes) for local presigned download
+   * URLs. Must NOT reuse {@code JWT_SECRET}. Empty default fails closed when signing URLs.
+   */
+  private String signingSecret = io.github.natswarchuan.common.constant.CommonConstant.EMPTY_STRING;
+
+  /** Path prefix serving cryptographically verified local presigned downloads. */
+  private String signedDownloadPath =
+      io.github.natswarchuan.module.storage.constant.StorageConstant.DEFAULT_LOCAL_SIGNED_PATH;
 }
 

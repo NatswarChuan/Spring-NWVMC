@@ -328,7 +328,7 @@ public final class StorageConstant {
   /** Reason reported when S3 remote endpoint returns a non-2xx HTTP status code. */
   public static final String ERR_S3_HTTP_STATUS = "Remote S3 endpoint returned error HTTP status";
 
-  /** Reason reported when unconfigured GCS stub provider is invoked. */
+  /** Reason reported when the GCS provider is invoked without valid configured credentials. */
   public static final String ERR_GCS_UNCONFIGURED =
       "Google Cloud Storage native REST/IAM signing requires configured credentials or custom FileStorageProvider bean";
 
@@ -356,5 +356,213 @@ public final class StorageConstant {
 
   /** Reflective MultipartFile#getInputStream method name for bounded streaming uploads. */
   public static final String METHOD_GET_INPUT_STREAM = "getInputStream";
+
+  /** Default path serving HMAC-SHA256 verified local presigned downloads. */
+  public static final String DEFAULT_LOCAL_SIGNED_PATH = "/api/v1/storage/signed-download/";
+
+  /** Configuration property name for dedicated local HMAC-SHA256 signing secret. */
+  public static final String CONFIG_LOCAL_SIGNING_SECRET =
+      "app.framework.storage.local.signing-secret";
+
+  /** Error emitted when local signing secret is absent or shorter than 32 UTF-8 bytes. */
+  public static final String ERR_LOCAL_SIGNING_SECRET =
+      "app.framework.storage.local.signing-secret must be configured with at least 32 UTF-8 bytes (must not reuse JWT_SECRET)";
+
+  /** Error code emitted when a signed local download signature is invalid or missing. */
+  public static final String ERR_SIGNED_URL_INVALID = "error.storage.signed_url.invalid";
+
+  /** Error code emitted when a signed local download URL has expired. */
+  public static final String ERR_SIGNED_URL_EXPIRED = "error.storage.signed_url.expired";
+
+  /** Query parameter carrying the URL-safe Base64 HMAC-SHA256 signature. */
+  public static final String PARAM_SIG = "sig";
+
+  /** Default Google Cloud Storage API base URL. */
+  public static final String DEFAULT_GCS_ENDPOINT_URL = "https://storage.googleapis.com";
+
+  /** Default Google OAuth2 token exchange URI. */
+  public static final String DEFAULT_GCS_TOKEN_URI = "https://oauth2.googleapis.com/token";
+
+  /** Default OAuth2 scope for Google Cloud Storage read/write operations. */
+  public static final String GCS_OAUTH_SCOPE =
+      "https://www.googleapis.com/auth/devstorage.read_write";
+
+  /** Service account JSON field holding client email. */
+  public static final String GCS_JSON_CLIENT_EMAIL = "client_email";
+
+  /** Service account JSON field holding PKCS#8 RSA private key PEM. */
+  public static final String GCS_JSON_PRIVATE_KEY = "private_key";
+
+  /** Service account JSON field holding token exchange URI. */
+  public static final String GCS_JSON_TOKEN_URI = "token_uri";
+
+  /** Service account JSON field holding GCP project identifier. */
+  public static final String GCS_JSON_PROJECT_ID = "project_id";
+
+  /** PKCS#8 PEM header marker. */
+  public static final String PEM_HEADER_PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----";
+
+  /** PKCS#8 PEM footer marker. */
+  public static final String PEM_FOOTER_PRIVATE_KEY = "-----END PRIVATE KEY-----";
+
+  /** Literal escaped newline string inside JSON-encoded PEM content. */
+  public static final String ESCAPED_NEWLINE_LITERAL = "\\n";
+
+  /** Whitespace stripping regex for PEM decoding. */
+  public static final String REGEX_WHITESPACE = "\\s+";
+
+  /** RSA key factory algorithm name. */
+  public static final String ALG_RSA = "RSA";
+
+  /** RS256 JCA signature algorithm name. */
+  public static final String ALG_SHA256_WITH_RSA = "SHA256withRSA";
+
+  /** GCS V4 signing algorithm identifier. */
+  public static final String GCS_V4_ALGORITHM = "GOOG4-RSA-SHA256";
+
+  /** Default GCS V4 unsigned payload marker. */
+  public static final String GCS_UNSIGNED_PAYLOAD = "UNSIGNED-PAYLOAD";
+
+  /** OAuth2 JWT bearer grant type value. */
+  public static final String GCS_JWT_BEARER_GRANT =
+      "urn:ietf:params:oauth:grant-type:jwt-bearer";
+
+  /** Token cache refresh safety buffer in seconds before OAuth2 expiry. */
+  public static final long GCS_TOKEN_REFRESH_BUFFER_SECONDS = 60L;
+
+  /** Default GCS OAuth2 token validity window in seconds. */
+  public static final long GCS_DEFAULT_TOKEN_TTL_SECONDS = 3600L;
+
+  /** Maximum GCS V4 signed URL lifetime in seconds (7 days). */
+  public static final long GCS_MAX_V4_TTL_SECONDS = 604800L;
+
+  /** Minimum local HMAC-SHA256 signing secret length in UTF-8 bytes (256 bits). */
+  public static final int MIN_LOCAL_SIGNING_SECRET_BYTES = 32;
+
+  /** Compact UTC date pattern for GCS V4 signing ({@code yyyyMMdd}). */
+  public static final String FORMAT_GCS_DATE = "yyyyMMdd";
+
+  /** Compact UTC basic ISO-8601 timestamp pattern for GCS V4 signing. */
+  public static final String FORMAT_GCS_TIMESTAMP = "yyyyMMdd'T'HHmmss'Z'";
+
+  /** GCS V4 credential scope suffix. */
+  public static final String GCS_CREDENTIAL_SCOPE_SUFFIX = "/auto/storage/goog4_request";
+
+  /** Default GCS canonical host header fallback. */
+  public static final String GCS_DEFAULT_HOST = "storage.googleapis.com";
+
+  /** Lowercase hexadecimal digit lookup alphabet. */
+  public static final String HEX_DIGITS = "0123456789abcdef";
+
+  /** Minimum inclusive HTTP 2xx success code. */
+  public static final int HTTP_STATUS_OK_MIN = 200;
+
+  /** Minimum inclusive HTTP 3xx redirect code. */
+  public static final int HTTP_STATUS_REDIRECT_MIN = 300;
+
+  /** HTTP 404 Not Found status code. */
+  public static final int HTTP_STATUS_NOT_FOUND = 404;
+
+  /** HTTP Authorization header name. */
+  public static final String HEADER_AUTHORIZATION = "Authorization";
+
+  /** OAuth2 Bearer scheme prefix including trailing space. */
+  public static final String BEARER_PREFIX = "Bearer ";
+
+  /** GCS JSON API object metadata name key. */
+  public static final String GCS_META_NAME = "name";
+
+  /** GCS JSON API object metadata content-type key. */
+  public static final String GCS_META_CONTENT_TYPE = "contentType";
+
+  /** GCS JSON API object metadata size key. */
+  public static final String GCS_META_SIZE = "size";
+
+  /** GCS JSON API v1 upload endpoint path prefix. */
+  public static final String GCS_UPLOAD_PATH_PREFIX = "/upload/storage/v1/b/";
+
+  /** GCS JSON API v1 simple media upload query prefix. */
+  public static final String GCS_UPLOAD_QUERY = "/o?uploadType=media&name=";
+
+  /** GCS JSON API v1 object endpoint path prefix. */
+  public static final String GCS_OBJECT_PATH_PREFIX = "/storage/v1/b/";
+
+  /** GCS JSON API v1 object segment separator. */
+  public static final String GCS_OBJECT_SEGMENT = "/o/";
+
+  /** GCS JSON API v1 media download query suffix. */
+  public static final String GCS_OBJECT_MEDIA_QUERY = "?alt=media";
+
+  /** Percent-encoded ASCII space for RFC 3986 encoding. */
+  public static final String PCT_SPACE = "%20";
+
+  /** Literal asterisk character replaced during RFC 3986 encoding. */
+  public static final String LITERAL_ASTERISK = "*";
+
+  /** GCS V4 query parameter prefix for algorithm. */
+  public static final String GCS_V4_QUERY_ALGORITHM = "X-Goog-Algorithm=";
+
+  /** GCS V4 query parameter prefix for credential. */
+  public static final String GCS_V4_QUERY_CREDENTIAL = "&X-Goog-Credential=";
+
+  /** GCS V4 query parameter prefix for timestamp. */
+  public static final String GCS_V4_QUERY_DATE = "&X-Goog-Date=";
+
+  /** GCS V4 query parameter prefix for expiration seconds. */
+  public static final String GCS_V4_QUERY_EXPIRES = "&X-Goog-Expires=";
+
+  /** GCS V4 signed host header query suffix. */
+  public static final String GCS_V4_QUERY_SIGNED_HEADERS = "&X-Goog-SignedHeaders=host";
+
+  /** GCS V4 signature query prefix. */
+  public static final String GCS_V4_QUERY_SIGNATURE = "&X-Goog-Signature=";
+
+  /** GCS V4 canonical request host header prefix. */
+  public static final String GCS_V4_HOST_PREFIX = "host:";
+
+  /** GCS V4 canonical signed host header terminator. */
+  public static final String GCS_V4_HOST_TERMINATOR = "\n\nhost\n";
+
+  /** JWT header algorithm field key. */
+  public static final String JWT_HEADER_ALG_KEY = "alg";
+
+  /** JWT header token type field key. */
+  public static final String JWT_HEADER_TYP_KEY = "typ";
+
+  /** RS256 JWS algorithm header value. */
+  public static final String JWT_ALG_RS256 = "RS256";
+
+  /** Standard JWT media type header value. */
+  public static final String JWT_TYP_JWT = "JWT";
+
+  /** JWT issuer claim key. */
+  public static final String JWT_CLAIM_ISS = "iss";
+
+  /** JWT OAuth2 scope claim key. */
+  public static final String JWT_CLAIM_SCOPE = "scope";
+
+  /** JWT audience claim key. */
+  public static final String JWT_CLAIM_AUD = "aud";
+
+  /** JWT issued-at claim key. */
+  public static final String JWT_CLAIM_IAT = "iat";
+
+  /** JWT expiration claim key. */
+  public static final String JWT_CLAIM_EXP = "exp";
+
+  /** OAuth2 form-encoded grant_type parameter prefix. */
+  public static final String OAUTH_FORM_GRANT_PREFIX = "grant_type=";
+
+  /** OAuth2 form-encoded assertion parameter prefix. */
+  public static final String OAUTH_FORM_ASSERTION_PREFIX = "&assertion=";
+
+  /** HTTP Content-Type value for URL-encoded form submissions. */
+  public static final String CONTENT_TYPE_FORM_URLENCODED = "application/x-www-form-urlencoded";
+
+  /** OAuth2 JSON response access token field name. */
+  public static final String OAUTH_JSON_ACCESS_TOKEN = "access_token";
+
+  /** OAuth2 JSON response expiry seconds field name. */
+  public static final String OAUTH_JSON_EXPIRES_IN = "expires_in";
 }
 

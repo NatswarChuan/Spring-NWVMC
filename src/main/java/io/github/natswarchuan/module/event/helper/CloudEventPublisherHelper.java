@@ -17,13 +17,12 @@ import org.slf4j.MDC;
 /**
  * Pure Java helper for constructing and publishing CNCF CloudEvents 1.0 standard envelopes.
  *
- * <p>Emits events via runtime event publisher after transaction commit by default
- * ({@code app.framework.event.cloud-event-after-commit=true}). Delivery semantics are
- * <strong>at-most-once</strong> on JVM crash between commit and listener completion; use the
- * Transactional Outbox when durable delivery is required.
+ * <p>Persists CloudEvent envelopes durably inside {@code tbl_outbox_events} when a
+ * {@code TransactionalOutboxHelper} bean is active within a transaction, falling back to
+ * after-commit {@code ApplicationEventPublisher} dispatch in standalone contexts.
  *
  * @author NatswarChuan
- * @version 0.1.6
+ * @version 0.1.7
  * @since 2026-11-07
  */
 @Slf4j
@@ -54,67 +53,28 @@ public final class CloudEventPublisherHelper {
     this.afterCommitEnabled = afterCommitEnabled;
   }
 
-  /**
-   * Publishes a CNCF CloudEvent for an entity creation event.
-   *
-   * @param <E> entity type
-   * @param entity the entity instance
-   * @param entityClass the entity class
-   * @param annotation configuration annotation or null
-   */
+  /** Publishes a CNCF CloudEvent for an entity creation event. */
   public <E> void publishEntityCreated(
       final E entity, final Class<E> entityClass, final PublishCloudEvent annotation) {
-    if (Objects.isNull(entity)) {
-      return;
-    }
-    if (isPublishDisabledOnCreate(annotation)) {
-      return;
-    }
-    final String eventType = resolveEventType(entityClass, CloudEventConstant.ACTION_CREATED, annotation);
-    final String source = resolveSource(entityClass, annotation);
-    publishCloudEvent(entity, eventType, source);
+    if (Objects.isNull(entity)) { return; }
+    if (isPublishDisabledOnCreate(annotation)) { return; }
+    publishCloudEvent(entity, resolveEventType(entityClass, CloudEventConstant.ACTION_CREATED, annotation), resolveSource(entityClass, annotation));
   }
 
-  /**
-   * Publishes a CNCF CloudEvent for an entity update event.
-   *
-   * @param <E> entity type
-   * @param entity the entity instance
-   * @param entityClass the entity class
-   * @param annotation configuration annotation or null
-   */
+  /** Publishes a CNCF CloudEvent for an entity update event. */
   public <E> void publishEntityUpdated(
       final E entity, final Class<E> entityClass, final PublishCloudEvent annotation) {
-    if (Objects.isNull(entity)) {
-      return;
-    }
-    if (isPublishDisabledOnUpdate(annotation)) {
-      return;
-    }
-    final String eventType = resolveEventType(entityClass, CloudEventConstant.ACTION_UPDATED, annotation);
-    final String source = resolveSource(entityClass, annotation);
-    publishCloudEvent(entity, eventType, source);
+    if (Objects.isNull(entity)) { return; }
+    if (isPublishDisabledOnUpdate(annotation)) { return; }
+    publishCloudEvent(entity, resolveEventType(entityClass, CloudEventConstant.ACTION_UPDATED, annotation), resolveSource(entityClass, annotation));
   }
 
-  /**
-   * Publishes a CNCF CloudEvent for an entity deletion event.
-   *
-   * @param <E> entity type
-   * @param entity the entity instance or deleted identifier
-   * @param entityClass the entity class
-   * @param annotation configuration annotation or null
-   */
+  /** Publishes a CNCF CloudEvent for an entity deletion event. */
   public <E> void publishEntityDeleted(
       final E entity, final Class<E> entityClass, final PublishCloudEvent annotation) {
-    if (Objects.isNull(entity)) {
-      return;
-    }
-    if (isPublishDisabledOnDelete(annotation)) {
-      return;
-    }
-    final String eventType = resolveEventType(entityClass, CloudEventConstant.ACTION_DELETED, annotation);
-    final String source = resolveSource(entityClass, annotation);
-    publishCloudEvent(entity, eventType, source);
+    if (Objects.isNull(entity)) { return; }
+    if (isPublishDisabledOnDelete(annotation)) { return; }
+    publishCloudEvent(entity, resolveEventType(entityClass, CloudEventConstant.ACTION_DELETED, annotation), resolveSource(entityClass, annotation));
   }
 
   /**
@@ -130,19 +90,40 @@ public final class CloudEventPublisherHelper {
       final T payload, final String type, final String source) {
     final String eventId = UuidUtil.generateUuidV7().toString();
     final String traceId = resolveTraceId();
-
     final CloudEventEnvelopeDto<T> envelope =
-        CloudEventEnvelopeDto.create(eventId, source, type, payload, traceId);
-
+        CloudEventEnvelopeDto.<T>builder()
+            .specversion(CloudEventConstant.SPEC_VERSION_1_0)
+            .id(eventId)
+            .source(source)
+            .type(type)
+            .datacontenttype(CloudEventConstant.CONTENT_TYPE_JSON)
+            .time(java.time.Instant.now())
+            .data(payload)
+            .traceparent(traceId)
+            .build();
     log.debug(CloudEventConstant.LOG_START_PUBLISH_EVENT, eventId, type, source);
+    persistOrDispatchEnvelope(envelope);
+    log.debug(CloudEventConstant.LOG_FINISH_PUBLISH_EVENT, eventId);
+    return envelope;
+  }
+
+  /** Persists CloudEvent durably into outbox when available, otherwise dispatches after commit. */
+  public <T> void persistOrDispatchEnvelope(final CloudEventEnvelopeDto<T> envelope) {
+    final TransactionalOutboxHelper outbox =
+        io.github.natswarchuan.module.event.util.OutboxCloudEventBridgeUtil.resolveOutboxHelper(
+            this.eventPublisher);
+    if (Objects.nonNull(outbox)) {
+      if (io.github.natswarchuan.core.bridge.TransactionSynchronizationBridge
+          .isActualTransactionActive()) {
+        outbox.enqueueCloudEvent(envelope);
+        return;
+      }
+    }
     if (this.afterCommitEnabled) {
       TransactionRuntimeBridge.executeAfterCommit(() -> dispatchEvent(envelope));
-    } else {
-      dispatchEvent(envelope);
+      return;
     }
-    log.debug(CloudEventConstant.LOG_FINISH_PUBLISH_EVENT, eventId);
-
-    return envelope;
+    dispatchEvent(envelope);
   }
 
   /**

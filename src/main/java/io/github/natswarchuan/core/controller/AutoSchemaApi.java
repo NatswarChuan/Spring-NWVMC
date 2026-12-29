@@ -67,4 +67,14 @@ public interface AutoSchemaApi<E> {
       value = ApiEndpointConstant.PATH_SCHEMA_CLIENT,
       produces = StandardMediaTypeConstant.TEXT_PLAIN_VALUE)
   String generateTypedApiClient();
+
+  /**
+   * Generates typed {@code @tanstack/react-query} v5 hooks targeting entity endpoints.
+   *
+   * @return TanStack React Query hooks TypeScript module source code
+   */
+  @AutoGet(
+      value = ApiEndpointConstant.PATH_SCHEMA_TANSTACK,
+      produces = StandardMediaTypeConstant.TEXT_PLAIN_VALUE)
+  String generateTanStackQueryHooks();
 }

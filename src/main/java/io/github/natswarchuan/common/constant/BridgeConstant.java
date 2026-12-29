@@ -523,20 +523,14 @@ public final class BridgeConstant {
   /** Fully qualified class name of Jakarta {@code ServletException}. */
   public static final String CLASS_SERVLET_EXCEPTION = "jakarta.servlet.ServletException";
 
-  /**
-   * Active host Environment fallback captured during reflective properties binding.
-   *
-   * @deprecated pass the owning {@code Environment} instance directly whenever available
-   */
-  @Deprecated(since = "0.1.6")
-  public static final java.util.concurrent.atomic.AtomicReference<Object> ACTIVE_ENVIRONMENT =
-      new java.util.concurrent.atomic.AtomicReference<>();
-
   /** Method name extracting root cause from {@code ServletException}. */
   public static final String METHOD_GET_ROOT_CAUSE = "getRootCause";
 
   /** Method name checking whether a singleton already exists inside BeanFactory. */
   public static final String STR_CONTAINS_SINGLETON_CHECK = "containsSingleton";
+
+  /** Method name retrieving all beans implementing a given contract type. */
+  public static final String STR_GET_BEANS_OF_TYPE = "getBeansOfType";
 
   /** Root wildcard URL pattern for servlet filters. */
   public static final String URL_PATTERN_ALL = "/*";
@@ -854,6 +848,56 @@ public final class BridgeConstant {
 
   /** Reflective TransactionSynchronizationManager#isActualTransactionActive method name. */
   public static final String METHOD_IS_ACTUAL_TRANSACTION_ACTIVE = "isActualTransactionActive";
+
+  /** Fully qualified class name of Spring {@code StreamingResponseBody}. */
+  public static final String CLASS_STREAMING_RESPONSE_BODY =
+      "org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody";
+
+  /** Method name on Spring {@code StreamingResponseBody}. */
+  public static final String METHOD_WRITE_TO = "writeTo";
+
+  /** Fully qualified class name of Spring {@code Cache}. */
+  public static final String CLASS_SPRING_CACHE = "org.springframework.cache.Cache";
+
+  /** Fully qualified class name of Spring {@code CacheManager}. */
+  public static final String CLASS_SPRING_CACHE_MANAGER = "org.springframework.cache.CacheManager";
+
+  /** Fully qualified class name of Spring {@code SimpleValueWrapper}. */
+  public static final String CLASS_SIMPLE_VALUE_WRAPPER =
+      "org.springframework.cache.support.SimpleValueWrapper";
+
+  /** Reflective method name returning cache region names on {@code CacheManager}. */
+  public static final String METHOD_GET_CACHE_NAMES = "getCacheNames";
+
+  /** Reflective method name returning cache name on {@code Cache}. */
+  public static final String METHOD_GET_NAME = "getName";
+
+  /** Reflective method name returning underlying store on {@code Cache}. */
+  public static final String METHOD_GET_NATIVE_CACHE = "getNativeCache";
+
+  /** Reflective method name on {@code Cache#putIfAbsent}. */
+  public static final String METHOD_PUT_IF_ABSENT = "putIfAbsent";
+
+  /** Reflective method name on {@code Cache#evictIfPresent}. */
+  public static final String METHOD_EVICT_IF_PRESENT = "evictIfPresent";
+
+  /** Reflective method name on {@code Cache#clear}. */
+  public static final String METHOD_CLEAR = "clear";
+
+  /** Reflective method name on {@code Cache#invalidate}. */
+  public static final String METHOD_INVALIDATE = "invalidate";
+
+  /** Reflective method name retrieving Redis connection factory from a native cache writer. */
+  public static final String METHOD_GET_CONNECTION_FACTORY = "getConnectionFactory";
+
+  /** Reflective method name opening a Redis connection from a connection factory. */
+  public static final String METHOD_GET_CONNECTION = "getConnection";
+
+  /** Reflective method name accessing key commands on a Redis connection. */
+  public static final String METHOD_KEY_COMMANDS = "keyCommands";
+
+  /** Reflective method name inspecting remaining millisecond TTL on a Redis key. */
+  public static final String METHOD_PTTL = "pTtl";
 
   private BridgeConstant() {
     throw new UnsupportedOperationException(CommonConstant.MSG_UTILITY_CLASS);

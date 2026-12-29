@@ -57,12 +57,12 @@ public final class IdempotentClaimFencingUtil {
   }
 
   /**
-   * Checks whether {@code existing} matches the same payload hash (and claim token when both carry
-   * tokens), permitting safe transition from {@code PROCESSING} to {@code HIT}.
+   * Checks whether {@code existing} matches the same payload hash and strictly equal non-null
+   * fencing claim tokens, permitting safe transition from {@code PROCESSING} to {@code HIT}.
    *
    * @param existing existing cache record
    * @param completed candidate completion record
-   * @return {@code true} when execution ownership matches
+   * @return {@code true} when payload hash and fencing claim token both match strictly
    */
   public static boolean isSameExecutionOwner(
       final IdempotentRecordDto existing, final IdempotentRecordDto completed) {
@@ -71,10 +71,10 @@ public final class IdempotentClaimFencingUtil {
       return false;
     }
     if (Objects.isNull(existing.getClaimToken())) {
-      return true;
+      return Objects.isNull(completed.getClaimToken());
     }
     if (Objects.isNull(completed.getClaimToken())) {
-      return true;
+      return false;
     }
     return ConstantTimeComparisonUtil.constantTimeEquals(
         existing.getClaimToken(), completed.getClaimToken());
@@ -126,11 +126,12 @@ public final class IdempotentClaimFencingUtil {
       if (Objects.isNull(existing)) {
         return null;
       }
-      if (Objects.isNull(callerClaimToken)) {
-        return null;
-      }
       if (Objects.isNull(existing.getClaimToken())) {
         return null;
+      }
+      if (Objects.isNull(callerClaimToken)) {
+        log.warn(IdempotentConstant.LOG_WARN_IN_FLIGHT_CLAIM_LOST, existing.getIdempotencyKey());
+        return existing;
       }
       if (ConstantTimeComparisonUtil.constantTimeEquals(
           existing.getClaimToken(), callerClaimToken)) {

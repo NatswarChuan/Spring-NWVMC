@@ -44,16 +44,40 @@ public final class EntitySecurityPolicyMergeUtil {
         .build();
   }
 
-  /** Selects non-empty override role array (warning on widening) or falls back to base roles. */
+  /** Intersects non-empty override and base role arrays (fail-closed) when both are declared. */
   public static String[] resolveMergedRoles(final String[] baseRoles, final String[] overrideRoles) {
-    if (isNonEmptyArray(overrideRoles)) {
-      warnIfPolicyWidensBaseRoles(baseRoles, overrideRoles);
-      return overrideRoles;
-    }
-    if (Objects.nonNull(baseRoles)) {
+    final boolean hasBase = isNonEmptyArray(baseRoles);
+    final boolean hasOverride = isNonEmptyArray(overrideRoles);
+    if (hasBase) {
+      if (hasOverride) {
+        return intersectRoleArrays(baseRoles, overrideRoles);
+      }
       return baseRoles;
     }
+    if (hasOverride) {
+      return overrideRoles;
+    }
     return new String[CommonConstant.ZERO];
+  }
+
+  /** Computes the strict intersection of base and policy roles, warning on empty/widening policy. */
+  public static String[] intersectRoleArrays(
+      final String[] baseRoles, final String[] overrideRoles) {
+    warnIfPolicyWidensBaseRoles(baseRoles, overrideRoles);
+    final java.util.Set<String> baseSet = java.util.Set.of(baseRoles);
+    final java.util.List<String> shared = new java.util.ArrayList<>();
+    for (final String role : overrideRoles) {
+      if (baseSet.contains(role)) {
+        shared.add(role);
+      }
+    }
+    if (shared.isEmpty()) {
+      log.warn(
+          io.github.natswarchuan.common.constant.SecurityConstant.LOG_WARN_POLICY_INTERSECTION_EMPTY);
+      return new String[] {
+          io.github.natswarchuan.common.constant.SecurityConstant.DENY_UNMATCHED_ROLE_MARKER};
+    }
+    return shared.toArray(new String[CommonConstant.ZERO]);
   }
 
   /** Emits a warning when a co-declared policy introduces roles absent from {@code @EntitySecurity}. */

@@ -9,38 +9,40 @@ import io.github.natswarchuan.core.annotation.AutoGet;
 import io.github.natswarchuan.core.annotation.AutoParam;
 import io.github.natswarchuan.core.annotation.AutoPost;
 import java.util.Map;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 /**
- * Composable bulk data egestion and ingestion capability supporting CSV and JSON Lines (NDJSON).
+ * Composable bulk data egestion and ingestion capability supporting true O(1) HTTP streaming CSV
+ * and JSON Lines (NDJSON) exports.
  *
  * @param <E> JPA entity type
  * @author NatswarChuan
- * @version 0.0.3
+ * @version 0.1.7
  * @since 2026-11-20
  */
 public interface AutoExportImportApi<E> {
 
   /**
-   * Exports matching records as RFC-4180 CSV format.
+   * Streams matching records as RFC-4180 CSV format directly onto the HTTP output stream.
    *
    * @param queryParams filter criteria
-   * @return CSV string
+   * @return streaming CSV response body
    */
   @AutoGet(
       value = ApiEndpointConstant.PATH_EXPORT_CSV,
       produces = ApiEndpointConstant.MEDIA_TYPE_TEXT_CSV_UTF8)
-  String exportCsv(@AutoParam Map<String, String> queryParams);
+  StreamingResponseBody exportCsv(@AutoParam Map<String, String> queryParams);
 
   /**
-   * Exports matching records as streaming JSON Lines (NDJSON).
+   * Streams matching records as JSON Lines (NDJSON) directly onto the HTTP output stream.
    *
    * @param queryParams filter criteria
-   * @return NDJSON newline-delimited stream
+   * @return streaming NDJSON response body
    */
   @AutoGet(
       value = ApiEndpointConstant.PATH_EXPORT_JSONL,
       produces = ApiEndpointConstant.MEDIA_TYPE_APPLICATION_NDJSON_VALUE)
-  String exportJsonl(@AutoParam Map<String, String> queryParams);
+  StreamingResponseBody exportJsonl(@AutoParam Map<String, String> queryParams);
 
   /**
    * Imports multiple records from standard RFC-4180 CSV content.

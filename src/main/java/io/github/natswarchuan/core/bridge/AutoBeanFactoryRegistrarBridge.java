@@ -8,7 +8,6 @@ import io.github.natswarchuan.core.annotation.AutoBean;
 import io.github.natswarchuan.core.annotation.AutoConfigurationBean;
 import io.github.natswarchuan.core.bridge.dto.AutoBeanFactoryRegistrationDto;
 import io.github.natswarchuan.exception.InvalidConfigurationException;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
@@ -218,8 +217,9 @@ public final class AutoBeanFactoryRegistrarBridge {
   }
 
   /**
-   * Resets AnnotationAwareAspectJAutoProxyCreator cached aspectBeanNames so newly registered
-   * framework {@code @Aspect} beans are discovered and woven into target beans.
+   * Logs diagnostics when {@code AnnotationAwareAspectJAutoProxyCreator} was already created before
+   * framework {@code @Aspect} definitions were registered (normal Boot startup registers aspects
+   * earlier inside {@code NwvmcBeanDefinitionRegistrar}, avoiding private JDK/Spring field mutation).
    *
    * @param beanFactory host BeanFactory
    */
@@ -235,30 +235,14 @@ public final class AutoBeanFactoryRegistrarBridge {
       }
       final Object alreadyCreated =
           containsSingleton.invoke(beanFactory, BridgeConstant.BEAN_INTERNAL_AUTO_PROXY_CREATOR);
-      if (!Boolean.TRUE.equals(alreadyCreated)) {
-        return;
-      }
-      final Object creator = SpringRuntimeBridge.getBean(
-          beanFactory, BridgeConstant.BEAN_INTERNAL_AUTO_PROXY_CREATOR);
-      if (Objects.isNull(creator)) {
-        return;
-      }
-      final Field builderField = ReflectionMetadataCacheUtil.resolveFieldByName(
-          creator.getClass(), CommonConstant.STR_ASPECT_JADVISORS_BUILDER);
-      if (Objects.isNull(builderField)) {
-        return;
-      }
-      final Object builder = builderField.get(creator);
-      if (Objects.isNull(builder)) {
-        return;
-      }
-      final Field namesField = ReflectionMetadataCacheUtil.resolveFieldByName(
-          builder.getClass(), CommonConstant.STR_ASPECT_BEAN_NAMES);
-      if (Objects.nonNull(namesField)) {
-        namesField.set(builder, null);
+      if (Boolean.TRUE.equals(alreadyCreated)) {
+        log.debug(
+            CommonConstant.STR_ASPECT_J_ADVISOR_CACHE_RESET_SKIPPED,
+            BridgeConstant.BEAN_INTERNAL_AUTO_PROXY_CREATOR,
+            null);
       }
     } catch (final Exception ex) {
-      log.warn(CommonConstant.STR_ASPECT_J_ADVISOR_CACHE_RESET_SKIPPED, ex.getMessage(), ex);
+      log.debug(CommonConstant.STR_ASPECT_J_ADVISOR_CACHE_RESET_SKIPPED, ex.getMessage(), ex);
     }
   }
 }

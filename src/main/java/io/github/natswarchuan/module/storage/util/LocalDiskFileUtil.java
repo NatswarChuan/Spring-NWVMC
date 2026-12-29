@@ -236,29 +236,41 @@ public final class LocalDiskFileUtil {
         .build();
   }
 
-  /** Builds a validated local presigned URL response enforcing TTL bounds and method allowlist. */
+  /** Builds a cryptographically signed HMAC-SHA256 local presigned download URL response. */
   public static io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto
       buildLocalPresignedResponse(
           final io.github.natswarchuan.module.storage.dto.LocalPresignedRequestDto req) {
     final long ttl = resolveEffectiveTtlSeconds(req.getRequestedTtlSeconds());
     final String method = resolveEffectiveHttpMethod(req.getRequestedMethod());
-    final String token = io.github.natswarchuan.common.util.UuidUtil.generateUuidV7String();
+    final String secret = LocalStorageSignatureUtil.requireValidSigningSecret(req.getProperties());
+    final long expiresEpoch = java.time.Instant.now().getEpochSecond() + ttl;
+    String tenant = CommonConstant.EMPTY_STRING;
+    if (io.github.natswarchuan.module.security.context.TenantContextHolder.isTenantBound()) {
+      tenant = io.github.natswarchuan.module.security.context.TenantContextHolder.getTenantId();
+    }
+    final String sig =
+        LocalStorageSignatureUtil.computeSignature(
+            secret,
+            LocalStorageSignatureUtil.buildCanonicalPayload(
+                tenant, req.getFileIdentifier(), expiresEpoch));
+    final String prefix = req.getProperties().getLocal().getSignedDownloadPath();
     final String url =
-        req.getProperties().getLocal().getUrlPrefix()
+        prefix
             + req.getFileIdentifier()
             + CommonConstant.STR_SYMBOL_20
-            + StorageConstant.PARAM_TOKEN
-            + CommonConstant.STR_SYMBOL_18
-            + token
-            + CommonConstant.STR_SYMBOL_19
             + StorageConstant.PARAM_EXPIRES
             + CommonConstant.STR_SYMBOL_18
-            + ttl;
+            + expiresEpoch
+            + CommonConstant.STR_SYMBOL_19
+            + StorageConstant.PARAM_SIG
+            + CommonConstant.STR_SYMBOL_18
+            + sig;
     return io.github.natswarchuan.module.storage.dto.PresignedUrlResponseDto.builder()
         .presignedUrl(url)
         .fileIdentifier(req.getFileIdentifier())
         .httpMethod(method)
-        .expiresAt(java.time.LocalDateTime.now().plusSeconds(ttl))
+        .expiresAt(java.time.LocalDateTime.ofInstant(
+            java.time.Instant.ofEpochSecond(expiresEpoch), java.time.ZoneOffset.UTC))
         .expirationSeconds(ttl)
         .build();
   }

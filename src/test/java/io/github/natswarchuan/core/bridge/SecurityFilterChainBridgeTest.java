@@ -5,7 +5,6 @@ import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.natswarchuan.common.constant.HttpHeaderConstant;
-import io.github.natswarchuan.common.constant.SecurityConstant;
 import io.github.natswarchuan.config.properties.ControllerToApiProperties;
 import io.github.natswarchuan.customization.helper.SpringEcosystemCustomizerRegistryHelper;
 import io.github.natswarchuan.module.security.dto.SecurityFilterChainBuildDto;
@@ -37,30 +36,56 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityFilterChainBridgeTest {
 
   @Test
-  @DisplayName("createCorsConfigurationSource permits browser SPA origins and idempotency headers")
-  public void createCorsConfigurationSource_PermitsAllOriginPatternsAndSpaHeaders() {
-    final Object rawSource = SecurityFilterChainBridge.createCorsConfigurationSource();
-    assertThat(rawSource).isInstanceOf(UrlBasedCorsConfigurationSource.class);
+  @DisplayName(
+      "createCorsConfigurationSource fails closed by default and permits configured origins and SPA headers")
+  public void
+      createCorsConfigurationSource_FailsClosedByDefaultAndPermitsConfiguredOriginsAndSpaHeaders() {
+    final Object rawDefaultSource = SecurityFilterChainBridge.createCorsConfigurationSource();
+    assertThat(rawDefaultSource).isInstanceOf(UrlBasedCorsConfigurationSource.class);
 
-    final UrlBasedCorsConfigurationSource source = (UrlBasedCorsConfigurationSource) rawSource;
+    final UrlBasedCorsConfigurationSource defaultSource =
+        (UrlBasedCorsConfigurationSource) rawDefaultSource;
     final MockHttpServletRequest request =
         new MockHttpServletRequest(
             io.github.natswarchuan.common.constant.CommonConstant.HTTP_METHOD_POST,
             "/api/v1/auth/token");
     request.addHeader(HttpHeaderConstant.HEADER_ORIGIN, "http://localhost:3000");
 
-    final CorsConfiguration config = source.getCorsConfiguration(request);
-    assertThat(config).isNotNull();
-    assertThat(config.getAllowedOriginPatterns())
-        .containsExactly(SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL);
-    assertThat(config.checkOrigin("http://localhost:3000")).isEqualTo("http://localhost:3000");
-    assertThat(config.getAllowedHeaders())
+    final CorsConfiguration defaultConfig = defaultSource.getCorsConfiguration(request);
+    assertThat(defaultConfig).isNotNull();
+    assertThat(defaultConfig.getAllowedOriginPatterns()).isEmpty();
+    assertThat(defaultConfig.checkOrigin("http://localhost:3000")).isNull();
+    assertThat(defaultConfig.getAllowedHeaders())
         .contains(
             HttpHeaderConstant.HEADER_CONTENT_TYPE,
             HttpHeaderConstant.HEADER_AUTHORIZATION,
             HttpHeaderConstant.HEADER_X_IDEMPOTENCY_KEY,
             HttpHeaderConstant.HEADER_IDEMPOTENCY_KEY,
             HttpHeaderConstant.HEADER_CUSTOM_LANGUAGE);
+
+    final ControllerToApiProperties blankProps = new ControllerToApiProperties();
+    final CorsConfiguration blankConfig =
+        ((UrlBasedCorsConfigurationSource)
+                SecurityFilterChainBridge.createCorsConfigurationSource(blankProps))
+            .getCorsConfiguration(request);
+    assertThat(blankConfig).isNotNull();
+    assertThat(blankConfig.getAllowedOriginPatterns()).isEmpty();
+    assertThat(blankConfig.checkOrigin("http://localhost:3000")).isNull();
+
+    final ControllerToApiProperties configuredProps = new ControllerToApiProperties();
+    configuredProps
+        .getSecurity()
+        .setCorsAllowedOriginPatterns("http://localhost:3000, https://app.example.com");
+    final CorsConfiguration configuredConfig =
+        ((UrlBasedCorsConfigurationSource)
+                SecurityFilterChainBridge.createCorsConfigurationSource(configuredProps))
+            .getCorsConfiguration(request);
+    assertThat(configuredConfig).isNotNull();
+    assertThat(configuredConfig.getAllowedOriginPatterns())
+        .containsExactly("http://localhost:3000", "https://app.example.com");
+    assertThat(configuredConfig.checkOrigin("http://localhost:3000"))
+        .isEqualTo("http://localhost:3000");
+    assertThat(configuredConfig.checkOrigin("https://evil.example")).isNull();
   }
 
   @Test

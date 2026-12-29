@@ -44,6 +44,11 @@ public final class RecordingMinimalIdempotencySpiProvider implements Idempotency
   }
 
   @Override
+  public void removeInFlightKeyOnFailureWithToken(final String key, final String claimToken) {
+    saved.remove(key);
+  }
+
+  @Override
   public void clearAll() {
     saved.clear();
   }

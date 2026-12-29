@@ -25,8 +25,6 @@ import io.github.natswarchuan.config.properties.GoogleCloudStorageProperties;
 import io.github.natswarchuan.config.properties.HumanPolicyConfigurationProperties;
 import io.github.natswarchuan.config.properties.I18nLocalizationProperties;
 import io.github.natswarchuan.config.properties.LocalStorageProperties;
-import io.github.natswarchuan.config.properties.OAuth2ProviderProperties;
-import io.github.natswarchuan.config.properties.OAuth2SecurityProperties;
 import io.github.natswarchuan.config.properties.QueryGuardrailProperties;
 import io.github.natswarchuan.config.properties.RealtimeStreamingProperties;
 import io.github.natswarchuan.config.properties.RedisCacheProperties;
@@ -296,8 +294,6 @@ public final class AotConstant {
           HumanPolicyConfigurationProperties.class,
           I18nLocalizationProperties.class,
           LocalStorageProperties.class,
-          OAuth2ProviderProperties.class,
-          OAuth2SecurityProperties.class,
           QueryGuardrailProperties.class,
           RealtimeStreamingProperties.class,
           RedisCacheProperties.class,

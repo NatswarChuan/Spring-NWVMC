@@ -25,7 +25,8 @@ import java.util.Objects;
  * @since 2026-11-08
  */
 @AutoComponent
-public class EntityEventSseBroadcasterListener {
+public class EntityEventSseBroadcasterListener
+    implements io.github.natswarchuan.module.event.listener.EntityDomainEventListener {
 
   private final SseEmitterRegistryHelper sseEmitterRegistryHelper;
   private final EntityCloneSnapshotHelper entityCloneSnapshotHelper;
@@ -56,6 +57,32 @@ public class EntityEventSseBroadcasterListener {
     this.sseEmitterRegistryHelper = sseEmitterRegistryHelper;
     this.entityCloneSnapshotHelper = entityCloneSnapshotHelper;
     this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void onEntityEvent(final io.github.natswarchuan.module.event.BaseEntityEvent<?> event) {
+    if (event instanceof EntityCreatedEvent<?> created) {
+      onEntityCreated(created);
+      return;
+    }
+    if (event instanceof EntityUpdatedEvent<?> updated) {
+      onEntityUpdated(updated);
+      return;
+    }
+    if (event instanceof EntityDeletedEvent<?> deleted) {
+      onEntityDeleted(deleted);
+      return;
+    }
+    if (event instanceof EntityStateChangedEvent<?> stateChanged) {
+      onEntityStateChanged(stateChanged);
+    }
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public int getOrder() {
+    return 30;
   }
 
   /**

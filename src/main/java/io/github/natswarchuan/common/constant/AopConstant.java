@@ -15,13 +15,10 @@ public final class AopConstant {
   }
 
   /**
-   * HTTP header carrying unique idempotency token.
-   *
-   * @deprecated Prefer {@link HttpHeaderConstant#HEADER_IDEMPOTENCY_KEY} ({@code "Idempotency-Key"});
-   *     value flip deferred to {@code 0.2.0}.
+   * HTTP header carrying unique idempotency token (RFC-aligned {@code Idempotency-Key};
+   * legacy {@code X-Idempotency-Key} remains accepted as a fallback alias).
    */
-  @Deprecated(since = "0.1.6", forRemoval = false)
-  public static final String HEADER_IDEMPOTENCY_KEY = "X-Idempotency-Key";
+  public static final String HEADER_IDEMPOTENCY_KEY = "Idempotency-Key";
 
   /** Error code emitted when duplicate idempotent invocation is detected. */
   public static final String ERR_IDEMPOTENCY_CONFLICT = "error.idempotency.conflict";

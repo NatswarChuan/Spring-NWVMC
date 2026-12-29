@@ -72,6 +72,16 @@ public final class GraphQLSecurityEnforcementHelper {
   }
 
   /**
+   * Evaluates RBAC and database policy permissions before executing a GraphQL write mutation.
+   *
+   * @param entityClass target domain entity class
+   * @param operationName mapped controller write operation name
+   */
+  public void evaluateWriteAccess(final Class<?> entityClass, final String operationName) {
+    evaluateReadAccess(entityClass, operationName);
+  }
+
+  /**
    * Injects Row-Level Security and Multi-Tenant criteria filters into GraphQL queries.
    *
    * @param entityClass target domain entity class

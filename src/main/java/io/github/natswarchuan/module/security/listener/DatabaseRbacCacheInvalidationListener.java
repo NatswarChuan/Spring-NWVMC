@@ -17,9 +17,22 @@ import lombok.RequiredArgsConstructor;
  */
 @AutoComponent
 @RequiredArgsConstructor
-public class DatabaseRbacCacheInvalidationListener {
+public class DatabaseRbacCacheInvalidationListener
+    implements io.github.natswarchuan.module.event.listener.EntityDomainEventListener {
 
   private final DynamicDatabaseRbacProviderHelper rbacProviderHelper;
+
+  /** {@inheritDoc} */
+  @Override
+  public void onEntityEvent(final BaseEntityEvent<?> event) {
+    onEntityDomainEvent(event);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public int getOrder() {
+    return 20;
+  }
 
   /**
    * Invalidates cached DB RBAC authorities if the mutated domain event originates from an RBAC

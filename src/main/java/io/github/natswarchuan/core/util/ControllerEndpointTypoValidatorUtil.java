@@ -146,6 +146,7 @@ public final class ControllerEndpointTypoValidatorUtil {
     tokens.add(EndpointFeatureConstant.METHOD_GET_SCHEMA_JSON);
     tokens.add(EndpointFeatureConstant.METHOD_GET_SCHEMA_ZOD);
     tokens.add(EndpointFeatureConstant.METHOD_GET_SCHEMA_CLIENT);
+    tokens.add(EndpointFeatureConstant.METHOD_GET_SCHEMA_TANSTACK);
     tokens.add(EndpointFeatureConstant.METHOD_NAVIGATE_SUB_RESOURCES);
     tokens.add(EndpointFeatureConstant.GROUP_READ);
     tokens.add(EndpointFeatureConstant.GROUP_WRITE);

@@ -35,11 +35,11 @@ public final class RestClientHelper {
   private final Duration requestTimeout;
   private final int maxResponseBytes;
 
-  /** Initializes client with default timeouts, 5 MiB body cap, and {@code Redirect.NORMAL}. */
+  /** Initializes client with default timeouts, 5 MiB body cap, and {@code Redirect.NEVER}. */
   public RestClientHelper(final ObjectMapper objectMapper) {
     this(
         objectMapper,
-        HttpClient.Redirect.NORMAL,
+        HttpClient.Redirect.NEVER,
         ReflectionBridgeConstant.DEFAULT_MAX_RESPONSE_BODY_BYTES);
   }
 
@@ -52,7 +52,7 @@ public final class RestClientHelper {
         HttpClient.newBuilder()
             .connectTimeout(
                 Duration.ofSeconds(ReflectionBridgeConstant.DEFAULT_CONNECT_TIMEOUT_SECONDS))
-            .followRedirects(Objects.requireNonNullElse(redirectPolicy, HttpClient.Redirect.NORMAL))
+            .followRedirects(Objects.requireNonNullElse(redirectPolicy, HttpClient.Redirect.NEVER))
             .build();
     this.objectMapper = ObjectMapperFactoryUtil.resolveOrDefault(objectMapper);
     this.requestTimeout =

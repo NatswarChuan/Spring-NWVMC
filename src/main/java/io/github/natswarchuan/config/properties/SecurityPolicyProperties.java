@@ -62,13 +62,13 @@ public class SecurityPolicyProperties {
    * When {@code true}, denies access to entities lacking explicit {@code @EntitySecurity},
    * {@code @HumanPolicy}, or database RBAC rules unless {@code permitAll} is declared.
    */
-  private boolean defaultDenyUnannotatedEntities = false;
+  private boolean defaultDenyUnannotatedEntities = true;
 
   /**
    * When {@code true}, removes blanket filter-layer {@code permitAll} from {@code /api/v1/**},
    * delegating route-level authentication to Spring Security {@code HttpSecurity} and customizers.
    */
-  private boolean requireAuthenticatedApiPaths = false;
+  private boolean requireAuthenticatedApiPaths = true;
 
   /**
    * When {@code true}, resolves client IP from the rightmost {@code trustedProxyHops} entry in
@@ -93,13 +93,19 @@ public class SecurityPolicyProperties {
    * When {@code true}, non-super-admin authenticated JWTs must contain a signed {@code tenantId}
    * claim instead of relying solely on {@code X-Tenant-ID} headers.
    */
-  private boolean requireJwtTenantClaim = false;
+  private boolean requireJwtTenantClaim = true;
 
   /**
    * Controls whether dynamic GraphQL {@code /schema}, {@code __schema}, and {@code __type}
    * introspection queries are enabled.
    */
-  private boolean graphqlIntrospectionEnabled = true;
+  private boolean graphqlIntrospectionEnabled = false;
+
+  /**
+   * Controls whether dynamic GraphQL {@code create*}, {@code update*}, and {@code delete*}
+   * mutation operations are exposed and executable (default: {@code false}, fail-closed).
+   */
+  private boolean graphqlMutationsEnabled = false;
 
   /** Maximum allowed brace nesting depth inside GraphQL query documents. */
   private int graphqlMaxQueryDepth =
@@ -110,7 +116,8 @@ public class SecurityPolicyProperties {
       io.github.natswarchuan.common.constant.SecurityConstant.DEFAULT_GRAPHQL_MAX_COMPLEXITY;
 
   /** Comma-separated allowed CORS origin patterns for stateless HTTP REST endpoints. */
-  private String corsAllowedOriginPatterns = SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL;
+  private String corsAllowedOriginPatterns =
+      io.github.natswarchuan.common.constant.CommonConstant.EMPTY_STRING;
 
   /** Comma-separated allowed CORS origin patterns for WebSocket STOMP handshake endpoints. */
   private String websocketAllowedOriginPatterns =

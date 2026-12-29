@@ -211,6 +211,19 @@ public final class SpringRuntimeBridge {
   }
 
   /**
+   * Dynamically retrieves all beans implementing {@code requiredType} from Spring context.
+   *
+   * @param <T> required contract type
+   * @param applicationContext Spring context instance
+   * @param requiredType contract class
+   * @return map of bean names to instances
+   */
+  public static <T> Map<String, T> getBeansOfType(
+      final Object applicationContext, final Class<T> requiredType) {
+    return SpringContextBeanLookupBridge.getBeansOfType(applicationContext, requiredType);
+  }
+
+  /**
    * Dynamically publishes an event through Spring ApplicationEventPublisher.
    *
    * @param applicationContext Spring context instance

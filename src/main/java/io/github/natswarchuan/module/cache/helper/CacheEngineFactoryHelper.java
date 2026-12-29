@@ -172,18 +172,20 @@ public final class CacheEngineFactoryHelper {
       return l1Caffeine;
     }
     try {
-      final Class<?> clazz =
-          ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_COMPOSITE_CACHE_MANAGER);
-      final Object compositeManager =
-          ReflectionMetadataCacheUtil.resolveConstructor(clazz).newInstance();
-      final Method setManagers = ReflectionMetadataCacheUtil.resolveMethod(
-          clazz, CommonConstant.STR_SET_CACHE_MANAGERS, java.util.Collection.class);
-      setManagers.invoke(compositeManager, List.of(l1Caffeine, l2Redis));
-      final Method setFallback = ReflectionMetadataCacheUtil.resolveMethod(
-          clazz, CommonConstant.STR_SET_FALLBACK_TO_NO_OP_CACHE, boolean.class);
-      setFallback.invoke(compositeManager, false);
-      log.info(CommonConstant.STR_CONFIGURED_TWO_TIER_COMPOSITE_CACHE);
-      return compositeManager;
+      final Object twoTierManager =
+          io.github.natswarchuan.module.cache.util.TwoTierCacheProxyUtil
+              .createTwoTierCacheManager(l1Caffeine, l2Redis, connectionFactory);
+      if (Objects.nonNull(twoTierManager)) {
+        final io.github.natswarchuan.module.cache.helper.RedisCacheInvalidationHelper invalidator =
+            new io.github.natswarchuan.module.cache.helper.RedisCacheInvalidationHelper();
+        io.github.natswarchuan.module.cache.util.RedisPubSubBridgeUtil.subscribeChannel(
+            connectionFactory,
+            CacheConstant.CHANNEL_CACHE_EVICT,
+            msg -> invalidator.applyInvalidationMessage(l1Caffeine, msg));
+        log.info(CommonConstant.STR_CONFIGURED_TWO_TIER_COMPOSITE_CACHE);
+        return twoTierManager;
+      }
+      return l1Caffeine;
     } catch (final Exception ex) {
       log.warn(CommonConstant.STR_COMPOSITE_CACHE_MANAGER_CREATION_FAI, ex.getMessage(), ex);
       return l1Caffeine;

@@ -51,27 +51,40 @@ public class FileStorageController {
   private final FileStorageService storageService;
   private final ControllerToApiProperties frameworkProperties;
   private final FileStorageRequestHelper requestHelper;
+  private final io.github.natswarchuan.module.metrics.helper.ClusterAndFeatureMetricsHelper
+      metricsHelper;
 
   /** Backward-compatible constructor for unit tests without properties or helper injection. */
   public FileStorageController(final FileStorageService storageService) {
     this(storageService, null, new FileStorageRequestHelper());
   }
 
-  /** Backward-compatible constructor for unit tests without request helper injection. */
+  /** Backward-compatible constructor without request helper or metrics injection. */
   public FileStorageController(
       final FileStorageService storageService,
       final ControllerToApiProperties frameworkProperties) {
-    this(storageService, frameworkProperties, new FileStorageRequestHelper());
+    this(storageService, frameworkProperties, new FileStorageRequestHelper(), null);
   }
 
-  /** Primary DI constructor enforcing authentication, size limits, and SRP helper delegation. */
+  /** Backward-compatible constructor without optional feature metrics helper. */
   public FileStorageController(
       final FileStorageService storageService,
       final ControllerToApiProperties frameworkProperties,
       final FileStorageRequestHelper requestHelper) {
+    this(storageService, frameworkProperties, requestHelper, null);
+  }
+
+  /** Primary DI constructor enforcing authentication, size limits, SRP, and optional metrics. */
+  public FileStorageController(
+      final FileStorageService storageService,
+      final ControllerToApiProperties frameworkProperties,
+      final FileStorageRequestHelper requestHelper,
+      final io.github.natswarchuan.module.metrics.helper.ClusterAndFeatureMetricsHelper
+          metricsHelper) {
     this.storageService = storageService;
     this.frameworkProperties = frameworkProperties;
     this.requestHelper = requestHelper;
+    this.metricsHelper = metricsHelper;
   }
 
   /** Uploads a multipart binary file into the active storage provider. */
@@ -144,6 +157,46 @@ public class FileStorageController {
           @AutoVariable(StorageConstant.PARAM_FILE_ID)
           final String fileId) {
     FileStorageControllerGuardUtil.assertAuthenticatedIfSecurityEnabled(this.frameworkProperties);
+    return requestHelper.sanitizeDownloadDescriptor(storageService.downloadFile(fileId));
+  }
+
+  /** Serves a local object verified via constant-time HMAC-SHA256 signature and UTC expiry. */
+  @AutoGet("/signed-download/{fileId}")
+  @Operation(
+      summary = StorageConstant.OPENAPI_DOWNLOAD_SUMMARY,
+      description = StorageConstant.OPENAPI_DOWNLOAD_DESC)
+  public FileDownloadDto downloadSignedFile(
+      @AutoVariable(StorageConstant.PARAM_FILE_ID) final String fileId,
+      @AutoParam(StorageConstant.PARAM_EXPIRES) final long expires,
+      @AutoParam(StorageConstant.PARAM_SIG) final String sig) {
+    io.github.natswarchuan.config.properties.FileStorageProperties storageProps = null;
+    if (Objects.nonNull(this.frameworkProperties)) {
+      storageProps = this.frameworkProperties.getStorage();
+    }
+    String tenantId = CommonConstant.EMPTY_STRING;
+    if (io.github.natswarchuan.module.security.context.TenantContextHolder.isTenantBound()) {
+      tenantId = io.github.natswarchuan.module.security.context.TenantContextHolder.getTenantId();
+    }
+    try {
+      io.github.natswarchuan.module.storage.util.LocalStorageSignatureUtil.verifyOrThrow(
+          storageProps,
+          fileId,
+          io.github.natswarchuan.module.storage.dto.SignedDownloadCheckDto.builder()
+              .tenantId(tenantId)
+              .expiresEpochSeconds(expires)
+              .signature(sig)
+              .build());
+      if (Objects.nonNull(this.metricsHelper)) {
+        this.metricsHelper.recordSignedStorageVerify(
+            io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_ALLOWED);
+      }
+    } catch (final BaseBusinessException denied) {
+      if (Objects.nonNull(this.metricsHelper)) {
+        this.metricsHelper.recordSignedStorageVerify(
+            io.github.natswarchuan.module.metrics.constant.MetricConstant.OUTCOME_DENIED);
+      }
+      throw denied;
+    }
     return requestHelper.sanitizeDownloadDescriptor(storageService.downloadFile(fileId));
   }
 

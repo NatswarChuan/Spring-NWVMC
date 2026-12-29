@@ -86,6 +86,42 @@ public final class SpringContextBeanLookupBridge {
   }
 
   /**
+   * Dynamically retrieves all beans of the requested type from a Spring ApplicationContext.
+   *
+   * @param <T> required contract type
+   * @param applicationContext Spring context instance
+   * @param requiredType contract class
+   * @return map of bean names to instances, or empty map when unavailable
+   */
+  @SuppressWarnings(CommonConstant.SUPPRESS_UNCHECKED)
+  public static <T> Map<String, T> getBeansOfType(
+      final Object applicationContext, final Class<T> requiredType) {
+    if (Objects.isNull(applicationContext)) {
+      return Collections.emptyMap();
+    }
+    if (Objects.isNull(requiredType)) {
+      return Collections.emptyMap();
+    }
+    try {
+      final Method method = ReflectionMetadataCacheUtil.resolveMethod(
+          applicationContext.getClass(),
+          io.github.natswarchuan.common.constant.BridgeConstant.STR_GET_BEANS_OF_TYPE,
+          Class.class);
+      if (Objects.isNull(method)) {
+        return Collections.emptyMap();
+      }
+      final Object result = method.invoke(applicationContext, requiredType);
+      if (result instanceof Map<?, ?> resultMap) {
+        return (Map<String, T>) resultMap;
+      }
+      return Collections.emptyMap();
+    } catch (final Exception ex) {
+      log.debug(CommonConstant.STR_REFLECTIVE_GET_BEANS_WITH_ANNOTATION, ex.getMessage(), ex);
+      return Collections.emptyMap();
+    }
+  }
+
+  /**
    * Dynamically publishes an event through Spring ApplicationEventPublisher.
    *
    * @param applicationContext Spring context instance

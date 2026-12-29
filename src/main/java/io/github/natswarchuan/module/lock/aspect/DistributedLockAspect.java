@@ -48,11 +48,19 @@ public class DistributedLockAspect {
       final ProceedingJoinPoint joinPoint,
       final DistributedLock distributedLock) throws Throwable {
     final String resolvedKey = resolveLockKey(joinPoint, distributedLock);
-    lockProvider.acquireLock(resolvedKey, distributedLock.waitTimeMs(), distributedLock.leaseTimeMs());
+    final String ownerToken = io.github.natswarchuan.common.util.UuidUtil.generateUuidV7String();
+    final io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto request =
+        io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto.builder()
+            .lockKey(resolvedKey)
+            .ownerToken(ownerToken)
+            .waitMs(distributedLock.waitTimeMs())
+            .leaseMs(distributedLock.leaseTimeMs())
+            .build();
+    lockProvider.acquireLockWithToken(request);
     try {
       return joinPoint.proceed();
     } finally {
-      lockProvider.releaseLock(resolvedKey);
+      lockProvider.releaseLockWithToken(resolvedKey, ownerToken);
     }
   }
 

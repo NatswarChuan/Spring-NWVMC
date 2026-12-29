@@ -34,6 +34,7 @@ public final class ProxyDispatchConstant {
           CommonConstant.METHOD_GET_SCHEMA_JSON,
           CommonConstant.METHOD_GET_SCHEMA_ZOD,
           CommonConstant.METHOD_GET_SCHEMA_CLIENT,
+          CommonConstant.METHOD_GET_SCHEMA_TANSTACK,
           CommonConstant.METHOD_GET_ENTITY_HEALTH,
           CommonConstant.METHOD_COMPARE_ENTITY_DIFF,
           CommonConstant.METHOD_NAVIGATE_SUB_RESOURCES,
@@ -45,7 +46,8 @@ public final class ProxyDispatchConstant {
           CommonConstant.METHOD_GET_SCHEMA_TYPESCRIPT,
           CommonConstant.METHOD_GET_SCHEMA_JSON,
           CommonConstant.METHOD_GET_SCHEMA_ZOD,
-          CommonConstant.METHOD_GET_SCHEMA_CLIENT);
+          CommonConstant.METHOD_GET_SCHEMA_CLIENT,
+          CommonConstant.METHOD_GET_SCHEMA_TANSTACK);
 
   /** Immutable O(1) set of {@link Object} standard method names handled natively by proxy. */
   public static final Set<String> OBJECT_STANDARD_METHODS =

@@ -174,6 +174,7 @@ public class EscapeHatchDispatchHelperTest {
             null,
             null,
             null,
+            null,
             escapeHatchHelper,
             null);
 

@@ -39,17 +39,30 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
 
   /** {@inheritDoc} */
   @Override
-  public void acquireLock(final String lockKey, final long waitMs, final long leaseMs) {
-    final boolean acquired = tryAcquireLock(lockKey, waitMs, leaseMs);
+  public void acquireLockWithToken(
+      final io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto request) {
+    final boolean acquired = tryAcquireLockWithToken(request);
     if (!acquired) {
-      log.warn(CommonConstant.STR_FAILED_TO_ACQUIRE_LOCK_FOR_KEY_WITHI, lockKey, waitMs);
+      log.warn(
+          CommonConstant.STR_FAILED_TO_ACQUIRE_LOCK_FOR_KEY_WITHI,
+          request.getLockKey(),
+          request.getWaitMs());
       throw new DistributedLockAcquisitionException(DistributedLockConstant.MSG_LOCK_TIMEOUT);
     }
   }
 
   /** {@inheritDoc} */
   @Override
-  public boolean tryAcquireLock(final String lockKey, final long waitMs, final long leaseMs) {
+  public boolean tryAcquireLockWithToken(
+      final io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto request) {
+    if (Objects.isNull(request)) {
+      throw new io.github.natswarchuan.exception.InvalidParameterException(
+          DistributedLockConstant.ERR_LOCK_ACQUISITION_FAILED,
+          DistributedLockConstant.MSG_LOCK_KEY_REQUIRED);
+    }
+    final String lockKey = request.getLockKey();
+    final long waitMs = request.getWaitMs();
+    final long leaseMs = request.getLeaseMs();
     if (Objects.isNull(lockKey)) {
       throw new io.github.natswarchuan.exception.InvalidParameterException(
           DistributedLockConstant.ERR_LOCK_ACQUISITION_FAILED,
@@ -66,6 +79,7 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
       releaseLeaseReservation(lockKey, lease);
       return false;
     }
+    lease.getOwnerToken().set(request.getOwnerToken());
     lease.getLeaseExpiryEpochMs().set(computeExpiryEpoch(leaseMs));
     log.info(DistributedLockConstant.LOG_LOCK_ACQUIRED, lockKey);
     return true;
@@ -227,7 +241,7 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
 
   /** {@inheritDoc} */
   @Override
-  public void releaseLock(final String lockKey) {
+  public void releaseLockWithToken(final String lockKey, final String ownerToken) {
     if (Objects.isNull(lockKey)) {
       return;
     }
@@ -240,22 +254,19 @@ public final class DistributedLockManagerHelper implements DistributedLockProvid
     if (!mutex.isHeldByCurrentThread()) {
       return;
     }
+    final String heldToken = lease.getOwnerToken().get();
+    if (Objects.nonNull(heldToken)) {
+      if (!io.github.natswarchuan.common.util.ConstantTimeComparisonUtil.constantTimeEquals(
+          heldToken, ownerToken)) {
+        return;
+      }
+    }
     if (mutex.getHoldCount() <= CommonConstant.ONE) {
+      lease.getOwnerToken().set(null);
       lease.getLeaseExpiryEpochMs().set(CommonConstant.ZERO_LONG);
     }
     mutex.unlock();
     releaseLeaseReservation(lockKey, lease);
-  }
-
-  @Override
-  public boolean tryAcquireLockWithToken(
-      final io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto request) {
-    if (Objects.isNull(request)) {
-      throw new io.github.natswarchuan.exception.InvalidParameterException(
-          DistributedLockConstant.ERR_LOCK_ACQUISITION_FAILED,
-          DistributedLockConstant.MSG_LOCK_KEY_REQUIRED);
-    }
-    return tryAcquireLock(request.getLockKey(), request.getWaitMs(), request.getLeaseMs());
   }
 
   /** {@inheritDoc} */

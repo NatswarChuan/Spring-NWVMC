@@ -195,20 +195,4 @@ public final class RateLimitPartitionUtil {
     }
     return !SecurityRuntimeBridge.isAuthenticated();
   }
-
-  /**
-   * Extracts the leading IP address from a comma-separated {@code X-Forwarded-For} header.
-   *
-   * @param forwardedFor raw header value
-   * @return trimmed first client IP
-   * @deprecated Spoofable by clients behind proxies; use {@link #extractTrustedForwardedIp}.
-   */
-  @Deprecated(since = "0.1.6", forRemoval = true)
-  public static String extractFirstForwardedIp(final String forwardedFor) {
-    final int commaIndex = forwardedFor.indexOf(RateLimitConstant.DELIMITER_COMMA);
-    if (commaIndex > CommonConstant.ZERO) {
-      return forwardedFor.substring(CommonConstant.ZERO, commaIndex).trim();
-    }
-    return forwardedFor.trim();
-  }
 }

@@ -208,6 +208,15 @@ public final class TypeScriptSchemaGeneratorHelper {
     return generated;
   }
 
+  /** Generates typed {@code @tanstack/react-query} v5 hooks for {@code entityClass}. */
+  public String generateTanStackQueryHooks(final Class<?> entityClass) {
+    if (Objects.isNull(entityClass)) {
+      return CommonConstant.EMPTY_STRING;
+    }
+    return io.github.natswarchuan.module.schema.util.TanStackQueryCodegenUtil
+        .generateTanStackHooks(entityClass);
+  }
+
   /**
    * Dispatches any schema or typed client generation method onto a standardized {@link ApiResponse}.
    *
@@ -225,6 +234,9 @@ public final class TypeScriptSchemaGeneratorHelper {
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_GET_SCHEMA_CLIENT)) {
       return ApiResponse.success(generateTypedApiClient(entityClass));
+    }
+    if (Objects.equals(methodName, CommonConstant.METHOD_GET_SCHEMA_TANSTACK)) {
+      return ApiResponse.success(generateTanStackQueryHooks(entityClass));
     }
     return ApiResponse.success(generateTypeScriptDefinition(entityClass));
   }

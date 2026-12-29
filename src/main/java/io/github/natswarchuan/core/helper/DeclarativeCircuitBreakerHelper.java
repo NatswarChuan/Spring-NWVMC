@@ -38,14 +38,14 @@ public final class DeclarativeCircuitBreakerHelper {
   private final CircuitBreakerRegistry sharedRegistry;
   private final boolean useFqcnNames;
 
-  /** Initializes circuit breaker registry without Micrometer metrics for isolated tests. */
+  /** Initializes circuit breaker registry with FQCN naming and default Resilience4j registry. */
   public DeclarativeCircuitBreakerHelper() {
-    this(null, CircuitBreakerRegistry.ofDefaults(), false);
+    this(null, CircuitBreakerRegistry.ofDefaults(), true);
   }
 
-  /** Initializes circuit breaker registry with Micrometer state gauge reporting. */
+  /** Initializes circuit breaker registry with Micrometer state gauge reporting and FQCN naming. */
   public DeclarativeCircuitBreakerHelper(final DynamicEntityMetricsHelper metricsHelper) {
-    this(metricsHelper, CircuitBreakerRegistry.ofDefaults(), false);
+    this(metricsHelper, CircuitBreakerRegistry.ofDefaults(), true);
   }
 
   /** Initializes circuit breaker helper binding host registry and optional FQCN naming. */

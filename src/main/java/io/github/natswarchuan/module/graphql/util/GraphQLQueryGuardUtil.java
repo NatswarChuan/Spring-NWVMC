@@ -40,13 +40,34 @@ public final class GraphQLQueryGuardUtil {
   /** Returns whether GraphQL schema introspection is currently permitted. */
   public static boolean isIntrospectionEnabled(final ControllerToApiProperties properties) {
     if (Objects.isNull(properties)) {
-      return true;
+      return false;
     }
     final SecurityPolicyProperties security = properties.getSecurity();
     if (Objects.isNull(security)) {
-      return true;
+      return false;
     }
     return security.isGraphqlIntrospectionEnabled();
+  }
+
+  /** Rejects GraphQL mutations with HTTP 403 unless {@code graphqlMutationsEnabled = true}. */
+  public static void assertMutationsAllowed(final ControllerToApiProperties properties) {
+    if (isMutationsEnabled(properties)) {
+      return;
+    }
+    throw new AccessDeniedBusinessException(
+        GraphQLConstant.ERR_MUTATIONS_DISABLED, SecurityConstant.MSG_FORBIDDEN);
+  }
+
+  /** Returns whether GraphQL mutation operations are explicitly opted in. */
+  public static boolean isMutationsEnabled(final ControllerToApiProperties properties) {
+    if (Objects.isNull(properties)) {
+      return false;
+    }
+    final SecurityPolicyProperties security = properties.getSecurity();
+    if (Objects.isNull(security)) {
+      return false;
+    }
+    return security.isGraphqlMutationsEnabled();
   }
 
   /**

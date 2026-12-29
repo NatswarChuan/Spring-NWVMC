@@ -83,6 +83,36 @@
       "defaultValue": "CAFFEINE"
     },
     {
+      "name": "app.framework.cluster.audit-max-entries-per-entity",
+      "type": "java.lang.Integer",
+      "defaultValue": 200,
+      "description": "Maximum retained audit records per entity in Redis."
+    },
+    {
+      "name": "app.framework.cluster.audit-ttl-seconds",
+      "type": "java.lang.Long",
+      "defaultValue": 2592000,
+      "description": "Retention TTL in seconds for Redis audit trail entries."
+    },
+    {
+      "name": "app.framework.cluster.key-prefix",
+      "type": "java.lang.String",
+      "defaultValue": "nwvmc:",
+      "description": "Redis key prefix isolating cluster SPI entries."
+    },
+    {
+      "name": "app.framework.cluster.pubsub-channel-prefix",
+      "type": "java.lang.String",
+      "defaultValue": "nwvmc:pubsub:",
+      "description": "Redis Pub/Sub channel prefix for realtime fan-out."
+    },
+    {
+      "name": "app.framework.cluster.redis-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Activates built-in pure-Java Redis multi-pod SPI providers when StringRedisTemplate is present."
+    },
+    {
       "name": "app.framework.date-time.default-timezone",
       "defaultValue": "UTC"
     },
@@ -143,12 +173,6 @@
       "type": "java.lang.Boolean",
       "defaultValue": true,
       "description": "Master switch enabling or disabling Spring-NWVMC auto-configuration."
-    },
-    {
-      "name": "app.framework.event.cloud-event-after-commit",
-      "type": "java.lang.Boolean",
-      "defaultValue": true,
-      "description": "Defers @PublishCloudEvent dispatch until after the active transaction commits."
     },
     {
       "name": "app.framework.event.outbox-block-on-failed-aggregate",
@@ -254,7 +278,7 @@
     },
     {
       "name": "app.framework.security.cors-allowed-origin-patterns",
-      "defaultValue": "*",
+      "defaultValue": "",
       "description": "Comma-separated allowed Origin patterns for REST CORS requests; restrict to explicit origins in production profiles."
     },
     {
@@ -275,7 +299,7 @@
     {
       "name": "app.framework.security.default-deny-unannotated-entities",
       "type": "java.lang.Boolean",
-      "defaultValue": false,
+      "defaultValue": true,
       "description": "Denies access to entities lacking explicit @EntitySecurity or DB-RBAC policies."
     },
     {
@@ -298,7 +322,7 @@
     },
     {
       "name": "app.framework.security.graphql-introspection-enabled",
-      "defaultValue": true,
+      "defaultValue": false,
       "description": "Controls exposure of GraphQL SDL introspection (/graphql/schema) and __schema/__type queries in production."
     },
     {
@@ -310,6 +334,12 @@
       "name": "app.framework.security.graphql-max-query-depth",
       "defaultValue": 6,
       "description": "Maximum allowed nested selection set depth enforced before executing GraphQL queries."
+    },
+    {
+      "name": "app.framework.security.graphql-mutations-enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Enables fail-closed opt-in GraphQL create/update/delete mutations."
     },
     {
       "name": "app.framework.security.jwt-expiration-seconds",
@@ -362,12 +392,12 @@
     {
       "name": "app.framework.security.require-authenticated-api-paths",
       "type": "java.lang.Boolean",
-      "defaultValue": false,
+      "defaultValue": true,
       "description": "Requires authenticated SecurityContext on all non-public /api/** routes."
     },
     {
       "name": "app.framework.security.require-jwt-tenant-claim",
-      "defaultValue": false,
+      "defaultValue": true,
       "description": "When true, rejects JWT tokens missing a non-blank tenantId claim whenever MultiTenant entities exist."
     },
     {
@@ -405,7 +435,15 @@
     {
       "name": "app.framework.storage.blocked-extensions",
       "type": "java.util.List<java.lang.String>",
-      "defaultValue": ["html", "htm", "svg", "js", "mjs", "xhtml", "xml"],
+      "defaultValue": [
+        "html",
+        "htm",
+        "svg",
+        "js",
+        "mjs",
+        "xhtml",
+        "xml"
+      ],
       "description": "File extensions rejected on upload across all storage providers."
     },
     {
@@ -423,12 +461,23 @@
       "defaultValue": ""
     },
     {
+      "name": "app.framework.storage.gcs.endpoint-base-url",
+      "type": "java.lang.String",
+      "defaultValue": "https://storage.googleapis.com",
+      "description": "Optional GCS JSON API v1 base URL override."
+    },
+    {
       "name": "app.framework.storage.gcs.presigned-url-ttl-seconds",
       "defaultValue": 900
     },
     {
       "name": "app.framework.storage.gcs.project-id",
       "defaultValue": ""
+    },
+    {
+      "name": "app.framework.storage.gcs.token-uri-override",
+      "type": "java.lang.String",
+      "description": "Optional OAuth2 token exchange URI override for GCS service account authentication."
     },
     {
       "name": "app.framework.storage.local.base-dir",
@@ -439,6 +488,18 @@
       "type": "java.lang.Boolean",
       "defaultValue": true,
       "description": "Automatically creates the local storage base directory on first write."
+    },
+    {
+      "name": "app.framework.storage.local.signed-download-path",
+      "type": "java.lang.String",
+      "defaultValue": "/api/v1/storage/signed-download/",
+      "description": "Path prefix serving HMAC-SHA256 verified local downloads."
+    },
+    {
+      "name": "app.framework.storage.local.signing-secret",
+      "type": "java.lang.String",
+      "defaultValue": "",
+      "description": "Dedicated HMAC-SHA256 signing secret (>=32 UTF-8 bytes) for local signed download URLs."
     },
     {
       "name": "app.framework.storage.local.url-prefix",
@@ -535,6 +596,12 @@
       "description": "Maximum traversal depth segments permitted on nested sub-resource requests."
     },
     {
+      "name": "app.framework.tracing.max-tracestate-length",
+      "type": "java.lang.Integer",
+      "defaultValue": 512,
+      "description": "Maximum retained length for inbound W3C tracestate headers."
+    },
+    {
       "name": "spring-nwvmc.human-policies",
       "defaultValue": {}
     }
@@ -553,7 +620,7 @@
         },
         {
           "value": "GCS",
-          "description": "Fail-closed stub unless overridden by a custom FileStorageProvider SPI bean."
+          "description": "Built-in pure-Java Google Cloud Storage JSON API v1 provider with RSA V4 signed URLs (throws StorageConfigurationException only when credentials are missing or invalid)."
         }
       ]
     },

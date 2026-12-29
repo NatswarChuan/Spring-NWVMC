@@ -33,6 +33,11 @@ import org.springframework.test.web.servlet.MvcResult;
  * sub-resource navigation, schema endpoints, and localized 404 responses.
  */
 @SpringBootTest(classes = TestHostApplication.class)
+@org.springframework.test.context.TestPropertySource(
+    properties = {
+      "app.framework.security.require-authenticated-api-paths=false",
+      "app.framework.security.default-deny-unannotated-entities=false"
+    })
 @AutoConfigureMockMvc
 @ActiveProfiles(TestConstant.PROFILE_TEST)
 public class DynamicProxyAutoApiQueryAndExportIntegrationTest {

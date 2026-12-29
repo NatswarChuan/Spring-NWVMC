@@ -17,6 +17,7 @@ import io.github.natswarchuan.module.security.util.DatabaseRbacFailFastValidator
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.List;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 
@@ -148,8 +149,9 @@ public final class StartupDiagnosticsUtil {
           SecurityConstant.STR_REQUIRE_AUTH_API_PATHS,
           Boolean.FALSE);
     }
-    if (Objects.equals(
-        security.getCorsAllowedOriginPatterns(), SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL)) {
+    final List<String> corsPatterns =
+        List.of(OriginPatternUtil.splitOriginsCsv(security.getCorsAllowedOriginPatterns()));
+    if (corsPatterns.contains(SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL)) {
       log.warn(
           SecurityConstant.LOG_WARN_PERMISSIVE_SECURITY_DEFAULT,
           SecurityConstant.STR_CORS_ALLOWED_ORIGIN_PATTERNS,

@@ -32,6 +32,7 @@ import io.github.natswarchuan.exception.util.ExceptionClassificationUtil;
 import io.github.natswarchuan.module.aop.aspect.AutoCacheAspect;
 import io.github.natswarchuan.module.idempotent.exception.IdempotencyException;
 import io.github.natswarchuan.module.idempotent.helper.IdempotencyManagerHelper;
+import io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto;
 import io.github.natswarchuan.module.lock.exception.DistributedLockAcquisitionException;
 import io.github.natswarchuan.module.lock.helper.DistributedLockManagerHelper;
 import io.github.natswarchuan.roadmap.constant.RoadmapUnitTestConstant;
@@ -72,15 +73,21 @@ public class RoadmapUpgradesUnitTest {
     final Thread holder =
         new Thread(
             () -> {
-              lockHelper.acquireLock(
-                  lockKey, RoadmapUnitTestConstant.MILLIS_1000, RoadmapUnitTestConstant.MILLIS_1);
+              final String token = UuidUtil.generateUuidV7String();
+              lockHelper.acquireLockWithToken(
+                  LockAcquireRequestDto.builder()
+                      .lockKey(lockKey)
+                      .ownerToken(token)
+                      .waitMs(RoadmapUnitTestConstant.MILLIS_1000)
+                      .leaseMs(RoadmapUnitTestConstant.MILLIS_1)
+                      .build());
               acquiredLatch.countDown();
               try {
                 releaseLatch.await(RoadmapUnitTestConstant.SECONDS_3, TimeUnit.SECONDS);
               } catch (final InterruptedException ex) {
                 Thread.currentThread().interrupt();
               } finally {
-                lockHelper.releaseLock(lockKey);
+                lockHelper.releaseLockWithToken(lockKey, token);
               }
             });
     holder.start();
@@ -89,10 +96,13 @@ public class RoadmapUpgradesUnitTest {
     lockHelper.evictExpiredLeaseIfNeeded(lockKey);
     assertThatThrownBy(
             () ->
-                lockHelper.acquireLock(
-                    lockKey,
-                    RoadmapUnitTestConstant.MILLIS_25,
-                    RoadmapUnitTestConstant.MILLIS_1000))
+                lockHelper.acquireLockWithToken(
+                    LockAcquireRequestDto.builder()
+                        .lockKey(lockKey)
+                        .ownerToken(UuidUtil.generateUuidV7String())
+                        .waitMs(RoadmapUnitTestConstant.MILLIS_25)
+                        .leaseMs(RoadmapUnitTestConstant.MILLIS_1000)
+                        .build()))
         .isInstanceOf(DistributedLockAcquisitionException.class);
     releaseLatch.countDown();
     holder.join(RoadmapUnitTestConstant.MILLIS_2000);

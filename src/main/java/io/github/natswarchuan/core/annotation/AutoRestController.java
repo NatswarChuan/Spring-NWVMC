@@ -45,7 +45,7 @@ public @interface AutoRestController {
   String entityName() default CommonConstant.EMPTY_STRING;
 
   /**
-   * List of specific method names or categories to enable. If empty, all 40 contracts (39 visible
+   * List of specific method names or categories to enable. If empty, all 41 contracts (40 visible
    * in Swagger UI by default) are enabled unless disabled.
    *
    * @return array of enabled endpoint names or categories

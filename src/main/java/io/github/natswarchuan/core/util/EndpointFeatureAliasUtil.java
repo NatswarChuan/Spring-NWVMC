@@ -148,7 +148,8 @@ public final class EndpointFeatureAliasUtil {
     return Objects.equals(canonical, EndpointFeatureConstant.METHOD_GET_SCHEMA_TYPESCRIPT)
         || Objects.equals(canonical, EndpointFeatureConstant.METHOD_GET_SCHEMA_JSON)
         || Objects.equals(canonical, EndpointFeatureConstant.METHOD_GET_SCHEMA_ZOD)
-        || Objects.equals(canonical, EndpointFeatureConstant.METHOD_GET_SCHEMA_CLIENT);
+        || Objects.equals(canonical, EndpointFeatureConstant.METHOD_GET_SCHEMA_CLIENT)
+        || Objects.equals(canonical, EndpointFeatureConstant.METHOD_GET_SCHEMA_TANSTACK);
   }
 
   /** Checks whether method belongs to read-only query endpoints. */

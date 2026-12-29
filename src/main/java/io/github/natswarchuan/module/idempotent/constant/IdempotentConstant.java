@@ -17,13 +17,10 @@ public final class IdempotentConstant {
   }
 
   /**
-   * Default HTTP request header carrying the idempotency key.
-   *
-   * @deprecated Prefer RFC-style {@code Idempotency-Key} via {@code @Idempotent(headerName = ...)}
-   *     (legacy default remains {@code X-Idempotency-Key} until {@code 0.2.0}).
+   * Default HTTP request header carrying the idempotency key (RFC-aligned {@code Idempotency-Key};
+   * legacy {@code X-Idempotency-Key} remains accepted as a fallback alias by request resolvers).
    */
-  @Deprecated(since = "0.1.6")
-  public static final String HEADER_IDEMPOTENCY_KEY = "X-Idempotency-Key";
+  public static final String HEADER_IDEMPOTENCY_KEY = "Idempotency-Key";
 
   /**
    * HTTP response header indicating whether cached idempotent response was returned for HTTP

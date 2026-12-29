@@ -28,19 +28,18 @@ public final class DevStudioNavbarUtil {
   }
 
   /**
-   * Resolves Swagger UI availability from the owning {@link RuntimeContext} environment bean,
-   * falling back to the deprecated static environment reference only when absent.
+   * Resolves Swagger UI availability directly from the owning {@link RuntimeContext} environment
+   * bean, returning {@code false} when unavailable.
    *
    * @param runtimeContext owning runtime context (nullable)
    * @return {@code true} when Swagger UI is present and enabled
    */
-  @SuppressWarnings(CommonConstant.SUPPRESS_DEPRECATION)
   public static boolean resolveSwaggerUiEnabled(final RuntimeContext runtimeContext) {
     if (Objects.isNull(runtimeContext)) {
-      return DevExBannerUtil.isSwaggerUiEnabled(BridgeConstant.ACTIVE_ENVIRONMENT.get());
+      return false;
     }
     if (!runtimeContext.containsBean(BridgeConstant.BEAN_ENVIRONMENT)) {
-      return DevExBannerUtil.isSwaggerUiEnabled(BridgeConstant.ACTIVE_ENVIRONMENT.get());
+      return false;
     }
     return DevExBannerUtil.isSwaggerUiEnabled(
         runtimeContext.getBean(BridgeConstant.BEAN_ENVIRONMENT));

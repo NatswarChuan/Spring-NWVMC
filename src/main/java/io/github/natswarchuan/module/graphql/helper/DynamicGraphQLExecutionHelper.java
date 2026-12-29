@@ -43,6 +43,7 @@ public final class DynamicGraphQLExecutionHelper {
   private final GraphQLOperationContextHelper operationContextHelper;
   private final GraphQLSecurityEnforcementHelper securityEnforcementHelper;
   private final ControllerToApiProperties frameworkProperties;
+  private final GraphQLMutationExecutionHelper mutationExecutionHelper;
 
   /** Backward-compatible constructor for tests without query-guard properties binding. */
   public DynamicGraphQLExecutionHelper(
@@ -51,7 +52,7 @@ public final class DynamicGraphQLExecutionHelper {
     this(operationContextHelper, securityEnforcementHelper, null);
   }
 
-  /** Primary DI constructor enforcing GraphQL depth, complexity, and introspection limits. */
+  /** Primary DI constructor enforcing GraphQL depth, complexity, introspection, and mutations. */
   public DynamicGraphQLExecutionHelper(
       final GraphQLOperationContextHelper operationContextHelper,
       final GraphQLSecurityEnforcementHelper securityEnforcementHelper,
@@ -59,6 +60,9 @@ public final class DynamicGraphQLExecutionHelper {
     this.operationContextHelper = operationContextHelper;
     this.securityEnforcementHelper = securityEnforcementHelper;
     this.frameworkProperties = frameworkProperties;
+    this.mutationExecutionHelper =
+        new GraphQLMutationExecutionHelper(
+            operationContextHelper, securityEnforcementHelper, frameworkProperties);
   }
 
   /** Executes a GraphQL request payload with single-pass variable substitution. */
@@ -130,6 +134,9 @@ public final class DynamicGraphQLExecutionHelper {
     }
     if (opName.startsWith(GraphQLConstant.PREFIX_QUERY_LIST)) {
       return executeListOperation(opName, argsString, fieldsString);
+    }
+    if (mutationExecutionHelper.isMutationOperation(opName)) {
+      return mutationExecutionHelper.executeMutation(opName, argsString, fieldsString);
     }
     return Collections.emptyMap();
   }

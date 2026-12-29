@@ -142,21 +142,4 @@ public final class EscapeHatchHandleUtil {
     }
     return null;
   }
-
-  /**
-   * Legacy arity-only overload retained for binary compatibility.
-   *
-   * @deprecated prefer {@link #findCompatibleOverrideHandle(Class, String, Class[])}
-   */
-  @Deprecated(since = "0.1.6", forRemoval = true)
-  public static MethodHandle findCompatibleOverrideHandle(
-      final Class<?> targetClass, final String targetMethodName, final int arity) {
-    for (final Method candidate : targetClass.getMethods()) {
-      if (EscapeHatchResolutionUtil.isCompatibleOverrideCandidate(
-          candidate, targetMethodName, arity)) {
-        return MethodHandleCacheUtil.createUnreflectedMethodHandle(candidate);
-      }
-    }
-    return null;
-  }
 }

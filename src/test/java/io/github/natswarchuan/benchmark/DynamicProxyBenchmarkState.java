@@ -81,6 +81,7 @@ public class DynamicProxyBenchmarkState {
             null,
             null,
             null,
+            null,
             escapeHatchHelper,
             null);
 

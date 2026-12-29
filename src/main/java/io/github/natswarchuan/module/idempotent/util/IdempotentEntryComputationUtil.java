@@ -84,7 +84,7 @@ public final class IdempotentEntryComputationUtil {
           .status(IdempotentConstant.STATUS_PROCESSING)
           .createdAt(request.getNow())
           .expiresAt(request.getNow().plusSeconds(request.getSafeTtl()))
-          .claimToken(IdempotentClaimFencingUtil.generateClaimToken())
+          .claimToken(null)
           .build();
     } finally {
       log.debug(LogConstant.FINISH_METHOD, IdempotentConstant.OP_COMPUTE_NEXT_ENTRY);

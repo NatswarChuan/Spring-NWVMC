@@ -58,13 +58,17 @@ public class DynamicGraphQLSubsystemTest {
     projectionHelper = new DynamicSchemaProjectionHelper(
         new com.fasterxml.jackson.databind.ObjectMapper(),
         new io.github.natswarchuan.core.helper.EntityCloneSnapshotHelper());
-    schemaGenerator = new DynamicGraphQLSchemaGeneratorHelper(introspectorHelper);
+    final io.github.natswarchuan.config.properties.ControllerToApiProperties props =
+        new io.github.natswarchuan.config.properties.ControllerToApiProperties();
+    props.getSecurity().setGraphqlIntrospectionEnabled(true);
+    props.getStudio().setEnabled(true);
+    schemaGenerator = new DynamicGraphQLSchemaGeneratorHelper(introspectorHelper, null, null, props);
     final GraphQLOperationContextHelper contextHelper =
         new GraphQLOperationContextHelper(introspectorHelper, crudService, projectionHelper);
     final GraphQLSecurityEnforcementHelper securityHelper =
         new GraphQLSecurityEnforcementHelper(null, null, null);
-    executionHelper = new DynamicGraphQLExecutionHelper(contextHelper, securityHelper);
-    controller = new GraphQLDynamicApiController(executionHelper, schemaGenerator);
+    executionHelper = new DynamicGraphQLExecutionHelper(contextHelper, securityHelper, props);
+    controller = new GraphQLDynamicApiController(executionHelper, schemaGenerator, props);
   }
 
   @Test

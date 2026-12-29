@@ -38,6 +38,7 @@ class LocalDiskStorageProviderTest {
     tempDir = Files.createTempDirectory("local-storage-test");
     properties = new FileStorageProperties();
     properties.getLocal().setBaseDir(tempDir.toString());
+    properties.getLocal().setSigningSecret("test-local-signing-secret-must-be-at-least-32-bytes!!");
 
     final StorageChecksumHelper checksumHelper = new StorageChecksumHelper();
     final StoragePathSanitizerHelper pathSanitizerHelper = new StoragePathSanitizerHelper();
@@ -93,7 +94,8 @@ class LocalDiskStorageProviderTest {
             .build()
     );
     assertThat(presigned.getPresignedUrl()).contains(fileId);
-    assertThat(presigned.getPresignedUrl()).contains("token=");
+    assertThat(presigned.getPresignedUrl()).contains("expires=");
+    assertThat(presigned.getPresignedUrl()).contains("sig=");
 
     final FileDeleteResultDto deleteResult = provider.delete(fileId);
     assertThat(deleteResult.isDeleted()).isTrue();

@@ -71,6 +71,7 @@ public final class SecurityExposurePolicyBridge {
     }
     paths.add(SecurityConstant.PATH_ERROR);
     paths.add(SecurityConstant.PATH_FAVICON);
+    paths.add(SecurityConstant.PATH_STORAGE_SIGNED_DOWNLOAD);
     return paths.toArray(new String[CommonConstant.ZERO]);
   }
 
@@ -102,7 +103,7 @@ public final class SecurityExposurePolicyBridge {
 
   /**
    * Resolves whether {@code /api/v1/**} requires filter-level authentication instead of blanket
-   * {@code permitAll}.
+   * {@code permitAll}, failing closed to {@code true} when properties are unavailable.
    *
    * @param http Spring Security {@code HttpSecurity} builder instance
    * @return {@code true} when blanket filter permitAll should be omitted for API paths
@@ -110,10 +111,10 @@ public final class SecurityExposurePolicyBridge {
   public static boolean resolveRequireAuthenticatedApiPaths(final Object http) {
     final ControllerToApiProperties props = resolveFrameworkProperties(http);
     if (Objects.isNull(props)) {
-      return false;
+      return true;
     }
     if (Objects.isNull(props.getSecurity())) {
-      return false;
+      return true;
     }
     return props.getSecurity().isRequireAuthenticatedApiPaths();
   }

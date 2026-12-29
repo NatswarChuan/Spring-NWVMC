@@ -7,16 +7,16 @@ Thank you for contributing to **Spring-NWVMC**. Every pull request must preserve
 - **JDK**: OpenJDK 21 (LTS) enforced by `maven-enforcer-plugin`
 - **Maven**: 3.9+
 - **Node.js**: 20+ (required when updating `docs/` or `controller-to-api-ui/`)
-- **Docker (optional locally, enabled on CI)**: PostgreSQL 16 Testcontainers integration tests use `@Testcontainers(disabledWithoutDocker = true)` so they execute unconditionally on GitHub Actions `ubuntu-latest` and skip cleanly on Docker-less local workstations.
+- **Docker (optional locally, enabled on CI)**: PostgreSQL 16, MySQL 8, and MariaDB Testcontainers integration tests use `@Testcontainers(disabledWithoutDocker = true)` so they execute unconditionally on GitHub Actions `ubuntu-latest` and skip cleanly on Docker-less local workstations.
 - **Git submodules**: After cloning the root monorepo, initialize nested submodules before building: `git submodule update --init --recursive`.
 
 ## Architectural Standards
 
-1. **Pure Java Core Allowlist (`15` classes / `<= 30` `import org.springframework.*` statements)**: Static Spring imports inside `controller-to-api-framework/src/main/java` are strictly restricted to this exact 15-class allowlist:
+1. **Pure Java Core Allowlist (`16` classes / `<= 31` `import org.springframework.*` statements)**: Static Spring imports inside `controller-to-api-framework/src/main/java` are strictly restricted to this exact 16-class allowlist:
    - `autoconfigure/`: `ControllerToApiAutoConfiguration`, `NwvmcBeanDefinitionRegistrar`, `NwvmcBeanFactoryAotProcessor`, `NwvmcRuntimeHintsRegistrar`, `NwvmcStartupFailureAnalyzer`
    - `common/`: `constant/AotConstant`, `util/AotRuntimeHintsUtil`, `util/AotTypeGraphHintsUtil`
    - `config/properties/`: `CacheEngineProperties`, `ControllerToApiProperties`, `FileStorageProperties`, `HumanPolicyConfigurationProperties`
-   - `core/`: `controller/CustomContainerErrorController`, `service/impl/DynamicEntityAnalyticsWorkflowServiceImpl`, `service/impl/DynamicEntityCrudServiceImpl`
+   - `core/`: `controller/AutoExportImportApi`, `controller/CustomContainerErrorController`, `service/impl/DynamicEntityAnalyticsWorkflowServiceImpl`, `service/impl/DynamicEntityCrudServiceImpl`
 2. **Code Structure & Style**:
    - Follow [Google Java Style](https://google.github.io/styleguide/javaguide.html).
    - Keep methods `<= 40` lines, classes `<= 300` lines, and parameters `<= 3`.

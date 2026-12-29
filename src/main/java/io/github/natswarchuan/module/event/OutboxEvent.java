@@ -75,6 +75,13 @@ public class OutboxEvent extends BaseAuditEntity {
   @Column(name = EventConstant.COL_OUTBOX_NEXT_RETRY_AT)
   private Instant nextRetryAt;
 
+  @Column(name = EventConstant.COL_OUTBOX_EVENT_KIND, nullable = false, length = 32)
+  @lombok.Builder.Default
+  private String eventKind = EventConstant.EVENT_KIND_DOMAIN;
+
+  @Column(name = EventConstant.COL_OUTBOX_CLOUD_EVENT_SOURCE, length = 255)
+  private String cloudEventSource;
+
   @Version
   @Column(name = EventConstant.COL_OUTBOX_VERSION)
   private Long version;

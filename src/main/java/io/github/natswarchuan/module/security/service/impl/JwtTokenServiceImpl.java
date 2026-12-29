@@ -26,11 +26,9 @@ public class JwtTokenServiceImpl implements JwtTokenService {
   /** {@inheritDoc} */
   @Override
   public String generateToken(
-      final String username,
-      final String userId,
-      final Set<String> roles,
-      final String tenantId) {
-    return jwtTokenProviderHelper.generateToken(username, userId, roles, tenantId);
+      final io.github.natswarchuan.module.security.dto.JwtTokenIssueRequestDto request) {
+    return jwtTokenProviderHelper.generateToken(
+        request.getUsername(), request.getUserId(), request.getRoles(), request.getTenantId());
   }
 
   /** {@inheritDoc} */

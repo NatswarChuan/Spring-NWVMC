@@ -52,10 +52,10 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 public class Round08GateRegressionTest {
 
   @Test
-  @DisplayName("CommonConstant.FRAMEWORK_VERSION matches 0.1.6 and FrameworkVersionUtil")
+  @DisplayName("CommonConstant.FRAMEWORK_VERSION matches 0.1.7 and FrameworkVersionUtil")
   public void frameworkVersionConstant_MatchesRelease() {
-    assertThat(CommonConstant.FRAMEWORK_VERSION).isEqualTo("0.1.6");
-    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.6");
+    assertThat(CommonConstant.FRAMEWORK_VERSION).isEqualTo("0.1.7");
+    assertThat(FrameworkVersionUtil.resolveVersion()).isEqualTo("0.1.7");
   }
 
   @Test
@@ -177,7 +177,7 @@ public class Round08GateRegressionTest {
     assertThat(html).contains("<main id=\"main-content\" class=\"container\">").contains("</main>");
     assertThat(html).contains("studio-card-title").contains("studio-card-badge");
     assertThat(html).contains("window.__STUDIO_MSG_COPIED__");
-    assertThat(html).doesNotContain("v0.1.6");
+    assertThat(html).doesNotContain("v0.1.7");
     OpenApiConstant.DYNAMIC_OPENAPI_PATHS.remove("/api/v1/r08-widgets");
     OpenApiConstant.DYNAMIC_OPENAPI_PATHS.remove("/api/v1/r08-widgets/health");
   }

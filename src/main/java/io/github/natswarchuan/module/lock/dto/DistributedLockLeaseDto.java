@@ -26,6 +26,7 @@ public final class DistributedLockLeaseDto {
   private final ReentrantLock mutex;
   private final AtomicLong leaseExpiryEpochMs;
   private final AtomicInteger activeReferences;
+  private final java.util.concurrent.atomic.AtomicReference<String> ownerToken;
 
   /**
    * Creates a new fair lock lease initialized with zero expiry timestamp and zero active users.
@@ -39,6 +40,7 @@ public final class DistributedLockLeaseDto {
         .mutex(new ReentrantLock(true))
         .leaseExpiryEpochMs(new AtomicLong(initialExpiry))
         .activeReferences(new AtomicInteger(CommonConstant.ZERO))
+        .ownerToken(new java.util.concurrent.atomic.AtomicReference<>())
         .build();
   }
 }

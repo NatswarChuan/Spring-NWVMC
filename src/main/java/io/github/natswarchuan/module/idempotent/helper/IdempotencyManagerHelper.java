@@ -108,17 +108,6 @@ public final class IdempotencyManagerHelper implements IdempotencyStoreProvider 
 
   /** {@inheritDoc} */
   @Override
-  public boolean claimInFlightKey(final String key, final long ttlSeconds) {
-    log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_CLAIM_IN_FLIGHT);
-    try {
-      return Objects.nonNull(claimInFlightKeyWithToken(key, ttlSeconds));
-    } finally {
-      log.debug(LogConstant.FINISH_METHOD, IdempotentConstant.OP_CLAIM_IN_FLIGHT);
-    }
-  }
-
-  /** {@inheritDoc} */
-  @Override
   public String claimInFlightKeyWithToken(final String key, final long ttlSeconds) {
     log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_CLAIM_IN_FLIGHT_WITH_TOKEN);
     try {
@@ -140,17 +129,6 @@ public final class IdempotencyManagerHelper implements IdempotencyStoreProvider 
       return mintedToken;
     } finally {
       log.debug(LogConstant.FINISH_METHOD, IdempotentConstant.OP_CLAIM_IN_FLIGHT_WITH_TOKEN);
-    }
-  }
-
-  /** {@inheritDoc} */
-  @Override
-  public void markInFlightKeyCompleted(final String key, final long ttlSeconds) {
-    log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_MARK_IN_FLIGHT_COMPLETED);
-    try {
-      markInFlightKeyCompletedWithToken(key, ttlSeconds, null);
-    } finally {
-      log.debug(LogConstant.FINISH_METHOD, IdempotentConstant.OP_MARK_IN_FLIGHT_COMPLETED);
     }
   }
 
@@ -180,17 +158,6 @@ public final class IdempotencyManagerHelper implements IdempotencyStoreProvider 
     } finally {
       log.debug(
           LogConstant.FINISH_METHOD, IdempotentConstant.OP_MARK_IN_FLIGHT_COMPLETED_WITH_TOKEN);
-    }
-  }
-
-  /** {@inheritDoc} */
-  @Override
-  public void removeInFlightKeyOnFailure(final String key) {
-    log.debug(LogConstant.START_METHOD, IdempotentConstant.OP_REMOVE_IN_FLIGHT_FAILURE);
-    try {
-      removeInFlightKeyOnFailureWithToken(key, null);
-    } finally {
-      log.debug(LogConstant.FINISH_METHOD, IdempotentConstant.OP_REMOVE_IN_FLIGHT_FAILURE);
     }
   }
 

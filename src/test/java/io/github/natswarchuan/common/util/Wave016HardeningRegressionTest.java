@@ -246,7 +246,6 @@ public class Wave016HardeningRegressionTest {
   }
 
   @Test
-  @SuppressWarnings(CommonConstant.SUPPRESS_DEPRECATION)
   public void testDevStudioHtmlBuilderUsesInjectedRuntimeContextEnvironment() {
     final Constructor<?>[] candidates =
         FrameworkConstructorResolverBridge.selectCandidateConstructors(
@@ -255,23 +254,15 @@ public class Wave016HardeningRegressionTest {
     assertThat(candidates[0].getParameterCount()).isEqualTo(3);
     assertThat(candidates[0].getParameterTypes()[2]).isEqualTo(RuntimeContext.class);
 
-    final Object previous = BridgeConstant.ACTIVE_ENVIRONMENT.get();
-    final MockEnvironment staticEnv =
-        new MockEnvironment().withProperty("springdoc.swagger-ui.enabled", "true");
     final MockEnvironment owningEnv =
         new MockEnvironment().withProperty("springdoc.swagger-ui.enabled", "false");
     final RuntimeContext runtimeContext = mock(RuntimeContext.class);
     when(runtimeContext.containsBean(BridgeConstant.BEAN_ENVIRONMENT)).thenReturn(true);
     when(runtimeContext.getBean(BridgeConstant.BEAN_ENVIRONMENT)).thenReturn(owningEnv);
-    BridgeConstant.ACTIVE_ENVIRONMENT.set(staticEnv);
-    try {
-      final DevStudioHtmlBuilderHelper helper =
-          new DevStudioHtmlBuilderHelper(
-              new MessageHelper(), new ControllerToApiProperties(), runtimeContext);
-      final String html = helper.buildStudioHtml(Map.of());
-      assertThat(html).doesNotContain(DevStudioConstant.URL_SWAGGER_UI);
-    } finally {
-      BridgeConstant.ACTIVE_ENVIRONMENT.set(previous);
-    }
+    final DevStudioHtmlBuilderHelper helper =
+        new DevStudioHtmlBuilderHelper(
+            new MessageHelper(), new ControllerToApiProperties(), runtimeContext);
+    final String html = helper.buildStudioHtml(Map.of());
+    assertThat(html).doesNotContain(DevStudioConstant.URL_SWAGGER_UI);
   }
 }

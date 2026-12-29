@@ -48,6 +48,10 @@ public final class W3cTraceContextPropagatorHelper {
       }
       cleaned.append(ch);
     }
+    if (rawHeader.length() > CommonConstant.MAX_TRACESTATE_LENGTH) {
+      return sanitizeHeaderControlChars(
+          rawHeader.substring(CommonConstant.ZERO, CommonConstant.MAX_TRACESTATE_LENGTH));
+    }
     return cleaned.toString();
   }
 

@@ -33,7 +33,7 @@ public final class SecurityCorsConfigBridge {
    * Reflectively initializes the Cross-Origin Resource Sharing (CORS) configuration source using
    * configured origin patterns from {@link ControllerToApiProperties}.
    *
-   * @param properties bound framework properties (nullable; falls back to wildcard pattern)
+   * @param properties bound framework properties (nullable; fails closed with empty origin list)
    * @return configured CorsConfigurationSource instance
    */
   public static Object createCorsConfigurationSource(final ControllerToApiProperties properties) {
@@ -148,24 +148,25 @@ public final class SecurityCorsConfigBridge {
   }
 
   /**
-   * Resolves configured CORS allowed origin patterns from properties or defaults to wildcard.
+   * Resolves configured CORS allowed origin patterns from properties, failing closed with an empty
+   * list when unset or blank so cross-origin requests are denied by default.
    *
    * @param properties framework configuration properties (nullable)
-   * @return non-empty immutable list of origin patterns
+   * @return immutable list of configured origin patterns, or empty list when unset/blank
    */
   public static List<String> resolveCorsOriginPatterns(final ControllerToApiProperties properties) {
     if (Objects.isNull(properties)) {
-      return List.of(SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL);
+      return List.of();
     }
     final SecurityPolicyProperties security = properties.getSecurity();
     if (Objects.isNull(security)) {
-      return List.of(SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL);
+      return List.of();
     }
     final String[] configured =
         OriginPatternUtil.splitOriginsCsv(security.getCorsAllowedOriginPatterns());
     if (configured.length > CommonConstant.ZERO) {
       return List.of(configured);
     }
-    return List.of(SecurityConstant.CORS_ALLOWED_ORIGIN_PATTERN_ALL);
+    return List.of();
   }
 }

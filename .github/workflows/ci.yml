@@ -41,7 +41,7 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Verify pure-Java 15-class Spring allowlist
+      - name: Verify pure-Java 16-class Spring allowlist
         shell: bash
         run: |
           ACTUAL=$(grep -rlE '^import (static )?org\.springframework\.' src/main/java | sort)
@@ -58,6 +58,7 @@ jobs:
             "src/main/java/io/github/natswarchuan/config/properties/ControllerToApiProperties.java" \
             "src/main/java/io/github/natswarchuan/config/properties/FileStorageProperties.java" \
             "src/main/java/io/github/natswarchuan/config/properties/HumanPolicyConfigurationProperties.java" \
+            "src/main/java/io/github/natswarchuan/core/controller/AutoExportImportApi.java" \
             "src/main/java/io/github/natswarchuan/core/controller/CustomContainerErrorController.java" \
             "src/main/java/io/github/natswarchuan/core/service/impl/DynamicEntityAnalyticsWorkflowServiceImpl.java" \
             "src/main/java/io/github/natswarchuan/core/service/impl/DynamicEntityCrudServiceImpl.java" | sort)

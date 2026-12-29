@@ -26,7 +26,8 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @AutoComponent
-public class EntityEventWebSocketBroadcasterListener {
+public class EntityEventWebSocketBroadcasterListener
+    implements io.github.natswarchuan.module.event.listener.EntityDomainEventListener {
 
   private final WebSocketEntityBroadcasterHelper broadcasterHelper;
   private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
@@ -66,6 +67,32 @@ public class EntityEventWebSocketBroadcasterListener {
       return FieldDetachedCopyUtil.createDetachedCopy(payload);
     }
     return this.fieldSecurityMaskingHelper.maskBroadcastDetachedCopy(payload);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void onEntityEvent(final io.github.natswarchuan.module.event.BaseEntityEvent<?> event) {
+    if (event instanceof EntityCreatedEvent<?> created) {
+      onEntityCreated(created);
+      return;
+    }
+    if (event instanceof EntityUpdatedEvent<?> updated) {
+      onEntityUpdated(updated);
+      return;
+    }
+    if (event instanceof EntityDeletedEvent<?> deleted) {
+      onEntityDeleted(deleted);
+      return;
+    }
+    if (event instanceof EntityStateChangedEvent<?> stateChanged) {
+      onEntityStateChanged(stateChanged);
+    }
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public int getOrder() {
+    return 40;
   }
 
   /**

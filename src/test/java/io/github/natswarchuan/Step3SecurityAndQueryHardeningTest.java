@@ -28,6 +28,7 @@ import io.github.natswarchuan.fixture.SampleStep3SecuredFixture;
 import io.github.natswarchuan.module.ai.helper.AiNaturalLanguageQueryParserHelper;
 import io.github.natswarchuan.module.security.context.TenantContextHolder;
 import io.github.natswarchuan.module.security.dto.DatabaseRbacSnapshotDto;
+import io.github.natswarchuan.module.security.dto.JwtTokenIssueRequestDto;
 import io.github.natswarchuan.module.security.exception.DatabaseRbacUnavailableException;
 import io.github.natswarchuan.module.security.helper.DatabaseRbacMockEnvironment;
 import io.github.natswarchuan.module.security.helper.DatabaseRbacRowMapperHelper;
@@ -151,7 +152,13 @@ public class Step3SecurityAndQueryHardeningTest {
 
     final String userUuid = UuidUtil.generateUuidV7().toString();
     final String token =
-        jwtService.generateToken("alice", userUuid, Set.of("ROLE_USER"), "tenant-alpha");
+        jwtService.generateToken(
+            JwtTokenIssueRequestDto.builder()
+                .username("alice")
+                .userId(userUuid)
+                .roles(Set.of("ROLE_USER"))
+                .tenantId("tenant-alpha")
+                .build());
     final EnterpriseUserPrincipal principal = jwtService.extractPrincipal(token);
     assertThat(principal.getTenantId()).isEqualTo("tenant-alpha");
 

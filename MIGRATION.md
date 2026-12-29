@@ -1,6 +1,25 @@
 # Migration Guide (`Spring-NWVMC`)
 
-Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 -> 0.1.4 -> 0.1.5 -> 0.1.6`.
+Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 -> 0.1.4 -> 0.1.5 -> 0.1.6 -> 0.1.7`.
+
+---
+
+## Upgrading `0.1.6` -> `0.1.7`
+
+| Area | `0.1.6` Behavior | `0.1.7` Change (Action Required) |
+| :--- | :--- | :--- |
+| **Artifact Coordinate** | `io.github.natswarchuan:spring-nwvmc:0.1.6` | Bump to **`0.1.7`** (optional JitPack mirror: `v0.1.7`). Keep Java 21 + `<parameters>true</parameters>`. |
+| **Removed `@Deprecated` APIs** | `OAuth2SecurityProperties`, `OAuth2ProviderProperties`, `extractFirstForwardedIp`; `@Deprecated` on `IdempotentConstant.HEADER_IDEMPOTENCY_KEY` | **Zero `@Deprecated` annotations (`DEPRECATED_HITS=0`).** `OAuth2SecurityProperties`, `OAuth2ProviderProperties`, and `extractFirstForwardedIp` are removed (use hop-aware `extractClientIp`). `IdempotentConstant.HEADER_IDEMPOTENCY_KEY` remains as a non-deprecated alias (prefer `HttpHeaderConstant.HEADER_IDEMPOTENCY_KEY`). |
+| **Fail-Closed Defaults** | Several starter defaults allowed permissive local setups | Production defaults enforce `default-deny-unannotated-entities=true`, `require-authenticated-api-paths=true`, `require-jwt-tenant-claim=true`, `cors-allowed-origin-patterns=""`, `graphql-introspection-enabled=false`, `graphql-mutations-enabled=false`, `Redirect.NEVER`, and constructor default `useFqcnNames=true` on `DeclarativeCircuitBreakerHelper`. Opt out explicitly only in `application-dev.yml` / tests. |
+| **Streaming CSV / JSONL Exports** | `AutoExportImportApi#exportCsv` / `exportJsonl` returned buffered `String` | Returns **`StreamingResponseBody`** directly (O(1) heap streaming with request-thread `SecurityContext` snapshot). Update direct interface callers and custom `@ServiceOverride` signatures. Pure-Java Spring boundary is now **`16` classes / `31` imports**. |
+| **New `/schema/tanstack` Route** | `40` endpoints (`39` visible in Swagger) | **`41` endpoints (`40` visible in Swagger)** with `AutoSchemaApi#generateTanStackQueryHooks()` (`GET /api/v1/{entity}/schema/tanstack`). |
+| **Durable CloudEvent Outbox Schema & Removed Property** | `tbl_outbox_events` without event kind/source columns; `app.framework.event.cloud-event-after-commit` flag | Add nullable columns `event_kind` and `cloud_event_source` (see NovaMart `V2__outbox_cloud_events.sql`) when running `ddl-auto: validate`. **`app.framework.event.cloud-event-after-commit` was removed** — durable outbox persistence is always active and CloudEvents now publish strictly outside Tx2. |
+| **Multi-Pod Redis Cluster Pack** | Manual Redis SPI beans required | Optional built-in pack via `app.framework.cluster.redis-enabled: true` (requires `spring-boot-starter-data-redis` + `StringRedisTemplate`). Host beans override defaults cleanly. |
+| **Local Signed Downloads & GCS** | `LOCAL` presigned URLs were unverified placeholders; `GCS` threw unconfigured error | Set `app.framework.storage.local.signing-secret` (`>= 32` UTF-8 bytes) for HMAC-SHA256 expiring downloads in `dev`/`prod`; built-in `GoogleCloudStorageProvider` now speaks GCS JSON API v1 + V4 signed URLs. |
+| **Idempotency Fencing** | Non-token callers could evict in-flight keys | Unfenced callers (`claimToken = null`) are refused eviction/overwrite against token-fenced entries; prefer `*WithToken` overloads in custom stores. |
+| **S107 DTO Overloads** | Multi-parameter token/datasource helpers | Prefer `JwtTokenIssueRequestDto` (`JwtTokenService#generateToken(JwtTokenIssueRequestDto)`) and `DataSourceClusterRegistrationDto`. |
+
+> **Spring Boot 4.0 Readiness Notes:** All public domain annotations, DTOs, and SPIs remain free of deprecated Spring Boot 3.x APIs (`DEPRECATED_HITS=0`), static Spring coupling is pinned to `16` infrastructure classes (`31` imports), and `Spring-NWVMC` remains on the `0.1.x` patch line targeting Spring Boot `3.3.13` / `3.4.5` / `3.5.0` until a future major baseline.
 
 ---
 
@@ -9,11 +28,11 @@ Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 
 1. **Update Maven / Gradle coordinate:** `io.github.natswarchuan:spring-nwvmc:0.1.6` (optional JitPack mirror: `v0.1.6`). Baseline Swagger aligned to `2.2.22` matching Boot `3.3.13` + `springdoc:2.6.0`; pass `springdoc:2.8.9+` and `swagger:2.2.30` on Spring Boot `3.4.5+`/`3.5.0+`. Keep `<parameters>true</parameters>` enabled.
 2. **Trusted Reverse-Proxy Hops (`app.framework.security.trusted-proxy-hops`):** Default is `1` (rightmost-`N`-hop zero-DNS literal IPv4/IPv6 parsing when `trust-forwarded-headers: true`; set `2` behind `Cloudflare -> ALB`). `extractFirstForwardedIp` is `@Deprecated(forRemoval = true)`.
 3. **Strict Tenant Identifier Allowlist (DB-RBAC Wildcard Excluded):** HTTP `X-Tenant-ID`, JWT `tenantId` claims, and `StorageTenantAclUtil` enforce `^[A-Za-z0-9._-]{1,64}$` (rejecting `..`, `/`, `\`, `*`, `?`, and CTL chars with `400`). **Database RBAC assignment rows (`@UserRoleTenantId`) continue to support `tenantId = "*"` for global grants.**
-4. **`@PublishCloudEvent` After-Commit Timing & Outbox Control:** `app.framework.event.cloud-event-after-commit` defaults to `true` (dispatched after commit; **at-most-once on JVM crash** — use `@Transactional` `OutboxEvent` for durable at-least-once delivery). `app.framework.event.outbox-block-on-failed-aggregate` defaults to `true`.
+4. **`@PublishCloudEvent` After-Commit Timing & Outbox Control (historical `0.1.6` note):** In `0.1.6`, `app.framework.event.cloud-event-after-commit` defaulted to `true`; **in `0.1.7`, this flag was removed** and durable outbox publishing outside Tx2 is always active. `app.framework.event.outbox-block-on-failed-aggregate` defaults to `true`.
 5. **Global SSE Cap & Pre-Read Storage Guard:** `app.framework.realtime.max-total-emitters` defaults to `10000` (`429` above cap) with a `WeakReference` heartbeat sweeper; uploads check `blocked-extensions`/`allowed-extensions` before buffering and stream-bound to return `413` on overflow.
 6. **CSV/JSONL Streaming, Pagination & Security Hardening:** Added keyset-stream `Writer` overloads (`executeCsvExport(..., Writer)` / `executeJsonlExport(..., Writer)`), two-step ID pagination for joined queries, `Locale.ROOT` across internal case folding, `DENY` RBAC `ROLE_`/case normalization, `AuditSnapshotMaskingUtil` `[REDACTED]` secret masking, `LockAcquireRequestDto` fenced lock overloads, BOM/Unicode CSV formula neutralization, `Vary: Origin` preservation, strict `application/json` & `*+json` media-type checking + `413` body cap, and extended `CustomContainerErrorController` statuses (`406`/`409`/`412`/`422`/`502`/`504`).
 7. **Ejection & Diagnostics:** Code ejection protects custom `@MultiTenant`/`ownerField` columns in `applyMutableFields`, emits `L`/`F`/`D` literal suffixes, and emits `ERR_EJECT_ENTITY_NOT_FOUND` on `404`. `StartupFailureAnalysisUtil` matches exact Spring placeholders and `getSimpleName()`.
-8. **Backward Compatibility:** All `0.1.5` public contracts remain binary-compatible; `OAuth2SecurityProperties`, `OAuth2ProviderProperties`, and `IdempotentConstant.HEADER_IDEMPOTENCY_KEY` remain deprecated until `0.2.0`.
+8. **Backward Compatibility (historical `0.1.6` note):** All `0.1.5` public contracts remained binary-compatible in `0.1.6`; in `0.1.7` (strict `0.1.x` patch policy, see the `0.1.6 -> 0.1.7` section above), `OAuth2*` properties were removed and `@Deprecated` hits dropped to `0`.
 
 ---
 
@@ -26,7 +45,7 @@ Upgrade instructions for moving safely across `0.1.0 -> 0.1.1 -> 0.1.2 -> 0.1.3 
 5. **Direct `createDto`/`updateDto` Binding & Validation Details:** `@AutoRestController(createDto/updateDto)` deserializes and validates directly into the configured DTO (including batch `List<CreateDto>`) using the host `ObjectMapper`. `ValidationErrorExtractorUtil` captures class-level `getGlobalErrors()` and nested `FieldError` details inside `HandlerMethodValidationException`.
 6. **Spring Boot `3.4+`/`3.5+` & AOT Improvements:** `SecurityHeadersPolicyBridge` probes `permissionsPolicyHeader` before deprecated `permissionsPolicy`; `SpringMvcEndpointBridge` forwards `HandlerMapping` builder options to `RequestMappingInfo`; `AotRuntimeHintsUtil` registers host `@AutoConfigurationBean`/`@AutoComponent`/`@AutoService` beans and controller-referenced DTO graphs. Use `springdoc-openapi-starter-webmvc-ui:2.8.9+` on Boot `3.4+`/`3.5+`.
 7. **Storage Query Redaction, Webhook Permits & Dev Studio Anti-Fingerprinting:** `StorageHttpClientUtil.redactSignedQueryTokens` strips all signed URL query parameters (`X-Amz-Credential`, `X-Amz-Security-Token`, `X-Amz-Signature`); `WebhookDispatcherHelper` prevents Semaphore permit inflation on `InterruptedException`; Dev Studio hides the version badge by default (`hideFrameworkFingerprint: true`), hides the Swagger button when Swagger UI is disabled, displays per-card dynamic endpoint counts, and adds WCAG AA contrast + copy feedback (`studio.js.copied`).
-8. **Backward Compatibility:** `OAuth2SecurityProperties` and `OAuth2ProviderProperties` remain `@Deprecated(since = "0.1.4", forRemoval = true)` until `0.2.0`.
+8. **Backward Compatibility (historical `0.1.5` note):** In `0.1.5`, `OAuth2SecurityProperties` and `OAuth2ProviderProperties` were `@Deprecated(since = "0.1.4", forRemoval = true)`; both were removed in `0.1.7` (`DEPRECATED_HITS=0`, see the `0.1.6 -> 0.1.7` section above).
 
 ---
 

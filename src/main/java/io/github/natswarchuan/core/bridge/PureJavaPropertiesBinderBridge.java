@@ -101,7 +101,6 @@ public final class PureJavaPropertiesBinderBridge {
    * @param applicationContext host ApplicationContext (nullable)
    * @return resolved Environment or {@code null}
    */
-  @SuppressWarnings(CommonConstant.SUPPRESS_DEPRECATION)
   public static Object extractEnvironmentOrNull(final Object applicationContext) {
     if (Objects.isNull(applicationContext)) {
       return null;
@@ -113,11 +112,7 @@ public final class PureJavaPropertiesBinderBridge {
       return null;
     }
     try {
-      final Object env = getEnv.invoke(applicationContext);
-      if (Objects.nonNull(env)) {
-        BridgeConstant.ACTIVE_ENVIRONMENT.set(env);
-      }
-      return env;
+      return getEnv.invoke(applicationContext);
     } catch (final Exception ex) {
       return null;
     }
@@ -180,9 +175,7 @@ public final class PureJavaPropertiesBinderBridge {
         beanFactory, CommonConstant.STR_FRAMEWORK_CONTEXT, runtimeContext);
 
     final ControllerToApiProperties boundProps = resolveFrameworkPropertiesOrNull(beanFactory);
-    final boolean cloudAfterCommit = resolveCloudEventAfterCommitFlag(boundProps);
-    final CloudEventPublisherHelper cloudHelper =
-        new CloudEventPublisherHelper(runtimeContext, cloudAfterCommit);
+    final CloudEventPublisherHelper cloudHelper = new CloudEventPublisherHelper(runtimeContext);
     PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
         beanFactory, CommonConstant.STR_CLOUD_EVENT_PUBLISHER_HELPER, cloudHelper);
 
@@ -196,17 +189,6 @@ public final class PureJavaPropertiesBinderBridge {
     PureJavaBeanRegistrarBridge.registerSingletonIfAbsent(
         beanFactory, BridgeConstant.FILTER_NAME_TRACE_ID, traceIdFilter);
     registerTraceFilterRegistrationBean(beanFactory, traceIdFilter);
-  }
-
-  /** Resolves {@code app.framework.event.cloud-event-after-commit} defaulting to {@code true}. */
-  public static boolean resolveCloudEventAfterCommitFlag(final ControllerToApiProperties props) {
-    if (Objects.isNull(props)) {
-      return true;
-    }
-    if (Objects.isNull(props.getEvent())) {
-      return true;
-    }
-    return props.getEvent().isCloudEventAfterCommit();
   }
 
   /**

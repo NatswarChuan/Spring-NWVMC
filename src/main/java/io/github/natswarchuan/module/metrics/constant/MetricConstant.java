@@ -215,6 +215,27 @@ public final class MetricConstant {
   /** Maximum distinct values tracked per Micrometer tag dimension before collapsing. */
   public static final int MAX_TAG_CARDINALITY = 100;
 
+  /** Metric name counting HMAC-SHA256 signed local download verifications. */
+  public static final String METRIC_STORAGE_SIGNED_VERIFY = "nwvmc.storage.signed.verify";
+
+  /** Metric name counting GraphQL mutation executions. */
+  public static final String METRIC_GRAPHQL_MUTATIONS = "nwvmc.graphql.mutations";
+
+  /** Metric name counting Redis multi-pod cluster SPI operations. */
+  public static final String METRIC_CLUSTER_REDIS_OPS = "nwvmc.cluster.redis.ops";
+
+  /** Metric tag key identifying the cluster subsystem component. */
+  public static final String TAG_SUBSYSTEM = "subsystem";
+
+  /** Fallback tag value emitted when an operation or outcome label is null. */
+  public static final String VALUE_UNKNOWN = "unknown";
+
+  /** Metric outcome tag value denoting accepted or successful execution. */
+  public static final String OUTCOME_ALLOWED = "allowed";
+
+  /** Metric outcome tag value denoting rejected or failed execution. */
+  public static final String OUTCOME_DENIED = "denied";
+
   private MetricConstant() {
     throw new UnsupportedOperationException(
         io.github.natswarchuan.common.constant.CommonConstant.MSG_UTILITY_CLASS);

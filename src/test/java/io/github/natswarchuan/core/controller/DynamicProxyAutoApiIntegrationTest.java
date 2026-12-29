@@ -40,6 +40,11 @@ import org.springframework.test.web.servlet.MvcResult;
  * @author NatswarChuan
  */
 @SpringBootTest(classes = TestHostApplication.class)
+@org.springframework.test.context.TestPropertySource(
+    properties = {
+      "app.framework.security.require-authenticated-api-paths=false",
+      "app.framework.security.default-deny-unannotated-entities=false"
+    })
 @AutoConfigureMockMvc
 @ActiveProfiles(TestConstant.PROFILE_TEST)
 public class DynamicProxyAutoApiIntegrationTest {

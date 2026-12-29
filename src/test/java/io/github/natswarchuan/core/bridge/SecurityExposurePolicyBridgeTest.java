@@ -52,4 +52,11 @@ class SecurityExposurePolicyBridgeTest {
   void shouldDefaultStudioEnabledToFalseOnNullHttpSecurity() {
     assertThat(SecurityExposurePolicyBridge.resolveStudioEnabled(null)).isFalse();
   }
+
+  @Test
+  @DisplayName(
+      "Should default resolveRequireAuthenticatedApiPaths fail-closed to true when HttpSecurity is null")
+  void shouldDefaultRequireAuthenticatedApiPathsToTrueOnNullHttpSecurity() {
+    assertThat(SecurityExposurePolicyBridge.resolveRequireAuthenticatedApiPaths(null)).isTrue();
+  }
 }

@@ -207,10 +207,10 @@ public final class DevStudioI18nConstant {
   public static final String DEF_LANG_LABEL = "Language";
 
   /** Default endpoint count value interpolated into Studio card badges. */
-  public static final String DEF_CARD_ENDPOINT_COUNT = "40";
+  public static final String DEF_CARD_ENDPOINT_COUNT = "41";
 
   /** Formatted fallback English card endpoint badge matching bundle pattern. */
-  public static final String DEF_CARD_BADGE_FALLBACK = "40 Endpoints";
+  public static final String DEF_CARD_BADGE_FALLBACK = "41 Endpoints";
 
   /** Default English card endpoint badge pattern. */
   public static final String DEF_CARD_BADGE = "{0} Endpoints";

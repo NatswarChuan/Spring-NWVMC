@@ -44,7 +44,7 @@ public final class DevExConstant {
 
   /** Endpoint generation summary text. */
   public static final String BANNER_SUMMARY =
-      "✨ 40 Production-grade RESTful API endpoints (39 Swagger-visible) auto-generated per registered entity!";
+      "✨ 41 Production-grade RESTful API endpoints (40 Swagger-visible) auto-generated per registered entity!";
 
   /** Friendly developer advice banner. */
   public static final String BANNER_TIP =

@@ -53,30 +53,5 @@ public class CloudEventEnvelopeDto<T> {
 
   /** Distributed tracing W3C traceparent context. */
   private String traceparent;
-
-  /**
-   * Factory method to construct a standard CloudEvent envelope.
-   *
-   * @param id event UUIDv7
-   * @param source URI source
-   * @param type event type
-   * @param data payload
-   * @param traceparent distributed trace ID
-   * @param <T> data type
-   * @return populated CloudEventEnvelopeDto
-   */
-  public static <T> CloudEventEnvelopeDto<T> create(
-      String id, String source, String type, T data, String traceparent) {
-    return CloudEventEnvelopeDto.<T>builder()
-        .specversion(CloudEventConstant.SPEC_VERSION_1_0)
-        .id(id)
-        .source(source)
-        .type(type)
-        .datacontenttype(CloudEventConstant.CONTENT_TYPE_JSON)
-        .time(Instant.now())
-        .data(data)
-        .traceparent(traceparent)
-        .build();
-  }
 }
 

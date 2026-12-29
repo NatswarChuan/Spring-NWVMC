@@ -78,6 +78,8 @@ public final class PureJavaSpringBootstrapBridge {
       PureJavaBeanRegistrarBridge.registerCoreRuntimeSingletons(applicationContext, beanRegistry);
     }
     FrameworkConstructorResolverBridge.registerConstructorResolverPostProcessor(beanRegistry);
+    io.github.natswarchuan.module.cluster.util.ClusterRedisBootstrapUtil.registerIfEnabled(
+        beanRegistry, PureJavaPropertiesBinderBridge.resolveFrameworkPropertiesOrNull(beanRegistry));
     PureJavaBeanRegistrarBridge.scanAndRegisterAllFrameworkComponents(beanRegistry);
     if (Objects.nonNull(applicationContext)) {
       registerContextApplicationListener(applicationContext);

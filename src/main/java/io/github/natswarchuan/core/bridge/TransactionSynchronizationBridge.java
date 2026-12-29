@@ -34,6 +34,27 @@ public final class TransactionSynchronizationBridge {
     }
   }
 
+  /** Returns {@code true} when Spring transaction synchronization is active on the current thread. */
+  public static boolean isActualTransactionActive() {
+    try {
+      final Class<?> syncManagerClass =
+          ReflectionMetadataCacheUtil.resolveClass(
+              BridgeConstant.CLASS_TRANSACTION_SYNCHRONIZATION_MANAGER);
+      if (Objects.isNull(syncManagerClass)) {
+        return false;
+      }
+      final Method isSyncActiveMethod =
+          ReflectionMetadataCacheUtil.resolveMethod(
+              syncManagerClass, CommonConstant.STR_IS_SYNCHRONIZATION_ACTIVE);
+      if (Objects.isNull(isSyncActiveMethod)) {
+        return false;
+      }
+      return Boolean.TRUE.equals(isSyncActiveMethod.invoke(null));
+    } catch (final Exception ex) {
+      return false;
+    }
+  }
+
   /** Attempts to register a reflective {@code TransactionSynchronization} when active. */
   public static boolean tryRegisterAfterCommitSynchronization(final Runnable task) {
     try {

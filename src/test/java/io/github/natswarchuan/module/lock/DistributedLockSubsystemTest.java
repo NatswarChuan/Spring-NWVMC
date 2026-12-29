@@ -3,7 +3,9 @@ package io.github.natswarchuan.module.lock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.natswarchuan.common.util.UuidUtil;
 import io.github.natswarchuan.module.lock.aspect.DistributedLockAspect;
+import io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto;
 import io.github.natswarchuan.module.lock.exception.DistributedLockAcquisitionException;
 import io.github.natswarchuan.module.lock.helper.DistributedLockManagerHelper;
 import java.util.ArrayList;
@@ -17,10 +19,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests verifying behavior and concurrency invariants of {@link DistributedLockManagerHelper}.
+ * Unit tests verifying fenced token lifecycle and concurrency invariants of {@link
+ * DistributedLockManagerHelper}.
  *
  * @author NatswarChuan
- * @version 0.0.1
+ * @version 0.1.7
  * @since 2026-11-07
  */
 public class DistributedLockSubsystemTest {
@@ -33,48 +36,74 @@ public class DistributedLockSubsystemTest {
   }
 
   @Test
-  @DisplayName("acquireLock and releaseLock should manage mutex lifecycle cleanly")
+  @DisplayName("acquireLockWithToken and releaseLockWithToken manage mutex lifecycle cleanly")
   public void testLockLifecycle() {
     final String lockKey = "ORDER_LOCK_001";
+    final String token = UuidUtil.generateUuidV7String();
     assertThat(lockManagerHelper.isLocked(lockKey)).isFalse();
 
-    lockManagerHelper.acquireLock(lockKey, 1000L, 5000L);
+    lockManagerHelper.acquireLockWithToken(
+        LockAcquireRequestDto.builder()
+            .lockKey(lockKey)
+            .ownerToken(token)
+            .waitMs(1000L)
+            .leaseMs(5000L)
+            .build());
     assertThat(lockManagerHelper.isLocked(lockKey)).isTrue();
 
-    lockManagerHelper.releaseLock(lockKey);
+    // Wrong token must NOT release held lock
+    lockManagerHelper.releaseLockWithToken(lockKey, "wrong-token");
+    assertThat(lockManagerHelper.isLocked(lockKey)).isTrue();
+
+    lockManagerHelper.releaseLockWithToken(lockKey, token);
     assertThat(lockManagerHelper.isLocked(lockKey)).isFalse();
   }
 
   @Test
-  @DisplayName("acquireLock should throw exception when resource is locked by another thread")
+  @DisplayName("acquireLockWithToken throws exception when resource is locked by another thread")
   public void testLockContentionThrowsException() throws Exception {
     final String lockKey = "ORDER_LOCK_CONTENTION";
     final CountDownLatch threadHoldLatch = new CountDownLatch(1);
     final CountDownLatch threadReleaseLatch = new CountDownLatch(1);
     final AtomicBoolean acquiredByThread = new AtomicBoolean(false);
 
-    final Thread lockingThread = new Thread(() -> {
-      lockManagerHelper.acquireLock(lockKey, 1000L, 5000L);
-      acquiredByThread.set(true);
-      threadHoldLatch.countDown();
-      try {
-        threadReleaseLatch.await(5, TimeUnit.SECONDS);
-      } catch (final InterruptedException ex) {
-        Thread.currentThread().interrupt();
-      } finally {
-        lockManagerHelper.releaseLock(lockKey);
-      }
-    });
+    final Thread lockingThread =
+        new Thread(
+            () -> {
+              final String ownerToken = UuidUtil.generateUuidV7String();
+              lockManagerHelper.acquireLockWithToken(
+                  LockAcquireRequestDto.builder()
+                      .lockKey(lockKey)
+                      .ownerToken(ownerToken)
+                      .waitMs(1000L)
+                      .leaseMs(5000L)
+                      .build());
+              acquiredByThread.set(true);
+              threadHoldLatch.countDown();
+              try {
+                threadReleaseLatch.await(5, TimeUnit.SECONDS);
+              } catch (final InterruptedException ex) {
+                Thread.currentThread().interrupt();
+              } finally {
+                lockManagerHelper.releaseLockWithToken(lockKey, ownerToken);
+              }
+            });
 
     lockingThread.start();
     threadHoldLatch.await(5, TimeUnit.SECONDS);
     assertThat(acquiredByThread.get()).isTrue();
 
-    // Main thread attempts to acquire the held lock with very short timeout (50ms)
-    assertThatThrownBy(() -> lockManagerHelper.acquireLock(lockKey, 50L, 5000L))
+    assertThatThrownBy(
+            () ->
+                lockManagerHelper.acquireLockWithToken(
+                    LockAcquireRequestDto.builder()
+                        .lockKey(lockKey)
+                        .ownerToken(UuidUtil.generateUuidV7String())
+                        .waitMs(50L)
+                        .leaseMs(5000L)
+                        .build()))
         .isInstanceOf(DistributedLockAcquisitionException.class);
 
-    // Release thread and verify lock is released
     threadReleaseLatch.countDown();
     lockingThread.join(2000);
 
@@ -82,7 +111,7 @@ public class DistributedLockSubsystemTest {
   }
 
   @Test
-  @DisplayName("DistributedLockAspect should evaluate variable expressions safely and block T(Type) SpEL injection")
+  @DisplayName("DistributedLockAspect evaluates expressions safely and blocks T(Type) injection")
   public void testSpelSimpleEvaluationBlocksTypeInjection() {
     final DistributedLockAspect aspect = new DistributedLockAspect(lockManagerHelper);
     final String evaluated =
@@ -97,7 +126,7 @@ public class DistributedLockSubsystemTest {
   }
 
   @Test
-  @DisplayName("Concurrent unlock and re-acquire maintains strict mutual exclusion without eviction race")
+  @DisplayName("Concurrent unlock and re-acquire maintains strict mutual exclusion")
   public void testConcurrentAcquireAndReleasePreservesMutualExclusion() throws Exception {
     final String lockKey = "RACE_STRESS_LOCK";
     final int workerCount = 8;
@@ -121,14 +150,23 @@ public class DistributedLockSubsystemTest {
                   return;
                 }
                 for (int i = 0; i < iterationsPerWorker; i++) {
-                  if (lockManagerHelper.tryAcquireLock(lockKey, 2000L, 50L)) {
+                  final String token = UuidUtil.generateUuidV7String();
+                  final boolean acquired =
+                      lockManagerHelper.tryAcquireLockWithToken(
+                          LockAcquireRequestDto.builder()
+                              .lockKey(lockKey)
+                              .ownerToken(token)
+                              .waitMs(2000L)
+                              .leaseMs(50L)
+                              .build());
+                  if (acquired) {
                     try {
                       final int current = activeHolders.incrementAndGet();
                       maxConcurrentHolders.accumulateAndGet(current, Math::max);
                       successfulAcquires.incrementAndGet();
                       activeHolders.decrementAndGet();
                     } finally {
-                      lockManagerHelper.releaseLock(lockKey);
+                      lockManagerHelper.releaseLockWithToken(lockKey, token);
                     }
                   }
                 }
@@ -148,4 +186,3 @@ public class DistributedLockSubsystemTest {
     assertThat(lockManagerHelper.isLocked(lockKey)).isFalse();
   }
 }
-

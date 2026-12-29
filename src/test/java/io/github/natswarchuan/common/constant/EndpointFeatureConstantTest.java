@@ -57,6 +57,15 @@ class EndpointFeatureConstantTest {
   }
 
   @Test
+  @DisplayName("TanStack codegen token is allowed in typo validator and SecurityConstant.READ_OPERATIONS")
+  void shouldAllowTanStackQueryHooksInValidatorAndReadOps() {
+    final java.util.Set<String> validTokens =
+        io.github.natswarchuan.core.util.ControllerEndpointTypoValidatorUtil.collectKnownTokens();
+    assertThat(validTokens).contains(EndpointFeatureConstant.METHOD_GET_SCHEMA_TANSTACK);
+    assertThat(SecurityConstant.READ_OPERATIONS).contains(CommonConstant.METHOD_GET_SCHEMA_TANSTACK);
+  }
+
+  @Test
   @DisplayName("Private constructor should throw UnsupportedOperationException")
   void privateConstructorShouldThrow() throws NoSuchMethodException {
     final Constructor<EndpointFeatureConstant> constructor =

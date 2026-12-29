@@ -26,6 +26,11 @@ public class CustomSpiIdempotencyProviderStub implements IdempotencyStoreProvide
   }
 
   @Override
+  public void removeInFlightKeyOnFailureWithToken(final String key, final String claimToken) {
+    // No-op stub
+  }
+
+  @Override
   public void clearAll() {
     // No-op stub
   }

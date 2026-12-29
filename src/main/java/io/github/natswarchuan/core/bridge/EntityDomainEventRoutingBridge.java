@@ -57,38 +57,51 @@ public final class EntityDomainEventRoutingBridge {
   }
 
   /**
-   * Routes a {@link BaseEntityEvent} to outbox, SSE, WebSocket, and Webhook listeners.
+   * Routes a {@link BaseEntityEvent} to all registered {@link
+   * io.github.natswarchuan.module.event.listener.EntityDomainEventListener} beans sorted by
+   * ascending {@code getOrder()}.
    *
    * @param applicationContext host ApplicationContext
    * @param domainEvent BaseEntityEvent instance
    */
   public static void routeEntityDomainEvent(
       final Object applicationContext, final BaseEntityEvent<?> domainEvent) {
-    final TransactionalOutboxHelper outbox =
-        SpringRuntimeBridge.getBean(applicationContext, TransactionalOutboxHelper.class);
-    if (Objects.nonNull(outbox)) {
-      outbox.onDomainEvent(domainEvent);
-    }
-    final DatabaseRbacCacheInvalidationListener rbacCacheListener =
-        SpringRuntimeBridge.getBean(
-            applicationContext, DatabaseRbacCacheInvalidationListener.class);
-    if (Objects.nonNull(rbacCacheListener)) {
-      rbacCacheListener.onEntityDomainEvent(domainEvent);
-    }
-    if (domainEvent instanceof EntityCreatedEvent<?> created) {
-      routeCreatedEvent(applicationContext, created);
+    if (Objects.isNull(applicationContext)) {
       return;
     }
-    if (domainEvent instanceof EntityUpdatedEvent<?> updated) {
-      routeUpdatedEvent(applicationContext, updated);
+    if (Objects.isNull(domainEvent)) {
       return;
     }
-    if (domainEvent instanceof EntityDeletedEvent<?> deleted) {
-      routeDeletedEvent(applicationContext, deleted);
+    final java.util.Map<String, io.github.natswarchuan.module.event.listener.EntityDomainEventListener>
+        listenerMap =
+            SpringRuntimeBridge.getBeansOfType(
+                applicationContext,
+                io.github.natswarchuan.module.event.listener.EntityDomainEventListener.class);
+    final java.util.List<io.github.natswarchuan.module.event.listener.EntityDomainEventListener>
+        ordered = new java.util.ArrayList<>(listenerMap.values());
+    ordered.sort(
+        java.util.Comparator.comparingInt(
+            io.github.natswarchuan.module.event.listener.EntityDomainEventListener::getOrder));
+    for (final io.github.natswarchuan.module.event.listener.EntityDomainEventListener listener :
+        ordered) {
+      invokeListenerSafely(listener, domainEvent);
+    }
+  }
+
+  /** Invokes one domain event listener safely so sibling listeners still receive the event. */
+  public static void invokeListenerSafely(
+      final io.github.natswarchuan.module.event.listener.EntityDomainEventListener listener,
+      final BaseEntityEvent<?> domainEvent) {
+    if (Objects.isNull(listener)) {
       return;
     }
-    if (domainEvent instanceof EntityStateChangedEvent<?> stateChanged) {
-      routeStateChangedEvent(applicationContext, stateChanged);
+    try {
+      listener.onEntityEvent(domainEvent);
+    } catch (final RuntimeException ex) {
+      if (listener instanceof TransactionalOutboxHelper) {
+        throw ex;
+      }
+      log.warn(CommonConstant.STR_DOMAIN_EVENT_PAYLOAD_ROUTING_SKIPPED, ex.getMessage(), ex);
     }
   }
 

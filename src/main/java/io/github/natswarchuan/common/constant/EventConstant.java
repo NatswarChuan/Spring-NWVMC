@@ -80,6 +80,18 @@ public final class EventConstant {
   /** Database table name storing transactional outbox event records. */
   public static final String TABLE_OUTBOX_EVENTS = "tbl_outbox_events";
 
+  /** Column distinguishing standard domain outbox records from durable CloudEvents. */
+  public static final String COL_OUTBOX_EVENT_KIND = "event_kind";
+
+  /** Column storing the CloudEvent URI source attribute when {@code event_kind = CLOUDEVENT}. */
+  public static final String COL_OUTBOX_CLOUD_EVENT_SOURCE = "cloud_event_source";
+
+  /** Outbox record discriminator for standard entity lifecycle domain events. */
+  public static final String EVENT_KIND_DOMAIN = "DOMAIN";
+
+  /** Outbox record discriminator for durable CNCF CloudEvents 1.0 envelopes. */
+  public static final String EVENT_KIND_CLOUDEVENT = "CLOUDEVENT";
+
   /** Default batch size when polling pending outbox messages from the database. */
   public static final int OUTBOX_POLL_BATCH_SIZE = 50;
 

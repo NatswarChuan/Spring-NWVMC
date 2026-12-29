@@ -117,6 +117,9 @@ public final class GraphQLConstant {
   /** Error message when GraphQL request DTO is null. */
   public static final String MSG_ERR_NULL_REQUEST = "GraphQL request cannot be null";
 
+  /** Error code emitted when GraphQL mutations are invoked while disabled. */
+  public static final String ERR_MUTATIONS_DISABLED = "error.graphql.mutations_disabled";
+
   /** Error message when GraphQL query string is null. */
   public static final String MSG_ERR_NULL_QUERY = "GraphQL query string cannot be null";
 
@@ -208,5 +211,38 @@ public final class GraphQLConstant {
   /** Error message logged when GraphQL execution receives a null request body. */
   public static final String LOG_START_NULL_QUERY =
       "Starting GraphQL query execution with null request payload";
+
+  /** Mutation prefix for creating an entity. */
+  public static final String PREFIX_MUTATION_CREATE = "create";
+
+  /** Mutation prefix for updating an entity. */
+  public static final String PREFIX_MUTATION_UPDATE = "update";
+
+  /** Mutation prefix for deleting an entity. */
+  public static final String PREFIX_MUTATION_DELETE = "delete";
+
+  /** Mutation argument name carrying JSON input payload. */
+  public static final String ARG_INPUT = "input";
+
+  /** SDL opening block for optional Root Mutation type. */
+  public static final String SDL_MUTATION_OPEN = "type Mutation {\n";
+
+  /** SDL closing block for optional Root Mutation type. */
+  public static final String SDL_MUTATION_CLOSE = "}\n\n";
+
+  /** SDL fragment for create mutation input signature. */
+  public static final String SDL_MUTATION_CREATE_INPUT = "(input: ";
+
+  /** SDL fragment for update mutation id/input signature. */
+  public static final String SDL_MUTATION_UPDATE_INPUT = "(id: ID!, input: ";
+
+  /** SDL fragment closing required input type signature. */
+  public static final String SDL_MUTATION_INPUT_SUFFIX = "Input!): ";
+
+  /** SDL fragment for delete mutation signature. */
+  public static final String SDL_MUTATION_DELETE_SIGNATURE = "(id: ID!): Boolean\n";
+
+  /** Leading indentation prefix used inside generated GraphQL SDL blocks. */
+  public static final String SDL_INDENT = "  ";
 }
 

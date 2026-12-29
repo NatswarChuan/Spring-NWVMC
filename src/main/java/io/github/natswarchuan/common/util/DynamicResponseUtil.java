@@ -38,12 +38,28 @@ public final class DynamicResponseUtil {
     if (isResponseEntityInstance(payload)) {
       return payload;
     }
+    if (isStreamingResponseBodyInstance(payload)) {
+      return payload;
+    }
 
     final Object normalizedData = normalizeToApiResponse(payload);
     if (isResponseEntityReturnType(method)) {
       return wrapInResponseEntityIfPresent(normalizedData);
     }
     return normalizedData;
+  }
+
+  /** Checks whether {@code payload} implements Spring {@code StreamingResponseBody}. */
+  public static boolean isStreamingResponseBodyInstance(final Object payload) {
+    if (Objects.isNull(payload)) {
+      return false;
+    }
+    final Class<?> streamingType =
+        ReflectionMetadataCacheUtil.resolveClass(BridgeConstant.CLASS_STREAMING_RESPONSE_BODY);
+    if (Objects.isNull(streamingType)) {
+      return false;
+    }
+    return streamingType.isInstance(payload);
   }
 
   /**

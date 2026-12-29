@@ -168,12 +168,14 @@ public final class ControllerProxyReadDispatcherHelper {
     if (Objects.equals(methodName, CommonConstant.METHOD_EXPORT_CSV)) {
       final DynamicQueryRequestDto securedDto = ControllerProxyContextUtil.applyRlsAndTenantSecurity(
           entityClass, buildQueryDto(args, CommonConstant.MAX_PAGE_SIZE, deps), deps);
-      return ApiResponse.success(deps.getAnalyticsWorkflowService().exportCsv(entityClass, securedDto));
+      return io.github.natswarchuan.core.proxy.util.ExportStreamingBridgeUtil
+          .createCsvStreamingBody(entityClass, securedDto, deps);
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_EXPORT_JSONL)) {
       final DynamicQueryRequestDto securedDto = ControllerProxyContextUtil.applyRlsAndTenantSecurity(
           entityClass, buildQueryDto(args, CommonConstant.MAX_PAGE_SIZE, deps), deps);
-      return ApiResponse.success(deps.getJsonlDataExportHelper().executeJsonlExport(entityClass, securedDto));
+      return io.github.natswarchuan.core.proxy.util.ExportStreamingBridgeUtil
+          .createJsonlStreamingBody(entityClass, securedDto, deps);
     }
     if (Objects.equals(methodName, CommonConstant.METHOD_GET_METADATA)) {
       return ApiResponse.success(deps.getAnalyticsWorkflowService().getEntityMetadata(entityClass));

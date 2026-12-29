@@ -1,5 +1,6 @@
 package io.github.natswarchuan.core.bridge;
 
+import io.github.natswarchuan.module.lock.dto.LockAcquireRequestDto;
 import io.github.natswarchuan.module.lock.provider.DistributedLockProvider;
 
 /**
@@ -7,18 +8,18 @@ import io.github.natswarchuan.module.lock.provider.DistributedLockProvider;
  * PureJavaBeanRegistrarBridgeHelperTest}.
  *
  * @author NatswarChuan
- * @version 0.1.1
+ * @version 0.1.7
  * @since 2026-12-03
  */
 public class CustomSpiLockProviderStub implements DistributedLockProvider {
 
   @Override
-  public boolean tryAcquireLock(final String lockKey, final long waitMs, final long leaseMs) {
+  public boolean tryAcquireLockWithToken(final LockAcquireRequestDto request) {
     return true;
   }
 
   @Override
-  public void releaseLock(final String lockKey) {
+  public void releaseLockWithToken(final String lockKey, final String ownerToken) {
     // No-op stub
   }
 

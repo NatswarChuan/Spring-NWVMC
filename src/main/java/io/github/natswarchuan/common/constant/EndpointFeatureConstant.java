@@ -56,6 +56,7 @@ public final class EndpointFeatureConstant {
   public static final String METHOD_GET_SCHEMA_JSON = "getJsonSchema";
   public static final String METHOD_GET_SCHEMA_ZOD = "generateZodSchema";
   public static final String METHOD_GET_SCHEMA_CLIENT = "generateTypedApiClient";
+  public static final String METHOD_GET_SCHEMA_TANSTACK = "generateTanStackQueryHooks";
   public static final String METHOD_NAVIGATE_SUB_RESOURCES = "navigateSubResources";
 
   // Backward-compatible lowercase alias keys accepted in enabledEndpoints / disabledEndpoints:

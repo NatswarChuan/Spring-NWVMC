@@ -316,6 +316,7 @@ public final class SecurityConstant {
           CommonConstant.METHOD_GET_SCHEMA_JSON,
           CommonConstant.METHOD_GET_SCHEMA_ZOD,
           CommonConstant.METHOD_GET_SCHEMA_CLIENT,
+          CommonConstant.METHOD_GET_SCHEMA_TANSTACK,
           CommonConstant.METHOD_GROUP_BY_ANALYTICS,
           CommonConstant.METHOD_EXPORT_CSV,
           CommonConstant.METHOD_EXPORT_JSONL,
@@ -438,5 +439,15 @@ public final class SecurityConstant {
 
   /** Warning logged when co-declared @HumanPolicy adds a role not present in @EntitySecurity. */
   public static final String LOG_WARN_POLICY_WIDENS_ROLES =
-      "Security policy merge notice: @HumanPolicy introduces role '{}' not declared in @EntitySecurity (role intersection changes are deferred to 0.2.0).";
+      "Security policy merge notice: @HumanPolicy introduces role '{}' not declared in @EntitySecurity; role excluded by strict 0.1.7 intersection.";
+
+  /** Warning logged when @EntitySecurity and @HumanPolicy share zero overlapping roles. */
+  public static final String LOG_WARN_POLICY_INTERSECTION_EMPTY =
+      "Security policy merge intersection is empty; denying access (fail-closed) because @EntitySecurity and @HumanPolicy share no common role.";
+
+  /** Sentinel role token guaranteeing fail-closed denial on empty policy role intersections. */
+  public static final String DENY_UNMATCHED_ROLE_MARKER = "__NWVMC_DENY_EMPTY_INTERSECTION__";
+
+  /** Ant pattern permitting HMAC-SHA256 signed local storage downloads. */
+  public static final String PATH_STORAGE_SIGNED_DOWNLOAD = "/api/v1/storage/signed-download/**";
 }

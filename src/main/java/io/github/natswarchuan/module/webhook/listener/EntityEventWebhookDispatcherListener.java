@@ -33,7 +33,8 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @AutoComponent
-public class EntityEventWebhookDispatcherListener {
+public class EntityEventWebhookDispatcherListener
+    implements io.github.natswarchuan.module.event.listener.EntityDomainEventListener {
 
   private final WebhookDispatcherHelper webhookDispatcherHelper;
   private final FieldSecurityMaskingHelper fieldSecurityMaskingHelper;
@@ -60,6 +61,32 @@ public class EntityEventWebhookDispatcherListener {
       final FieldSecurityMaskingHelper fieldSecurityMaskingHelper) {
     this.webhookDispatcherHelper = webhookDispatcherHelper;
     this.fieldSecurityMaskingHelper = fieldSecurityMaskingHelper;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void onEntityEvent(final BaseEntityEvent<?> event) {
+    if (event instanceof EntityCreatedEvent<?> created) {
+      handleEntityCreated(created);
+      return;
+    }
+    if (event instanceof EntityUpdatedEvent<?> updated) {
+      handleEntityUpdated(updated);
+      return;
+    }
+    if (event instanceof EntityDeletedEvent<?> deleted) {
+      handleEntityDeleted(deleted);
+      return;
+    }
+    if (event instanceof EntityStateChangedEvent<?> stateChanged) {
+      handleStateChanged(stateChanged);
+    }
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public int getOrder() {
+    return 50;
   }
 
   /**

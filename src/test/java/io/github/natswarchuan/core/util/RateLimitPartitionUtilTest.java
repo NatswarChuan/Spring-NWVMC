@@ -118,12 +118,4 @@ public class RateLimitPartitionUtilTest {
     assertThat(LiteralIpAddressUtil.isLiteralIpAddress("999.0.0.1")).isFalse();
     assertThat(LiteralIpAddressUtil.isLiteralIpAddress("2001:::1")).isFalse();
   }
-
-  @Test
-  @DisplayName("Legacy extractFirstForwardedIp remains available while deprecated")
-  @SuppressWarnings("removal")
-  public void extractFirstForwardedIp_LegacyCompat() {
-    assertThat(RateLimitPartitionUtil.extractFirstForwardedIp("203.0.113.7, 10.0.0.1"))
-        .isEqualTo("203.0.113.7");
-  }
 }

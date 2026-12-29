@@ -35,21 +35,18 @@ public final class MultiPlatformDataSourceRegistryHelper {
   private final Map<String, DatabaseClusterMetadataDto> metadataRegistry = new ConcurrentHashMap<>();
 
   /**
-   * Registers a new database cluster with its corresponding DataSource and platform metadata.
+   * Registers a new database cluster from an immutable {@link
+   * io.github.natswarchuan.module.datasource.dto.DataSourceClusterRegistrationDto}.
    *
-   * @param clusterKey unique cluster identifier
-   * @param dataSource javax.sql.DataSource instance
-   * @param platform platform engine type (e.g. POSTGRESQL, H2)
-   * @param readOnly whether this cluster is dedicated to read-only replica queries
+   * @param request cluster registration descriptor
    */
   public void registerCluster(
-      final String clusterKey,
-      final DataSource dataSource,
-      final String platform,
-      final boolean readOnly) {
-    Objects.requireNonNull(clusterKey);
-    Objects.requireNonNull(dataSource);
-    Objects.requireNonNull(platform);
+      final io.github.natswarchuan.module.datasource.dto.DataSourceClusterRegistrationDto request) {
+    Objects.requireNonNull(request);
+    final String clusterKey = Objects.requireNonNull(request.getClusterKey());
+    final DataSource dataSource = Objects.requireNonNull(request.getDataSource());
+    final String platform = Objects.requireNonNull(request.getPlatform());
+    final boolean readOnly = request.isReadOnly();
 
     dataSourceRegistry.put(clusterKey, dataSource);
     final DatabaseClusterMetadataDto metadata = DatabaseClusterMetadataDto.builder()

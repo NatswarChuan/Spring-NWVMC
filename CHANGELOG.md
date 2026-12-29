@@ -2,6 +2,29 @@
 
 All notable changes to `io.github.natswarchuan:spring-nwvmc` are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.7] - 2026-12-29
+
+### Breaking Changes
+- **Removed `@Deprecated` APIs (`DEPRECATED_HITS=0`)**: Deleted legacy `OAuth2SecurityProperties`, `OAuth2ProviderProperties`, and `extractFirstForwardedIp` (use hop-aware `extractClientIp`). Removed `@Deprecated` from `IdempotentConstant.HEADER_IDEMPOTENCY_KEY` (retained as a non-deprecated alias; prefer `HttpHeaderConstant.HEADER_IDEMPOTENCY_KEY`).
+- **S107 Immutable Request DTOs**: Added `JwtTokenIssueRequestDto` (`JwtTokenService#generateToken(JwtTokenIssueRequestDto)`) and `DataSourceClusterRegistrationDto` for clean parameter counts (`<= 3`).
+- **True `StreamingResponseBody` CSV/JSONL Endpoints**: `AutoExportImportApi#exportCsv` and `AutoExportImportApi#exportJsonl` now return Spring `StreamingResponseBody` directly (expanding the pure-Java Spring import boundary to `16` classes / `31` imports).
+- **Fail-Closed Defaults Verified**: Production defaults strictly enforce `default-deny-unannotated-entities=true`, `require-authenticated-api-paths=true`, `require-jwt-tenant-claim=true`, `cors-allowed-origin-patterns=""`, `graphql-introspection-enabled=false`, `graphql-mutations-enabled=false`, `HttpClient.Redirect.NEVER`, and constructor default `useFqcnNames=true` on `DeclarativeCircuitBreakerHelper`.
+- **Idempotency Fencing Hardening**: Unfenced callers (`claimToken = null`) can no longer evict or overwrite a token-fenced in-flight entry; `isSameExecutionOwner` enforces strict payload-hash equality when unfenced or exact non-null token match when fenced.
+
+### Added
+- **Multi-Pod Redis Cluster SPI Pack (`app.framework.cluster.*`)**: Opt-in built-in pure-Java Redis SPI backends (`RedisIdempotencyStoreProvider`, `RedisDistributedLockProvider`, `RedisRateLimiterProvider`, `RedisAuditTrailStoreProvider`, `RedisRealtimePubSubBroadcasterHelper`) bootstrapped automatically before component scan via `ClusterRedisBootstrapUtil` when `app.framework.cluster.redis-enabled=true` and `StringRedisTemplate` is present (with lazy `AtomicReference` lookup and host bean override priority).
+- **Pure-Java GCS JSON API v1 & Signed Local Downloads**: Replaced stub GCS behavior with pure-Java GCS JSON API v1 transport (`GcsHttpTransportUtil` + RSA V4 signed URLs) and added HMAC-SHA256 expiring signed download URLs (`LocalStorageSignatureUtil`, i18n keys `error.storage.signed_url.invalid` / `.expired`).
+- **Two-Tier L1/L2 Cache Proxy & PTTL Backfill**: Implemented full Spring `Cache` contract in `TwoTierCacheProxyUtil` / `TwoTierCacheReflectUtil` (`getName`, `getNativeCache`, `get`, `put`, `putIfAbsent`, `evict`, `evictIfPresent`, `clear`, `invalidate`) with Redis PTTL backfill and Pub/Sub cross-pod invalidation.
+- **Durable CloudEvent Outbox & `EntityDomainEventListener` SPI**: Added `event_kind` / `cloud_event_source` outbox columns (NovaMart Flyway `V2__outbox_cloud_events.sql`), detached `CloudEventEnvelopeDto` builder serialization published strictly outside DB transaction Tx2 via `OutboxCloudEventBridgeUtil`, and ordered `EntityDomainEventListener` SPI routing.
+- **Opt-In GraphQL Mutations (`graphql-mutations-enabled`)**: Added opt-in `create*`/`update*`/`delete*` mutations in `GraphQLMutationExecutionHelper` (disabled fail-closed by default, returning HTTP `403` with `error.graphql.mutations_disabled`).
+- **TanStack React Query v5 Codegen (`GET /schema/tanstack`)**: Added the **41st** auto-endpoint `AutoSchemaApi#generateTanStackQueryHooks()` (`40` visible by default in Swagger UI; `AutoApiReadController` now exposes `16` read contracts).
+- **Cluster & Feature Observability + Scaffolder + MySQL/MariaDB Testcontainers**: Added `ClusterAndFeatureMetricsHelper` wired into storage and GraphQL mutation flows, W3C `tracestate` 512-byte cap (`W3cTracestateCapTest`), `ai-agent-kit/scaffold-project.{ps1,sh}`, and NovaMart `NovaMysql8AndMariaDbTestcontainersIntegrationTest`.
+
+### Fixed & Changed
+- **Virtual-Thread Context Propagation**: Captured and restored `SecurityContextHolderBridge` and `DataSourceContextHolder.peekDataSourceKey()`/`clear()` via `VirtualThreadContextSnapshotDto` and `ExportStreamTaskDto<E>` for async streaming exports.
+- **All 21 UTF-8 i18n Bundles (`142` keys)**: Added localized `error.graphql.mutations_disabled`, `error.storage.signed_url.invalid`, and `error.storage.signed_url.expired` across all 21 bundles with `0` ASCII apostrophe regressions in `fr`/`it`/`tr`.
+- **Metadata, Strict Code Hygiene & Portal**: Expanded `additional-spring-configuration-metadata.json` (`112` entries); enforced `0` `> 300`-line non-Constant main classes (`834` main / `346` test `.java` files), `0` `private` methods, `0` inner/anonymous classes, `0` `@Deprecated` hits; verified Companion UI `0.1.7` (`#64748B` WCAG AA token update, `oxlint` 0 errors, Vitest `11/11`, Vite build green).
+
 ## [0.1.6] - 2026-12-28
 
 ### Security

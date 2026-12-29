@@ -40,8 +40,8 @@ public final class SecurityFilterChainBridge {
   }
 
   /**
-   * Reflectively initializes the secure Cross-Origin Resource Sharing (CORS) configuration
-   * source using default wildcard origin patterns.
+   * Reflectively initializes the secure Cross-Origin Resource Sharing (CORS) configuration source,
+   * failing closed with an empty allowed-origin list when unconfigured.
    *
    * @return configured CorsConfigurationSource instance
    */
@@ -50,10 +50,10 @@ public final class SecurityFilterChainBridge {
   }
 
   /**
-   * Reflectively initializes the secure Cross-Origin Resource Sharing (CORS) configuration
-   * source using configured origin patterns from {@link ControllerToApiProperties}.
+   * Reflectively initializes the secure CORS configuration source from {@link
+   * ControllerToApiProperties}.
    *
-   * @param properties bound framework properties (nullable; falls back to wildcard pattern)
+   * @param properties bound framework properties (nullable; fails closed with empty origin list)
    * @return configured CorsConfigurationSource instance
    */
   public static Object createCorsConfigurationSource(final ControllerToApiProperties properties) {
@@ -61,10 +61,10 @@ public final class SecurityFilterChainBridge {
   }
 
   /**
-   * Resolves configured CORS allowed origin patterns from properties or defaults to wildcard.
+   * Resolves CORS allowed origin patterns, failing closed with an empty list when unset or blank.
    *
    * @param properties framework configuration properties (nullable)
-   * @return non-empty immutable list of origin patterns
+   * @return immutable list of configured origin patterns, or empty list when unset/blank
    */
   public static List<String> resolveCorsOriginPatterns(final ControllerToApiProperties properties) {
     return SecurityCorsConfigBridge.resolveCorsOriginPatterns(properties);

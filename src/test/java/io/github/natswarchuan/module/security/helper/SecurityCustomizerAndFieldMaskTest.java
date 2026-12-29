@@ -67,7 +67,8 @@ public class SecurityCustomizerAndFieldMaskTest {
         jwtHelper.generateToken(
             TestSecurityRbacConstant.SUBJECT_ALICE,
             UuidUtil.generateUuidV7().toString(),
-            Set.of(TestSecurityRbacConstant.ROLE_USER));
+            Set.of(TestSecurityRbacConstant.ROLE_USER),
+            TestSecurityRbacConstant.TENANT_ALPHA);
     TenantContextHolder.setTenantId(TestSecurityRbacConstant.TENANT_ALPHA);
 
     final MockHttpServletRequest request = new MockHttpServletRequest();

@@ -135,6 +135,9 @@ public final class ApiEndpointConstant {
   /** Sub-path for exporting typed zero-dependency TypeScript Fetch client. */
   public static final String PATH_SCHEMA_CLIENT = "/schema/client";
 
+  /** Sub-path for exporting typed TanStack React Query v5 hooks. */
+  public static final String PATH_SCHEMA_TANSTACK = "/schema/tanstack";
+
   /** Sub-path for entity controller proxy live health inspection. */
   public static final String PATH_ENTITY_HEALTH = "/health";
 

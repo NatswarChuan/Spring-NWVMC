@@ -108,5 +108,30 @@ class IdempotentSubsystemTest {
         () -> idempotencyManagerHelper.evaluateIdempotency("   ", "body", 300L)
     );
   }
+
+  @Test
+  @DisplayName("Null or mismatched token cannot complete or evict an active fenced claim")
+  void testStrictTokenFencingBlocksUnfencedEvictionOrOverwrite() {
+    final String key = "fenced-key-01";
+    final String token = idempotencyManagerHelper.claimInFlightKeyWithToken(key, 60L);
+    Assertions.assertNotNull(token);
+
+    // Unfenced (null) and wrong-token eviction must NOT delete the active fenced claim
+    idempotencyManagerHelper.removeInFlightKeyOnFailureWithToken(key, null);
+    idempotencyManagerHelper.removeInFlightKeyOnFailureWithToken(key, "wrong-token");
+    Assertions.assertThrows(
+        RuntimeException.class,
+        () -> idempotencyManagerHelper.claimInFlightKeyWithToken(key, 60L));
+
+    // Unfenced (null) completion must NOT release or overwrite the fenced claim
+    idempotencyManagerHelper.markInFlightKeyCompletedWithToken(key, 60L, null);
+    Assertions.assertThrows(
+        RuntimeException.class,
+        () -> idempotencyManagerHelper.claimInFlightKeyWithToken(key, 60L));
+
+    // Matching token cleanly releases the fenced claim
+    idempotencyManagerHelper.removeInFlightKeyOnFailureWithToken(key, token);
+    Assertions.assertNotNull(idempotencyManagerHelper.claimInFlightKeyWithToken(key, 60L));
+  }
 }
 

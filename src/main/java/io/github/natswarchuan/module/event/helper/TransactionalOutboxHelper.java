@@ -45,7 +45,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AutoComponent
 @RequiredArgsConstructor
-public final class TransactionalOutboxHelper {
+public final class TransactionalOutboxHelper
+    implements io.github.natswarchuan.module.event.listener.EntityDomainEventListener {
 
   private final EntityManager entityManager;
   private final ObjectMapper objectMapper;
@@ -57,21 +58,31 @@ public final class TransactionalOutboxHelper {
   private final AtomicBoolean shuttingDown = new AtomicBoolean(false);
 
   /** Requests graceful shutdown so new post-commit outbox drain cycles do not begin. */
-  public void shutdown() {
-    shuttingDown.set(true);
+  public void shutdown() { shuttingDown.set(true); }
+
+  /** {@inheritDoc} */
+  @Override
+  public void onEntityEvent(final BaseEntityEvent<?> event) { onDomainEvent(event); }
+
+  /** {@inheritDoc} */
+  @Override
+  public int getOrder() { return 10; }
+
+  /** Persists a CNCF CloudEvent envelope durably into {@code tbl_outbox_events}. */
+  public <T> void enqueueCloudEvent(
+      final io.github.natswarchuan.module.event.dto.CloudEventEnvelopeDto<T> envelope) {
+    if (Objects.isNull(envelope)) { return; }
+    final Object detachedData = FieldDetachedCopyUtil.createDetachedCopy(envelope.getData());
+    final String json = serializeDetachedPayload(detachedData, envelope.getType());
+    entityManager.persist(io.github.natswarchuan.module.event.util.OutboxCloudEventBridgeUtil.toCloudOutboxEntity(envelope, json));
+    recordPendingMetricIncrement();
+    TransactionRuntimeBridge.executeAfterCommit(() -> dispatchPendingAfterCommitSafely(null));
   }
 
-  /**
-   * Automatically enqueues entity domain events into the transactional outbox table
-   * before the business transaction commits.
-   */
+  /** Enqueues domain events into the transactional outbox table before tx commit. */
   public void onDomainEvent(final BaseEntityEvent<?> event) {
-    if (Objects.isNull(event)) {
-      return;
-    }
-    if (Objects.isNull(event.getEntity())) {
-      return;
-    }
+    if (Objects.isNull(event)) { return; }
+    if (Objects.isNull(event.getEntity())) { return; }
     enqueueOutboxEvent(event);
   }
   /** Persists outbox record atomically in active tx and schedules delivery after commit. */
@@ -127,18 +138,10 @@ public final class TransactionalOutboxHelper {
 
   /** Determines semantic event type string from event class. */
   public String resolveEventType(final BaseEntityEvent<?> event) {
-    if (event instanceof EntityCreatedEvent<?>) {
-      return EventConstant.EVENT_TYPE_CREATED;
-    }
-    if (event instanceof EntityUpdatedEvent<?>) {
-      return EventConstant.EVENT_TYPE_UPDATED;
-    }
-    if (event instanceof EntityDeletedEvent<?>) {
-      return EventConstant.EVENT_TYPE_DELETED;
-    }
-    if (event instanceof EntityStateChangedEvent<?>) {
-      return EventConstant.EVENT_TYPE_STATE_CHANGED;
-    }
+    if (event instanceof EntityCreatedEvent<?>) { return EventConstant.EVENT_TYPE_CREATED; }
+    if (event instanceof EntityUpdatedEvent<?>) { return EventConstant.EVENT_TYPE_UPDATED; }
+    if (event instanceof EntityDeletedEvent<?>) { return EventConstant.EVENT_TYPE_DELETED; }
+    if (event instanceof EntityStateChangedEvent<?>) { return EventConstant.EVENT_TYPE_STATE_CHANGED; }
     return event.getClass().getSimpleName();
   }
   /** Signals the outbox drainer after commit and drains bounded cycles in isolated tx. */
@@ -191,8 +194,10 @@ public final class TransactionalOutboxHelper {
     }
     final Map<UUID, String> leaseOwners = captureLeaseOwners(claimedBatch);
     OutboxDispatchPhaseUtil.dispatchClaimedOutsideTransaction(claimedBatch, dispatchers);
-    TransactionRuntimeBridge.executeInNewTransaction(
-        frameworkContext, () -> persistClaimedOutcomes(claimedBatch, leaseOwners));
+    final List<OutboxEvent> publishedRows = TransactionRuntimeBridge.executeInNewTransaction(
+        frameworkContext, () -> persistClaimedAndCollectPublished(claimedBatch, leaseOwners));
+    io.github.natswarchuan.module.event.util.OutboxCloudEventBridgeUtil
+        .publishAllCloudEventRows(publishedRows, frameworkContext);
   }
 
   /** Captures worker lease ownership identifiers prior to Phase-2 clearing. */
@@ -210,12 +215,21 @@ public final class TransactionalOutboxHelper {
 
   /** Backward-compatible Phase-3 persistence delegating with an empty lease-owner map. */
   public Void persistClaimedOutcomes(final List<OutboxEvent> claimedBatch) {
-    return persistClaimedOutcomes(claimedBatch, java.util.Collections.emptyMap());
+    persistClaimedAndCollectPublished(claimedBatch, java.util.Collections.emptyMap());
+    return null;
   }
 
   /** Tx2: Persists delivery outcomes via fenced UPDATE verifying lease ownership. */
   public Void persistClaimedOutcomes(
       final List<OutboxEvent> claimedBatch, final Map<UUID, String> leaseOwners) {
+    persistClaimedAndCollectPublished(claimedBatch, leaseOwners);
+    return null;
+  }
+
+  /** Tx2: Persists delivery outcomes and returns fenced-published rows for post-tx fan-out. */
+  public List<OutboxEvent> persistClaimedAndCollectPublished(
+      final List<OutboxEvent> claimedBatch, final Map<UUID, String> leaseOwners) {
+    final List<OutboxEvent> published = new java.util.ArrayList<>();
     for (final OutboxEvent record : claimedBatch) {
       final String expectedOwner = OutboxLeaseClaimUtil.readExpectedOwner(leaseOwners, record);
       if (!OutboxLeaseClaimUtil.finishWithFencedLease(entityManager, record, expectedOwner)) {
@@ -223,13 +237,14 @@ public final class TransactionalOutboxHelper {
         continue;
       }
       if (Objects.equals(record.getStatus(), EventConstant.OUTBOX_STATUS_PUBLISHED)) {
+        published.add(record);
         recordOutboxMetric(record.getEventType(), EventConstant.OUTBOX_STATUS_PUBLISHED);
       }
       if (Objects.equals(record.getStatus(), EventConstant.OUTBOX_STATUS_FAILED)) {
         recordOutboxMetric(record.getEventType(), EventConstant.OUTBOX_STATUS_FAILED);
       }
     }
-    return null;
+    return published;
   }
 
   /** Atomically transitions a pending or expired-lease outbox row to {@code PROCESSING}. */

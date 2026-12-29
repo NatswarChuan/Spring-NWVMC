@@ -25,7 +25,7 @@ public @interface Idempotent {
    *
    * @return header name
    */
-  String headerName() default "X-Idempotency-Key";
+  String headerName() default "Idempotency-Key";
 
   /**
    * Time-to-live for the idempotency key lock in seconds.
